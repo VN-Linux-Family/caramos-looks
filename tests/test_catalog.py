@@ -79,6 +79,16 @@ def test_check_lets_only_our_own_system_logo_through(tmp_path):
     assert packs.check(tmp_path) == ["logo name icons/caramos-x/scalable/apps/start-here.svg"]
 
 
+def test_check_wants_window_frames_for_both_desktops(tmp_path):
+    theme = tmp_path / "themes" / "caramos-x"
+    (theme / "metacity-1").mkdir(parents=True)
+    (theme / "metacity-1" / "metacity-theme-3.xml").write_text("<x/>")
+    assert packs.check(tmp_path) == ["no xfwm4/themerc in themes/caramos-x"]
+    (theme / "xfwm4").mkdir()
+    (theme / "xfwm4" / "themerc").write_text("button_offset=6\n")
+    assert packs.check(tmp_path) == []
+
+
 @built
 def test_system_logo_is_the_caramos_logo():
     for entry in CATALOG:
