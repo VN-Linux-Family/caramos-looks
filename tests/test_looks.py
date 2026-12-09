@@ -204,3 +204,24 @@ def test_javascript_parses():
     for f in [*LOOK.rglob("*.js"), *(ROOT / "applets").rglob("*.js")]:
         r = subprocess.run(["node", "--check", str(f)], capture_output=True, text=True)
         assert r.returncode == 0, f"{f.name}: {r.stderr[:400]}"
+
+
+def test_cinnamon_calls_outwait_a_busy_cinnamon(monkeypatch):
+    """Cinnamon can be busy for 25 s after a theme change (fcitx5's X server grab): both kinds of call wait longer."""
+    gi = pytest.importorskip("gi")
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio, GLib
+    import apply
+
+    seen = []
+
+    class Bus:
+        def call_sync(self, name, path, iface, method, args, reply, flags, timeout, cancellable):
+            seen.append((method, timeout))
+            return GLib.Variant("(bs)", (True, "1"))
+
+    monkeypatch.setattr(Gio, "bus_get_sync", lambda kind: Bus())
+    apply.dbus("ReloadXlet", "(ss)", ("x@y", "APPLET"))
+    assert apply.cinnamon_eval("1") == 1
+    assert [m for m, _ in seen] == ["ReloadXlet", "Eval"]
+    assert all(timeout >= 30000 for _, timeout in seen)
