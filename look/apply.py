@@ -48,13 +48,15 @@ def remove_tree(path):
     else:
         shutil.rmtree(path, onerror=writable_then_again)
 SPICES = HOME / ".config/cinnamon/spices"
+APPLETS = (HOME / ".local/share/cinnamon/applets", pathlib.Path("/usr/share/cinnamon/applets"))
 
+# CaramOS itself gives the Control Center instance 0, the Start menu's: here it gets an id of its own (see first_step).
 RIGHT = [
     "right:0:systray@cinnamon.org:2",
     "right:1:caramos-printers@caramos:10",
     "right:3:notifications@cinnamon.org:5",
     "right:5:calendar@cinnamon.org:7",
-    "right:6:caramos-control-center@caramos:0",
+    "right:6:caramos-control-center@caramos:24",
     "right:7:caramos-help@caramos:8",
     "right:8:cornerbar@cinnamon.org:9",
 ]
@@ -637,16 +639,85 @@ def write_setting(applet, key, value):
     dbus("updateSetting", "(ssss)", (uuid, instance, key, json.dumps(value)))
 
 
+def first_step(cur, new):
+    """enabled-applets before the panels change: the applets of cur that keep their panel in the new layout.
+    Cinnamon pairs the old and new lists by instance id alone when it works out what leaves the panel: an applet
+    dropped here while another applet with the same id stays would stay on the panel too, beside the copy the new
+    layout adds, and an applet that moves while one with its id stays loses its settings file (CaramOS gives the
+    Start menu and the Control Center both instance 0). Such a staying applet moves far along its box for this
+    step, so that Cinnamon reloads it with its settings and the dropped one really goes."""
+    def where(a):
+        p = a.split(":")
+        return p[0], p[3], p[4]
+
+    keep = {where(a) for a in new}
+    pre = [a for a in cur if where(a) in keep]
+    gone = {where(a)[2] for a in cur if a not in pre}
+
+    def far(a):
+        p = a.split(":")
+        p[2] = str(int(p[2]) + 100)
+        return ":".join(p)
+
+    return [far(a) if where(a)[2] in gone else a for a in pre]
+
+
+def moved_away(cur, pre, new):
+    """(uuid, instance) of the applets the first step takes off the panel that the new layout adds again: the
+    ones a look moves to another panel."""
+    def applet(a):
+        p = a.split(":")
+        return p[3], p[4]
+
+    back = {applet(a) for a in new} - {applet(a) for a in pre}
+    return [applet(a) for a in cur if applet(a) in back]
+
+
+def multi_instance(uuid):
+    """Whether Cinnamon allows more than one of this applet: it deletes the settings file of such an applet when
+    it takes it off the panel (max-instances, 1 when unset; the user's copy of an applet shadows the system one)."""
+    for d in APPLETS:
+        f = d / uuid / "metadata.json"
+        if f.exists():
+            return int(json.loads(f.read_text()).get("max-instances") or 1) != 1
+    return False
+
+
+def give_back(kept):
+    """Put back the settings files Cinnamon deletes as it takes the applets off, once it has (it does so on its
+    own main loop, after the gsettings call returns)."""
+    for _ in range(50):
+        if not any(f.exists() for f in kept):
+            break
+        time.sleep(0.1)
+    for f, data in kept.items():
+        if not f.exists():
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(data)
+
+
+def next_id_above(applets):
+    """Cinnamon numbers an applet the user adds from next-applet-id: keep it past every id a look gives out."""
+    top = max(int(a.split(":")[4]) for a in applets)
+    if int(run("gsettings", "get", "org.cinnamon", "next-applet-id").split()[-1]) <= top:
+        gset("org.cinnamon", "next-applet-id", str(top + 1))
+
+
 def apply(look):
     zones = look["zones"]
     # Applets the new layout drops (or moves to another panel) go first: a horizontal-only applet still sitting on a
     # panel that turns vertical makes Cinnamon ask what to do with it.
     cur = re.findall(r"'([^']+)'", run("gsettings", "get", "org.cinnamon", "enabled-applets"))
-    new = {(a.split(":")[0], a.split(":")[3], a.split(":")[4]) for a in look["enabled-applets"]}
-    pre = [a for a in cur if (a.split(":")[0], a.split(":")[3], a.split(":")[4]) in new]
+    pre = first_step(cur, look["enabled-applets"])
+    # Cinnamon deletes their settings as it takes them off: the user's own Start menu and clock settings went back
+    # to the defaults whenever a look put them on another panel.
+    files = [SPICES / uuid / f"{inst}.json" for uuid, inst in moved_away(cur, pre, look["enabled-applets"])
+             if multi_instance(uuid)]
+    kept = {f: f.read_bytes() for f in files if f.exists()}
     if pre != cur:
         gset("org.cinnamon", "enabled-applets", pre)
         time.sleep(1.5)
+        give_back(kept)
     gset("org.cinnamon", "panels-enabled", look["panels-enabled"])
     gset("org.cinnamon", "panels-height", look["panels-height"])
     gset("org.cinnamon", "panels-autohide", look["panels-autohide"])
@@ -691,6 +762,7 @@ def apply(look):
         dbus("ReloadXlet", "(ss)", ("caramos-control-center@caramos", "APPLET"))
         time.sleep(2)
     gset("org.cinnamon", "enabled-applets", look["enabled-applets"])
+    next_id_above(look["enabled-applets"])
     time.sleep(2.5)
     if "launchers" in look:
         write_setting(LAUNCHERS, "launcherList", look["launchers"])
