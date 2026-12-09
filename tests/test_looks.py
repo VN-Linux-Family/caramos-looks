@@ -679,3 +679,138 @@ def test_the_installed_extension_wins_over_an_old_copy(tmp_path, monkeypatch):
     (system / "extension.js").write_text("new")
     assert engine.extension_files() and not user.exists()
     assert not engine.extension_files()
+
+
+# ---------------------------------------------------------------- Hoàn tác and "Giữ giao diện này?"
+
+@pytest.fixture
+def looks(tmp_path, monkeypatch):
+    """The engine's files in a temporary folder, and run() recording instead of changing a desktop."""
+    conf = tmp_path / "look"
+    for name, value in (("CONF", conf), ("ACTIVE", conf / "active.json"), ("HISTORY", conf / "history"),
+                        ("PENDING", conf / "pending"), ("LOCK", conf / "lock")):
+        monkeypatch.setattr(engine, name, value)
+    ran, said = [], []
+
+    def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True):
+        new = {"schema": 1, "preset": preset_id, "restore": restore, "variant": variant, "modules": chosen,
+               **({"pins": pins} if pins else {})}
+        if keep:
+            engine.remember(new)
+        conf.mkdir(parents=True, exist_ok=True)
+        engine.ACTIVE.write_text(json.dumps(new))
+        ran.append(new)
+    monkeypatch.setattr(engine, "run", run)
+    monkeypatch.setattr(engine, "notify", lambda *a: said.append(a))
+    return ran, said
+
+
+def look(n):
+    return {"preset": f"p{n}", "restore": False, "variant": "light", "modules": {"taskbar": {"use": "dock", "n": n}}}
+
+
+def test_each_change_keeps_the_look_before(looks):
+    engine.run(look(1)["modules"], "light", preset_id="p1")
+    first = json.loads(engine.history()[0].read_text())
+    assert first == {k: engine.OWN[k] for k in engine.LOOK_KEYS if k in engine.OWN}  # the user's own desktop
+    engine.run(look(1)["modules"], "light", preset_id="p1")  # the same again: nothing new to go back to
+    assert len(engine.history()) == 1
+    for n in range(2, 14):
+        engine.run(look(n)["modules"], "light", preset_id=f"p{n}")
+    kept = [json.loads(f.read_text()) for f in engine.history()]
+    assert len(kept) == engine.HISTORY_KEEP
+    assert [k["preset"] for k in kept] == [f"p{n}" for n in range(3, 13)]
+
+
+def test_undo_goes_back_one_look_at_a_time(looks):
+    ran, _ = looks
+    engine.run(look(1)["modules"], "light", preset_id="p1")
+    engine.run(look(2)["modules"], "light", preset_id="p2")
+    engine.undo()
+    assert ran[-1]["preset"] == "p1" and ran[-1]["modules"] == look(1)["modules"]
+    engine.undo()
+    assert ran[-1]["restore"] is True  # back to the desktop before any look (orig.json)
+    with pytest.raises(SystemExit) as e:
+        engine.undo()
+    assert e.value.code == engine.NOTHING_TO_UNDO
+    assert len(ran) == 4  # going back added nothing to go back to
+
+
+def test_a_change_never_kept_goes_back_once(looks, monkeypatch):
+    ran, said = looks
+    engine.run(look(1)["modules"], "light", preset_id="p1")
+    engine.run(look(2)["modules"], "light", preset_id="p2")
+    engine.undo(pending=True)  # nothing waits for "Giữ"
+    assert ran[-1]["preset"] == "p2"
+    import time
+    engine.PENDING.write_text(json.dumps({"engine": "/x/engine.py", "since": time.time() - 600}))
+    engine.undo(pending=True)
+    assert ran[-1]["preset"] == "p1" and not engine.PENDING.exists() and said
+    engine.undo(pending=True)  # a second login, or Tùy biến opened after the extension went back
+    assert ran[-1]["preset"] == "p1"
+
+
+def test_a_failed_going_back_is_not_tried_at_every_login(looks, monkeypatch):
+    ran, _ = looks
+    engine.run(look(1)["modules"], "light", preset_id="p1")
+    engine.run(look(2)["modules"], "light", preset_id="p2")
+    engine.PENDING.write_text(json.dumps({"engine": "/x/engine.py", "since": 0}))
+
+    def broken(*a, **kw):
+        raise OSError("disk full")
+    monkeypatch.setattr(engine, "run", broken)
+    with pytest.raises(OSError):
+        engine.undo(pending=True)
+    assert not engine.PENDING.exists() and len(engine.history()) == 2  # Hoàn tác can still go back by hand
+
+
+def test_going_back_waits_for_the_question(looks, monkeypatch):
+    """Cinnamon restarted while Tùy biến still asks: the extension's undo waits, and Tùy biến's "Giữ" wins."""
+    ran, _ = looks
+    engine.run(look(1)["modules"], "light", preset_id="p1")
+    engine.run(look(2)["modules"], "light", preset_id="p2")
+    import time
+    engine.PENDING.write_text(json.dumps({"engine": "/x/engine.py", "since": time.time()}))
+    waited = []
+    monkeypatch.setattr(time, "sleep", lambda s: (waited.append(s), engine.PENDING.unlink()))  # "Giữ" meanwhile
+    engine.undo(pending=True)
+    assert 15 < waited[0] <= engine.PENDING_WAIT
+    assert ran[-1]["preset"] == "p2"
+
+
+def test_the_window_applies_through_stdin(looks, monkeypatch):
+    import io
+    ran, _ = looks
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({**look(5), "pins": ["firefox.desktop"]})))
+    engine.commands(["apply"])
+    assert ran[-1]["preset"] == "p5" and ran[-1]["pins"] == ["firefox.desktop"]
+    assert len(engine.history()) == 1  # kept the look before
+
+
+@pytest.mark.parametrize("change, big", [
+    ({"preset": "other"}, True),
+    ({"modules": {"taskbar": {"use": "bar"}}}, True),
+    ({"modules": {"taskbar": {"use": "dock", "autohide": "intellihide"}}}, True),
+    ({"modules": {"taskbar": {"use": "dock", "icon": 64}}}, False),
+    ({"modules": {"taskbar": {"use": "dock"}, "icons": {"use": "fluent"}}}, False),
+    ({"preset": "mac-dark", "variant": "dark"}, False),  # Sáng hay tối: the same bars
+    ({"preset": "win-dark", "variant": "dark"}, True),
+    ({"preset": "caramos", "restore": True}, True),
+])
+def test_big_changes_ask_to_be_kept(change, big):
+    old = {"preset": "mac-light", "variant": "light", "modules": {"taskbar": {"use": "dock"}}}
+    assert engine.big_change(old, {**old, **change}) is big
+
+
+@pytest.mark.parametrize("a, b, big", [
+    ("mac-light", "mac-dark", False), ("win-light", "win-dark", False), ("unity-light", "unity-dark", False),
+    ("mac-light", "win-light", True), ("caramos", "mac-dark", True), ("unity-dark", "caramos", True),
+])
+def test_light_or_dark_of_a_look_is_a_small_change(a, b, big):
+    """As Tùy biến compares them: every part resolved, with all its options."""
+    mods = engine.load_modules()
+
+    def chosen(pid):
+        p = engine.load_preset(pid)
+        return {"preset": pid, "variant": p["variant"], "modules": engine.resolve(mods, p["modules"], p["variant"])}
+    assert engine.big_change(chosen(a), chosen(b)) is big
