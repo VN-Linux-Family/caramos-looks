@@ -44,17 +44,22 @@ make test    # dựng rồi chạy test
 
 ```bash
 make build
-mkdir -p ~/.local/share/caramos
-cp -r dist/look ~/.local/share/caramos/
+cp -r dist/look ~/caramos-look
 cp -r dist/applets/* ~/.local/share/cinnamon/applets/
-python3 ~/.local/share/caramos/look/customize.py          # mở Tùy biến
-python3 ~/.local/share/caramos/look/engine.py preset mac-light   # hoặc đổi thẳng
-python3 ~/.local/share/caramos/look/engine.py preset caramos     # trả về giao diện CaramOS
+python3 ~/caramos-look/customize.py                  # mở Tùy biến
+python3 ~/caramos-look/engine.py preset mac-light    # hoặc đổi thẳng
+python3 ~/caramos-look/engine.py preset caramos      # trả về giao diện CaramOS
 ```
 
 Lần đổi đầu tiên lưu cài đặt riêng của bạn vào `~/.local/share/caramos/look/orig.json`. Kiểu `caramos` đặt lại đúng các cài đặt đó.
 
-Theme cửa sổ, bộ icon và con trỏ kiểu macOS và Windows (`caramos-mactahoe-*`, `caramos-fluent-*`) dựng bằng `make packs` (xem dưới), rồi chép vào `~/.local/share/icons` và `~/.local/share/themes`. Thiếu chúng thì module cửa sổ và icon tương ứng không đổi được theme.
+## Trong CaramOS
+
+Gói `caramos-ota` mang Tùy biến tới máy người dùng. `tools/sync-customize.sh <tag>` trong repo CaramOS dựng repo này ở một tag rồi chép `dist/look` vào `/usr/share/caramos-ota/customize` (lệnh `caramos-customize`). Gói cũng chép applet `caramos-appname@caramos` và extension `caramos-look@caramos` vào chỗ của Cinnamon cho mọi người. Sửa Tùy biến ở repo này, đừng sửa bản chép trong CaramOS.
+
+Một số kiểu chạy bản chép đã vá của applet hệ thống trong `~/.local/share/cinnamon/applets`: thanh tác vụ, menu Start, Control Center và ô Hôm nay. Bản chép đè lên applet của hệ thống. Vì vậy, khi một bản cập nhật đổi các applet đó hoặc đổi Tùy biến, `caramos-ota` đánh dấu lại. Lần đăng nhập sau, trước khi Cinnamon chạy, nó gọi `engine.py refresh`. Lệnh này làm lại các bản chép và stylesheet từ mã mới, với đúng lựa chọn cũ. Bản vá nào không còn khớp thì bản chép đó bị bỏ, và applet gốc chạy thay.
+
+Theme cửa sổ, bộ icon, con trỏ (`caramos-mactahoe-*`, `caramos-fluent-*`) và hình nền của các kiểu được Tùy biến tự tải từ bản phát hành mới nhất của repo này, lúc áp một kiểu cần đến chúng (xem dưới). Bộ nào đã có thư mục trong `~/.local/share/icons` hay `~/.local/share/themes` thì không tải lại. Muốn thử bộ vừa dựng bằng `make packs`, chép nó vào đó trước.
 
 ## Theme, icon và con trỏ
 
@@ -147,4 +152,4 @@ GPL-3.0, như CaramOS. Logo khế và hình nền thuộc dự án CaramOS, dùn
 
 CaramOS looks and the **Customize** app. Every part of the desktop (taskbar, top bar, Start button and menu, Control Center, windows, icons, cursor, wallpaper, file manager) is a module with its own `module.json`, stylesheet templates and options. Presets (macOS-like, Windows-like, classic Unity) only pick modules; any part can be changed afterwards.
 
-`make build` creates `dist/look` (installed to `~/.local/share/caramos/look`); `make test` builds and checks every module, preset and option value. Window themes, icon packs and cursors for the macOS and Windows looks are built by `make packs` from VN-Linux-Family forks (branch `caramos`; logos removed from the icon packs, GNOME Shell parts left out of the themes) at the commits pinned in `catalog/`; the repo holds no copy of them. No Apple or Windows logos, and no SF or Segoe fonts, are ever shipped. Licence: GPL-3.0.
+`make build` creates `dist/look`, which CaramOS ships in `caramos-ota` as `/usr/share/caramos-ota/customize`; `make test` builds and checks every module, preset and option value. Window themes, icon packs and cursors for the macOS and Windows looks are built by `make packs` from VN-Linux-Family forks (branch `caramos`; logos removed from the icon packs, GNOME Shell parts left out of the themes) at the commits pinned in `catalog/`; the repo holds no copy of them. No Apple or Windows logos, and no SF or Segoe fonts, are ever shipped. Licence: GPL-3.0.
