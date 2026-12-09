@@ -31,6 +31,7 @@ PRESETS = HERE / "presets"
 HOME = pathlib.Path.home()
 CONF = HOME / ".config/caramos/look"
 ACTIVE = CONF / "active.json"
+DOWNLOAD_FAILED = 3  # exit code: a set the look needs could not be downloaded; stderr says why, in Vietnamese
 CSS_OUT = CONF / "cinnamon.css"
 BUILD = CONF / "build"
 EXT_UUID = "caramos-look@caramos"
@@ -406,10 +407,19 @@ def write_css(css):
     tmp.replace(CSS_OUT)
 
 
+def progress(done, total):
+    """For Tùy biến, which reads it to show how far the download is."""
+    print(f"download {done} {total}", flush=True)
+
+
 def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None):
     import apply
+    import download
     mods = load_modules()
     sel = resolve(mods, chosen, variant)
+    if not dry and not restore:
+        # Before anything changes: without its sets a look would come out half applied.
+        download.ensure(download.wanted(mods, sel), progress)
     orig = apply.save_orig() if not dry else None
     pic = wallpaper_path(sel, orig) if orig else None
     css, gtk = compose(mods, sel, variant, build=not dry, labels=wallpaper_tone(pic) if pic else None)
@@ -447,6 +457,15 @@ def parse_changes(args, chosen):
 
 
 def main(argv):
+    import download
+    try:
+        commands(argv)
+    except download.DownloadError as e:
+        print(f"download-error {e}", file=sys.stderr)
+        sys.exit(DOWNLOAD_FAILED)
+
+
+def commands(argv):
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__)
         return

@@ -118,6 +118,7 @@ def main():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
     copy_tree(ROOT / "look", LOOK)
+    shutil.copy(ROOT / "keys" / "caramos-looks-release.gpg", LOOK)  # download.py checks the packs with it
     copy_tree(ROOT / "applets", OUT / "applets")
     build_start()
     build_walls()
