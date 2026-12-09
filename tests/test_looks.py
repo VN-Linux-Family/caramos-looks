@@ -294,7 +294,10 @@ def test_lotus_icon_colour_is_written_and_given_back(tmp_path, monkeypatch):
 
 def test_desktop_labels_follow_the_wallpaper():
     gi = pytest.importorskip("gi")
-    gi.require_version("GdkPixbuf", "2.0")
+    try:
+        gi.require_version("GdkPixbuf", "2.0")
+    except ValueError:
+        pytest.skip("GdkPixbuf not installed")
     import apply
     walls = sorted((LOOK / apply.WALLS).glob("*.jpg"))
     assert walls
