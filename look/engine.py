@@ -560,8 +560,12 @@ def on_screen(mods, look):
 
 def first_run_wanted():
     """Whether "Bạn quen dùng máy nào?" (firstrun.py) has anything to ask. A look already in use (Tùy biến opened
-    before) takes the mark away."""
-    if not FIRST_RUN.exists() or SYSTEM_LOOK.exists():
+    before) or one for every account (a computer lab) takes the mark away: the App Center's and Driver Check's
+    first-login windows wait while the mark is there and the chooser is not up yet."""
+    if not FIRST_RUN.exists():
+        return False
+    if SYSTEM_LOOK.exists():
+        FIRST_RUN.unlink(missing_ok=True)
         return False
     try:
         if not json.loads(ACTIVE.read_text(encoding="utf-8")).get("restore"):
