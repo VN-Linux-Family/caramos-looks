@@ -119,7 +119,7 @@ def test_preset(pid, build_dir):
         for key in ("panels-enabled", "enabled-applets", "theme", "icons", "cursor", "font"):
             assert look[key], key
         # The person's accent stays ("auto" by default): Control Center shows the look's own colour for "auto".
-        assert look["accent"] == "x"
+        assert "accent" not in look
         if look.get("bg"):
             assert (LOOK / look["bg"]).is_file()
 
