@@ -1,9 +1,12 @@
 PY ?= python3
 
-.PHONY: build test clean
+.PHONY: build packs test clean
 
 build:
 	$(PY) tools/build.py
+
+packs:
+	$(PY) tools/packs.py
 
 test: build
 	$(PY) -m pytest -q tests

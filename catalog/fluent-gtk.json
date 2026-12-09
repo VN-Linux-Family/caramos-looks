@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "fluent-gtk",
+  "kind": "themes",
+  "name": "Fluent",
+  "author": "vinceliuice",
+  "license": "GPL-3.0",
+  "upstream": "https://github.com/vinceliuice/Fluent-gtk-theme",
+  "fork": "VN-Linux-Family/Fluent-gtk-theme",
+  "commit": "7a49a464b0188c340101c52965c18190b1c694cf",
+  "recipe": "fluent_gtk",
+  "provides": [
+    "caramos-fluent-round-light",
+    "caramos-fluent-round-dark"
+  ]
+}

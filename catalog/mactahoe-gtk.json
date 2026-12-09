@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "mactahoe-gtk",
+  "kind": "themes",
+  "name": "MacTahoe",
+  "author": "vinceliuice",
+  "license": "MIT",
+  "upstream": "https://github.com/vinceliuice/MacTahoe-gtk-theme",
+  "fork": "VN-Linux-Family/MacTahoe-gtk-theme",
+  "commit": "1e45e19f510edb8cde18fa84d6cd5319f60b086b",
+  "recipe": "mactahoe_gtk",
+  "provides": [
+    "caramos-mactahoe-light",
+    "caramos-mactahoe-dark"
+  ]
+}

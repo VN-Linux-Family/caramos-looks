@@ -189,7 +189,7 @@ def test_no_brand_marks_or_private_data():
         assert not BANNED_NAMES.search(f.name), f"{rel}: banned file name"
         if f.suffix in TEXT and f.resolve() != me:
             text = f.read_text(encoding="utf-8", errors="replace")
-            if f.suffix != ".md":  # the docs name them to forbid them
+            if f.suffix != ".md" and rel != "tools/strip_logos.py":  # these name them to forbid them
                 assert not BANNED_TEXT.search(text), f"{rel}: names a brand font or logo"
             assert not PRIVATE.search(text), f"{rel}: private path or secret"
 

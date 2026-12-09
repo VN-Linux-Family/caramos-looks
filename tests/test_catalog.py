@@ -1,0 +1,66 @@
+"""The catalog of packs built from the forks (catalog/*.json) and, once tools/packs.py has run, the packs."""
+import json
+import os
+import pathlib
+import re
+import sys
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import packs  # noqa: E402
+
+CATALOG = packs.catalog()
+PACKS = pathlib.Path(os.environ.get("PACKS_DIR", ROOT / "dist" / "packs"))
+FIELDS = {"schema", "id", "kind", "name", "author", "license", "upstream", "fork", "commit", "recipe", "provides"}
+
+
+@pytest.mark.parametrize("entry", CATALOG, ids=[e["id"] for e in CATALOG])
+def test_entry(entry):
+    assert set(entry) == FIELDS
+    assert entry["kind"] in ("icons", "themes")
+    assert entry["fork"].startswith("VN-Linux-Family/")
+    assert re.fullmatch(r"[0-9a-f]{40}", entry["commit"]), "pin a full commit"
+    assert entry["recipe"] in packs.RECIPES
+    assert all(n.startswith("caramos-") for n in entry["provides"]), "packs are named caramos-*"
+
+
+def test_every_caramos_name_in_the_modules_is_built():
+    provided = [n for e in CATALOG for n in e["provides"]]
+    by_kind = [(e["kind"], n) for e in CATALOG for n in e["provides"]]
+    assert len(by_kind) == len(set(by_kind)), "two packs of one kind share a name"
+    used = set()
+    for f in (ROOT / "look" / "modules").glob("*/*/module.json"):
+        used |= set(re.findall(r'"(caramos-[a-z0-9-]+)"', f.read_text(encoding="utf-8")))
+    # Names the engine sets as a theme, icon pack or cursor; other caramos-* strings (applet ids) are not packs.
+    names = {n for n in used if not n.endswith("@caramos") and n.startswith(("caramos-mactahoe", "caramos-fluent"))}
+    assert names <= set(provided), names - set(provided)
+
+
+built = pytest.mark.skipif(not PACKS.is_dir(), reason="packs not built (make packs)")
+
+
+@built
+def test_packs_have_no_logos_or_broken_links():
+    assert packs.check(PACKS) == []
+
+
+@built
+def test_packs_are_named_for_caramos():
+    for entry in CATALOG:
+        for name in entry["provides"]:
+            index = PACKS / entry["kind"] / name / "index.theme"
+            if not index.exists():
+                index = PACKS / "icons" / name / "index.theme"
+            text = index.read_text(encoding="utf-8")
+            assert re.search(r"(?m)^Name=.*\(CaramOS\)$", text), f"{name}: Name= must end in (CaramOS)"
+
+
+@built
+def test_caramos_logo_in_icon_packs():
+    for name in ("caramos-fluent", "caramos-fluent-dark"):
+        assert (PACKS / "icons" / name / "scalable" / "apps" / "caramos-logo.svg").is_file()
+    for name in ("caramos-mactahoe", "caramos-mactahoe-light", "caramos-mactahoe-dark"):
+        logo = PACKS / "icons" / name / "apps" / "scalable" / "caramos-logo.svg"
+        assert logo.is_file() and not logo.is_symlink()
