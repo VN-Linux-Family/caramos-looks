@@ -497,3 +497,36 @@ def test_only_applets_with_more_instances_lose_their_settings(tmp_path, monkeypa
     assert not apply.multi_instance("one@x")
     assert apply.multi_instance("shadowed@x")
     assert not apply.multi_instance("missing@x")
+
+
+def test_the_look_keeps_only_small_wallpapers():
+    """caramos-ota ships the look: the wallpapers (4 MB) come from the release when a look uses one, the look holds
+    a small copy of each for the chooser, and every one has its full and blurred picture in the release set."""
+    import apply
+    small = sorted((LOOK / apply.WALLS).glob("*.jpg"))
+    full = LOOK.parent / "wallpapers" / "caramos-wallpapers"
+    assert small and [f.name for f in small] == sorted(f.name for f in (full / apply.WALLS).glob("*.jpg"))
+    assert [f.name for f in small] == sorted(f.name for f in (full / "blur").glob("*.jpg"))
+    assert all(f.stat().st_size < 60_000 for f in small)
+    assert not (LOOK / "blur").exists()
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file()) < 2_000_000
+
+
+def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
+    import apply
+    rel = apply.WALLPAPERS.relative_to(apply.HOME) / "blur"
+    assert f"'{rel}'" in (LOOK / "launchpad.js").read_text()
+
+
+def test_backgrounds_list_the_downloaded_wallpapers_only(tmp_path, monkeypatch):
+    import apply
+    monkeypatch.setattr(apply, "BG_FOLDERS", tmp_path / "user-folders.lst")
+    monkeypatch.setattr(apply, "WALLPAPERS", tmp_path / "caramos-wallpapers")
+    apply.BG_FOLDERS.write_text(f"/home/u/Ảnh\n{apply.HERE / apply.WALLS}\n{apply.STATE / apply.WALLS}\n")
+    apply.walls_folder(True)  # not downloaded: nothing to list, and the small copies are never listed
+    assert apply.BG_FOLDERS.read_text() == "/home/u/Ảnh\n"
+    (apply.WALLPAPERS / apply.WALLS).mkdir(parents=True)
+    apply.walls_folder(True)
+    assert apply.BG_FOLDERS.read_text() == f"/home/u/Ảnh\n{apply.WALLPAPERS / apply.WALLS}\n"
+    apply.walls_folder(False)
+    assert apply.BG_FOLDERS.read_text() == "/home/u/Ảnh\n"

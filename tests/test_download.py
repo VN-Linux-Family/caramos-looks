@@ -205,9 +205,10 @@ def test_the_looks_want_their_own_sets_in_both_variants():
         return download.wanted(mods, engine.resolve(mods, p["modules"], p["variant"]))
     assert want("mac-light") == want("mac-dark") == [
         "icons/caramos-mactahoe-cursors", "icons/caramos-mactahoe-dark", "icons/caramos-mactahoe-light",
-        "themes/caramos-mactahoe-dark", "themes/caramos-mactahoe-light"]
+        "themes/caramos-mactahoe-dark", "themes/caramos-mactahoe-light", "wallpapers/caramos-wallpapers"]
     assert want("caramos") == []
     built = {f"{'themes' if e['kind'] == 'themes' else 'icons'}/{n}" for e in release.catalog() for n in e["provides"]}
+    built.add(f"wallpapers/{release.WALLPAPERS}")
     for p in sorted((ROOT / "look/presets").glob("*.json")):
         assert set(want(p.stem)) <= built, p.stem
 
@@ -232,3 +233,32 @@ def test_the_shipped_key_is_the_release_key():
     assert fpr == ["1DDC6F35C3303CA826E5CD7D4AC2F8D289108178"]
     assert download.KEY == LOOK / "caramos-looks-release.gpg" and download.KEY.read_bytes() == (
         ROOT / "keys/caramos-looks-release.gpg").read_bytes()
+
+
+def test_the_wallpapers_come_only_with_a_look_wallpaper():
+    mods = engine.load_modules()
+    p = engine.load_preset("win-light")
+    sel = engine.resolve(mods, p["modules"], p["variant"])
+    assert "wallpapers/caramos-wallpapers" in download.wanted(mods, sel)
+    sel["wallpaper"]["file"] = "caramos"  # the user's own picture stays
+    assert not any(k.startswith("wallpapers/") for k in download.wanted(mods, sel))
+    sel["wallpaper"]["file"] = "Không có.jpg"
+    assert not any(k.startswith("wallpapers/") for k in download.wanted(mods, sel))
+
+
+def test_the_wallpapers_are_unpacked_where_the_look_reads_them():
+    import apply
+    assert download.FOLDERS["wallpapers"] / "caramos-wallpapers" == apply.WALLPAPERS
+    assert download.WALLS == apply.WALLS
+
+
+def test_the_wallpapers_come_whole(home, tmp_path):
+    folders, rel = home
+    folders["wallpapers"] = tmp_path / "home/look"
+    walls = icon_set(tmp_path / "w", "caramos-wallpapers", ["Hình nền giao diện/Sóng sáng.jpg", "blur/Sóng sáng.jpg"])
+    rel.add("wallpapers/caramos-wallpapers", release.archive(walls)[0])
+    rel.publish()
+    assert download.ensure(["wallpapers/caramos-wallpapers"]) == ["wallpapers/caramos-wallpapers"]
+    got = folders["wallpapers"] / "caramos-wallpapers"
+    assert (got / "Hình nền giao diện/Sóng sáng.jpg").is_file() and (got / "blur/Sóng sáng.jpg").is_file()
+    assert not leftovers(folders)

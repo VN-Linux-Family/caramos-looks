@@ -1,12 +1,14 @@
 #!/usr/bin/python3
-"""Icon sets, window themes and cursors from the caramos-looks releases.
+"""Icon sets, window themes, cursors and the looks' wallpapers from the caramos-looks releases.
 
 The modules name their sets (icons, cursor, windows). Those called caramos-* are built from the forks in catalog/
-and are not on the machine until a look needs them: they come from the newest GitHub release of caramos-looks
+and are not on the machine until a look needs them; the wallpapers (wallpapers/caramos-wallpapers) come the first
+time a look uses one of them. They come from the newest GitHub release of caramos-looks
 (tools/release.py). Its manifest.json is signed with the CaramOS Looks release key and checked here with gpgv against
 the copy of the key that ships with the look; each archive is checked against its size and SHA-256 in the manifest
 before anything is unpacked. Nothing downloaded runs. A set is unpacked next to its final place and renamed into
-~/.local/share/icons or ~/.local/share/themes only once it is complete, so a lost connection leaves no half set.
+~/.local/share/icons, ~/.local/share/themes or ~/.local/share/caramos/look only once it is complete, so a lost
+connection leaves no half set.
 
     python3 download.py icons/caramos-mactahoe-light ...
 """
@@ -32,9 +34,11 @@ KEY = HERE / "caramos-looks-release.gpg"
 # against KEY. The variable is for tests and for trying a release before it is published.
 URL = os.environ.get("CARAMOS_LOOKS_RELEASE",
                      "https://github.com/VN-Linux-Family/caramos-looks/releases/latest/download/")
-FOLDERS = {"icons": HOME / ".local/share/icons", "themes": HOME / ".local/share/themes"}
+FOLDERS = {"icons": HOME / ".local/share/icons", "themes": HOME / ".local/share/themes",
+           "wallpapers": HOME / ".local/share/caramos/look"}  # apply.WALLPAPERS is the set in there
 PREFIX = "caramos-"
-SET = re.compile(r"^(icons|themes)/(caramos-[a-z0-9-]+)$")
+SET = re.compile(r"^(icons|themes|wallpapers)/(caramos-[a-z0-9-]+)$")
+WALLS = "Hình nền giao diện"  # as apply.WALLS: the look holds a small copy of each wallpaper there
 FILE = re.compile(r"^[a-z]+-caramos-[a-z0-9-]+\.tar\.xz$")
 MARK = ".caramos-set"  # in each unpacked set: the SHA-256 of the archive it came from
 MANIFEST_MAX = 1 << 20
@@ -44,8 +48,8 @@ UNPACKED_MAX = 1 << 30
 TIMEOUT = 60
 CHUNK = 64 << 10
 
-OFFLINE = "Không tải được bộ icon và theme của kiểu này. Kiểm tra kết nối mạng rồi bấm Áp dụng lại."
-BAD_SIGNATURE = "Bộ icon và theme tải về không có chữ ký đúng của CaramOS nên không được cài."
+OFFLINE = "Không tải được phần còn thiếu của kiểu này. Kiểm tra kết nối mạng rồi bấm Áp dụng lại."
+BAD_SIGNATURE = "Phần tải về không có chữ ký đúng của CaramOS nên không được cài."
 BROKEN = "Tệp tải về bị hỏng nên không được cài. Bấm Áp dụng lại để tải lại."
 
 
@@ -67,13 +71,16 @@ def wanted(mods, sel):
             add("icons", name)
     for v in mods["windows"][sel["windows"]["use"]].get("set", {}).values():
         add("themes", v.get("theme"))
+    wp = sel.get("wallpaper", {}).get("file")
+    if isinstance(wp, str) and "/" not in wp and (HERE / WALLS / wp).is_file():  # not the user's own picture
+        add("wallpapers", "caramos-wallpapers")
     return sorted(out)
 
 
 def place(key):
     m = SET.match(key)
     if not m:
-        raise ValueError(f"{key!r}: not icons/caramos-… or themes/caramos-…")
+        raise ValueError(f"{key!r}: not icons/caramos-…, themes/caramos-… or wallpapers/caramos-…")
     return FOLDERS[m.group(1)], m.group(2)
 
 

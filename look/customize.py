@@ -532,7 +532,7 @@ class Window(Adw.ApplicationWindow):
 
     def _downloading(self, done, total):
         mb = lambda n: f"{n / 1e6:.1f}".replace(".", ",")  # noqa: E731
-        self.status.set_label(f"Đang tải bộ icon và theme… {mb(done)} / {mb(total)} MB")
+        self.status.set_label(f"Đang tải phần còn thiếu của kiểu này… {mb(done)} / {mb(total)} MB")
         return False
 
     def _applied(self, code, err):
@@ -541,7 +541,7 @@ class Window(Adw.ApplicationWindow):
         self.status.set_label("")
         if code == engine.DOWNLOAD_FAILED:
             msg = next((ln[len("download-error "):] for ln in reversed(err.splitlines())
-                        if ln.startswith("download-error ")), "Không tải được bộ icon và theme.")
+                        if ln.startswith("download-error ")), "Không tải được phần còn thiếu của kiểu này.")
             self.toasts.add_toast(Adw.Toast(title=msg, timeout=8))
         else:
             self.toasts.add_toast(Adw.Toast(title="Đã áp dụng" if code == 0 else "Không áp dụng được, xem nhật ký"))

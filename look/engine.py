@@ -84,7 +84,7 @@ def wallpaper_path(sel, orig):
     import apply
     wp = sel["wallpaper"]["file"]
     if wp != "caramos":
-        return HERE / apply.WALLS / wp
+        return apply.WALLPAPERS / apply.WALLS / wp
     uri = orig["gs"]["org.cinnamon.desktop.background picture-uri"].strip("'")
     return pathlib.Path(uri[len("file://"):]) if uri.startswith("file://") else None
 

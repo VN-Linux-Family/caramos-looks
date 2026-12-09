@@ -1,8 +1,11 @@
 #!/usr/bin/python3
 """Build the installable look folder: python3 tools/build.py [OUT] (default dist/).
 
-OUT/look is what goes to ~/.local/share/caramos/look: the code and modules from look/, plus the files made here
-from assets/ (Start logos, wallpapers and their blurred copies, the Control Center glass shapes).
+OUT/look is what goes to ~/.local/share/caramos/look (or, installed with CaramOS, /usr/share/caramos-ota/customize):
+the code and modules from look/, plus the files made here from assets/ (Start logos, small copies of the
+wallpapers for the chooser, the Control Center glass shapes).
+OUT/wallpapers/caramos-wallpapers holds the wallpapers and their blurred copies, a set of the release
+(tools/release.py) that download.py fetches the first time a look uses one of them.
 OUT/applets holds applets that live in Cinnamon's own applet folder.
 """
 import base64
@@ -19,6 +22,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets"
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist"
 LOOK = OUT / "look"
+WALLPAPERS = OUT / "wallpapers" / "caramos-wallpapers"
 # The wallpaper folder's name shows in System Settings > Backgrounds, so it is Vietnamese. apply.py has the same.
 WALLS = "Hình nền giao diện"
 
@@ -85,14 +89,20 @@ def build_start():
 
 
 def build_walls():
-    """The wallpapers, and Launchpad's backdrops: each one blurred ahead of time (no blur runs on screen)."""
+    """The wallpapers and Launchpad's backdrops (each one blurred ahead of time: no blur runs on screen) go to the
+    release set; the look keeps a small copy of each, twice the size of a tile in the chooser."""
     (LOOK / WALLS).mkdir()
-    (LOOK / "blur").mkdir()
+    (WALLPAPERS / WALLS).mkdir(parents=True)
+    (WALLPAPERS / "blur").mkdir()
     for f in sorted((ASSETS / "wallpapers").glob("*.jpg")):
-        shutil.copy2(f, LOOK / WALLS / f.name)
-        im = Image.open(f).convert("RGB").resize((1280, 720), Image.LANCZOS)
+        shutil.copy2(f, WALLPAPERS / WALLS / f.name)
+        full = Image.open(f).convert("RGB")
+        small = full.copy()
+        small.thumbnail((400, 225), Image.LANCZOS)
+        small.save(LOOK / WALLS / f.name, quality=82)
+        im = full.resize((1280, 720), Image.LANCZOS)
         im = ImageEnhance.Color(im.filter(ImageFilter.GaussianBlur(36))).enhance(1.15)
-        im.save(LOOK / "blur" / f.name, quality=86)
+        im.save(WALLPAPERS / "blur" / f.name, quality=86)
 
 
 def build_cc_tahoe():
