@@ -24,6 +24,9 @@ Bản này đang thử trên Cinnamon của CaramOS 1.5, chưa có trong bản p
 | `applets/` | Applet cài vào thư mục applet của Cinnamon (tên ứng dụng trên thanh trên) |
 | `assets/` | Logo khế, ảnh gốc của logo nút Start, hình nền |
 | `tools/build.py` | Dựng thư mục cài `dist/look` |
+| `catalog/` | Các bộ theme, icon, con trỏ lấy từ fork: fork nào, commit nào, giấy phép, tên dựng ra |
+| `tools/packs.py` | Dựng các bộ đó vào `dist/packs` |
+| `tools/strip_logos.py` | Tìm và gỡ logo Apple, Windows trong một bộ icon (đã dùng cho các fork) |
 | `tests/` | Kiểm tra module, kiểu chọn nhanh, mọi giá trị tùy chọn |
 
 ## Dựng và kiểm tra
@@ -49,7 +52,28 @@ python3 ~/.local/share/caramos/look/engine.py preset caramos     # trả về gi
 
 Lần đổi đầu tiên lưu cài đặt riêng của bạn vào `~/.local/share/caramos/look/orig.json`. Kiểu `caramos` đặt lại đúng các cài đặt đó.
 
-Theme cửa sổ, bộ icon và con trỏ kiểu macOS và Windows (`caramos-mactahoe-*`, `caramos-fluent-*`) chưa nằm trong repo này. Chúng được dựng từ các fork của VN-Linux-Family, nhánh `caramos`, ở bước sau. Thiếu chúng, module cửa sổ và icon tương ứng không đổi được theme.
+Theme cửa sổ, bộ icon và con trỏ kiểu macOS và Windows (`caramos-mactahoe-*`, `caramos-fluent-*`) dựng bằng `make packs` (xem dưới), rồi chép vào `~/.local/share/icons` và `~/.local/share/themes`. Thiếu chúng thì module cửa sổ và icon tương ứng không đổi được theme.
+
+## Theme, icon và con trỏ
+
+Các bộ này là của tác giả gốc. Repo này không chứa chúng, chỉ ghi cách dựng trong `catalog/<mã>.json`:
+
+| Mã | Fork | Tác giả | Giấy phép | Dựng ra |
+|---|---|---|---|---|
+| `mactahoe-icons` | [VN-Linux-Family/MacTahoe-icon-theme](https://github.com/VN-Linux-Family/MacTahoe-icon-theme) | vinceliuice | GPL-3.0 | `caramos-mactahoe`, `-light`, `-dark`, `-cursors` |
+| `mactahoe-gtk` | [VN-Linux-Family/MacTahoe-gtk-theme](https://github.com/VN-Linux-Family/MacTahoe-gtk-theme) | vinceliuice | MIT | `caramos-mactahoe-light`, `-dark` |
+| `fluent-icons` | [VN-Linux-Family/Fluent-icon-theme](https://github.com/VN-Linux-Family/Fluent-icon-theme) | vinceliuice | GPL-3.0 | `caramos-fluent`, `-dark`, `-cursors` |
+| `fluent-gtk` | [VN-Linux-Family/Fluent-gtk-theme](https://github.com/VN-Linux-Family/Fluent-gtk-theme) | vinceliuice | GPL-3.0 | `caramos-fluent-round-light`, `-dark` |
+
+Mỗi fork có nhánh `caramos`. Ở hai fork icon, nhánh này đã gỡ logo Apple, logo Windows, icon Finder và App Store (`tools/strip_logos.py`). Hai fork theme cửa sổ thì nhánh `caramos` vẫn giống hệt bản gốc: `tools/packs.py` bỏ phần GNOME Shell, Unity và Plank, vì Cinnamon không dùng tới. Phần GNOME Shell của MacTahoe có logo Apple. Muốn sửa một bộ thì sửa trong fork, mở PR vào nhánh `caramos` của fork đó, rồi đổi `commit` trong catalog.
+
+```bash
+make packs   # ra dist/packs/icons và dist/packs/themes
+cp -r dist/packs/icons/* ~/.local/share/icons/
+cp -r dist/packs/themes/* ~/.local/share/themes/
+```
+
+`tools/packs.py` tải tarball của đúng commit đó (lưu đệm ở `~/.cache/caramos-looks`). Nó chỉ chép file, không chạy script nào của fork. Mọi tên dựng ra đều bắt đầu bằng `caramos-`, nên bộ mà người dùng tự cài không bị đụng tới. Cuối bước dựng còn soát logo một lần nữa: sót logo nào là dừng.
 
 ## Viết một module
 
@@ -99,4 +123,4 @@ GPL-3.0, như CaramOS. Logo khế và hình nền thuộc dự án CaramOS, dùn
 
 CaramOS looks and the **Customize** app. Every part of the desktop (taskbar, top bar, Start button and menu, Control Center, windows, icons, cursor, wallpaper, file manager) is a module with its own `module.json`, stylesheet templates and options. Presets (macOS-like, Windows-like, classic Unity) only pick modules; any part can be changed afterwards.
 
-`make build` creates `dist/look` (installed to `~/.local/share/caramos/look`); `make test` builds and checks every module, preset and option value. Window themes, icon packs and cursors for the macOS and Windows looks will come from VN-Linux-Family forks (branch `caramos`). No Apple or Windows logos, and no SF or Segoe fonts, are ever shipped. Licence: GPL-3.0.
+`make build` creates `dist/look` (installed to `~/.local/share/caramos/look`); `make test` builds and checks every module, preset and option value. Window themes, icon packs and cursors for the macOS and Windows looks are built by `make packs` from VN-Linux-Family forks (branch `caramos`; logos removed from the icon packs, GNOME Shell parts left out of the themes) at the commits pinned in `catalog/`; the repo holds no copy of them. No Apple or Windows logos, and no SF or Segoe fonts, are ever shipped. Licence: GPL-3.0.

@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "mactahoe-icons",
+  "kind": "icons",
+  "name": "MacTahoe",
+  "author": "vinceliuice",
+  "license": "GPL-3.0",
+  "upstream": "https://github.com/vinceliuice/MacTahoe-icon-theme",
+  "fork": "VN-Linux-Family/MacTahoe-icon-theme",
+  "commit": "8ca826fdfa937f715f82b04e82c5beceaf4cf8f3",
+  "recipe": "mactahoe_icons",
+  "provides": [
+    "caramos-mactahoe",
+    "caramos-mactahoe-light",
+    "caramos-mactahoe-dark",
+    "caramos-mactahoe-cursors"
+  ]
+}

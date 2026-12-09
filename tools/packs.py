@@ -1,0 +1,311 @@
+#!/usr/bin/python3
+"""Build the icon packs, cursors and window themes the looks use: python3 tools/packs.py [OUT] (default dist/packs).
+
+Each catalog/<id>.json names a fork in VN-Linux-Family (branch caramos, logos already removed there) and the
+commit to build. The source comes as a tarball of that commit (cached in ~/.cache/caramos-looks); nothing in it is
+run, files are only copied. Output: OUT/icons/<name> (icon packs and cursors) and OUT/themes/<name>, every name
+starting with caramos- so a pack the user installed under its own name is never touched. The build ends with the
+same logo check as tools/strip_logos.py and fails if anything is left.
+"""
+import json
+import os
+import pathlib
+import re
+import shutil
+import sys
+import tarfile
+import urllib.request
+
+TOOLS = pathlib.Path(__file__).resolve().parent
+ROOT = TOOLS.parent
+sys.path.insert(0, str(TOOLS))
+import strip_logos  # noqa: E402
+
+CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME", pathlib.Path.home() / ".cache")) / "caramos-looks"
+OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist" / "packs"
+WORK = OUT.parent / "packs-src"
+INHERITS = "hicolor,Tela-circle-light"  # what a pack does not draw comes from CaramOS's own icons
+
+
+def catalog():
+    return [json.loads(f.read_text(encoding="utf-8")) for f in sorted((ROOT / "catalog").glob("*.json"))]
+
+
+def fetch(entry):
+    """The fork at the pinned commit, unpacked -> its folder."""
+    repo = entry["fork"].split("/")[1]
+    tgz = CACHE / f"{repo}-{entry['commit']}.tar.gz"
+    if not tgz.exists():
+        CACHE.mkdir(parents=True, exist_ok=True)
+        url = f"https://codeload.github.com/{entry['fork']}/tar.gz/{entry['commit']}"
+        part = tgz.with_suffix(".part")
+        with urllib.request.urlopen(url, timeout=120) as r, open(part, "wb") as f:
+            shutil.copyfileobj(r, f)
+        part.rename(tgz)
+    dst = WORK / entry["id"]
+    with tarfile.open(tgz) as t:
+        t.extractall(dst, filter="data")
+    return next(dst.iterdir())
+
+
+# ---------------------------------------------------------------- helpers
+
+def merge(src, dst):
+    """cp -rT: later sources replace files and links already copied."""
+    if not src.is_dir():
+        return
+    for p in sorted(src.rglob("*")):
+        target = dst / p.relative_to(src)
+        if p.is_dir() and not p.is_symlink():
+            target.mkdir(parents=True, exist_ok=True)
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.is_symlink() or target.exists():
+            target.unlink()
+        if p.is_symlink():
+            target.symlink_to(os.readlink(p))
+        else:
+            shutil.copy2(p, target)
+
+
+def recolor(paths, old, new):
+    for p in paths:
+        if p.is_file() and not p.is_symlink() and p.suffix == ".svg":
+            s = p.read_text(encoding="utf-8", errors="replace")
+            if old in s:
+                p.write_text(s.replace(old, new), encoding="utf-8")
+
+
+def index_theme(path, name, inherits):
+    s = path.read_text(encoding="utf-8")
+    s = re.sub(r"(?m)^Name=.*$", f"Name={name}", s, count=1)
+    s = re.sub(r"(?m)^Inherits=.*$", f"Inherits={inherits}", s, count=1)
+    path.write_text(s, encoding="utf-8")
+
+
+def drop_broken_links(root):
+    for p in sorted(root.rglob("*")):
+        if p.is_symlink() and not p.exists():
+            p.unlink()
+
+
+def link_rest(base, dst):
+    """Link every icon folder the variant does not carry to the base pack, as MacTahoe's install.sh does: GTK looks
+    through one theme's own folders before the inherited ones."""
+    for cat in sorted(p for p in base.iterdir() if p.is_dir()):
+        for size in sorted(p for p in cat.iterdir() if p.is_dir()):
+            t = dst / cat.name / size.name
+            if not t.exists() and not t.is_symlink():
+                t.parent.mkdir(parents=True, exist_ok=True)
+                t.symlink_to(pathlib.Path("..", "..", base.name, cat.name, size.name))
+    shutil.copy2(base / "index.theme", dst / "index.theme")
+
+
+def own_folder(d):
+    """Replace a linked folder by a real one whose files link to the shared ones, so one file in it can differ."""
+    if d.is_symlink():
+        shared = d.resolve()
+        d.unlink()
+        d.mkdir()
+        for f in shared.iterdir():
+            (d / f.name).symlink_to(os.path.relpath(f, d))
+
+
+def cursors(src, name, label):
+    dst = OUT / "icons" / name
+    merge(src / "cursors" / "dist", dst)
+    index_theme(dst / "index.theme", label, "hicolor")
+    return [dst]
+
+
+# ---------------------------------------------------------------- recipes
+
+def fluent_icons(src):
+    made = []
+    for dark in (False, True):
+        dst = OUT / "icons" / ("caramos-fluent-dark" if dark else "caramos-fluent")
+        for d in ("16", "22", "24", "32", "256", "scalable", "symbolic"):
+            merge(src / "src" / d, dst / d)
+            merge(src / "links" / d, dst / d)
+        if not dark:  # light taskbar: dark tray icons, as Fluent's "-light" variant does
+            for sz in ("16", "22", "24"):
+                recolor((dst / sz / "panel").rglob("*.svg"), "#dedede", "#363636")
+        else:  # Fluent's own "-dark" recipe (install.sh, build_shared_dark_base): light symbols for dark menus
+            dirs = ["22/categories", "32/devices", "32/status"] + [f"{sz}/actions" for sz in ("16", "22", "24", "32")]
+            dirs += [f"{sz}/{c}" for sz in ("16", "22", "24") for c in ("places", "devices")]
+            dirs += [f"symbolic/{c}" for c in ("actions", "apps", "categories", "devices", "emblems", "emotes",
+                                               "mimetypes", "places", "status")]
+            for d in dirs:
+                recolor((dst / d).glob("*.svg"), "#363636", "#dedede")
+        shutil.copy2(src / "src" / "index.theme", dst / "index.theme")
+        (dst / "index.theme").write_text((dst / "index.theme").read_text().replace("%NAME%", "Fluent"))
+        index_theme(dst / "index.theme", "Fluent Dark (CaramOS)" if dark else "Fluent (CaramOS)", INHERITS)
+        shutil.copy2(src / "COPYING", dst / "COPYING")
+        # The CaramOS logo as SVG: hicolor's 24 px PNG would come first otherwise, and it is blurry.
+        shutil.copy2(ROOT / "assets" / "logo" / "khe-color.svg", dst / "scalable" / "apps" / "caramos-logo.svg")
+        drop_broken_links(dst)  # upstream links to a search.svg it does not draw
+        made.append(dst)
+    return made + cursors(src, "caramos-fluent-cursors", "Fluent Cursors (CaramOS)")
+
+
+def mactahoe_icons(src):
+    import build  # squircle_svg: the logo as a macOS app icon
+    base = OUT / "icons" / "caramos-mactahoe"
+    base.mkdir(parents=True, exist_ok=True)
+    for d in ("actions", "animations", "apps", "categories", "devices", "emotes", "emblems", "mimes", "places", "preferences"):
+        merge(src / "src" / d, base / d)
+    for d in ("16", "22", "24", "32", "symbolic"):
+        merge(src / "src" / "status" / d, base / "status" / d)
+    for p in (base / "places" / "scalable").glob("user-trash*-dark.svg"):
+        p.unlink()
+    for d in ("actions", "apps", "categories", "devices", "emotes", "emblems", "mimes", "places", "status", "preferences"):
+        merge(src / "links" / d, base / d)
+    shutil.copy2(src / "src" / "index.theme", base / "index.theme")
+    index_theme(base / "index.theme", "MacTahoe (CaramOS)", INHERITS)
+    shutil.copy2(src / "COPYING", base / "COPYING")
+    drop_broken_links(base)
+
+    # MacTahoe's own "-light" variant: dark status icons for a light top bar, the rest from the base pack.
+    light = OUT / "icons" / "caramos-mactahoe-light"
+    for sz in ("16", "22", "24", "32"):
+        shutil.copytree(base / "status" / sz, light / "status" / sz, symlinks=True)
+        recolor((light / "status" / sz).glob("*.svg"), "#f2f2f2", "#363636")
+    link_rest(base, light)
+    drop_broken_links(light)
+    index_theme(light / "index.theme", "MacTahoe Light (CaramOS)", INHERITS)
+
+    # And "-dark": light action, device and place symbols for dark menus.
+    dark = OUT / "icons" / "caramos-mactahoe-dark"
+    dirs = [f"{c}/{sz}" for c in ("actions", "devices", "places") for sz in ("16", "22", "24")]
+    dirs += [f"apps/{sz}" for sz in ("16", "22", "32")] + ["categories/22", "actions/32", "devices/32"]
+    dirs += [f"{c}/symbolic" for c in ("actions", "apps", "categories", "emblems", "devices", "mimes", "places", "status")]
+    for d in dirs:
+        if (base / d).is_dir():
+            shutil.copytree(base / d, dark / d, symlinks=True)
+            recolor((dark / d).glob("*.svg"), "#363636", "#dedede")
+    link_rest(base, dark)
+    drop_broken_links(dark)
+    index_theme(dark / "index.theme", "MacTahoe Dark (CaramOS)", INHERITS)
+
+    # Every app icon in this pack is a rounded square, so the CaramOS logo sits on one too.
+    for pack, png in ((base, "mac-light-1.png"), (light, "mac-light-1.png"), (dark, "mac-dark-1.png")):
+        d = pack / "apps" / "scalable"
+        own_folder(d)
+        logo = d / "caramos-logo.svg"
+        if logo.is_symlink() or logo.exists():
+            logo.unlink()
+        logo.write_text(build.squircle_svg(ROOT / "assets" / "start-src" / png))
+    return [base, light, dark] + cursors(src, "caramos-mactahoe-cursors", "MacTahoe Cursors (CaramOS)")
+
+
+def mactahoe_gtk(src):
+    made = []
+    for variant in ("Light", "Dark"):
+        tmp = WORK / f"mactahoe-{variant}"
+        with tarfile.open(src / "release" / f"MacTahoe-{variant}.tar.xz") as t:
+            t.extractall(tmp, filter="data")
+        dst = OUT / "themes" / f"caramos-mactahoe-{variant.lower()}"
+        shutil.move(str(tmp / f"MacTahoe-{variant}"), dst)
+        for d in ("gnome-shell", "unity", "plank"):  # GNOME Shell's part carries the Apple logo; Cinnamon needs none
+            shutil.rmtree(dst / d, ignore_errors=True)
+        index = dst / "index.theme"
+        index.write_text(re.sub(r"(?m)^Name=.*$", f"Name=MacTahoe {variant} (CaramOS)", index.read_text(), count=1))
+        # Menus fully opaque: the windows/mactahoe module draws them with this copy (St has no backdrop blur).
+        menu = dst / "cinnamon" / "assets" / "menu.svg"
+        t = menu.read_text(encoding="utf-8")
+        hits = re.findall(r'opacity="0?\.95"', t)
+        if len(hits) != 1:
+            sys.exit(f"{menu}: expected one opacity=.95, found {len(hits)}")
+        (menu.parent / "caramos-menu.svg").write_text(re.sub(r'opacity="0?\.95"', 'opacity="1"', t), encoding="utf-8")
+        shutil.copy2(src / "COPYING", dst / "COPYING")
+        made.append(dst)
+    return made
+
+
+def fluent_gtk(src_root):
+    src = src_root / "src"
+    made = []
+    for dark in (False, True):
+        D = "-Dark" if dark else ""
+        dst = OUT / "themes" / ("caramos-fluent-round-dark" if dark else "caramos-fluent-round-light")
+        g2 = dst / "gtk-2.0"
+        g2.mkdir(parents=True)
+        for f in ("apps.rc", "hacks.rc", "main.rc"):
+            shutil.copy2(src / "gtk-2.0" / "common" / f, g2 / f)
+        merge(src / "gtk-2.0" / "assets-folder" / f"assets{D}", g2 / "assets")
+        shutil.copy2(src / "gtk-2.0" / f"gtkrc{D}", g2 / "gtkrc")
+        for v in ("3.0", "4.0"):
+            g = dst / f"gtk-{v}"
+            merge(src / "gtk" / "assets", g / "assets")
+            merge(src / "gtk" / "scalable", g / "assets" / "scalable")
+            shutil.copy2(src / "gtk" / v / ("gtk-Dark.css" if dark else "gtk-Light.css"), g / "gtk.css")
+            shutil.copy2(src / "gtk" / v / "gtk-Dark.css", g / "gtk-dark.css")
+        c = dst / "cinnamon"
+        merge(src / "cinnamon" / "common-assets", c / "assets")
+        for svg in (src / "cinnamon" / f"assets{D}").glob("*.svg"):
+            shutil.copy2(svg, c / "assets" / svg.name)
+        shutil.copy2(src / "cinnamon" / ("cinnamon-Dark.css" if dark else "cinnamon-Light.css"), c / "cinnamon.css")
+        shutil.copy2(src / "cinnamon" / ("thumbnail-Dark.png" if dark else "thumbnail-Light.png"), c / "thumbnail.png")
+        m = dst / "metacity-1"
+        m.mkdir()
+        shutil.copy2(src / "metacity-1" / ("metacity-theme-2-Dark.xml" if dark else "metacity-theme-2-Light.xml"),
+                     m / "metacity-theme-2.xml")
+        shutil.copy2(src / "metacity-1" / "metacity-theme-3-round.xml", m / "metacity-theme-3.xml")
+        merge(src / "metacity-1" / "assets-round", m / "assets")
+        shutil.copy2(src / "metacity-1" / ("thumbnail-Dark.png" if dark else "thumbnail.png"), m / "thumbnail.png")
+        (m / "metacity-theme-1.xml").symlink_to("metacity-theme-2.xml")
+        name = dst.name
+        (dst / "index.theme").write_text(
+            f"[Desktop Entry]\nType=X-GNOME-Metatheme\nName=Fluent{' Dark' if dark else ''} (CaramOS)\nEncoding=UTF-8\n\n"
+            f"[X-GNOME-Metatheme]\nGtkTheme={name}\nMetacityTheme={name}\n"
+            f"IconTheme=caramos-fluent{'-dark' if dark else ''}\nCursorTheme=caramos-fluent-cursors\n")
+        shutil.copy2(src_root / "COPYING", dst / "COPYING")
+        # Fluent hides Nemo's whole desktop window (GNOME has none): the desktop icons would vanish on Cinnamon.
+        for css in dst.glob("gtk-*/*.css"):
+            css.write_text(re.sub(r"\.nemo-desktop-window \{\s*opacity: 0;\s*\}\n?", "", css.read_text()))
+        made.append(dst)
+    return made
+
+
+RECIPES = {"fluent_icons": fluent_icons, "mactahoe_icons": mactahoe_icons, "mactahoe_gtk": mactahoe_gtk,
+           "fluent_gtk": fluent_gtk}
+
+
+# ---------------------------------------------------------------- check
+
+def check(root):
+    """Logo files, Apple glyphs and broken links left in the built packs -> list of problems."""
+    bad = []
+    for p in sorted(root.rglob("*")):
+        rel = p.relative_to(root).as_posix()
+        if p.is_symlink() and not p.exists():
+            bad.append(f"broken link {rel}")
+        elif strip_logos.BANNED_NAME.match(p.name):
+            bad.append(f"logo name {rel}")
+        elif p.suffix == ".svg" and p.is_file() and not p.is_symlink() and strip_logos.APPLE_GLYPH in p.read_text(errors="replace"):
+            bad.append(f"Apple glyph {rel}")
+    return bad
+
+
+def main():
+    if OUT.exists():
+        shutil.rmtree(OUT)
+    if WORK.exists():
+        shutil.rmtree(WORK)
+    OUT.mkdir(parents=True)
+    for entry in catalog():
+        made = RECIPES[entry["recipe"]](fetch(entry))
+        names = sorted(p.name for p in made)
+        if names != sorted(entry["provides"]):
+            sys.exit(f"{entry['id']}: made {names}, catalog says {sorted(entry['provides'])}")
+        print(entry["id"], "->", ", ".join(names))
+    shutil.rmtree(WORK)
+    bad = check(OUT)
+    if bad:
+        print("\n".join(bad[:40]))
+        sys.exit(f"{len(bad)} problem(s) in {OUT}")
+    print(f"built {OUT}")
+
+
+if __name__ == "__main__":
+    main()
