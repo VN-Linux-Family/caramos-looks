@@ -530,3 +530,152 @@ def test_backgrounds_list_the_downloaded_wallpapers_only(tmp_path, monkeypatch):
     assert apply.BG_FOLDERS.read_text() == f"/home/u/Ảnh\n{apply.WALLPAPERS / apply.WALLS}\n"
     apply.walls_folder(False)
     assert apply.BG_FOLDERS.read_text() == "/home/u/Ảnh\n"
+
+
+# ---------------------------------------------------------------- after an update: the copies made again
+
+def fake_system(root, mark):
+    """Stand-ins for the system applets the looks copy and patch, each with what the patches look for, plus `mark`."""
+    import apply
+    gwl = root / "grouped-window-list@cinnamon.org"
+    gwl.mkdir(parents=True)
+    (gwl / "appGroup.js").write_text(f"{apply.GWL_FIXED}\nthis.actor.height = 40 * global.ui_scale;\n// {mark}\n")
+    cc = root / "caramos-control-center@caramos"
+    cc.mkdir()
+    (cc / "applet.js").write_text("\n".join(a for a, _ in apply.CC_APPLET) + f"\n// {mark}\n")
+    (cc / "stylesheet.css").write_text(f"/* {mark} */\n")
+    cal = root / "calendar@cinnamon.org"
+    cal.mkdir()
+    (cal / "calendar.js").write_text(f"x\n// CARAMOS_LUNAR_START\nvar lunar = '{mark}';\n// CARAMOS_LUNAR_END\n")
+    menu = root / "Cinnamenu@json" / "5.8"
+    menu.mkdir(parents=True)
+    (menu / "display.js").write_text("\n".join(a for a, _ in apply.START_DISPLAY) + f"\n// {mark}\n")
+    anchors = dict.fromkeys([apply.START_APPLET[0]] + [a for a, _ in apply.LP_APPLET])  # each once
+    (menu / "applet.js").write_text("\n".join(anchors) + f"\n// {mark}\n")
+    (menu / "settings-schema.json").write_text(json.dumps({"layout": {"type": "section", "keys": ["sidebar-placement"]}}))
+    return gwl, cc, cal / "calendar.js", root / "Cinnamenu@json"
+
+
+@pytest.fixture
+def copies(tmp_path, monkeypatch):
+    import apply
+    gwl, cc, cal, menu = fake_system(tmp_path / "sys", "v1")
+    user = tmp_path / "home" / "applets"
+    for name, value in (("GWL_SYS", gwl), ("CC_SYS", cc), ("CAL_JS", cal), ("CMENU_SYS", menu),
+                        ("GWL_USER", user / gwl.name), ("CC_USER", user / cc.name), ("CMENU_USER", user / menu.name),
+                        ("TODAY_USER", user / "caramos-today@caramos")):
+        monkeypatch.setattr(apply, name, value)
+    return apply
+
+
+def test_refresh_makes_the_copies_again_from_the_updated_applets(copies):
+    apply = copies
+    apply.gwl_copy(True)
+    apply.start_copy(False, True)  # the Launchpad menu
+    apply.cc_copy(True)
+    apply.today_copy(True)
+    for f in (apply.GWL_SYS / "appGroup.js", apply.CC_SYS / "applet.js", apply.CAL_JS,
+              apply.CMENU_SYS / "5.8" / "applet.js"):
+        f.write_text(f.read_text().replace("v1", "v2"))
+    assert apply.refresh_copies() == []
+    assert "v2" in (apply.GWL_USER / "appGroup.js").read_text()
+    assert apply.GWL_FIXED not in (apply.GWL_USER / "appGroup.js").read_text()
+    assert "v2" in (apply.CC_USER / "applet.js").read_text()
+    assert "v2" in (apply.TODAY_USER / "lunar.js").read_text()
+    menu = apply.CMENU_USER / "5.8"
+    assert "v2" in (menu / "applet.js").read_text() and (menu / "launchpad.js").exists()
+    keys = json.loads((menu / "settings-schema.json").read_text())
+    assert apply.LP_KEY in keys and apply.START_KEY not in keys and apply.WS_KEY not in keys  # the same switches
+
+
+def test_refresh_drops_a_copy_whose_patch_no_longer_fits(copies):
+    """A Control Center changed so much that the macOS patch has nothing to hold on to: the stock one runs."""
+    apply = copies
+    apply.gwl_copy(True)
+    apply.cc_copy(True)
+    (apply.CC_SYS / "applet.js").write_text("// rewritten\n")
+    assert apply.refresh_copies() == ["caramos-control-center@caramos"]
+    assert not apply.CC_USER.exists()
+    assert (apply.GWL_USER / "appGroup.js").exists()
+
+
+def test_refresh_makes_no_copy_a_look_did_not_make(copies):
+    apply = copies
+    assert apply.refresh_copies() == []
+    assert not apply.GWL_USER.parent.exists()
+
+
+@pytest.fixture
+def user_files(tmp_path, monkeypatch):
+    import apply
+    conf = tmp_path / "config"
+    conf.mkdir()
+    monkeypatch.setattr(engine, "CONF", conf)
+    monkeypatch.setattr(engine, "ACTIVE", conf / "active.json")
+    monkeypatch.setattr(engine, "CSS_OUT", conf / "cinnamon.css")
+    monkeypatch.setattr(apply, "STATE", tmp_path / "state")
+    monkeypatch.setattr(apply, "REFRESHED", tmp_path / "state" / "refreshed")
+    monkeypatch.setattr(apply, "USER_GTK", tmp_path / "gtk-3.0" / "gtk.css")
+    monkeypatch.setattr(apply, "refresh_copies", lambda: [])
+    monkeypatch.setattr(engine, "extension_files", lambda: False)
+    return apply
+
+
+def test_refresh_writes_the_stylesheets_again(user_files):
+    apply = user_files
+    p = engine.load_preset("mac-light")
+    sel = engine.resolve(MODS, p["modules"], p["variant"])
+    engine.ACTIVE.write_text(json.dumps({"schema": 1, "preset": "mac-light", "restore": False, "variant": "light",
+                                         "modules": sel, "labels": "dark"}))
+    engine.CSS_OUT.write_text("/* old */")
+    apply.USER_GTK.parent.mkdir()
+    apply.USER_GTK.write_text(apply.MARK + "\n/* old */")
+    engine.refresh()
+    css, gtk = engine.compose(MODS, sel, "light", build=False, labels="dark")
+    assert engine.CSS_OUT.read_text() == css
+    assert apply.USER_GTK.read_text() == apply.MARK + "\n" + gtk
+    assert engine.DESKTOP_LABELS["dark"] in gtk  # the labels the wallpaper asked for, not the variant's
+    assert apply.REFRESHED.exists()
+
+
+def test_refresh_leaves_the_users_own_gtk_css_and_a_restored_look(user_files):
+    apply = user_files
+    engine.ACTIVE.write_text(json.dumps({"schema": 1, "preset": "caramos", "restore": True, "variant": "light",
+                                         "modules": {}}))
+    engine.CSS_OUT.write_text("")
+    apply.USER_GTK.parent.mkdir()
+    apply.USER_GTK.write_text("/* mine */")
+    engine.refresh()
+    assert engine.CSS_OUT.read_text() == "" and apply.USER_GTK.read_text() == "/* mine */"
+
+
+def test_refresh_runs_once_per_update_even_when_it_fails(user_files, monkeypatch):
+    apply = user_files
+
+    def broken():
+        raise RuntimeError("no")
+    monkeypatch.setattr(apply, "refresh_copies", broken)
+    with pytest.raises(RuntimeError):
+        engine.refresh()
+    assert apply.REFRESHED.exists()
+
+
+def test_the_installed_extension_wins_over_an_old_copy(tmp_path, monkeypatch):
+    src, system, user = (tmp_path / n / "caramos-look@caramos" for n in ("app", "system", "user"))
+    src.mkdir(parents=True)
+    (src / "extension.js").write_text("new")
+    (src / "metadata.json").write_text("{}")
+    for name, value in (("EXT_SRC", src), ("EXT_SYS", system), ("EXT_DST", user)):
+        monkeypatch.setattr(engine, name, value)
+    # Not installed (running from a tree): a copy in the user's folder.
+    assert engine.extension_files() and (user / "extension.js").read_text() == "new"
+    assert not engine.extension_files()
+    # An older one installed: the copy stays, it shadows the old one.
+    system.mkdir(parents=True)
+    (system / "extension.js").write_text("old")
+    (system / "metadata.json").write_text("{}")
+    assert not engine.extension_files() and user.exists()
+    # The same one installed: the copy goes, Cinnamon loads the installed one.
+    (system / "extension.js").write_text("new")
+    assert engine.extension_files() and not user.exists()
+    assert not engine.extension_files()
