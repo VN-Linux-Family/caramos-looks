@@ -477,6 +477,35 @@ def cinnamon_eval(js):
 SHADOW_CLASSES = ["normal", "dialog", "modal_dialog"]
 
 
+def tray_shows(wm_class):
+    """Whether Cinnamon's tray has an icon of that program (an XEmbed tray icon)."""
+    js = ("let found = false; (function walk(n) { if (n.constructor.name.indexOf('TrayIcon') >= 0 && "
+          f"n.wm_class === {json.dumps(wm_class)}) found = true; n.get_children().forEach(walk); }})(global.stage); found;")
+    return cinnamon_eval(js) is True
+
+
+def input_method_back_in_tray(applets):
+    """Lotus's V in the tray is fcitx5's XEmbed window, docked when fcitx5 starts. A new panel layout makes a new
+    systray applet; the old one lets the window go, and fcitx5 docks again only when a tray manager announces itself,
+    which Cinnamon's does not do again. fcitx5's own Restart (D-Bus) starts it again in place, input method and
+    state kept, and it docks. Only when the layout has a tray, fcitx5 runs and its icon is missing."""
+    from gi.repository import Gio, GLib
+    if not any(":systray@cinnamon.org:" in a for a in applets):
+        return False
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    running = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
+                            GLib.Variant("(s)", ("org.fcitx.Fcitx5",)), None, Gio.DBusCallFlags.NONE, 5000, None)
+    if not running.unpack()[0]:
+        return False
+    for _ in range(10):  # the other tray icons come back during the first seconds after the applets change
+        if tray_shows("fcitx"):
+            return False
+        time.sleep(0.5)
+    bus.call_sync("org.fcitx.Fcitx5", "/controller", "org.fcitx.Fcitx.Controller1", "Restart", None, None,
+                  Gio.DBusCallFlags.NONE, 5000, None)
+    return True
+
+
 def get_shadows():
     js = ("const f = imports.gi.Meta.ShadowFactory.get_default(); let o = {};"
           f"for (let c of {json.dumps(SHADOW_CLASSES)}) for (let foc of [true, false]) {{"
@@ -624,5 +653,6 @@ def apply(look):
     if "shadows" in look:
         set_shadows({k: list(v) for k, v in look["shadows"].items()})
     time.sleep(2)
+    input_method_back_in_tray(look["enabled-applets"])
 
 
