@@ -3,6 +3,7 @@ import json
 import os
 import pathlib
 import re
+import struct
 import sys
 
 import pytest
@@ -102,3 +103,35 @@ def test_every_pack_credits_its_fork():
             text = (folder / "CREDITS").read_text(encoding="utf-8")
             assert entry["fork"] in text and entry["commit"] in text and entry["license"] in text, name
             assert any((folder / n).is_file() for n in packs.LICENCE_FILES), f"{name}: no licence text"
+
+
+def test_every_downloaded_set_has_pictures_for_the_pick_lists():
+    """Tùy biến draws a caramos-* set from tools/previews.py's pictures until the set is downloaded."""
+    previews = __import__("previews")
+    for mdir in sorted((ROOT / "look/modules/icons").iterdir()):
+        m = json.loads((mdir / "module.json").read_text(encoding="utf-8"))
+        if not str(m["set"]["light"]).startswith("caramos-"):
+            continue
+        for variant in m["set"]:
+            for name in m["preview_icons"]:
+                f = mdir / "preview" / variant / f"{name}.png"
+                assert f.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", f
+                assert struct.unpack(">II", f.read_bytes()[16:24]) == (previews.ICON, previews.ICON), f
+    for mdir in sorted((ROOT / "look/modules/cursor").iterdir()):
+        m = json.loads((mdir / "module.json").read_text(encoding="utf-8"))
+        if m["set"].startswith("caramos-"):
+            for name in previews.POINTERS:
+                assert (mdir / "preview" / f"{name}.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", (mdir, name)
+    customize = (ROOT / "look/customize.py").read_text(encoding="utf-8")
+    shown = re.search(r"^POINTERS = (\(.*?\))", customize, re.M).group(1)
+    assert __import__("ast").literal_eval(shown) == previews.POINTERS
+
+
+@pytest.mark.parametrize("args, want", [
+    (("Fixed", 32, 32, 2), 8), (("Scalable", 16, 256, 2), 0), (("Scalable", 48, 256, 2), 8),
+    (("Threshold", 32, 32, 2), 6), (("Threshold", 42, 42, 2), 0)])
+def test_icon_lookup_distance_is_the_spec_one(args, want):
+    previews = __import__("previews")
+    typ, lo, hi, th = args
+    size = lo if typ != "Scalable" else 32
+    assert previews.distance(size, typ, lo, hi, th, 40) == want
