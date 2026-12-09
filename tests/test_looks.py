@@ -118,6 +118,8 @@ def test_preset(pid, build_dir):
         look = engine.build_look(MODS, sel, p["variant"], orig, p.get("pins"))
         for key in ("panels-enabled", "enabled-applets", "theme", "icons", "cursor", "font"):
             assert look[key], key
+        # The person's accent stays ("auto" by default): Control Center shows the look's own colour for "auto".
+        assert look["accent"] == "x"
         if look.get("bg"):
             assert (LOOK / look["bg"]).is_file()
 
@@ -918,3 +920,11 @@ def test_an_edited_option_and_the_users_own_wallpaper_stay_in_the_dark():
     back = engine.with_variant(mods, {**engine.with_variant(mods, light, "dark"), "modules": sel}, "light")
     assert back["preset"] == "win-light"
     assert engine.on_screen(mods, back) == engine.on_screen(mods, light)
+
+
+def test_control_center_parts_name_an_accent_control_center_has():
+    """Control Center's "auto" accent under a look is the "accent" of the look's Control Center part; CaramOS's
+    Control Center has a stylesheet block for each of these colours (ACCENTS in its applet.js)."""
+    known = {"orange", "blue", "teal", "green", "purple", "pink", "red", "graphite"}
+    for mid, m in MODS["control-center"].items():
+        assert m.get("accent") in known | {None}, mid
