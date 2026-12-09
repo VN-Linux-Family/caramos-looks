@@ -32,6 +32,7 @@ SLOT_INFO = {
     "windows": ("Cửa sổ", "focus-windows-symbolic"),
     "files": ("Tệp", "folder-symbolic"),
 }
+POINTERS = ("left_ptr", "hand2", "xterm", "watch")  # what a cursor module's card shows; tools/previews.py draws the same
 PAGE_ORDER = ["presets", "taskbar", "start-button", "start-menu", "control-center", "topbar", "today", "clock",
               "icons", "windows", "wallpaper", "cursor", "files"]
 CSS = b"""
@@ -319,12 +320,23 @@ class Window(Adw.ApplicationWindow):
                 card.append(Gtk.Label(label=vi(m["description"]), xalign=0, css_classes=["dim-label", "caption"],
                                       margin_start=6))
             strip = Gtk.Box(spacing=10, css_classes=["strip"], margin_start=6, margin_bottom=6, margin_end=6)
-            if "preview_icons" in m:
+            # The caramos-* sets come only once a look uses them (download.py): until then, pictures made by
+            # tools/previews.py stand in for them.
+            pics = m["dir"] / "preview"
+            if "preview_icons" in m and (pics / variant).is_dir():
+                for name in m["preview_icons"]:
+                    strip.append(Gtk.Image(paintable=Gdk.Texture.new_from_filename(str(pics / variant / f"{name}.png")),
+                                           pixel_size=40))
+            elif "preview_icons" in m:
                 theme = Gtk.IconTheme.new()
                 theme.set_theme_name(engine.by_variant(m["set"], variant))
                 for name in m["preview_icons"]:
                     pt = theme.lookup_icon(name, None, 40, 1, Gtk.TextDirection.NONE, 0)
                     strip.append(Gtk.Image(paintable=pt, pixel_size=40))
+            elif pics.is_dir():
+                for name in POINTERS:
+                    strip.append(Gtk.Image(paintable=Gdk.Texture.new_from_filename(str(pics / f"{name}.png")),
+                                           pixel_size=32))
             else:
                 for f in self._cursor_files(m["preview_cursor"]):
                     strip.append(Gtk.Image(paintable=Gdk.Texture.new_for_pixbuf(f), pixel_size=32))
@@ -355,7 +367,7 @@ class Window(Adw.ApplicationWindow):
             d = base / theme / "cursors"
             if not d.is_dir():
                 continue
-            for name in ("left_ptr", "hand2", "xterm", "watch"):
+            for name in POINTERS:
                 pb = xcursor_pixbuf(d / name)
                 if pb:
                     out.append(pb)
