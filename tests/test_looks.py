@@ -928,3 +928,90 @@ def test_control_center_parts_name_an_accent_control_center_has():
     known = {"orange", "blue", "teal", "green", "purple", "pink", "red", "graphite"}
     for mid, m in MODS["control-center"].items():
         assert m.get("accent") in known | {None}, mid
+
+
+# ---------------------------------------------------------------- .caramos-look files
+
+def test_a_look_file_round_trip(tmp_path):
+    mods = engine.load_modules()
+    look = active_look("win-light", taskbar={"align": "left"})
+    path = tmp_path / "Kiểu của mình.caramos-look"
+    engine.export_look(look, path)
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        assert z.namelist() == ["look.json"]
+        data = json.loads(z.read("look.json"))
+    assert data["kind"] == "caramos-look" and data["schema"] == 1
+    assert str(pathlib.Path.home()) not in json.dumps(data)  # nothing of this computer or person
+    back, dropped = engine.read_look_file(path, mods)
+    assert not dropped and engine.on_screen(mods, back) == engine.on_screen(mods, look)
+    assert back["modules"]["taskbar"]["align"] == "left"
+
+
+def write_look_file(path, files):
+    import zipfile
+    with zipfile.ZipFile(path, "w") as z:
+        for name, text in files.items():
+            z.writestr(name, text)
+    return path
+
+
+def test_a_look_file_from_elsewhere_is_checked(tmp_path):
+    mods = engine.load_modules()
+    good = {"schema": 1, "kind": "caramos-look", "preset": "mac-dark", "variant": "dark",
+            "modules": {"taskbar": {"use": "dock", "icon": 999, "evil": "rm -rf"}, "nothing": {"use": "x"},
+                        "icons": {"use": "no-such-set"}},
+            "pins": ["firefox.desktop", "../../etc/passwd"]}
+    look, dropped = engine.read_look_file(write_look_file(tmp_path / "a.caramos-look", {"look.json": json.dumps(good)}), mods)
+    assert sorted(dropped) == ["icons", "nothing"]
+    assert look["preset"] == "mac-dark" and look["variant"] == "dark"
+    assert "evil" not in look["modules"]["taskbar"]  # options the part does not have are left out
+    dock = {o["key"]: o for o in mods["taskbar"]["dock"]["options"]}
+    assert look["modules"]["taskbar"]["icon"] <= dock["icon"]["max"]  # values cleaned
+    # a part left out falls back to the look's own
+    assert look["modules"]["icons"] == engine.resolve(mods, engine.load_preset("mac-dark")["modules"], "dark")["icons"]
+    assert "pins" not in look  # one bad pin and none are taken
+    for files, words in (({"look.json": "{}", "run.sh": "x"}, "tệp lạ"),
+                         ({"look.json": "not json"}, "hỏng"),
+                         ({"look.json": json.dumps({"kind": "other"})}, "không phải"),
+                         ({"look.json": json.dumps({**good, "schema": 2})}, "mới hơn"),
+                         ({"../look.json": "{}"}, "tệp lạ")):
+        with pytest.raises(engine.LookFileError) as e:
+            engine.read_look_file(write_look_file(tmp_path / "b.caramos-look", files), mods)
+        assert words in str(e.value)
+    (tmp_path / "c.caramos-look").write_bytes(b"PK not a zip")
+    with pytest.raises(engine.LookFileError):
+        engine.read_look_file(tmp_path / "c.caramos-look", mods)
+    own, dropped = engine.read_look_file(write_look_file(tmp_path / "d.caramos-look", {"look.json": json.dumps(
+        {"schema": 1, "kind": "caramos-look", "restore": True})}), mods)
+    assert own["restore"] is True and not dropped
+
+
+def test_a_look_file_bomb_is_not_unpacked(tmp_path, monkeypatch):
+    mods = engine.load_modules()
+    path = write_look_file(tmp_path / "big.caramos-look", {"look.json": " " * (engine.LOOK_JSON_MAX + 1)})
+    with pytest.raises(engine.LookFileError):
+        engine.read_look_file(path, mods)
+    monkeypatch.setattr(engine, "LOOK_FILE_MAX", 10)
+    with pytest.raises(engine.LookFileError) as e:
+        engine.read_look_file(path, mods)
+    assert "20 MB" in str(e.value)
+
+
+def test_a_look_file_never_brings_a_picture_this_computer_lacks(tmp_path):
+    mods = engine.load_modules()
+    data = {"schema": 1, "kind": "caramos-look", "preset": "win-light", "variant": "light",
+            "modules": {"wallpaper": {"use": "picture", "file": "Ảnh cưới của mình.jpg"}}}
+    look, dropped = engine.read_look_file(write_look_file(tmp_path / "w.caramos-look", {"look.json": json.dumps(data)}),
+                                          mods)
+    assert dropped == ["wallpaper"]
+    own = engine.resolve(mods, engine.load_preset("win-light")["modules"], "light")["wallpaper"]
+    assert look["modules"]["wallpaper"] == own
+
+
+def test_about_lists_every_set_and_its_licence(build_dir):
+    credits = json.loads((LOOK / "credits.json").read_text(encoding="utf-8"))
+    sets = sorted(f.stem for f in (ROOT / "catalog").glob("*.json"))
+    assert sorted(c["id"] for c in credits) == sets
+    for c in credits:
+        assert c["author"] and c["license"] and c["upstream"].startswith("https://"), c["id"]

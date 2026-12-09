@@ -57,6 +57,13 @@ Mỗi lần đổi, kiểu đang dùng được cất vào `~/.config/caramos/lo
 
 Khi đổi kiểu chọn nhanh, hay đổi gì làm thanh tác vụ, thanh trên đổi chỗ, Tùy biến hỏi "Giữ giao diện này?" trong 15 giây. Không bấm Giữ thì nó quay lại kiểu trước. Lỡ đóng Tùy biến hay Cinnamon khởi động lại lúc đang hỏi thì vẫn quay lại: Tùy biến để dấu `~/.config/caramos/look/pending`, và extension thấy dấu đó khi Cinnamon chạy thì gọi `engine.py undo --pending`.
 
+Menu ở đầu cột bên trái (nút ba chấm) có:
+
+- **Lưu kiểu hiện tại thành tệp…**: ghi kiểu đang chọn trong cửa sổ ra tệp `.caramos-look`. Tệp là zip chỉ có `look.json` (tên kiểu, sáng hay tối, từng phần và lựa chọn, ứng dụng ghim), không có tên máy, tên người dùng hay đường dẫn. `python3 ~/caramos-look/engine.py export TỆP` ghi kiểu đang dùng.
+- **Mở tệp kiểu…**: đưa kiểu trong tệp vào cửa sổ, chưa áp; bấm Áp dụng thì mới đổi. Cũng mở được bằng `caramos-customize TỆP` hay nhấp đúp tệp. Tệp lấy từ ai cũng được, nên Tùy biến kiểm từng thứ (`engine.read_look_file`): tối đa 20 MB, không có tệp nào khác ngoài `look.json`, phần và lựa chọn phải có trên máy này, giá trị lạ về giá trị của module. Phần máy này không có (bộ icon lạ, ảnh nền riêng của người gửi) thì lấy phần của kiểu, và cửa sổ báo phần nào.
+- **Về mặc định CaramOS**: áp kiểu CaramOS ngay, có hỏi "Giữ giao diện này?" như mọi lần đổi lớn.
+- **Giới thiệu và ghi công**: phiên bản, mã nguồn, và các bộ trong `catalog/` (tác giả, giấy phép, link bản gốc; `make build` ghi chúng vào `credits.json`).
+
 ## Trong CaramOS
 
 Gói `caramos-ota` mang Tùy biến tới máy người dùng. `tools/sync-customize.sh <tag>` trong repo CaramOS dựng repo này ở một tag rồi chép `dist/look` vào `/usr/share/caramos-ota/customize` (lệnh `caramos-customize`). Gói cũng chép applet `caramos-appname@caramos` và extension `caramos-look@caramos` vào chỗ của Cinnamon cho mọi người. Sửa Tùy biến ở repo này, đừng sửa bản chép trong CaramOS.
@@ -162,6 +169,6 @@ GPL-3.0, như CaramOS. Logo khế và hình nền thuộc dự án CaramOS, dùn
 
 CaramOS looks and the **Customize** app. Every part of the desktop (taskbar, top bar, Start button and menu, Control Center, windows, icons, cursor, wallpaper, file manager) is a module with its own `module.json`, stylesheet templates and options. Presets (macOS-like, Windows-like, classic Unity) only pick modules; any part can be changed afterwards.
 
-Every change keeps the look it replaces (the last 10) for Undo. A new preset, or a change that moves the bars, asks "Keep this look?" for 15 seconds and goes back unless kept, also when the app is closed or Cinnamon restarts meanwhile.
+The menu saves the look to a `.caramos-look` file (a zip holding only `look.json`, nothing about the computer or person) and opens one into the window, checking every part and value and naming the parts this computer lacks; it also goes back to the CaramOS look and lists the credits. Every change keeps the look it replaces (the last 10) for Undo. A new preset, or a change that moves the bars, asks "Keep this look?" for 15 seconds and goes back unless kept, also when the app is closed or Cinnamon restarts meanwhile.
 
 `make build` creates `dist/look`, which CaramOS ships in `caramos-ota` as `/usr/share/caramos-ota/customize`; `make test` builds and checks every module, preset and option value. Window themes, icon packs and cursors for the macOS and Windows looks are built by `make packs` from VN-Linux-Family forks (branch `caramos`; logos removed from the icon packs, GNOME Shell parts left out of the themes) at the commits pinned in `catalog/`; the repo holds no copy of them. No Apple or Windows logos, and no SF or Segoe fonts, are ever shipped. Licence: GPL-3.0.
