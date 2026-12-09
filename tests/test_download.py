@@ -230,8 +230,9 @@ def test_the_looks_want_their_own_sets_in_both_variants():
         assert set(want(p.stem)) <= built, p.stem
 
 
-def test_engine_stops_before_changing_anything_when_a_set_cannot_come(home, monkeypatch, capsys):
+def test_engine_stops_before_changing_anything_when_a_set_cannot_come(home, monkeypatch, capsys, tmp_path):
     import apply
+    monkeypatch.setattr(engine, "LOCK", tmp_path / "lock")  # not the lock of the account running the tests
     monkeypatch.setattr(download, "URL", "file:///nonexistent/")
     monkeypatch.setattr(apply, "save_orig", lambda: pytest.fail("the desktop was touched"))
     with pytest.raises(SystemExit) as e:

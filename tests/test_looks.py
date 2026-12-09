@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import types
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -619,6 +620,7 @@ def user_files(tmp_path, monkeypatch):
     monkeypatch.setattr(engine, "CONF", conf)
     monkeypatch.setattr(engine, "ACTIVE", conf / "active.json")
     monkeypatch.setattr(engine, "CSS_OUT", conf / "cinnamon.css")
+    monkeypatch.setattr(engine, "ENGINE_MARK", conf / "engine")
     monkeypatch.setattr(apply, "STATE", tmp_path / "state")
     monkeypatch.setattr(apply, "REFRESHED", tmp_path / "state" / "refreshed")
     monkeypatch.setattr(apply, "USER_GTK", tmp_path / "gtk-3.0" / "gtk.css")
@@ -642,6 +644,7 @@ def test_refresh_writes_the_stylesheets_again(user_files):
     assert apply.USER_GTK.read_text() == apply.MARK + "\n" + gtk
     assert engine.DESKTOP_LABELS["dark"] in gtk  # the labels the wallpaper asked for, not the variant's
     assert apply.REFRESHED.exists()
+    assert engine.ENGINE_MARK.read_text() == str(engine.HERE / "engine.py")  # for the extension's repairs
 
 
 def test_refresh_leaves_the_users_own_gtk_css_and_a_restored_look(user_files):
@@ -1188,3 +1191,136 @@ def test_every_look_of_the_chooser_has_its_presets_and_pictures(build_dir):
             if family != "caramos":
                 assert engine.load_preset(f"{family}-{half}")["variant"] == half
             assert (LOOK / "previews" / f"{family}-{half}.jpg").is_file(), (family, half)
+
+
+# ---------------------------------------------------------------- self-repair of the bars (design 7.16)
+
+def test_every_look_has_a_start_button_and_a_window_list():
+    """What engine.broken looks for is in every combination of bars, so a missing one is never a look's own."""
+    for tb, top in itertools.product(MODS["taskbar"], MODS["topbar"]):
+        for align in ("center", "left"):
+            p = engine.load_preset("win-light")
+            sel = engine.resolve(MODS, {**p["modules"], "taskbar": {"use": tb, "align": align},
+                                        "topbar": {"use": top}}, "light")
+            uuids = {a.split(":")[3] for a in engine.layout(MODS, sel)["enabled-applets"]}
+            assert set(engine.ESSENTIAL) <= uuids, (tb, top, align)
+    js = (LOOK / "extension" / engine.EXT_UUID / "extension.js").read_text(encoding="utf-8")
+    assert "const ESSENTIAL = " + json.dumps(list(engine.ESSENTIAL)).replace('"', "'") in js
+
+
+@pytest.fixture
+def applet_dirs(tmp_path):
+    d = tmp_path / "applets"
+    for uuid in engine.ESSENTIAL:
+        (d / uuid).mkdir(parents=True)
+    return [tmp_path / "none", d]
+
+
+WHOLE = ["panel1:left:0:Cinnamenu@json:0", "panel1:center:0:grouped-window-list@cinnamon.org:1",
+         "panel1:right:0:calendar@cinnamon.org:7", "panel1:right:1:gone@someone:30"]
+
+
+@pytest.mark.parametrize("panels, applets, gone, reason", [
+    (["1:0:bottom"], WHOLE, None, None),
+    (["1:0:bottom", "2:0:top"], WHOLE, None, None),
+    ([], WHOLE, None, "no-panel"),
+    (["1:0:bottom"], WHOLE[1:], None, "no-start"),
+    (["1:0:bottom"], [WHOLE[0]], None, "no-tasks"),
+    (["2:0:top"], WHOLE, None, "no-start"),                  # on a bar that is not on
+    (["1:0:bottom"], WHOLE, "Cinnamenu@json", "no-start"),   # its applet is gone
+    (["1:0:bottom"], ["bad", *WHOLE], None, None),           # a line Cinnamon skips; an applet of the person's own
+])
+def test_what_broken_bars_are(applet_dirs, panels, applets, gone, reason):
+    if gone:
+        (applet_dirs[1] / gone).rmdir()
+    assert engine.broken(panels, applets, applet_dirs) == reason
+
+
+def test_gsettings_arrays_are_read():
+    assert engine.strv("@as []") == []
+    assert engine.strv("['1:0:bottom', '2:0:top']") == ["1:0:bottom", "2:0:top"]
+    assert engine.strv(None) == []
+
+
+@pytest.fixture
+def repairs(tmp_path, monkeypatch):
+    conf = tmp_path / "conf"
+    conf.mkdir()
+    for name, rel in (("CONF", ""), ("ACTIVE", "active.json"), ("LOCK", "lock"), ("REPAIRED", "repaired.json"),
+                      ("REPAIR_OFF", "repair-off")):
+        monkeypatch.setattr(engine, name, conf / rel if rel else conf)
+    state = {"broken": ["no-panel", None], "ran": [], "notices": [], "set": []}
+    before = {"enabled-applets": "['panel1:left:0:Cinnamenu@json:0']", "panels-enabled": "@as []",
+              "panels-height": "['1:40']", "panels-autohide": "['1:false']"}
+    monkeypatch.setattr(engine, "bars_broken", lambda: (state["broken"].pop(0), dict(before)))
+    monkeypatch.setattr(engine, "run", lambda *a, **kw: state["ran"].append((a, kw)))
+    monkeypatch.setattr(engine.subprocess, "Popen", lambda argv, **kw: state["notices"].append(argv))
+    engine.ACTIVE.write_text(json.dumps({"schema": 1, "preset": "win-light", "restore": False, "variant": "light",
+                                         "modules": {"taskbar": {"use": "bar"}}}))
+    return state, before
+
+
+def test_broken_bars_are_built_again_from_the_look_in_use(repairs):
+    state, before = repairs
+    assert engine.repair()
+    (args, kw), = state["ran"]
+    assert args[:2] == ({"taskbar": {"use": "bar"}}, "light") and kw == {"preset_id": "win-light", "keep": False}
+    assert json.loads(engine.REPAIRED.read_text()) == before  # for the notice's Hoàn tác
+    assert state["notices"][0][-1] == "repair-notice"
+    state["broken"] = [None]
+    assert not engine.repair()  # whole: nothing to do
+    assert len(state["ran"]) == 1
+
+
+def test_a_repair_that_does_not_help_stops_trying(repairs):
+    state, _ = repairs
+    state["broken"] = ["no-start", "no-start"]
+    assert not engine.repair() and engine.REPAIR_OFF.read_text() == "no-start"
+    assert not engine.repair() and len(state["ran"]) == 1 and not state["notices"]
+
+
+def test_no_repair_without_a_look_from_tuy_bien(repairs):
+    state, _ = repairs
+    engine.ACTIVE.unlink()
+    assert not engine.repair() and not state["ran"]
+
+
+def test_hoan_tac_of_a_repair_puts_the_bars_back_and_stops_repairs(repairs, monkeypatch):
+    state, before = repairs
+    assert engine.repair()
+    monkeypatch.setattr(engine.subprocess, "run", lambda argv, **kw: state["set"].append(argv))
+    assert engine.repair_undo()
+    assert state["set"] == [["gsettings", "set", "org.cinnamon", k, before[k]] for k in engine.PANEL_KEYS]
+    assert engine.REPAIR_OFF.exists() and not engine.REPAIRED.exists()
+    assert not engine.repair_undo()  # once
+
+
+def test_the_notice_asks_before_it_undoes(repairs, monkeypatch):
+    undone = []
+    monkeypatch.setattr(engine, "repair_undo", lambda: undone.append(1))
+    for answer, want in (("undo\n", [1]), ("\n", [1])):
+        monkeypatch.setattr(engine.subprocess, "run", lambda argv, **kw: types.SimpleNamespace(stdout=answer))
+        engine.repair_notice()
+        assert undone == want
+
+
+def test_a_look_being_applied_is_marked_and_turns_repairs_back_on(user_files, monkeypatch, tmp_path):
+    apply = user_files
+    import download
+    for name in ("ENGINE_MARK", "APPLYING", "REPAIR_OFF", "HISTORY", "LOCK"):
+        monkeypatch.setattr(engine, name, engine.CONF / name.lower())
+    engine.REPAIR_OFF.write_text("undo")
+    seen = []
+    monkeypatch.setattr(download, "ensure", lambda keys, progress=None, system=False: None)
+    monkeypatch.setattr(apply, "save_orig", lambda: {"pins": []})
+    monkeypatch.setattr(engine, "wallpaper_path", lambda sel, orig: None)
+    monkeypatch.setattr(engine, "ensure_extension", lambda: seen.append(engine.APPLYING.read_text()))
+    monkeypatch.setattr(apply, "caramos", lambda orig: {})
+    monkeypatch.setattr(apply, "apply", lambda look: seen.append("applied"))
+    engine.run({}, "light", restore=True, preset_id="caramos")
+    assert seen == [str(os.getpid()), "applied"] and not engine.APPLYING.exists()
+    assert engine.ENGINE_MARK.read_text() == str(engine.HERE / "engine.py") and not engine.REPAIR_OFF.exists()
+    monkeypatch.setattr(apply, "apply", lambda look: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        engine.run({}, "light", restore=True, preset_id="caramos")
+    assert not engine.APPLYING.exists()  # also when it fails
