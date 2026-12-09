@@ -447,6 +447,12 @@ def test_switching_looks_leaves_no_second_applet_and_keeps_settings():
                 assert not left, f"{a} -> {b}, {step} step: {left} stay on the panel"
                 lost = {k for k in wiped if any((k[0], k[1]) == (s[1], s[2]) for s in stays)}
                 assert not lost, f"{a} -> {b}, {step} step: settings of {lost} deleted"
+                # An applet the look moves to another panel is taken off, then added: apply gives its file back.
+                back = {(x.split(":")[3], x.split(":")[4]) for x in new}
+                if step == "first":
+                    assert wiped & back <= set(apply.moved_away(cur, pre, new)), f"{a} -> {b}"
+                else:
+                    assert not wiped & back, f"{a} -> {b}, second step deletes {wiped & back}"
 
 
 def test_next_applet_id_stays_above_the_looks(monkeypatch):
@@ -461,3 +467,33 @@ def test_next_applet_id_stays_above_the_looks(monkeypatch):
     monkeypatch.setattr(apply, "run", lambda *a, **k: "40")
     apply.next_id_above(["panel2:right:4:caramos-control-center@caramos:24"])
     assert set_to == []
+
+
+def test_settings_of_an_applet_moved_to_another_panel_come_back(tmp_path, monkeypatch):
+    """Cinnamon deletes the settings file of an applet it takes off the panel: the Start menu and the clock lost
+    the user's own settings whenever a look put them on another panel."""
+    import apply
+    monkeypatch.setattr(apply.time, "sleep", lambda s: None)
+    gone = tmp_path / "Cinnamenu@json" / "0.json"
+    gone.parent.mkdir()
+    kept = tmp_path / "calendar@cinnamon.org" / "7.json"
+    kept.parent.mkdir()
+    kept.write_text("written since")
+    apply.give_back({gone: b"the user's", kept: b"older"})
+    assert gone.read_bytes() == b"the user's"
+    assert kept.read_text() == "written since"
+
+
+def test_only_applets_with_more_instances_lose_their_settings(tmp_path, monkeypatch):
+    """Cinnamon keeps the file of an applet limited to one instance (max-instances 1, the default)."""
+    import apply
+    user, system = tmp_path / "user", tmp_path / "system"
+    for d, uuid, meta in ((system, "Cinnamenu@json", {"max-instances": -1}), (system, "one@x", {}),
+                          (system, "shadowed@x", {"max-instances": 1}), (user, "shadowed@x", {"max-instances": "3"})):
+        (d / uuid).mkdir(parents=True)
+        (d / uuid / "metadata.json").write_text(json.dumps(meta))
+    monkeypatch.setattr(apply, "APPLETS", (user, system))
+    assert apply.multi_instance("Cinnamenu@json")
+    assert not apply.multi_instance("one@x")
+    assert apply.multi_instance("shadowed@x")
+    assert not apply.multi_instance("missing@x")
