@@ -229,6 +229,6 @@ def test_the_shipped_key_is_the_release_key():
                              capture_output=True, text=True).stdout
     fpr = [ln.split(":")[9] for ln in shipped.splitlines() if ln.startswith("fpr")]
     assert fpr == [ln.split(":")[9] for ln in armored.splitlines() if ln.startswith("fpr")]
-    assert fpr == ["BF07399578A91F233B320C6A3D883A566F75926E"]
+    assert fpr == ["1DDC6F35C3303CA826E5CD7D4AC2F8D289108178"]
     assert download.KEY == LOOK / "caramos-looks-release.gpg" and download.KEY.read_bytes() == (
         ROOT / "keys/caramos-looks-release.gpg").read_bytes()

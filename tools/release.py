@@ -128,7 +128,7 @@ def notes(manifest):
         lines.append(f"| `{name}` | {s['title']} của {s['author']} ({s['fork']} @ {s['commit'][:8]}) | {s['license']} "
                      f"| {s['size'] / 1e6:.1f} MB | {s['unpacked_size'] / 1e6:.0f} MB |")
     lines += ["", "manifest.json được ký bằng khoá CaramOS Looks release "
-              "(BF07 3995 78A9 1F23 3B32 0C6A 3D88 3A56 6F75 926E), kiểm bằng `keys/caramos-looks-release.asc`."]
+              "(1DDC 6F35 C330 3CA8 26E5 CD7D 4AC2 F8D2 8910 8178), kiểm bằng `keys/caramos-looks-release.asc`."]
     return "\n".join(lines) + "\n"
 
 
