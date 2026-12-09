@@ -233,3 +233,29 @@ def test_nemo_menu_popup_setting_is_saved_and_given_back():
     assert ("org.nemo.preferences", "disable-menu-warning") in keys
     src = (LOOK / "apply.py").read_text()
     assert src.index('"disable-menu-warning", "true"') < src.index('"start-with-menu-bar", "false"')
+
+
+@pytest.mark.parametrize("applets, running, shown, restarted", [
+    (["panel1:right:0:calendar@cinnamon.org:7"], True, False, False),  # no tray in the layout
+    (["panel1:right:0:systray@cinnamon.org:2"], False, False, False),  # fcitx5 does not run
+    (["panel1:right:0:systray@cinnamon.org:2"], True, True, False),    # the V is in the tray
+    (["panel1:right:0:systray@cinnamon.org:2"], True, False, True),    # the V was let go: fcitx5 restarts in place
+])
+def test_input_method_back_in_tray(monkeypatch, applets, running, shown, restarted):
+    gi = pytest.importorskip("gi")
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio, GLib
+    import apply
+
+    calls = []
+
+    class Bus:
+        def call_sync(self, name, path, iface, method, args, reply, flags, timeout, cancellable):
+            calls.append(method)
+            return GLib.Variant("(b)", (running,)) if method == "NameHasOwner" else None
+
+    monkeypatch.setattr(Gio, "bus_get_sync", lambda kind: Bus())
+    monkeypatch.setattr(apply, "tray_shows", lambda wm_class: shown and wm_class == "fcitx")
+    monkeypatch.setattr(apply.time, "sleep", lambda s: None)
+    assert apply.input_method_back_in_tray(applets) is restarted
+    assert ("Restart" in calls) is restarted
