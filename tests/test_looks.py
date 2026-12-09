@@ -204,3 +204,12 @@ def test_javascript_parses():
     for f in [*LOOK.rglob("*.js"), *(ROOT / "applets").rglob("*.js")]:
         r = subprocess.run(["node", "--check", str(f)], capture_output=True, text=True)
         assert r.returncode == 0, f"{f.name}: {r.stderr[:400]}"
+
+
+def test_nemo_menu_popup_setting_is_saved_and_given_back():
+    """A look hides Nemo's menu bar with its "menu hidden" popup off; the user's own choice comes back with CaramOS."""
+    import apply
+    keys = [tuple(k) for k in apply.GS]
+    assert ("org.nemo.preferences", "disable-menu-warning") in keys
+    src = (LOOK / "apply.py").read_text()
+    assert src.index('"disable-menu-warning", "true"') < src.index('"start-with-menu-bar", "false"')
