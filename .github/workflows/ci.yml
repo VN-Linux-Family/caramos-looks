@@ -1,0 +1,19 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Python packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-pil python3-pytest
+      - name: Build and test
+        run: make test
