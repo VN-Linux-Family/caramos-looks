@@ -11,8 +11,42 @@ import sys
 import time
 
 HOME = pathlib.Path.home()
-LOOKDIR = HOME / ".local/share/caramos/look"
-ORIG = HOME / ".local/share/caramos/look/orig.json"
+# The look files (modules, applets, wallpapers): ~/.local/share/caramos/look while trying them, a read-only folder in
+# /usr/share once installed. Nothing is written here; what belongs to the user goes to STATE and ~/.config.
+HERE = pathlib.Path(__file__).resolve().parent
+STATE = HOME / ".local/share/caramos/look"
+ORIG = STATE / "orig.json"
+
+
+def copy_in(src, dst):
+    """Copies a file or folder into the user's home. The copy gets the user's default permissions, not those of the
+    source: from a read-only install (or a read-only system file) a copy kept the read-only bits, and the next look
+    could not replace it."""
+    import shutil
+    if src.is_dir():
+        dst.mkdir(parents=True, exist_ok=True)
+        for p in src.iterdir():
+            copy_in(p, dst / p.name)
+    else:
+        if dst.is_symlink() or dst.exists():
+            dst.unlink()
+        shutil.copyfile(src, dst)
+
+
+def remove_tree(path):
+    """rmtree that also takes away copies an older version left read-only."""
+    import os
+    import shutil
+
+    def writable_then_again(func, p, *_):
+        os.chmod(os.path.dirname(p), 0o700)
+        if os.path.isdir(p) and not os.path.islink(p):
+            os.chmod(p, 0o700)
+        func(p)
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=writable_then_again)
+    else:
+        shutil.rmtree(path, onerror=writable_then_again)
 SPICES = HOME / ".config/cinnamon/spices"
 
 RIGHT = [
@@ -112,6 +146,7 @@ def save_orig():
         "shadows": get_shadows(),
         "lotus-icons": lotus_icons(),
     }
+    ORIG.parent.mkdir(parents=True, exist_ok=True)
     ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1))
     return orig
 
@@ -137,9 +172,9 @@ def gwl_copy(on):
     """The stock taskbar draws 32 px icons on any horizontal panel; the copy follows the panel zone size."""
     import shutil
     if GWL_USER.exists():
-        shutil.rmtree(GWL_USER)
+        remove_tree(GWL_USER)
     if on:
-        shutil.copytree(GWL_SYS, GWL_USER)
+        copy_in(GWL_SYS, GWL_USER)
         f = GWL_USER / "appGroup.js"
         t = f.read_text()
         fixed_height = "this.actor.height = 40 * global.ui_scale;"
@@ -272,10 +307,10 @@ def start_copy(start, launchpad, winstart=False):
     import shutil
     existed = CMENU_USER.exists()
     if existed:
-        shutil.rmtree(CMENU_USER)
+        remove_tree(CMENU_USER)
     if not (start or launchpad or winstart):
         return existed
-    shutil.copytree(CMENU_SYS, CMENU_USER)
+    copy_in(CMENU_SYS, CMENU_USER)
     d = CMENU_USER / "5.8"
     schema_file = d / "settings-schema.json"
     schema = json.loads(schema_file.read_text())
@@ -299,11 +334,11 @@ def start_copy(start, launchpad, winstart=False):
         patch("applet.js", [START_APPLET])
         add_switch(START_KEY, "Windows 11 Start: search on top, user and power at the bottom")
     if launchpad:
-        shutil.copy2(LOOKDIR / "launchpad.js", d / "launchpad.js")
+        copy_in(HERE / "launchpad.js", d / "launchpad.js")
         patch("applet.js", LP_APPLET)
         add_switch(LP_KEY, "Full-screen app grid (Launchpad)")
     if winstart:
-        shutil.copy2(LOOKDIR / "winstart.js", d / "winstart.js")
+        copy_in(HERE / "winstart.js", d / "winstart.js")
         patch("applet.js", WS_APPLET)
         add_switch(WS_KEY, "Windows 11 Start menu (pinned, recommended, all apps)")
     schema_file.write_text(json.dumps(schema, indent=4, ensure_ascii=False))
@@ -401,18 +436,18 @@ def cc_copy(on):
     import shutil
     existed = CC_USER.exists()
     if existed:
-        shutil.rmtree(CC_USER)
+        remove_tree(CC_USER)
     if not on:
         return existed
-    shutil.copytree(CC_SYS, CC_USER)
+    copy_in(CC_SYS, CC_USER)
     f = CC_USER / "applet.js"
     t = f.read_text()
     for a, b in CC_APPLET:
         assert t.count(a) == 1, ("cc", a[:60])
         t = t.replace(a, b)
     f.write_text(t)
-    src = LOOKDIR / "cc-tahoe"
-    shutil.copytree(src / "glass", CC_USER / "glass")
+    src = HERE / "cc-tahoe"
+    copy_in(src / "glass", CC_USER / "glass")
     css = CC_USER / "stylesheet.css"
     # St resolves url("glass/…") from the applets folder, not this applet's (the "@" in its name?): absolute paths.
     tahoe = (src / "tahoe.css").read_text().replace('url("glass/', f'url("file://{CC_USER}/glass/')
@@ -430,10 +465,10 @@ def today_copy(on):
     import shutil
     existed = TODAY_USER.exists()
     if existed:
-        shutil.rmtree(TODAY_USER)
+        remove_tree(TODAY_USER)
     if not on:
         return existed
-    shutil.copytree(LOOKDIR / "caramos-today", TODAY_USER)
+    copy_in(HERE / "caramos-today", TODAY_USER)
     t = CAL_JS.read_text()
     start = t.index("// CARAMOS_LUNAR_START")
     end = t.index("// CARAMOS_LUNAR_END", start)
@@ -447,7 +482,7 @@ BG_FOLDERS = HOME / ".config/cinnamon/backgrounds/user-folders.lst"
 
 def walls_folder(on):
     """List (or unlist) the looks' wallpaper folder in System Settings > Backgrounds, next to the user's own."""
-    folder = str(LOOKDIR / WALLS)
+    folder = str(HERE / WALLS)
     lines = BG_FOLDERS.read_text().splitlines() if BG_FOLDERS.exists() else [str(HOME / "Ảnh")]
     lines = [line for line in lines if line != folder] + ([folder] if on else [])
     BG_FOLDERS.parent.mkdir(parents=True, exist_ok=True)
@@ -696,7 +731,7 @@ def apply(look):
         gset("org.x.apps.portal", "color-scheme", look["scheme"])
         gset("org.gnome.desktop.interface", "color-scheme", look["scheme"])
         if look.get("bg"):
-            gset("org.cinnamon.desktop.background", "picture-uri", (LOOKDIR / look["bg"]).as_uri())
+            gset("org.cinnamon.desktop.background", "picture-uri", (HERE / look["bg"]).as_uri())
         else:  # the user's own wallpaper
             subprocess.run(["gsettings", "set", "org.cinnamon.desktop.background", "picture-uri",
                             save_orig()["gs"]["org.cinnamon.desktop.background picture-uri"]], check=False)

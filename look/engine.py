@@ -21,7 +21,6 @@ import ast
 import json
 import pathlib
 import re
-import shutil
 import subprocess
 import sys
 
@@ -251,6 +250,7 @@ def theme_dir(name):
 def compose(mods, sel, variant, build=True, labels=None):
     """-> (css, gtk_css, layout pieces and settings) for apply.apply(). labels: 'light' or 'dark' desktop labels
     (dark ones on a light wallpaper); by default those of the variant."""
+    import apply
     theme = mods["windows"][sel["windows"]["use"]]
     palette = theme["palette"][variant]
     tset = theme["set"][variant]
@@ -265,7 +265,7 @@ def compose(mods, sel, variant, build=True, labels=None):
         env.pop("use", None)
         if build:
             if assets.exists():
-                shutil.rmtree(assets)
+                apply.remove_tree(assets)
             assets.mkdir(parents=True)
             for f in m["dir"].iterdir():
                 if f.name in ("module.json", "style.css", "gtk.css"):
@@ -273,7 +273,7 @@ def compose(mods, sel, variant, build=True, labels=None):
                 if f.suffix == ".in":
                     (assets / f.stem).write_text(render(f.read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/{f.name}"))
                 elif f.is_file():
-                    shutil.copy2(f, assets / f.name)
+                    apply.copy_in(f, assets / f.name)
         if "css" in m:
             css = render((m["dir"] / m["css"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}")
             css_parts.append(f"/* ===== {slot}: {m['id']} ===== */\n{css}")
@@ -381,13 +381,14 @@ def build_look(mods, sel, variant, orig, pins):
 
 def ensure_extension():
     """Install the stylesheet loader for this user and switch it on (once)."""
+    import apply
     changed = False
     same = EXT_DST.exists() and all((EXT_DST / f.name).exists() and (EXT_DST / f.name).read_bytes() == f.read_bytes()
                                     for f in EXT_SRC.iterdir())
     if not same:
         if EXT_DST.exists():
-            shutil.rmtree(EXT_DST)
-        shutil.copytree(EXT_SRC, EXT_DST)
+            apply.remove_tree(EXT_DST)
+        apply.copy_in(EXT_SRC, EXT_DST)
         changed = True
     cur = subprocess.run(["gsettings", "get", "org.cinnamon", "enabled-extensions"], capture_output=True, text=True).stdout
     on = re.findall(r"'([^']+)'", cur)
@@ -395,7 +396,6 @@ def ensure_extension():
         subprocess.run(["gsettings", "set", "org.cinnamon", "enabled-extensions", json.dumps(on + [EXT_UUID]).replace('"', "'")],
                        check=True)
     elif changed:
-        import apply
         apply.dbus("ReloadXlet", "(ss)", (EXT_UUID, "EXTENSION"))
 
 

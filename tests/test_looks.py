@@ -316,3 +316,42 @@ def test_compose_takes_the_label_colour():
     gtk_dark_walls = engine.compose(MODS, sel, p["variant"], build=False, labels="dark")[1]
     gtk_variant = engine.compose(MODS, sel, p["variant"], build=False)[1]
     assert engine.DESKTOP_LABELS["dark"] in gtk_dark_walls and engine.DESKTOP_LABELS["light"] in gtk_variant
+
+
+WRITES_HERE = re.compile(r"HERE\s*/[^,\n]*\)\s*\.(write_text|write_bytes|mkdir|unlink|touch|rename|replace)\b"
+                         r"|rmtree\(\s*HERE|(copytree|copy2|copy|move)\([^,\n]+,\s*HERE")
+
+
+def test_look_files_are_only_read():
+    """Installed, the look folder is read-only (/usr/share): what belongs to the user goes to ~/.config and STATE."""
+    for name in ("apply.py", "engine.py", "customize.py"):
+        for n, line in enumerate((LOOK / name).read_text(encoding="utf-8").splitlines(), 1):
+            assert not WRITES_HERE.search(line), f"{name}:{n} writes into the look folder: {line.strip()}"
+    import apply
+    assert apply.ORIG.parent == apply.STATE
+
+
+def test_copies_from_a_read_only_install_can_be_replaced(tmp_path):
+    import apply
+    src = tmp_path / "install" / "caramos-today"
+    (src / "icons").mkdir(parents=True)
+    (src / "applet.js").write_text("a")
+    (src / "icons" / "moon.svg").write_text("<svg/>")
+    for p in (src / "icons" / "moon.svg", src / "applet.js", src / "icons", src):
+        p.chmod(0o555 if p.is_dir() else 0o444)
+    dst = tmp_path / "home" / "caramos-today"
+    try:
+        apply.copy_in(src, dst)
+        assert (dst / "icons" / "moon.svg").read_text() == "<svg/>"
+        (dst / "applet.js").write_text("b")  # the user's copy is writable
+        apply.copy_in(src / "applet.js", dst / "applet.js")  # and can be copied over
+        assert (dst / "applet.js").read_text() == "a"
+        old = tmp_path / "home" / "old-copy"  # what an older version left: read-only folders
+        apply.copy_in(src, old)
+        for p in (old / "icons", old):
+            p.chmod(0o555)
+        apply.remove_tree(old)
+        assert not old.exists()
+    finally:
+        for p in (src, src / "icons"):
+            p.chmod(0o755)
