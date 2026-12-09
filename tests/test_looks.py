@@ -355,3 +355,109 @@ def test_copies_from_a_read_only_install_can_be_replaced(tmp_path):
     finally:
         for p in (src, src / "icons"):
             p.chmod(0o755)
+
+
+# ---------------------------------------------------------------- panel applets: Cinnamon's instance ids
+
+# CaramOS's own panel (the ISO and the 1.5.x migrations): the Start menu and the Control Center are both instance 0.
+STOCK = ["panel1:left:0:Cinnamenu@json:0", "panel1:center:0:grouped-window-list@cinnamon.org:1",
+         "panel1:right:0:systray@cinnamon.org:2", "panel1:right:1:caramos-printers@caramos:10",
+         "panel1:right:3:notifications@cinnamon.org:5", "panel1:right:5:calendar@cinnamon.org:7",
+         "panel1:right:6:caramos-control-center@caramos:0", "panel1:right:7:caramos-help@caramos:8",
+         "panel1:right:8:cornerbar@cinnamon.org:9"]
+
+
+def cinnamon_takes_off(old, new):
+    """What Cinnamon 6.6 (appletManager.onEnabledAppletsChanged) does when enabled-applets goes from old to new:
+    the applets left on the panel that the new list no longer has, and the applets whose settings file it deletes
+    (removed without the 'changed' flag while not limited to one instance; only the Control Center is)."""
+    def parse(a):
+        p = a.split(":")
+        return {"panel": p[0], "loc": p[1], "order": int(p[2]), "uuid": p[3], "id": p[4]}
+
+    olds, news = [parse(a) for a in old], [parse(a) for a in new]
+    same = lambda a, b: (a["panel"], a["loc"], a["order"]) == (b["panel"], b["loc"], b["order"])
+    removed, unchanged = [], []
+    for d in news:
+        o = next((x for x in olds if (x["uuid"], x["id"]) == (d["uuid"], d["id"])), None)
+        if o and not same(o, d):
+            removed.append([True, o])
+        if o and same(o, d):
+            unchanged.append(d["id"])
+    for o in olds:
+        if o["id"] not in unchanged:
+            removed.append([False, o])
+        else:
+            hit = next((r for r in removed if r[1]["id"] == o["id"]), None)
+            if hit:
+                hit[0] = False
+    gone, wiped = set(), set()
+    for changed, o in removed:
+        key = (o["uuid"], o["id"])
+        if key in gone:
+            continue
+        gone.add(key)
+        if o["uuid"] != "caramos-control-center@caramos" and not changed:
+            wiped.add(key)
+    left = {(o["uuid"], o["id"]) for o in olds} - gone - {(d["uuid"], d["id"]) for d in news}
+    return left, wiped
+
+
+def test_cinnamon_model_shows_the_ghost_control_center():
+    """The model reproduces what the VM showed: the Control Center dropped while the menu (also 0) stays."""
+    left, _ = cinnamon_takes_off(STOCK, [a for a in STOCK if "control-center" not in a])
+    assert left == {("caramos-control-center@caramos", "0")}
+
+
+def panel_layouts():
+    import apply
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    out = {"stock": STOCK, "caramos(orig)": apply.caramos(orig)["enabled-applets"]}
+    for pid in PRESETS:
+        p = engine.load_preset(pid)
+        if p.get("restore"):
+            continue
+        sel = engine.resolve(MODS, p["modules"], p["variant"])
+        out[pid] = engine.build_look(MODS, sel, p["variant"], orig, p.get("pins"))["enabled-applets"]
+    return out
+
+
+def test_looks_give_each_applet_its_own_instance():
+    for name, applets in panel_layouts().items():
+        if name == "stock":
+            continue
+        ids = [a.split(":")[4] for a in applets]
+        assert len(ids) == len(set(ids)), f"{name}: instance ids repeat: {applets}"
+    ids = [inst for uuid, inst in engine.ITEMS.values()]
+    assert len(ids) == len(set(ids))
+
+
+def test_switching_looks_leaves_no_second_applet_and_keeps_settings():
+    """Every look to every look, through apply's first step: nothing stays behind on a panel, and an applet that
+    keeps its panel keeps its settings file (the Start menu lost its own on some switches)."""
+    import apply
+    layouts = panel_layouts()
+    for a, cur in layouts.items():
+        for b, new in layouts.items():
+            pre = apply.first_step(cur, new)
+            stays = {(x.split(":")[0], x.split(":")[3], x.split(":")[4]) for x in cur} & \
+                    {(x.split(":")[0], x.split(":")[3], x.split(":")[4]) for x in new}
+            for step, (old, nxt) in (("first", (cur, pre)), ("second", (pre, new))):
+                left, wiped = cinnamon_takes_off(old, nxt)
+                assert not left, f"{a} -> {b}, {step} step: {left} stay on the panel"
+                lost = {k for k in wiped if any((k[0], k[1]) == (s[1], s[2]) for s in stays)}
+                assert not lost, f"{a} -> {b}, {step} step: settings of {lost} deleted"
+
+
+def test_next_applet_id_stays_above_the_looks(monkeypatch):
+    """Cinnamon numbers an applet the user adds from next-applet-id: it must not reuse an id a look gave out."""
+    import apply
+    set_to = []
+    monkeypatch.setattr(apply, "run", lambda *a, **k: "11")
+    monkeypatch.setattr(apply, "gset", lambda schema, key, value: set_to.append((key, value)))
+    apply.next_id_above(["panel1:left:0:Cinnamenu@json:0", "panel2:right:4:caramos-control-center@caramos:24"])
+    assert set_to == [("next-applet-id", "25")]
+    set_to.clear()
+    monkeypatch.setattr(apply, "run", lambda *a, **k: "40")
+    apply.next_id_above(["panel2:right:4:caramos-control-center@caramos:24"])
+    assert set_to == []

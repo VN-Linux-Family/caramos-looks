@@ -50,7 +50,7 @@ ITEMS = {
     "help": ("caramos-help@caramos", 8),
     "show-desktop": ("cornerbar@cinnamon.org", 9),
     "printers": ("caramos-printers@caramos", 10),
-    "control-center": ("caramos-control-center@caramos", 0),
+    "control-center": ("caramos-control-center@caramos", 24),  # CaramOS has it as 0, the Start menu's id
     "appname": ("caramos-appname@caramos", 20),
     "separator": ("separator@cinnamon.org", 21),
     "launchers": ("panel-launchers@cinnamon.org", 22),
