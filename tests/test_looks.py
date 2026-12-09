@@ -794,6 +794,7 @@ def test_the_window_applies_through_stdin(looks, monkeypatch):
     ({"modules": {"taskbar": {"use": "dock", "icon": 64}}}, False),
     ({"modules": {"taskbar": {"use": "dock"}, "icons": {"use": "fluent"}}}, False),
     ({"preset": "mac-dark", "variant": "dark"}, False),  # Sáng hay tối: the same bars
+    ({"variant": "dark"}, False),  # an edited look keeps its preset when it turns dark
     ({"preset": "win-dark", "variant": "dark"}, True),
     ({"preset": "caramos", "restore": True}, True),
 ])
@@ -814,3 +815,50 @@ def test_light_or_dark_of_a_look_is_a_small_change(a, b, big):
         p = engine.load_preset(pid)
         return {"preset": pid, "variant": p["variant"], "modules": engine.resolve(mods, p["modules"], p["variant"])}
     assert engine.big_change(chosen(a), chosen(b)) is big
+
+
+def active_look(pid, **changes):
+    """A look as active.json has it: every part resolved."""
+    mods = engine.load_modules()
+    p = engine.load_preset(pid)
+    modules = json.loads(json.dumps(p["modules"]))
+    for slot, values in changes.items():
+        modules.setdefault(slot, {}).update(values)
+    return {"schema": 1, "preset": pid, "restore": False, "variant": p["variant"],
+            "modules": engine.resolve(mods, modules, p["variant"])}
+
+
+def test_a_look_turns_dark_with_its_pair():
+    mods = engine.load_modules()
+    new = engine.with_variant(mods, active_look("win-light"), "dark")
+    assert new["preset"] == "win-dark" and new["variant"] == "dark"
+    assert engine.resolve(mods, new["modules"], "dark") == \
+        engine.resolve(mods, engine.load_preset("win-dark")["modules"], "dark")
+    assert not engine.big_change(active_look("win-light"), {**new, "modules": engine.resolve(mods, new["modules"], "dark")})
+
+
+def test_an_edited_look_keeps_its_parts_in_the_dark():
+    mods = engine.load_modules()
+    light = active_look("mac-light", topbar={"use": "none"})
+    assert engine.edited(mods, light)
+    new = engine.with_variant(mods, light, "dark")
+    assert new["preset"] == "mac-light" and new["variant"] == "dark" and new["modules"]["topbar"]["use"] == "none"
+    # colours chosen for light go back to the dark default
+    for slot, chosen in new["modules"].items():
+        for o in mods[slot][chosen["use"]].get("options", []):
+            assert not (isinstance(o["default"], dict) and o["key"] in chosen)
+
+
+def test_control_center_dark_mode_goes_through_the_engine(looks, monkeypatch):
+    ran, _ = looks
+    engine.ACTIVE.parent.mkdir(parents=True, exist_ok=True)
+    engine.ACTIVE.write_text(json.dumps(active_look("mac-light")))
+    engine.commands(["variant", "dark"])
+    assert ran[-1]["preset"] == "mac-dark" and ran[-1]["variant"] == "dark"
+    assert len(engine.history()) == 1  # Hoàn tác goes back to light
+    engine.commands(["variant", "dark"])  # already dark: nothing to do
+    assert len(ran) == 1
+    engine.ACTIVE.write_text(json.dumps(engine.OWN))
+    with pytest.raises(SystemExit) as e:
+        engine.commands(["variant", "light"])
+    assert e.value.code == engine.NOT_A_LOOK and len(ran) == 1

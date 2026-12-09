@@ -63,6 +63,8 @@ Gói `caramos-ota` mang Tùy biến tới máy người dùng. `tools/sync-custo
 
 Một số kiểu chạy bản chép đã vá của applet hệ thống trong `~/.local/share/cinnamon/applets`: thanh tác vụ, menu Start, Control Center và ô Hôm nay. Bản chép đè lên applet của hệ thống. Vì vậy, khi một bản cập nhật đổi các applet đó hoặc đổi Tùy biến, `caramos-ota` đánh dấu lại. Lần đăng nhập sau, trước khi Cinnamon chạy, nó gọi `engine.py refresh`. Lệnh này làm lại các bản chép và stylesheet từ mã mới, với đúng lựa chọn cũ. Bản vá nào không còn khớp thì bản chép đó bị bỏ, và applet gốc chạy thay.
 
+Control Center của CaramOS biết kiểu đang dùng. Nút Chế độ tối gọi `engine.py variant dark` (hay `light`), nên cả theme, icon, con trỏ và hình nền đổi theo nửa tối hay sáng của kiểu đó, và Hoàn tác lùi lại được. Ô Thanh tác vụ thì hiện tên kiểu và mở Tùy biến. Lệnh trả mã 5 khi đang dùng giao diện CaramOS gốc, vì giao diện đó vẫn đổi sáng tối theo cách cũ của Control Center.
+
 Theme cửa sổ, bộ icon, con trỏ (`caramos-mactahoe-*`, `caramos-fluent-*`) và hình nền của các kiểu được Tùy biến tự tải từ bản phát hành mới nhất của repo này, lúc áp một kiểu cần đến chúng (xem dưới). Bộ nào đã có thư mục trong `~/.local/share/icons` hay `~/.local/share/themes` thì không tải lại. Muốn thử bộ vừa dựng bằng `make packs`, chép nó vào đó trước.
 
 ## Theme, icon và con trỏ
