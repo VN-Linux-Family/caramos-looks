@@ -273,6 +273,56 @@ RECIPES = {"fluent_icons": fluent_icons, "mactahoe_icons": mactahoe_icons, "mact
 
 # ---------------------------------------------------------------- check
 
+# Names a menu, an About box or System Info asks for the system's own logo: the CaramOS logo of each pack.
+OWN_LOGO_NAMES = ("start-here", "distributor-logo")
+
+
+def khe_as_system_logo(pack):
+    """start-here and distributor-logo show the pack's own CaramOS logo (the forks dropped the Apple and Windows ones,
+    and the menus took another pack's then)."""
+    for logo in pack.rglob("caramos-logo.svg"):
+        for name in OWN_LOGO_NAMES:
+            link = logo.parent / f"{name}.svg"
+            if link.is_symlink() or link.exists():
+                link.unlink()
+            link.symlink_to("caramos-logo.svg")
+
+
+CREDITS = """{name} is built by caramos-looks (tools/packs.py, https://github.com/VN-Linux-Family/caramos-looks)
+from {title} by {author}, licence {license}:
+
+  upstream  {upstream}
+  fork      https://github.com/{fork} (branch caramos)
+  commit    {commit}
+
+What CaramOS changed: {changes}. The licence above still applies: {licence_file}, next to this file.
+"""
+CHANGES = {
+    "icons": "the logos of other systems are removed, the CaramOS logo is the system logo (start-here, "
+             "distributor-logo), and the folder and theme names start with caramos-",
+    "cursors": "the folder and theme names start with caramos-",
+    "themes": "the GNOME Shell, Unity and Plank parts are left out, and the folder and theme names start with caramos-",
+}
+LICENCE_FILES = ("COPYING", "LICENSE", "LICENSE.md")
+
+
+def credits(made, entry, src):
+    """CREDITS in every pack, and the fork's licence text where the recipe did not copy it (variants, cursors)."""
+    licence = next(src / n for n in LICENCE_FILES if (src / n).is_file())
+    for d in made:
+        if not any((d / n).exists() for n in LICENCE_FILES):
+            shutil.copy2(licence, d / licence.name)
+        kind = "cursors" if d.name.endswith("-cursors") else entry["kind"]
+        (d / "CREDITS").write_text(CREDITS.format(
+            name=d.name, title=entry["name"], changes=CHANGES[kind], licence_file=licence.name,
+            **{k: entry[k] for k in ("author", "license", "upstream", "fork", "commit")}), encoding="utf-8")
+
+
+def own_logo(p):
+    """A start-here or distributor-logo of ours: a link to the pack's CaramOS logo."""
+    return p.stem in OWN_LOGO_NAMES and p.is_symlink() and p.readlink().name == "caramos-logo.svg"
+
+
 def check(root):
     """Logo files, Apple glyphs and broken links left in the built packs -> list of problems."""
     bad = []
@@ -280,6 +330,8 @@ def check(root):
         rel = p.relative_to(root).as_posix()
         if p.is_symlink() and not p.exists():
             bad.append(f"broken link {rel}")
+        elif own_logo(p):
+            continue
         elif strip_logos.BANNED_NAME.match(p.name):
             bad.append(f"logo name {rel}")
         elif p.suffix == ".svg" and p.is_file() and not p.is_symlink() and strip_logos.APPLE_GLYPH in p.read_text(errors="replace"):
@@ -294,10 +346,15 @@ def main():
         shutil.rmtree(WORK)
     OUT.mkdir(parents=True)
     for entry in catalog():
-        made = RECIPES[entry["recipe"]](fetch(entry))
+        src = fetch(entry)
+        made = RECIPES[entry["recipe"]](src)
         names = sorted(p.name for p in made)
         if names != sorted(entry["provides"]):
             sys.exit(f"{entry['id']}: made {names}, catalog says {sorted(entry['provides'])}")
+        if entry["kind"] == "icons":
+            for d in made:
+                khe_as_system_logo(d)
+        credits(made, entry, src)
         print(entry["id"], "->", ", ".join(names))
     shutil.rmtree(WORK)
     bad = check(OUT)
