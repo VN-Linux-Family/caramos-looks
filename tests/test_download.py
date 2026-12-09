@@ -1,0 +1,234 @@
+"""look/download.py: sets come only from a release signed with the right key, whole, and stay in their folder."""
+import hashlib
+import io
+import json
+import lzma
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+LOOK = pathlib.Path(os.environ.get("LOOK_DIR", ROOT / "dist" / "look"))  # the built look, as in test_looks.py
+if not (LOOK / "engine.py").exists():
+    subprocess.run([sys.executable, str(ROOT / "tools" / "build.py")], check=True)
+sys.path.insert(0, str(LOOK))
+sys.path.insert(0, str(ROOT / "tools"))
+import download  # noqa: E402
+import engine  # noqa: E402
+import release  # noqa: E402
+
+pytestmark = pytest.mark.skipif(not shutil.which("gpg") or not shutil.which("gpgv"), reason="no gpg")
+
+
+class Signer:
+    """A throwaway signing key: its public half as a keyring for gpgv, and sign() for detached signatures."""
+
+    def __init__(self, uid):
+        self.home = tempfile.mkdtemp(prefix="g", dir="/tmp")  # short: gpg-agent's socket lives here
+        self.env = dict(os.environ, GNUPGHOME=self.home)
+        self.gpg("--batch", "--pinentry-mode", "loopback", "--passphrase", "", "--quick-generate-key", uid, "ed25519",
+                 "sign", "never")
+        self.keyring = pathlib.Path(self.home) / "pub.gpg"
+        self.keyring.write_bytes(self.gpg("--export"))
+
+    def gpg(self, *args, data=None):
+        return subprocess.run(["gpg", *args], env=self.env, input=data, capture_output=True, check=True).stdout
+
+    def sign(self, data):
+        return self.gpg("--batch", "--detach-sign", "--output", "-", data=data)
+
+    def close(self):
+        subprocess.run(["gpgconf", "--kill", "gpg-agent"], env=self.env, capture_output=True)
+        shutil.rmtree(self.home, ignore_errors=True)
+
+
+@pytest.fixture(scope="module")
+def keys():
+    good, other = Signer("CaramOS Looks test <t@example.org>"), Signer("Someone else <s@example.org>")
+    yield good, other
+    good.close()
+    other.close()
+
+
+def icon_set(root, name, files):
+    for f in files:
+        p = root / name / f
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(f"<svg>{name}/{f}</svg>")
+    return root / name
+
+
+def xz_tar(entries):
+    """A tar.xz with members (name, kind, content-or-link-target)."""
+    raw = io.BytesIO()
+    with tarfile.open(fileobj=raw, mode="w") as t:
+        for name, kind, value in entries:
+            info = tarfile.TarInfo(name)
+            if kind == "dir":
+                info.type, info.mode = tarfile.DIRTYPE, 0o755
+                t.addfile(info)
+            elif kind == "link":
+                info.type, info.linkname = tarfile.SYMTYPE, value
+                t.addfile(info)
+            else:
+                data = value.encode()
+                info.size, info.mode = len(data), 0o644
+                t.addfile(info, io.BytesIO(data))
+    return lzma.compress(raw.getvalue())
+
+
+class Release:
+    """A release folder served over file://, like the GitHub one."""
+
+    def __init__(self, root, signer):
+        self.dir = root / "release"
+        self.dir.mkdir()
+        self.signer = signer
+        self.sets = {}
+
+    def add(self, key, data, needs=()):
+        folder, name = key.split("/")
+        file = f"{folder}-{name}.tar.xz"
+        (self.dir / file).write_bytes(data)
+        self.sets[key] = {"name": name, "folder": folder, "file": file, "sha256": hashlib.sha256(data).hexdigest(),
+                          "size": len(data), "needs": list(needs)}
+
+    def publish(self, signer=None):
+        m = json.dumps({"schema": 1, "version": "0.1.0", "sets": self.sets}).encode()
+        (self.dir / "manifest.json").write_bytes(m)
+        (self.dir / "manifest.json.sig").write_bytes((signer or self.signer).sign(m))
+        return self
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch, keys):
+    good, _ = keys
+    folders = {"icons": tmp_path / "home/icons", "themes": tmp_path / "home/themes"}
+    monkeypatch.setattr(download, "FOLDERS", folders)
+    monkeypatch.setattr(download, "KEY", good.keyring)
+    rel = Release(tmp_path, good)
+    monkeypatch.setattr(download, "URL", rel.dir.as_uri() + "/")
+    packs = tmp_path / "packs"
+    base = icon_set(packs / "icons", "caramos-x", ["index.theme", "apps/scalable/a.svg"])
+    light = icon_set(packs / "icons", "caramos-x-light", ["index.theme"])
+    os.symlink("../caramos-x/apps", light / "apps")
+    rel.add("icons/caramos-x", release.archive(base)[0])
+    rel.add("icons/caramos-x-light", release.archive(light, [base])[0], ["icons/caramos-x"])
+    return folders, rel
+
+
+def leftovers(folders):
+    return [p for f in folders.values() if f.is_dir() for p in f.iterdir() if p.name.startswith(".caramos-download")]
+
+
+def test_a_set_comes_with_the_set_it_needs(home):
+    folders, rel = home
+    rel.publish()
+    seen = []
+    assert download.ensure(["icons/caramos-x-light"], lambda d, t: seen.append((d, t))) == [
+        "icons/caramos-x", "icons/caramos-x-light"]
+    light = folders["icons"] / "caramos-x-light"
+    assert (light / "apps/scalable/a.svg").read_text() == "<svg>caramos-x/apps/scalable/a.svg</svg>"
+    assert (light / download.MARK).read_text().strip() == rel.sets["icons/caramos-x-light"]["sha256"]
+    total = sum(s["size"] for s in rel.sets.values())
+    assert seen[-1] == (total, total)
+    assert not leftovers(folders)
+
+
+def test_nothing_is_downloaded_when_the_sets_are_here(home, monkeypatch):
+    folders, rel = home
+    (folders["icons"] / "caramos-x-light").mkdir(parents=True)
+    monkeypatch.setattr(download, "URL", "file:///nonexistent/")
+    assert download.ensure(["icons/caramos-x-light"]) == []
+
+
+def test_a_manifest_signed_by_another_key_is_refused(home, keys):
+    folders, rel = home
+    rel.publish(signer=keys[1])
+    with pytest.raises(download.DownloadError, match="chữ ký"):
+        download.ensure(["icons/caramos-x-light"])
+    assert not folders["icons"].exists()
+
+
+def test_an_archive_that_does_not_match_the_manifest_is_refused(home):
+    folders, rel = home
+    rel.publish()
+    f = rel.dir / rel.sets["icons/caramos-x"]["file"]
+    data = bytearray(f.read_bytes())
+    data[-20] ^= 1
+    f.write_bytes(bytes(data))
+    with pytest.raises(download.DownloadError, match="hỏng"):
+        download.ensure(["icons/caramos-x-light"])
+    assert not (folders["icons"] / "caramos-x").exists() and not leftovers(folders)
+
+
+@pytest.mark.parametrize("entries", [
+    [("caramos-y", "dir", ""), ("caramos-y/../../evil", "file", "x")],
+    [("caramos-y", "dir", ""), ("other/index.theme", "file", "x")],
+    [("caramos-y", "dir", ""), ("caramos-y/a", "link", "/etc/passwd")],
+    [("caramos-y", "dir", ""), ("caramos-y/a", "link", "../Adwaita/index.theme")],
+    [("caramos-y", "dir", ""), ("caramos-y/a", "link", "../../../.bashrc")],
+])
+def test_even_a_signed_archive_stays_in_its_folder(home, entries):
+    folders, rel = home
+    rel.add("icons/caramos-y", xz_tar(entries))
+    rel.publish()
+    with pytest.raises(download.DownloadError, match="hỏng"):
+        download.ensure(["icons/caramos-y"])
+    assert not (folders["icons"] / "caramos-y").exists() and not leftovers(folders)
+    assert not (folders["icons"].parent / "evil").exists()
+
+
+def test_no_network_says_so(home, monkeypatch):
+    monkeypatch.setattr(download, "URL", "file:///nonexistent/")
+    with pytest.raises(download.DownloadError, match="mạng"):
+        download.ensure(["icons/caramos-x-light"])
+
+
+def test_a_set_missing_from_the_release_is_named(home):
+    home[1].publish()
+    with pytest.raises(download.DownloadError, match="caramos-z"):
+        download.ensure(["icons/caramos-z"])
+
+
+def test_the_looks_want_their_own_sets_in_both_variants():
+    mods = engine.load_modules()
+
+    def want(pid):
+        p = engine.load_preset(pid)
+        return download.wanted(mods, engine.resolve(mods, p["modules"], p["variant"]))
+    assert want("mac-light") == want("mac-dark") == [
+        "icons/caramos-mactahoe-cursors", "icons/caramos-mactahoe-dark", "icons/caramos-mactahoe-light",
+        "themes/caramos-mactahoe-dark", "themes/caramos-mactahoe-light"]
+    assert want("caramos") == []
+    built = {f"{'themes' if e['kind'] == 'themes' else 'icons'}/{n}" for e in release.catalog() for n in e["provides"]}
+    for p in sorted((ROOT / "look/presets").glob("*.json")):
+        assert set(want(p.stem)) <= built, p.stem
+
+
+def test_engine_stops_before_changing_anything_when_a_set_cannot_come(home, monkeypatch, capsys):
+    import apply
+    monkeypatch.setattr(download, "URL", "file:///nonexistent/")
+    monkeypatch.setattr(apply, "save_orig", lambda: pytest.fail("the desktop was touched"))
+    with pytest.raises(SystemExit) as e:
+        engine.main(["preset", "mac-light"])
+    assert e.value.code == engine.DOWNLOAD_FAILED
+    assert "download-error Không tải được" in capsys.readouterr().err
+
+
+def test_the_shipped_key_is_the_release_key():
+    shipped = subprocess.run(["gpg", "--show-keys", "--with-colons", str(ROOT / "keys/caramos-looks-release.gpg")],
+                             capture_output=True, text=True).stdout
+    armored = subprocess.run(["gpg", "--show-keys", "--with-colons", str(ROOT / "keys/caramos-looks-release.asc")],
+                             capture_output=True, text=True).stdout
+    fpr = [ln.split(":")[9] for ln in shipped.splitlines() if ln.startswith("fpr")]
+    assert fpr == [ln.split(":")[9] for ln in armored.splitlines() if ln.startswith("fpr")]
+    assert fpr == ["BF07399578A91F233B320C6A3D883A566F75926E"]
+    assert download.KEY == LOOK / "caramos-looks-release.gpg" and download.KEY.read_bytes() == (
+        ROOT / "keys/caramos-looks-release.gpg").read_bytes()

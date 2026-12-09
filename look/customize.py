@@ -508,15 +508,31 @@ class Window(Adw.ApplicationWindow):
         engine.ACTIVE.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
 
         def work():
-            r = subprocess.run([sys.executable, str(HERE / "engine.py"), "active"], capture_output=True, text=True)
-            GLib.idle_add(self._applied, r.returncode, r.stderr[-400:])
+            p = subprocess.Popen([sys.executable, str(HERE / "engine.py"), "active"], stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE, text=True)
+            for line in p.stdout:
+                w = line.split()
+                if len(w) == 3 and w[0] == "download" and w[1].isdigit() and w[2].isdigit():
+                    GLib.idle_add(self._downloading, int(w[1]), int(w[2]))
+            err = p.stderr.read()
+            GLib.idle_add(self._applied, p.wait(), err[-400:])
         threading.Thread(target=work, daemon=True).start()
+
+    def _downloading(self, done, total):
+        mb = lambda n: f"{n / 1e6:.1f}".replace(".", ",")  # noqa: E731
+        self.status.set_label(f"Đang tải bộ icon và theme… {mb(done)} / {mb(total)} MB")
+        return False
 
     def _applied(self, code, err):
         self.applying = False
         self.spinner.stop()
         self.status.set_label("")
-        self.toasts.add_toast(Adw.Toast(title="Đã áp dụng" if code == 0 else "Không áp dụng được, xem nhật ký"))
+        if code == engine.DOWNLOAD_FAILED:
+            msg = next((ln[len("download-error "):] for ln in reversed(err.splitlines())
+                        if ln.startswith("download-error ")), "Không tải được bộ icon và theme.")
+            self.toasts.add_toast(Adw.Toast(title=msg, timeout=8))
+        else:
+            self.toasts.add_toast(Adw.Toast(title="Đã áp dụng" if code == 0 else "Không áp dụng được, xem nhật ký"))
         if code != 0:
             print(err, file=sys.stderr)
             self.apply_btn.set_sensitive(True)
