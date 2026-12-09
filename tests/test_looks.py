@@ -1029,8 +1029,9 @@ def test_the_first_login_chooser_asks_once_and_only_new_accounts(tmp_path, monke
     engine.ACTIVE.write_text(json.dumps(engine.OWN))
     assert engine.first_run_wanted()  # CaramOS's own look: still asks
     engine.SYSTEM_LOOK.write_text("{}")
-    assert not engine.first_run_wanted() and engine.FIRST_RUN.exists()  # a look for every account: never asks
+    assert not engine.first_run_wanted() and not engine.FIRST_RUN.exists()  # a look for every account: never asks
     engine.SYSTEM_LOOK.unlink()
+    engine.FIRST_RUN.touch()
     engine.ACTIVE.write_text(json.dumps({"preset": "win-light", "restore": False, "modules": {}}))
     assert not engine.first_run_wanted() and not engine.FIRST_RUN.exists()  # chose a look already
 

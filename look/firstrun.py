@@ -2,12 +2,12 @@
 """"Bạn quen dùng máy nào?": the chooser at the first login of a new account (design 7.5).
 
 `caramos-customize --first-run` (an autostart entry of CaramOS) shows it when ~/.config/caramos/look/first-run is
-there, no look of Tùy biến is in use and the computer has no look for every account (/etc/caramos/look/system.json).
-CaramOS puts the mark in /etc/skel, so accounts made before Tùy biến came never see it. A card changes the desktop at
+there, no look of Tùy biến is in use and the computer has no look for every account (/etc/caramos/look/system.json;
+then the mark goes). CaramOS puts the mark in /etc/skel, so accounts made before Tùy biến came never see it. A card changes the desktop at
 once, Sáng and Tối pick its half; Xong, Để sau or closing the window take the mark away, so it shows once.
 
-While it is open, $XDG_RUNTIME_DIR/caramos-look-first-run holds its process id: the App Center's own first-login
-window waits for it, so there is one window at a time.
+While it is open, $XDG_RUNTIME_DIR/caramos-look-first-run holds its process id: the first-login windows of the App
+Center and Driver Check wait for it, so there is one window at a time.
 """
 import os
 import pathlib
