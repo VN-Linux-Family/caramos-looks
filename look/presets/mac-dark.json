@@ -31,7 +31,7 @@
     },
     "start-button": {
       "use": "khe",
-      "icon": "khe-white",
+      "icon": "khe-mono",
       "size": 18
     },
     "start-menu": {

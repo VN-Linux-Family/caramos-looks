@@ -83,6 +83,10 @@ ENGINE_MARK = CONF / "engine"  # where this engine is, for the extension (it rep
 APPLYING = CONF / "applying"  # the pid of a run() under way: the extension leaves the bars alone meanwhile
 REPAIRED = CONF / "repaired.json"  # the bars before the last repair, for its Hoàn tác
 REPAIR_OFF = CONF / "repair-off"  # no repair until the next look: Hoàn tác of one, or a repair that did not help
+SPIN = CONF / "start-spin"  # the Start logo turns on hover (the extension reads it)
+CARAMOS_LOGO = "/usr/share/pixmaps/caramos-logo.png"  # CaramOS's own Start logo: a khế too, it turns as well
+OWN_LOGO = HOME / ".local/share/caramos/look"  # logo-custom-<hash>.png: the person's own Start logo (Ảnh của bạn)
+OWN_LOGO_MAX = 1 << 20  # bytes of the picture they pick (design 7.9)
 PANEL_KEYS = ("enabled-applets", "panels-enabled", "panels-height", "panels-autohide")  # in the order they go back
 SYSTEM_KEYS = (("org.cinnamon", "enabled-applets"), ("org.cinnamon", "panels-enabled"),
                ("org.cinnamon.desktop.interface", "gtk-theme"), ("org.cinnamon.desktop.interface", "icon-theme"),
@@ -399,6 +403,67 @@ def layout(mods, sel):
             "panels-autohide": hide, "zones": zones}
 
 
+def luminance(hexcolor):
+    h = hexcolor.lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def start_bar_dark(mods, sel, variant):
+    """Whether the bar with the Start button is dark: the top bar when it holds it, else the taskbar. Its text colour
+    says it best (a see-through top bar is as dark as its text is light), then its own colour, then the look's light
+    or dark (a bar in the theme's colours)."""
+    top = sel["topbar"]
+    on_top = top["use"] != "none" and "start" in (mods["topbar"][top["use"]].get("layout") or {}).get("left", []) \
+        and top.get("start_here", True)
+    slot = "topbar" if on_top else "taskbar"
+    o = sel[slot]
+    if isinstance(o.get("fg"), str):
+        return luminance(o["fg"]) > 0.5
+    if isinstance(o.get("color"), str):
+        return luminance(o["color"]) < 0.5
+    return variant == "dark"
+
+
+def own_logo():
+    """The person's own Start logo, if they picked one."""
+    return next(iter(sorted(OWN_LOGO.glob("logo-custom-*.png"))), None) if OWN_LOGO.is_dir() else None
+
+
+def save_own_logo(png):
+    """Keep `png` (a 256 px PNG Tùy biến made from the picture picked) as the own Start logo. A new name for every
+    picture: Cinnamon keeps the picture of a name it has shown."""
+    import hashlib
+    OWN_LOGO.mkdir(parents=True, exist_ok=True)
+    path = OWN_LOGO / f"logo-custom-{hashlib.sha256(png).hexdigest()[:12]}.png"
+    tmp = path.with_suffix(".tmp")
+    tmp.write_bytes(png)
+    tmp.replace(path)
+    for old in OWN_LOGO.glob("logo-custom-*.png"):
+        if old != path:
+            old.unlink(missing_ok=True)
+    return path
+
+
+def start_logo(mods, sel, variant):
+    """The khế module's logo: (its file, whether it turns on hover). A choice may name its picture, or one for a dark
+    bar and one for a light bar (white and dark grey: either would vanish on the other). The own picture is the
+    person's; without it (a look file from another computer, another account) the module's default."""
+    sb = sel["start-button"]
+    opt = next(o for o in mods["start-button"]["khe"]["options"] if o["key"] == "icon")
+    c = next((c for c in opt["choices"] if c["value"] == sb["icon"]), {})
+    if c.get("custom"):
+        own = own_logo()
+        if own:
+            return own, False
+        c = next(c for c in opt["choices"] if c["value"] == opt["default"])
+    if "dark_bar" in c:
+        stem = c["dark_bar"] if start_bar_dark(mods, sel, variant) else c["light_bar"]
+    else:
+        stem = c.get("picture", sb["icon"])
+    return next((HERE / "start").glob(f"{stem}.*")), bool(c.get("spin"))
+
+
 def build_look(mods, sel, variant, orig, pins):
     import apply
     theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
@@ -410,8 +475,9 @@ def build_look(mods, sel, variant, orig, pins):
     # Start button and menu: settings of the one Cinnamenu applet.
     menu = {k: orig["menu"].get(k) for k in apply.MENU_KEYS}
     sb = sel["start-button"]
+    look["spin"] = menu.get("menu-icon") == CARAMOS_LOGO  # "Như CaramOS": the person's own logo, if it is CaramOS's
     if sb["use"] == "khe":
-        logo = next((HERE / "start").glob(f"{sb['icon']}.*"))
+        logo, look["spin"] = start_logo(mods, sel, variant)
         menu.update({"menu-icon": str(logo), "menu-icon-size-custom": True,
                      "menu-icon-size": sb["size"]})
     sm = sel["start-menu"]["use"]
@@ -1039,11 +1105,19 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         ensure_extension()
         if restore:
             write_css("")
+            if (orig.get("menu") or {}).get("menu-icon") == CARAMOS_LOGO:
+                SPIN.touch()
+            else:
+                SPIN.unlink(missing_ok=True)
             apply.apply(apply.caramos(orig))
         else:
             write_css(css)
             look = build_look(mods, sel, variant, orig, pins)
             look["user-gtk-text"] = apply.MARK + "\n" + gtk
+            if look.pop("spin"):
+                SPIN.touch()
+            else:
+                SPIN.unlink(missing_ok=True)
             apply.apply(look)
     finally:
         APPLYING.unlink(missing_ok=True)

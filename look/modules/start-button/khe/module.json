@@ -18,28 +18,57 @@
         "vi": "Logo",
         "en": "Logo"
       },
-      "default": "khe-color",
+      "default": "khe-spin",
       "folder": "start",
       "choices": [
+        {
+          "value": "khe-spin",
+          "label": {
+            "vi": "Khế động",
+            "en": "Khế động"
+          },
+          "picture": "khe-color",
+          "spin": true,
+          "hint": {
+            "vi": "Xoay nhẹ khi rê chuột vào hay bấm",
+            "en": "Xoay nhẹ khi rê chuột vào hay bấm"
+          }
+        },
         {
           "value": "khe-color",
           "label": {
             "vi": "Khế màu",
             "en": "Khế màu"
+          },
+          "hint": {
+            "vi": "Đứng yên",
+            "en": "Đứng yên"
           }
         },
         {
-          "value": "khe-white",
+          "value": "khe-mono",
           "label": {
-            "vi": "Khế trắng",
-            "en": "Khế trắng"
+            "vi": "Khế một màu",
+            "en": "Khế một màu"
+          },
+          "dark_bar": "khe-white",
+          "light_bar": "khe-dark",
+          "hint": {
+            "vi": "Trắng trên thanh tối, xám đậm trên thanh sáng",
+            "en": "Trắng trên thanh tối, xám đậm trên thanh sáng"
           }
         },
         {
-          "value": "khe-dark",
+          "value": "khe-outline",
           "label": {
-            "vi": "Khế đen",
-            "en": "Khế đen"
+            "vi": "Khế viền",
+            "en": "Khế viền"
+          },
+          "dark_bar": "khe-outline-white",
+          "light_bar": "khe-outline-dark",
+          "hint": {
+            "vi": "Trắng trên thanh tối, xám đậm trên thanh sáng",
+            "en": "Trắng trên thanh tối, xám đậm trên thanh sáng"
           }
         },
         {
@@ -96,6 +125,18 @@
           "label": {
             "vi": "Vuông tối 2",
             "en": "Vuông tối 2"
+          }
+        },
+        {
+          "value": "custom",
+          "label": {
+            "vi": "Ảnh của bạn",
+            "en": "Ảnh của bạn"
+          },
+          "custom": true,
+          "hint": {
+            "vi": "Chọn ảnh trong phần Nâng cao bên dưới",
+            "en": "Chọn ảnh trong phần Nâng cao bên dưới"
           }
         }
       ]

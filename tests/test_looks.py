@@ -80,8 +80,9 @@ def test_module_json(slot, mid):
             values = [c["value"] for c in o["choices"]]
             assert len(values) == len(set(values))
         if o["type"] == "image":
-            for c in o["choices"]:
-                assert list((LOOK / o["folder"]).glob(c["value"] + ".*")), f"no file for {c['value']}"
+            for c in (c for c in o["choices"] if not c.get("custom")):  # its own picture, or the ones it names
+                for stem in {c.get("picture"), c.get("dark_bar"), c.get("light_bar")} - {None} or {c["value"]}:
+                    assert list((LOOK / o["folder"]).glob(stem + ".*")), f"no file for {c['value']}"
         if o["type"] == "file":
             assert (LOOK / o["folder"] / o["default"]).is_file()
 
@@ -854,7 +855,7 @@ def test_an_edited_look_keeps_its_parts_in_the_dark():
     assert new["preset"] == "mac-dark" and new["variant"] == "dark" and new["modules"]["topbar"]["use"] == "none"
     # what the user left alone follows the dark look: its wallpaper and its white Start logo
     sel = engine.resolve(mods, new["modules"], "dark")
-    assert sel["wallpaper"]["file"] == "Đồi kính tối.jpg" and sel["start-button"]["icon"] == "khe-white"
+    assert sel["wallpaper"]["file"] == "Đồi kính tối.jpg" and engine.start_logo(mods, sel, "dark")[0].stem == "khe-white"
     # colours chosen for light go back to the dark default
     for slot, chosen in new["modules"].items():
         for o in mods[slot][chosen["use"]].get("options", []):
@@ -1324,3 +1325,119 @@ def test_a_look_being_applied_is_marked_and_turns_repairs_back_on(user_files, mo
     with pytest.raises(ZeroDivisionError):
         engine.run({}, "light", restore=True, preset_id="caramos")
     assert not engine.APPLYING.exists()  # also when it fails
+
+
+# ---------------------------------------------------------------- Start logos (design 7.9)
+
+def test_the_start_logo_choices():
+    mods = engine.load_modules()
+    opt = next(o for o in mods["start-button"]["khe"]["options"] if o["key"] == "icon")
+    assert opt["default"] == "khe-spin"
+    for c in opt["choices"]:  # the pictures themselves: test_module_json
+        assert ("dark_bar" in c) == ("light_bar" in c)
+
+
+def logo_for(pid, variant=None, **parts):
+    mods = engine.load_modules()
+    p = engine.load_preset(pid)
+    variant = variant or p["variant"]
+    chosen = json.loads(json.dumps(p["modules"]))
+    for slot, values in parts.items():
+        chosen[slot] = values if "use" in values else {**chosen.get(slot, {}), **values}
+    sel = engine.resolve(mods, chosen, variant)
+    path, spin = engine.start_logo(mods, sel, variant)
+    return path.stem, spin
+
+
+def test_a_one_colour_logo_is_white_on_a_dark_bar_and_dark_on_a_light_one():
+    assert logo_for("mac-light") == ("khe-dark", False)    # the see-through top bar, dark text
+    assert logo_for("mac-dark") == ("khe-white", False)
+    mono = {"use": "khe", "icon": "khe-mono"}
+    assert logo_for("win-light", **{"start-button": mono})[0] == "khe-dark"   # light taskbar
+    assert logo_for("win-dark", **{"start-button": mono})[0] == "khe-white"
+    assert logo_for("unity-light", **{"start-button": mono})[0] == "khe-white"  # its bar is dark in light too
+    assert logo_for("win-light", **{"start-button": mono, "taskbar": {"color": "#101010"}})[0] == "khe-white"
+    # Start on the taskbar below a top bar: the taskbar decides
+    out = {"use": "khe", "icon": "khe-outline"}
+    assert logo_for("mac-dark", **{"start-button": out, "topbar": {"start_here": False}})[0] == "khe-outline-white"
+    assert logo_for("mac-light", **{"start-button": out, "topbar": {"use": "none"}})[0] == "khe-outline-dark"
+
+
+def test_like_caramos_turns_when_the_logo_is_caramos_own():
+    mods = engine.load_modules()
+    p = engine.load_preset("win-light")
+    sel = engine.resolve(mods, {**p["modules"], "start-button": {"use": "caramos"}}, "light")
+    for icon, spin in ((engine.CARAMOS_LOGO, True), ("/home/me/mine.png", False)):
+        orig = {"menu": {"menu-icon": icon}, "pins": [], "calendar": {}, "gs": {}}
+        look = engine.build_look(mods, sel, "light", orig, None)
+        assert look["spin"] is spin and look["menu"]["menu-icon"] == icon
+
+
+def test_the_moving_logo_is_the_colour_one_and_says_so():
+    assert logo_for("win-light", **{"start-button": {"use": "khe", "icon": "khe-spin"}}) == ("khe-color", True)
+    assert logo_for("win-light", **{"start-button": {"use": "khe", "icon": "khe-color"}}) == ("khe-color", False)
+    assert logo_for("win-light") == ("glass-1", False)
+
+
+def test_the_spin_mark_follows_the_look(user_files, monkeypatch):
+    apply = user_files
+    import download
+    monkeypatch.setattr(engine, "SPIN", engine.CONF / "start-spin")
+    for name in ("APPLYING", "REPAIR_OFF", "HISTORY", "LOCK"):
+        monkeypatch.setattr(engine, name, engine.CONF / name.lower())
+    monkeypatch.setattr(download, "ensure", lambda keys, progress=None, system=False: None)
+    orig = {"pins": [], "menu": {}, "gs": {}, "calendar": {}}
+    monkeypatch.setattr(apply, "save_orig", lambda: orig)
+    monkeypatch.setattr(engine, "wallpaper_path", lambda sel, orig: None)
+    monkeypatch.setattr(engine, "ensure_extension", lambda: None)
+    monkeypatch.setattr(engine, "build_look", lambda *a: {"spin": seen.pop(0)})
+    monkeypatch.setattr(apply, "caramos", lambda orig: {})
+    applied = []
+    monkeypatch.setattr(apply, "apply", applied.append)
+    seen = [True, False]
+    engine.run({}, "light", preset_id="win-light")
+    assert engine.SPIN.exists() and "spin" not in applied[-1]
+    engine.run({}, "light", preset_id="win-light")
+    assert not engine.SPIN.exists()
+    engine.SPIN.touch()
+    engine.run({}, "light", restore=True, preset_id="caramos")
+    assert not engine.SPIN.exists()  # someone's own logo: who knows how it looks turned
+    orig["menu"]["menu-icon"] = engine.CARAMOS_LOGO
+    engine.run({}, "light", restore=True, preset_id="caramos")
+    assert engine.SPIN.exists()  # CaramOS's own khế
+    js = (LOOK / "extension" / engine.EXT_UUID / "extension.js").read_text(encoding="utf-8")
+    assert "'start-spin'" in js and f"const START = '{engine.ESSENTIAL[0]}'" in js
+    assert f"const CARAMOS_LOGO = '{engine.CARAMOS_LOGO}'" in js
+
+
+def test_the_own_logo_is_used_while_it_is_there(tmp_path, monkeypatch):
+    monkeypatch.setattr(engine, "OWN_LOGO", tmp_path / "share")
+    mine = {"start-button": {"use": "khe", "icon": "custom"}}
+    assert logo_for("win-light", **mine) == ("khe-color", True)  # none picked: the module's default
+    first = engine.save_own_logo(b"\x89PNG one")
+    assert logo_for("win-light", **mine) == (first.stem, False)  # it stands still
+    second = engine.save_own_logo(b"\x89PNG two")
+    assert second != first and not first.exists() and engine.own_logo() == second  # a new name for Cinnamon
+    assert not list(engine.OWN_LOGO.glob("*.tmp"))
+
+
+def test_a_picked_picture_becomes_a_small_png(tmp_path):
+    gi = pytest.importorskip("gi")
+    try:
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        import customize
+    except (ValueError, ImportError):
+        pytest.skip("GTK 4 not installed")
+    from gi.repository import GdkPixbuf
+    big = tmp_path / "big.png"
+    big.write_bytes(b"\x89PNG" + bytes(engine.OWN_LOGO_MAX))
+    other = tmp_path / "a.png"
+    other.write_text("not a picture")
+    assert customize.own_logo_png(str(big)) == "Ảnh lớn hơn 1 MB. Hãy chọn ảnh nhỏ hơn."
+    assert customize.own_logo_png(str(other)) == "Chỉ dùng được ảnh PNG hoặc SVG."
+    png = customize.own_logo_png(str(ROOT / "assets/logo/khe-outline-dark.svg"))
+    out = tmp_path / "out.png"
+    out.write_bytes(png)
+    pb = GdkPixbuf.Pixbuf.new_from_file(str(out))
+    assert (pb.get_width(), pb.get_height()) == (256, 256) and pb.get_has_alpha()
