@@ -141,6 +141,23 @@ def test_a_set_comes_with_the_set_it_needs(home):
     assert not leftovers(folders)
 
 
+def test_a_set_for_every_account_goes_where_every_account_finds_it(home, tmp_path, monkeypatch):
+    folders, rel = home
+    system = {"icons": tmp_path / "usr/icons", "themes": tmp_path / "usr/themes"}
+    monkeypatch.setattr(download, "SYSTEM_FOLDERS", system)
+    rel.publish()
+    (folders["icons"] / "caramos-x").mkdir(parents=True)  # the admin's own copy does not count
+    assert download.ensure(["icons/caramos-x-light"], system=True) == ["icons/caramos-x", "icons/caramos-x-light"]
+    light = system["icons"] / "caramos-x-light"
+    assert (light / "apps/scalable/a.svg").is_file() and not (folders["icons"] / "caramos-x-light").exists()
+    for p in [light, *light.rglob("*")]:
+        if not p.is_symlink():
+            assert p.stat().st_mode & 0o777 == (0o755 if p.is_dir() else 0o644), p
+    assert download.here("icons/caramos-x-light")  # an account finds it there: no download of its own
+    assert download.ensure(["icons/caramos-x-light"]) == []
+    assert not leftovers(system)
+
+
 def test_nothing_is_downloaded_when_the_sets_are_here(home, monkeypatch):
     folders, rel = home
     (folders["icons"] / "caramos-x-light").mkdir(parents=True)
@@ -246,10 +263,18 @@ def test_the_wallpapers_come_only_with_a_look_wallpaper():
     assert not any(k.startswith("wallpapers/") for k in download.wanted(mods, sel))
 
 
-def test_the_wallpapers_are_unpacked_where_the_look_reads_them():
+def test_the_wallpapers_are_unpacked_where_the_look_reads_them(tmp_path, monkeypatch):
     import apply
     assert download.FOLDERS["wallpapers"] / "caramos-wallpapers" == apply.WALLPAPERS
+    assert download.SYSTEM_FOLDERS["wallpapers"] / "caramos-wallpapers" == apply.SYSTEM_WALLPAPERS
     assert download.WALLS == apply.WALLS
+    monkeypatch.setattr(apply, "WALLPAPERS", tmp_path / "home/caramos-wallpapers")
+    monkeypatch.setattr(apply, "SYSTEM_WALLPAPERS", tmp_path / "usr/caramos-wallpapers")
+    assert apply.wallpapers() == apply.WALLPAPERS  # none yet: the account's own folder, where it would land
+    (apply.SYSTEM_WALLPAPERS / apply.WALLS).mkdir(parents=True)
+    assert apply.wallpapers() == apply.SYSTEM_WALLPAPERS  # a computer lab's
+    (apply.WALLPAPERS / apply.WALLS).mkdir(parents=True)
+    assert apply.wallpapers() == apply.WALLPAPERS  # the account's own download first
 
 
 def test_the_wallpapers_come_whole(home, tmp_path):

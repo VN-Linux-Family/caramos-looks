@@ -516,8 +516,12 @@ def test_the_look_keeps_only_small_wallpapers():
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
     import apply
-    rel = apply.WALLPAPERS.relative_to(apply.HOME) / "blur"
-    assert f"'{rel}'" in (LOOK / "launchpad.js").read_text()
+    import download
+    js = (LOOK / "launchpad.js").read_text()
+    # Next to "Hình nền giao diện" in the set, the account's own download or the one for every account.
+    assert apply.WALLPAPERS.name == apply.SYSTEM_WALLPAPERS.name == "caramos-wallpapers"
+    assert f"=== '{apply.WALLPAPERS.name}'" in js and "[set, 'blur'," in js
+    assert download.SYSTEM_FOLDERS["wallpapers"] / "caramos-wallpapers" == apply.SYSTEM_WALLPAPERS
 
 
 def test_backgrounds_list_the_downloaded_wallpapers_only(tmp_path, monkeypatch):
@@ -1007,6 +1011,126 @@ def test_a_look_file_never_brings_a_picture_this_computer_lacks(tmp_path):
     assert dropped == ["wallpaper"]
     own = engine.resolve(mods, engine.load_preset("win-light")["modules"], "light")["wallpaper"]
     assert look["modules"]["wallpaper"] == own
+
+
+def test_a_look_file_names_a_picture_never_a_path(tmp_path):
+    mods = engine.load_modules()
+    for name in ("../engine.py", "../../look/engine.py", ".hidden.jpg", 7):  # files that exist next to the look
+        data = {"schema": 1, "kind": "caramos-look", "preset": "win-light", "variant": "light",
+                "modules": {"wallpaper": {"use": "picture", "file": name}}}
+        look, dropped = engine.read_look_json(json.dumps(data).encode(), mods)
+        got = look["modules"]["wallpaper"]["file"]
+        assert "/" not in got and not got.startswith(".") and (LOOK / "Hình nền giao diện" / got).is_file(), name
+
+
+# ---------------------------------------------------------------- a look for every account (design 7.18)
+
+@pytest.fixture
+def lab(tmp_path, monkeypatch):
+    import download
+    monkeypatch.setattr(engine, "SYSTEM_DIR", tmp_path / "etc")
+    monkeypatch.setattr(engine, "SYSTEM_LOOK", tmp_path / "etc/system.json")
+    monkeypatch.setattr(engine, "SYSTEM_LOCK", tmp_path / "etc/lock")
+    monkeypatch.setattr(engine, "CONF", tmp_path / "conf")
+    monkeypatch.setattr(engine, "LOCK", tmp_path / "conf/lock")
+    monkeypatch.setattr(engine, "SYSTEM_DONE", tmp_path / "conf/system")
+    monkeypatch.setattr(engine, "FIRST_RUN", tmp_path / "conf/first-run")
+    monkeypatch.setattr(engine, "OPEN_MARK", tmp_path / "run/caramos-look-first-run")
+    fetched = []
+    monkeypatch.setattr(download, "ensure", lambda keys, progress=None, system=False: fetched.append((keys, system)))
+    return fetched
+
+
+def look_json(**kw):
+    return json.dumps({"schema": 1, "kind": "caramos-look", "preset": "win-light", "variant": "light",
+                       "modules": {}, **kw}).encode()
+
+
+def test_a_look_for_every_account_is_checked_and_its_sets_installed_for_all(lab):
+    fetched = lab
+    dropped = engine.system_set(look_json(modules={"icons": {"use": "no-such-set"}}), lock=True)
+    assert dropped == ["icons"]
+    (keys, system), = fetched
+    assert system and "icons/caramos-fluent" in keys
+    data = json.loads(engine.SYSTEM_LOOK.read_text(encoding="utf-8"))
+    assert data["kind"] == "caramos-look" and data["preset"] == "win-light" and not data["restore"]
+    assert engine.SYSTEM_LOCK.exists() and oct(engine.SYSTEM_LOOK.stat().st_mode & 0o777) == "0o644"
+    assert engine.system_look() == (data, True)
+    engine.system_set(look_json(restore=True), lock=False)  # CaramOS's own look: nothing to download
+    assert len(fetched) == 1 and not engine.SYSTEM_LOCK.exists()
+    assert engine.system_look()[0]["restore"] is True
+    with pytest.raises(engine.LookFileError):
+        engine.system_set(b"not json", lock=False)
+    assert engine.system_look()[0]["restore"] is True  # the one before stays
+    engine.system_clear()
+    assert engine.system_look() == (None, False) and not engine.SYSTEM_DIR.joinpath(".system.json.tmp").exists()
+
+
+def test_only_root_sets_a_look_for_every_account(lab, monkeypatch, capsys):
+    monkeypatch.setattr(os, "geteuid", lambda: 1000)
+    for sub in ("set", "clear"):
+        with pytest.raises(SystemExit) as e:
+            engine.system_command([sub])
+        assert e.value.code == engine.NOT_ROOT
+    assert not engine.SYSTEM_LOOK.exists()
+
+
+def test_each_account_gets_it_once_or_at_every_login_while_locked(lab, monkeypatch):
+    applied, keys = [], {"org.cinnamon enabled-applets": "['panel1:left:0:menu@cinnamon.org:0']"}
+    engine.OPEN_MARK.parent.mkdir()
+
+    def run(*a, **kw):  # the other first-login windows wait meanwhile
+        assert engine.OPEN_MARK.read_text() == str(os.getpid())
+        applied.append((a, kw))
+    monkeypatch.setattr(engine, "run", run)
+    monkeypatch.setattr(engine, "live_keys", lambda: dict(keys))
+    monkeypatch.setattr(engine, "is_admin", lambda: False)
+    assert not engine.system_login() and not applied  # no look for every account
+    engine.system_set(look_json(), lock=False)
+    engine.CONF.mkdir(parents=True)
+    engine.FIRST_RUN.touch()
+    assert engine.system_login()
+    (args, kw), = applied
+    assert args[3] is False and kw["preset_id"] == "win-light"
+    assert not engine.FIRST_RUN.exists()  # never asks "Bạn quen dùng máy nào?" after that
+    keys["org.cinnamon enabled-applets"] = "[]"  # changed by hand: not locked, so it stays
+    assert not engine.system_login() and len(applied) == 1
+    engine.system_set(look_json(), lock=True)  # the lock alone changes nothing for an account that has the look
+    keys["org.cinnamon enabled-applets"] = "['panel1:left:0:menu@cinnamon.org:0']"
+    engine.SYSTEM_DONE.write_text(json.dumps({**json.loads(engine.SYSTEM_DONE.read_text()), "keys": dict(keys)}))
+    assert not engine.system_login() and len(applied) == 1
+    keys["org.cinnamon enabled-applets"] = "[]"  # locked and changed: back at the next login
+    monkeypatch.setattr(engine, "is_admin", lambda: True)
+    assert not engine.system_login() and len(applied) == 1  # not for an admin: the lock is for the others
+    monkeypatch.setattr(engine, "is_admin", lambda: False)
+    assert engine.system_login() and len(applied) == 2
+    assert not engine.system_login() and len(applied) == 2
+    engine.system_set(look_json(preset="mac-light"), lock=False)  # a new look for every account: once more
+    assert engine.system_login() and applied[-1][1]["preset_id"] == "mac-light"
+    assert not engine.OPEN_MARK.exists()
+
+
+def test_the_admin_who_set_it_from_the_look_in_use_has_nothing_to_apply_at_login(lab, monkeypatch):
+    monkeypatch.setattr(engine, "ACTIVE", engine.CONF / "active.json")
+    monkeypatch.setattr(engine, "live_keys", lambda: {"k": "v"})
+    monkeypatch.setattr(engine, "run", lambda *a, **kw: pytest.fail("applied again"))
+    mods = engine.load_modules()
+    mine = {"schema": 1, "preset": "win-light", "restore": False, "variant": "light",
+            "modules": engine.resolve(mods, engine.load_preset("win-light")["modules"], "light")}
+    engine.CONF.mkdir(parents=True)
+    engine.ACTIVE.write_text(json.dumps(mine))
+    engine.system_set(look_json(preset="mac-light"), lock=False)
+    engine.system_done_here()  # another look than this account's: its next login applies it
+    assert not engine.SYSTEM_DONE.exists()
+    engine.system_set(json.dumps({"kind": "caramos-look", **mine}).encode(), lock=True)
+    engine.system_done_here()
+    assert not engine.system_login()
+
+
+def test_machine_page_runs_the_helper_caramos_installs():
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert 'SYSTEM_HELPER = pathlib.Path("/usr/share/caramos-ota/look-system/caramos-look-system-helper")' in src
+    assert 'return ["pkexec", str(SYSTEM_HELPER), *args]' in src
 
 
 def test_about_lists_every_set_and_its_licence(build_dir):
