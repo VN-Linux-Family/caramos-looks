@@ -123,6 +123,15 @@ def build_cc_tahoe():
     (cc / "glass.py").unlink()
 
 
+def build_credits():
+    """credits.json for "Giới thiệu và ghi công": the sets of catalog/, who made them and their licence."""
+    import json
+    sets = [json.loads(f.read_text(encoding="utf-8")) for f in sorted((ROOT / "catalog").glob("*.json"))]
+    keep = ("id", "kind", "name", "author", "license", "upstream")
+    (LOOK / "credits.json").write_text(json.dumps([{k: s[k] for k in keep} for s in sets], ensure_ascii=False,
+                                                  indent=1), encoding="utf-8")
+
+
 def main():
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -133,6 +142,7 @@ def main():
     build_start()
     build_walls()
     build_cc_tahoe()
+    build_credits()
     print(f"built {LOOK}")
 
 
