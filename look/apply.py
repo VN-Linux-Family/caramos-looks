@@ -31,6 +31,7 @@ MENU_KEYS = ["show-categories", "apps-grid-icon-size", "custom-menu-width", "cus
              "menu-icon", "menu-icon-size-custom", "menu-icon-size", "description-placement",
              "sidebar-placement", "all-apps-old-style", "sidebar-icon-size"]
 GS = [
+    ("org.nemo.preferences", "disable-menu-warning"),
     ("org.nemo.window-state", "start-with-menu-bar"),
     ("org.nemo.window-state", "side-pane-view"),
     ("net.vietnamlinuxfamily.caramos.control-center", "accent-color"),
@@ -599,6 +600,8 @@ def apply(look):
             cmd = ["gsettings", "reset", s, k] if v == "RESET" else ["gsettings", "set", s, k, v]
             subprocess.run(cmd, check=False)
     else:
+        # Without it, every open Nemo window pops up "the main menu is now hidden" when the menu bar goes.
+        gset("org.nemo.preferences", "disable-menu-warning", "true")
         gset("org.nemo.window-state", "start-with-menu-bar", "false")
         gset("org.nemo.window-state", "side-pane-view", "places")
         gset("net.vietnamlinuxfamily.caramos.control-center", "accent-color", look["accent"])

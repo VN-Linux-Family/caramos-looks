@@ -225,3 +225,11 @@ def test_cinnamon_calls_outwait_a_busy_cinnamon(monkeypatch):
     assert apply.cinnamon_eval("1") == 1
     assert [m for m, _ in seen] == ["ReloadXlet", "Eval"]
     assert all(timeout >= 30000 for _, timeout in seen)
+
+def test_nemo_menu_popup_setting_is_saved_and_given_back():
+    """A look hides Nemo's menu bar with its "menu hidden" popup off; the user's own choice comes back with CaramOS."""
+    import apply
+    keys = [tuple(k) for k in apply.GS]
+    assert ("org.nemo.preferences", "disable-menu-warning") in keys
+    src = (LOOK / "apply.py").read_text()
+    assert src.index('"disable-menu-warning", "true"') < src.index('"start-with-menu-bar", "false"')
