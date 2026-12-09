@@ -101,3 +101,4 @@ def test_every_pack_credits_its_fork():
                 folder = PACKS / "icons" / name
             text = (folder / "CREDITS").read_text(encoding="utf-8")
             assert entry["fork"] in text and entry["commit"] in text and entry["license"] in text, name
+            assert any((folder / n).is_file() for n in packs.LICENCE_FILES), f"{name}: no licence text"

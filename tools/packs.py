@@ -295,16 +295,27 @@ from {title} by {author}, licence {license}:
   fork      https://github.com/{fork} (branch caramos)
   commit    {commit}
 
-What CaramOS changed: the logos of other systems are removed, the CaramOS logo is the system logo (start-here,
-distributor-logo), and the folder and theme names start with caramos-. The licence above still applies (see the
-COPYING or LICENSE file next to this one).
+What CaramOS changed: {changes}. The licence above still applies: {licence_file}, next to this file.
 """
+CHANGES = {
+    "icons": "the logos of other systems are removed, the CaramOS logo is the system logo (start-here, "
+             "distributor-logo), and the folder and theme names start with caramos-",
+    "cursors": "the folder and theme names start with caramos-",
+    "themes": "the GNOME Shell, Unity and Plank parts are left out, and the folder and theme names start with caramos-",
+}
+LICENCE_FILES = ("COPYING", "LICENSE", "LICENSE.md")
 
 
-def credits(made, entry):
+def credits(made, entry, src):
+    """CREDITS in every pack, and the fork's licence text where the recipe did not copy it (variants, cursors)."""
+    licence = next(src / n for n in LICENCE_FILES if (src / n).is_file())
     for d in made:
-        (d / "CREDITS").write_text(CREDITS.format(name=d.name, title=entry["name"], **{
-            k: entry[k] for k in ("author", "license", "upstream", "fork", "commit")}), encoding="utf-8")
+        if not any((d / n).exists() for n in LICENCE_FILES):
+            shutil.copy2(licence, d / licence.name)
+        kind = "cursors" if d.name.endswith("-cursors") else entry["kind"]
+        (d / "CREDITS").write_text(CREDITS.format(
+            name=d.name, title=entry["name"], changes=CHANGES[kind], licence_file=licence.name,
+            **{k: entry[k] for k in ("author", "license", "upstream", "fork", "commit")}), encoding="utf-8")
 
 
 def own_logo(p):
@@ -335,14 +346,15 @@ def main():
         shutil.rmtree(WORK)
     OUT.mkdir(parents=True)
     for entry in catalog():
-        made = RECIPES[entry["recipe"]](fetch(entry))
+        src = fetch(entry)
+        made = RECIPES[entry["recipe"]](src)
         names = sorted(p.name for p in made)
         if names != sorted(entry["provides"]):
             sys.exit(f"{entry['id']}: made {names}, catalog says {sorted(entry['provides'])}")
         if entry["kind"] == "icons":
             for d in made:
                 khe_as_system_logo(d)
-        credits(made, entry)
+        credits(made, entry, src)
         print(entry["id"], "->", ", ".join(names))
     shutil.rmtree(WORK)
     bad = check(OUT)

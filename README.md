@@ -75,6 +75,8 @@ cp -r dist/packs/themes/* ~/.local/share/themes/
 
 `tools/packs.py` tải tarball của đúng commit đó (lưu đệm ở `~/.cache/caramos-looks`). Nó chỉ chép file, không chạy script nào của fork. Mọi tên dựng ra đều bắt đầu bằng `caramos-`, nên bộ mà người dùng tự cài không bị đụng tới. Cuối bước dựng còn soát logo một lần nữa: sót logo nào là dừng.
 
+Trong mỗi bộ icon, `start-here` và `distributor-logo` là link tới logo CaramOS của chính bộ đó: hình tròn trong Fluent, hình vuông bo góc trong MacTahoe. Nhờ vậy menu và Thông tin hệ thống không mượn logo của bộ khác. Mỗi bộ dựng ra đều có tệp `CREDITS` (bản gốc, fork, commit, tác giả, giấy phép, CaramOS đã đổi gì) và tệp giấy phép của fork.
+
 ## Viết một module
 
 Một module là một thư mục `look/modules/<phần>/<mã>/` có `module.json`:
