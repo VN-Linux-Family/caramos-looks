@@ -61,6 +61,32 @@ DESKTOP_LABELS = {
     "light": ".nemo-desktop.nemo-canvas-item {\n  color: #1d1d1f;\n  text-shadow: 0 1px 1px rgba(255, 255, 255, 0.45);\n}\n",
     "dark": ".nemo-desktop.nemo-canvas-item {\n  color: #ffffff;\n  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);\n}\n",
 }
+# Mean relative luminance of the wallpaper's left third, where the desktop's icons sit: below it the labels are white.
+# Light wallpapers measure 0.5-0.8 there and dark ones 0.01-0.11.
+LABELS_DARK_BELOW = 0.25
+
+
+def wallpaper_tone(path):
+    """'dark' or 'light' for the desktop labels on this picture, or None when it cannot be read (the variant decides)."""
+    import apply
+    try:
+        from gi.repository import GdkPixbuf, GLib
+        pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 96, 54, False)
+    except (ImportError, ValueError, GLib.Error):
+        return None
+    px, stride, n = pb.get_pixels(), pb.get_rowstride(), pb.get_n_channels()
+    lums = [apply.luminance(px[y * stride + x * n:y * stride + x * n + 3]) for y in range(pb.get_height()) for x in range(32)]
+    return "dark" if sum(lums) / len(lums) < LABELS_DARK_BELOW else "light"
+
+
+def wallpaper_path(sel, orig):
+    """The picture the look puts on the desktop: one of the looks' wallpapers, or the user's own."""
+    import apply
+    wp = sel["wallpaper"]["file"]
+    if wp != "caramos":
+        return HERE / apply.WALLS / wp
+    uri = orig["gs"]["org.cinnamon.desktop.background picture-uri"].strip("'")
+    return pathlib.Path(uri[len("file://"):]) if uri.startswith("file://") else None
 
 
 # ---------------------------------------------------------------- modules and presets
@@ -222,12 +248,13 @@ def theme_dir(name):
     return pathlib.Path("/usr/share/themes") / name / "cinnamon"
 
 
-def compose(mods, sel, variant, build=True):
-    """-> (css, gtk_css, layout pieces and settings) for apply.apply()."""
+def compose(mods, sel, variant, build=True, labels=None):
+    """-> (css, gtk_css, layout pieces and settings) for apply.apply(). labels: 'light' or 'dark' desktop labels
+    (dark ones on a light wallpaper); by default those of the variant."""
     theme = mods["windows"][sel["windows"]["use"]]
     palette = theme["palette"][variant]
     tset = theme["set"][variant]
-    css_parts, gtk_parts = [], [DESKTOP_LABELS[variant]]
+    css_parts, gtk_parts = [], [DESKTOP_LABELS[labels or variant]]
     for slot in SLOTS:
         m = mods[slot][sel[slot]["use"]]
         if "css" not in m and "gtk" not in m:
@@ -384,7 +411,8 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None):
     mods = load_modules()
     sel = resolve(mods, chosen, variant)
     orig = apply.save_orig() if not dry else None
-    css, gtk = compose(mods, sel, variant, build=not dry)
+    pic = wallpaper_path(sel, orig) if orig else None
+    css, gtk = compose(mods, sel, variant, build=not dry, labels=wallpaper_tone(pic) if pic else None)
     if dry:
         print(json.dumps({"variant": variant, "selection": sel, "layout": layout(mods, sel)}, ensure_ascii=False, indent=1))
         print(css)

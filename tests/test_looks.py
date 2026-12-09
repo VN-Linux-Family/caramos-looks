@@ -259,3 +259,57 @@ def test_input_method_back_in_tray(monkeypatch, applets, running, shown, restart
     monkeypatch.setattr(apply.time, "sleep", lambda s: None)
     assert apply.input_method_back_in_tray(applets) is restarted
     assert ("Restart" in calls) is restarted
+
+
+@pytest.mark.parametrize("text_colour, scheme, value", [
+    ("#dfdbd2", "prefer-light", "Dark"),   # Unity's dark top bar in the light look: the white V
+    ("#dfdbd2", "prefer-dark", "Auto"),    # the dark mode gives the white V anyway
+    ("#1d1d1f", "prefer-light", "Auto"),
+    ("#1d1d1f", "prefer-dark", "Light"),   # a light bar in a dark look: the black V
+])
+def test_lotus_v_takes_the_colour_of_the_tray(text_colour, scheme, value):
+    import apply
+    assert apply.lotus_icons_for(text_colour, scheme) == value
+
+
+def test_lotus_icon_colour_is_written_and_given_back(tmp_path, monkeypatch):
+    import apply
+    conf = tmp_path / "lotus.conf"
+    lib = tmp_path / "liblotus.so"
+    monkeypatch.setattr(apply, "LOTUS_CONF", conf)
+    monkeypatch.setattr(apply, "LOTUS_LIB", str(tmp_path / "nothing.so"))
+    assert apply.set_lotus_icons("Dark") is False and not conf.exists()  # no Lotus: nothing written
+    monkeypatch.setattr(apply, "LOTUS_LIB", str(lib))
+    lib.touch()
+    conf.write_text('# CaramOS defaults for Lotus.\nInputMethod="Telex"\nShowModePreedit=True')
+    assert apply.lotus_icons() == "Auto"
+    assert apply.set_lotus_icons("Auto") is False
+    assert apply.set_lotus_icons("Dark") is True
+    assert conf.read_text() == '# CaramOS defaults for Lotus.\nInputMethod="Telex"\nShowModePreedit=True\nIconTheme=Dark\n'
+    assert apply.lotus_icons() == "Dark" and apply.set_lotus_icons("Dark") is False
+    assert apply.set_lotus_icons("Auto") is True
+    assert conf.read_text().count("IconTheme") == 1 and apply.lotus_icons() == "Auto"
+    assert 'InputMethod="Telex"' in conf.read_text()
+
+
+def test_desktop_labels_follow_the_wallpaper():
+    gi = pytest.importorskip("gi")
+    gi.require_version("GdkPixbuf", "2.0")
+    import apply
+    walls = sorted((LOOK / apply.WALLS).glob("*.jpg"))
+    assert walls
+    for f in walls:
+        tone = engine.wallpaper_tone(f)
+        if "sáng" in f.stem:
+            assert tone == "light", f.name
+        elif "tối" in f.stem:
+            assert tone == "dark", f.name
+    assert engine.wallpaper_tone(LOOK / "missing.jpg") is None
+
+
+def test_compose_takes_the_label_colour():
+    p = engine.load_preset("unity-light")
+    sel = engine.resolve(MODS, p["modules"], p["variant"])
+    gtk_dark_walls = engine.compose(MODS, sel, p["variant"], build=False, labels="dark")[1]
+    gtk_variant = engine.compose(MODS, sel, p["variant"], build=False)[1]
+    assert engine.DESKTOP_LABELS["dark"] in gtk_dark_walls and engine.DESKTOP_LABELS["light"] in gtk_variant

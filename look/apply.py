@@ -96,7 +96,10 @@ def save_orig():
         new_shadows = "shadows" not in orig  # no look had touched the shadows before this key came
         if new_shadows:
             orig["shadows"] = get_shadows()
-        if missing or missing_menu or new_shadows:
+        new_lotus = "lotus-icons" not in orig  # the same for Lotus's icon colour
+        if new_lotus:
+            orig["lotus-icons"] = lotus_icons()
+        if missing or missing_menu or new_shadows or new_lotus:
             orig["gs"].update(missing)
             orig["menu"].update(missing_menu)
             ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1))
@@ -107,6 +110,7 @@ def save_orig():
         "calendar": {k: applet_value(*CAL, k) for k in ("use-custom-format", "custom-format")},
         "gs": {f"{s} {k}": run("gsettings", "get", s, k) for s, k in GS},
         "shadows": get_shadows(),
+        "lotus-icons": lotus_icons(),
     }
     ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1))
     return orig
@@ -484,20 +488,75 @@ def tray_shows(wm_class):
     return cinnamon_eval(js) is True
 
 
-def input_method_back_in_tray(applets):
+def srgb_to_linear(c):
+    c /= 255
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def luminance(rgb):
+    r, g, b = (srgb_to_linear(c) for c in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def tray_text_colour():
+    """The text colour of the bar the tray sits in (#rrggbb): the other tray icons are drawn in it. None without a tray."""
+    js = ("let a = imports.ui.appletManager.getRunningInstancesForUuid('systray@cinnamon.org');"
+          " a.length ? a[0].actor.get_theme_node().get_foreground_color().to_string().slice(0, 7) : ''")
+    return cinnamon_eval(js) or None
+
+
+LOTUS_CONF = HOME / ".config/fcitx5/conf/lotus.conf"
+LOTUS_LIB = "/usr/lib/*/fcitx5/liblotus.so"
+LOTUS_ICONS = re.compile(r'^IconTheme=.*$', re.M)
+
+
+def lotus_icons():
+    """Lotus's "Icon Color" (IconTheme in its settings): Auto follows the light or dark mode, Light is the black V,
+    Dark the white V."""
+    m = LOTUS_ICONS.search(LOTUS_CONF.read_text(encoding="utf-8")) if LOTUS_CONF.exists() else None
+    return m.group(0).split("=", 1)[1].strip('"') if m else "Auto"
+
+
+def set_lotus_icons(value):
+    """Writes Lotus's "Icon Color"; whether it changed. Nothing without Lotus."""
+    import glob
+    if not glob.glob(LOTUS_LIB) or lotus_icons() == value:
+        return False
+    text = LOTUS_CONF.read_text(encoding="utf-8") if LOTUS_CONF.exists() else ""
+    line = f"IconTheme={value}"
+    if LOTUS_ICONS.search(text):
+        text = LOTUS_ICONS.sub(line, text)
+    else:
+        text += ("\n" if text and not text.endswith("\n") else "") + line + "\n"
+    LOTUS_CONF.parent.mkdir(parents=True, exist_ok=True)
+    tmp = LOTUS_CONF.with_suffix(".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    tmp.replace(LOTUS_CONF)
+    return True
+
+
+def lotus_icons_for(text_colour, scheme):
+    """Lotus picks its black or white V by the light or dark mode, not by the bar: a dark top bar in a light look
+    (Unity) got the black V. The V takes the colour of the tray's other icons; Auto when the mode gives it anyway."""
+    want = "Dark" if luminance(bytes.fromhex(text_colour[1:7])) > 0.18 else "Light"
+    return "Auto" if want == ("Dark" if scheme == "prefer-dark" else "Light") else want
+
+
+def input_method_back_in_tray(applets, restart=False):
     """Lotus's V in the tray is fcitx5's XEmbed window, docked when fcitx5 starts. A new panel layout makes a new
     systray applet; the old one lets the window go, and fcitx5 docks again only when a tray manager announces itself,
     which Cinnamon's does not do again. fcitx5's own Restart (D-Bus) starts it again in place, input method and
-    state kept, and it docks. Only when the layout has a tray, fcitx5 runs and its icon is missing."""
+    state kept, and it docks. Only when the layout has a tray, fcitx5 runs and its icon is missing, or when Lotus's
+    settings changed (restart: Lotus reads them again and draws its V again)."""
     from gi.repository import Gio, GLib
-    if not any(":systray@cinnamon.org:" in a for a in applets):
+    if not restart and not any(":systray@cinnamon.org:" in a for a in applets):
         return False
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
     running = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
                             GLib.Variant("(s)", ("org.fcitx.Fcitx5",)), None, Gio.DBusCallFlags.NONE, 5000, None)
     if not running.unpack()[0]:
         return False
-    for _ in range(10):  # the other tray icons come back during the first seconds after the applets change
+    for _ in range(0 if restart else 10):  # the other tray icons come back during the first seconds after the applets change
         if tray_shows("fcitx"):
             return False
         time.sleep(0.5)
@@ -653,6 +712,11 @@ def apply(look):
     if "shadows" in look:
         set_shadows({k: list(v) for k, v in look["shadows"].items()})
     time.sleep(2)
-    input_method_back_in_tray(look["enabled-applets"])
+    if "gs" in look:
+        lotus = save_orig().get("lotus-icons", "Auto")
+    else:
+        colour = tray_text_colour()
+        lotus = lotus_icons_for(colour, look["scheme"]) if colour else lotus_icons()
+    input_method_back_in_tray(look["enabled-applets"], restart=set_lotus_icons(lotus))
 
 
