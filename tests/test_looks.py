@@ -1015,3 +1015,51 @@ def test_about_lists_every_set_and_its_licence(build_dir):
     assert sorted(c["id"] for c in credits) == sets
     for c in credits:
         assert c["author"] and c["license"] and c["upstream"].startswith("https://"), c["id"]
+
+
+# ---------------------------------------------------------------- "Bạn quen dùng máy nào?" (firstrun.py)
+
+def test_the_first_login_chooser_asks_once_and_only_new_accounts(tmp_path, monkeypatch):
+    monkeypatch.setattr(engine, "FIRST_RUN", tmp_path / "first-run")
+    monkeypatch.setattr(engine, "ACTIVE", tmp_path / "active.json")
+    monkeypatch.setattr(engine, "SYSTEM_LOOK", tmp_path / "system.json")
+    assert not engine.first_run_wanted()  # no mark: an account from before Tùy biến
+    engine.FIRST_RUN.touch()
+    assert engine.first_run_wanted()
+    engine.ACTIVE.write_text(json.dumps(engine.OWN))
+    assert engine.first_run_wanted()  # CaramOS's own look: still asks
+    engine.SYSTEM_LOOK.write_text("{}")
+    assert not engine.first_run_wanted() and engine.FIRST_RUN.exists()  # a look for every account: never asks
+    engine.SYSTEM_LOOK.unlink()
+    engine.ACTIVE.write_text(json.dumps({"preset": "win-light", "restore": False, "modules": {}}))
+    assert not engine.first_run_wanted() and not engine.FIRST_RUN.exists()  # chose a look already
+
+
+def test_caramos_light_and_dark_come_from_its_cinnamon_style(tmp_path, monkeypatch):
+    monkeypatch.setattr(engine, "STYLES", tmp_path)
+    (tmp_path / "10_mint.styles").write_text(json.dumps({"styles": [{"name": "Mint-Y", "light": [{"gtk": "Mint-Y"}]}]}))
+    (tmp_path / "20_broken.styles").write_text("{")
+    (tmp_path / "30_caramos.styles").write_text(json.dumps({"styles": [{"name": "CaramOS", "default": "light",
+        "light": [{"name": "aqua", "gtk": "Cinnamon-Delight", "icons": "Tela-circle-light", "cinnamon": "Cinnamon-Delight",
+                   "cursor": "Bibata-Modern-Classic", "default": "true"}],
+        "dark": [{"name": "aqua", "gtk": "Cinnamon-Delight-Dark", "icons": "Tela-circle-dark",
+                  "cinnamon": "Cinnamon-Delight-Dark", "cursor": "Bibata-Modern-Classic", "default": "true"}]}]}))
+    dark = engine.own_variant(True)
+    assert dark[0] == ("org.x.apps.portal", "color-scheme", "prefer-dark")  # first, as Control Center does
+    assert ("org.cinnamon.desktop.interface", "gtk-theme", "Cinnamon-Delight-Dark") in dark
+    assert ("org.cinnamon.theme", "name", "Cinnamon-Delight-Dark") in dark
+    assert ("org.cinnamon.desktop.interface", "icon-theme", "Tela-circle-light") in engine.own_variant(False)
+    (tmp_path / "30_caramos.styles").unlink()
+    assert engine.own_variant(False) == [("org.x.apps.portal", "color-scheme", "prefer-light")]
+
+
+def test_every_look_of_the_chooser_has_its_presets_and_pictures(build_dir):
+    src = (ROOT / "look/firstrun.py").read_text(encoding="utf-8")
+    families = re.findall(r'^    \("([a-z]+)", "[^"]+", "[^"]+"\),$', src, re.M)
+    assert families == ["caramos", "win", "mac"]  # design 7.5
+    assert (ROOT / "look/presets/caramos.json").exists()
+    for family in families:
+        for half in ("light", "dark"):
+            if family != "caramos":
+                assert engine.load_preset(f"{family}-{half}")["variant"] == half
+            assert (LOOK / "previews" / f"{family}-{half}.jpg").is_file(), (family, half)

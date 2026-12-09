@@ -123,6 +123,16 @@ def build_cc_tahoe():
     (cc / "glass.py").unlink()
 
 
+def build_previews():
+    """The cards of "Bạn quen dùng máy nào?" (look/firstrun.py): a screenshot of each look, light and dark, at twice
+    the card's size."""
+    (LOOK / "previews").mkdir()
+    for f in sorted((ASSETS / "previews").glob("*.jpg")):
+        im = Image.open(f).convert("RGB")
+        im.thumbnail((512, 320), Image.LANCZOS)
+        im.save(LOOK / "previews" / f.name, quality=84)
+
+
 def build_credits():
     """credits.json for "Giới thiệu và ghi công": the sets of catalog/, who made them and their licence."""
     import json
@@ -143,6 +153,7 @@ def main():
     build_walls()
     build_cc_tahoe()
     build_credits()
+    build_previews()
     print(f"built {LOOK}")
 
 
