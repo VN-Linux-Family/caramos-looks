@@ -450,18 +450,25 @@ def walls_folder(on):
     BG_FOLDERS.write_text("\n".join(lines) + "\n")
 
 
-def dbus(method, sig, args):
+# How long a call to Cinnamon may wait. Cinnamon can stop answering for a while right after a theme change: on
+# CaramOS up to fcitx5 5.1.7-1build3+caramos1, fcitx5 kept the X server grabbed until a D-Bus call of Lotus timed
+# out, 25 s. A look must not stop half applied for that.
+CINNAMON_TIMEOUT_MS = 60000
+
+
+def cinnamon_call(method, sig, args):
     from gi.repository import Gio, GLib
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-    bus.call_sync("org.Cinnamon", "/org/Cinnamon", "org.Cinnamon", method, GLib.Variant(sig, args),
-                  None, Gio.DBusCallFlags.NONE, 10000, None)
+    return bus.call_sync("org.Cinnamon", "/org/Cinnamon", "org.Cinnamon", method, GLib.Variant(sig, args),
+                         None, Gio.DBusCallFlags.NONE, CINNAMON_TIMEOUT_MS, None)
+
+
+def dbus(method, sig, args):
+    cinnamon_call(method, sig, args)
 
 
 def cinnamon_eval(js):
-    from gi.repository import Gio, GLib
-    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-    ok, out = bus.call_sync("org.Cinnamon", "/org/Cinnamon", "org.Cinnamon", "Eval", GLib.Variant("(s)", (js,)),
-                            None, Gio.DBusCallFlags.NONE, 10000, None).unpack()
+    ok, out = cinnamon_call("Eval", "(s)", (js,)).unpack()
     if not ok:
         raise RuntimeError(out)
     return json.loads(out) if out else None
