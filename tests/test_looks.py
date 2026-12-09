@@ -1,0 +1,206 @@
+"""Checks on the built look folder (dist/look, made by tools/build.py; `make test` builds it first).
+
+Nothing here touches the desktop: the engine runs with its build folder pointed at a temporary directory, and
+apply.py is only imported.
+"""
+import itertools
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+LOOK = pathlib.Path(os.environ.get("LOOK_DIR", ROOT / "dist" / "look"))
+if not (LOOK / "engine.py").exists():
+    subprocess.run([sys.executable, str(ROOT / "tools" / "build.py")], check=True)
+sys.path.insert(0, str(LOOK))
+import engine  # noqa: E402
+
+MODS = engine.load_modules()
+PRESETS = sorted(p.stem for p in engine.PRESETS.glob("*.json"))
+VARIANTS = ("light", "dark")
+LEFTOVER = re.compile(r"@\{|\}@|@[A-Za-z_][A-Za-z0-9_]*@|/\*@")
+
+
+@pytest.fixture(autouse=True)
+def build_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(engine, "BUILD", tmp_path / "build")
+    return tmp_path / "build"
+
+
+def all_modules():
+    return [(slot, mid) for slot in engine.SLOTS for mid in MODS[slot]]
+
+
+def compose_checked(sel, variant, build_dir):
+    """Compose a selection, then check the stylesheets and every drawn asset."""
+    css, gtk = engine.compose(MODS, sel, variant)
+    for name, text in (("cinnamon.css", css), ("gtk.css", gtk)):
+        bad = [l for l in text.splitlines() if LEFTOVER.search(l)]
+        assert not bad, f"{name}: template left over: {bad[:3]}"
+        assert text.count("{") == text.count("}"), f"{name}: braces do not match"
+    for f in build_dir.rglob("*"):
+        if f.suffix == ".svg":
+            ET.fromstring(f.read_text())  # raises on a broken drawing
+        if f.is_file() and f.suffix in (".svg", ".css"):
+            assert not LEFTOVER.search(f.read_text()), f"{f.name}: template left over"
+    return css, gtk
+
+
+# ---------------------------------------------------------------- modules
+
+def test_every_slot_has_a_module():
+    assert set(MODS) == set(engine.SLOTS)
+
+
+@pytest.mark.parametrize("slot,mid", all_modules())
+def test_module_json(slot, mid):
+    m = MODS[slot][mid]
+    assert m["schema"] == 1
+    assert (m["dir"].parent.name, m["dir"].name) == (slot, mid)
+    assert m["name"]["vi"]
+    for key in ("css", "gtk"):
+        if key in m:
+            assert (m["dir"] / m[key]).is_file(), f"{key} file missing"
+    keys = [o["key"] for o in m.get("options", [])]
+    assert len(keys) == len(set(keys)), "an option key is used twice"
+    for o in m.get("options", []):
+        assert o["label"]["vi"]
+        for v in VARIANTS:
+            d = engine.by_variant(o["default"], v)
+            assert engine.clean(o, d, v) == d, f"{o['key']}: default {d!r} is not a valid value"
+        if o["type"] in ("choice", "image"):
+            values = [c["value"] for c in o["choices"]]
+            assert len(values) == len(set(values))
+        if o["type"] == "image":
+            for c in o["choices"]:
+                assert list((LOOK / o["folder"]).glob(c["value"] + ".*")), f"no file for {c['value']}"
+        if o["type"] == "file":
+            assert (LOOK / o["folder"] / o["default"]).is_file()
+
+
+@pytest.mark.parametrize("slot,mid", [(s, i) for s, i in all_modules() if "layout" in MODS[s][i]])
+def test_layout_names_known_items(slot, mid):
+    m = MODS[slot][mid]
+    items = [i for zone in ("left", "center", "right") for i in m["layout"].get(zone, [])]
+    items += [i for moved in m.get("moves", {}).values() for i in moved]
+    assert set(items) <= set(engine.ITEMS), set(items) - set(engine.ITEMS)
+
+
+# ---------------------------------------------------------------- presets
+
+@pytest.mark.parametrize("pid", PRESETS)
+def test_preset(pid, build_dir):
+    p = engine.load_preset(pid)
+    assert p["id"] == pid and p["variant"] in VARIANTS and p["summary"]["vi"]
+    for slot, want in p["modules"].items():
+        assert slot in engine.SLOTS
+        assert want["use"] in MODS[slot], f"{slot}: no module {want['use']}"
+        opts = {o["key"]: o for o in MODS[slot][want["use"]].get("options", [])}
+        for key, value in want.items():
+            if key == "use":
+                continue
+            assert key in opts, f"{slot}.{key} is not an option of {want['use']}"
+            assert engine.clean(opts[key], value, p["variant"]) == value, f"{slot}.{key}={value!r} is not valid"
+    sel = engine.resolve(MODS, p["modules"], p["variant"])
+    compose_checked(sel, p["variant"], build_dir)
+    import apply
+    assert engine.SHADOWS and apply.WALLS == "Hình nền giao diện"
+    if not p.get("restore"):
+        # What apply.save_orig() keeps of the user's own settings, with made-up values.
+        orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+        look = engine.build_look(MODS, sel, p["variant"], orig, p.get("pins"))
+        for key in ("panels-enabled", "enabled-applets", "theme", "icons", "cursor", "font"):
+            assert look[key], key
+        if look.get("bg"):
+            assert (LOOK / look["bg"]).is_file()
+
+
+# ---------------------------------------------------------------- every option value draws
+
+def option_values(o):
+    if o["type"] in ("choice", "image"):
+        return [c["value"] for c in o["choices"]]
+    if o["type"] == "switch":
+        return [True, False]
+    if o["type"] == "int":
+        return sorted({o["min"], o["max"], o["default"] if isinstance(o["default"], int) else o["min"]})
+    return []
+
+
+def cases():
+    for slot, mid in all_modules():
+        for o in MODS[slot][mid].get("options", []):
+            for value in option_values(o):
+                yield slot, mid, o["key"], value
+        yield slot, mid, None, None
+
+
+@pytest.mark.parametrize("slot,mid,key,value", list(cases()))
+def test_every_option_value_draws(slot, mid, key, value, build_dir):
+    base = engine.load_preset("win-light")["modules"]
+    chosen = {**base, slot: {"use": mid, **({key: value} if key else {})}}
+    for v in VARIANTS:
+        if build_dir.exists():
+            shutil.rmtree(build_dir)
+        sel = engine.resolve(MODS, chosen, v)
+        if key:
+            assert sel[slot][key] == value
+        compose_checked(sel, v, build_dir)
+
+
+def test_taskbar_with_every_topbar():
+    """Panels from two modules never clash: each taskbar with each top bar gives distinct panels."""
+    for tb, top in itertools.product(MODS["taskbar"], MODS["topbar"]):
+        sel = engine.resolve(MODS, {"taskbar": {"use": tb}, "topbar": {"use": top}}, "light")
+        look = engine.layout(MODS, sel)
+        ids = [p.split(":")[0] for p in look["panels-enabled"]]
+        assert len(ids) == len(set(ids)), (tb, top, look["panels-enabled"])
+        sides = [p.split(":")[2] for p in look["panels-enabled"]]
+        assert len(sides) == len(set(sides)), (tb, top, sides)
+
+
+# ---------------------------------------------------------------- what may be published
+
+TEXT = (".py", ".js", ".json", ".css", ".in", ".svg", ".md", ".yml", ".sh", ".txt")
+# Brand marks the looks must never ship (see the README): names of logo icons and of the fonts.
+BANNED_NAMES = re.compile(r"apple(?!t)|finder|app-?store|windows-?logo|distributor-logo-(mac|windows)|segoe|sf-?pro", re.I)
+BANNED_TEXT = re.compile(r"\bSegoe\b|\bSF Pro\b|San Francisco|distributor-logo-(mac|windows)|activities-apple", re.I)
+PRIVATE = re.compile(r"/home/[a-z]|@gmail\.com|scratchpad|claude\.ai/code|BEGIN [A-Z ]*PRIVATE KEY")
+
+
+def repo_files():
+    out = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True)
+    files = [ROOT / f for f in out.stdout.splitlines()] if out.returncode == 0 else [
+        p for p in ROOT.rglob("*") if p.is_file() and ".git" not in p.parts]
+    return [f for f in files if f.is_file() and "dist" not in f.relative_to(ROOT).parts]
+
+
+def test_no_brand_marks_or_private_data():
+    me = pathlib.Path(__file__).resolve()
+    for f in repo_files():
+        rel = f.relative_to(ROOT).as_posix()
+        assert not BANNED_NAMES.search(f.name), f"{rel}: banned file name"
+        if f.suffix in TEXT and f.resolve() != me:
+            text = f.read_text(encoding="utf-8", errors="replace")
+            if f.suffix != ".md":  # the docs name them to forbid them
+                assert not BANNED_TEXT.search(text), f"{rel}: names a brand font or logo"
+            assert not PRIVATE.search(text), f"{rel}: private path or secret"
+
+
+def test_python_compiles():
+    for f in [*LOOK.rglob("*.py"), *(ROOT / "tools").glob("*.py")]:
+        compile(f.read_text(encoding="utf-8"), str(f), "exec")
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_javascript_parses():
+    for f in [*LOOK.rglob("*.js"), *(ROOT / "applets").rglob("*.js")]:
+        r = subprocess.run(["node", "--check", str(f)], capture_output=True, text=True)
+        assert r.returncode == 0, f"{f.name}: {r.stderr[:400]}"
