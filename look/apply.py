@@ -11,11 +11,13 @@ import sys
 import time
 
 HOME = pathlib.Path.home()
-# The look files (modules, applets, wallpapers): ~/.local/share/caramos/look while trying them, a read-only folder in
-# /usr/share once installed. Nothing is written here; what belongs to the user goes to STATE and ~/.config.
+# The look files (modules, applets, small copies of the wallpapers): ~/.local/share/caramos/look while trying them,
+# a read-only folder in /usr/share once installed. Nothing is written here; what belongs to the user goes to STATE
+# and ~/.config, and the wallpapers, downloaded (download.py), to WALLPAPERS.
 HERE = pathlib.Path(__file__).resolve().parent
 STATE = HOME / ".local/share/caramos/look"
 ORIG = STATE / "orig.json"
+WALLPAPERS = STATE / "caramos-wallpapers"  # "Hình nền giao diện" and Launchpad's "blur", from the release
 
 
 def copy_in(src, dst):
@@ -483,10 +485,14 @@ BG_FOLDERS = HOME / ".config/cinnamon/backgrounds/user-folders.lst"
 
 
 def walls_folder(on):
-    """List (or unlist) the looks' wallpaper folder in System Settings > Backgrounds, next to the user's own."""
-    folder = str(HERE / WALLS)
+    """List (or unlist) the looks' wallpaper folder in System Settings > Backgrounds, next to the user's own,
+    once it has been downloaded."""
+    folder = str(WALLPAPERS / WALLS)
     lines = BG_FOLDERS.read_text().splitlines() if BG_FOLDERS.exists() else [str(HOME / "Ảnh")]
-    lines = [line for line in lines if line != folder] + ([folder] if on else [])
+    # The look's own folder holds only small copies now: it was the one listed (from STATE, where the look was
+    # tried) before the wallpapers came from the release.
+    lines = [line for line in lines if line not in (folder, str(HERE / WALLS), str(STATE / WALLS))]
+    lines += [folder] if on and (WALLPAPERS / WALLS).is_dir() else []
     BG_FOLDERS.parent.mkdir(parents=True, exist_ok=True)
     BG_FOLDERS.write_text("\n".join(lines) + "\n")
 
@@ -803,7 +809,7 @@ def apply(look):
         gset("org.x.apps.portal", "color-scheme", look["scheme"])
         gset("org.gnome.desktop.interface", "color-scheme", look["scheme"])
         if look.get("bg"):
-            gset("org.cinnamon.desktop.background", "picture-uri", (HERE / look["bg"]).as_uri())
+            gset("org.cinnamon.desktop.background", "picture-uri", (WALLPAPERS / look["bg"]).as_uri())
         else:  # the user's own wallpaper
             subprocess.run(["gsettings", "set", "org.cinnamon.desktop.background", "picture-uri",
                             save_orig()["gs"]["org.cinnamon.desktop.background picture-uri"]], check=False)

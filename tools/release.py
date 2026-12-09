@@ -3,6 +3,9 @@
 
     python3 tools/release.py VERSION [PACKS_DIR [OUT_DIR]]     (default dist/packs and dist/release)
 
+The wallpapers are one more set, wallpapers/caramos-wallpapers, from dist/wallpapers (made by make build): the
+wallpapers in "Hình nền giao diện" and Launchpad's blurred copies in "blur", unpacked into ~/.local/share/caramos/look.
+
 Tùy biến downloads manifest.json and manifest.json.sig from the newest GitHub release, checks the signature against
 the CaramOS Looks release key (keys/caramos-looks-release.asc, shipped with the look), then fetches only the sets a
 module asks for, each checked against its sha256 here, and unpacks it into ~/.local/share/icons or themes.
@@ -20,12 +23,14 @@ import json
 import lzma
 import pathlib
 import re
+import subprocess
 import sys
 import tarfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "catalog"
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
+WALLPAPERS = "caramos-wallpapers"
 
 
 def catalog():
@@ -83,9 +88,17 @@ def archive(folder, siblings=()):
     return lzma.compress(raw.getvalue(), preset=9), size, count, sorted(needs)
 
 
-def release(version, packs, out):
+def commit():
+    r = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True)
+    return r.stdout.strip() or "unknown"
+
+
+def release(version, packs, out, wallpapers=None):
     if not VERSION.match(version):
         sys.exit(f"version {version!r}: X.Y.Z")
+    walls = (wallpapers or ROOT / "dist" / "wallpapers") / WALLPAPERS
+    if not walls.is_dir():
+        sys.exit(f"{walls} is missing: run make build")
     out.mkdir(parents=True, exist_ok=True)
     sets = {}
     for entry in catalog():
@@ -115,6 +128,17 @@ def release(version, packs, out):
             }
             print(f"{file_name}: {len(data) / 1e6:.1f} MB, {size / 1e6:.0f} MB unpacked, {count} files"
                   + (f", needs {', '.join(needs)}" if needs else ""))
+    data, size, count, _ = archive(walls)
+    file_name = f"wallpapers-{WALLPAPERS}.tar.xz"
+    (out / file_name).write_bytes(data)
+    sets[f"wallpapers/{WALLPAPERS}"] = {
+        "name": WALLPAPERS, "kind": "wallpapers", "folder": "wallpapers", "file": file_name,
+        "sha256": hashlib.sha256(data).hexdigest(), "size": len(data), "unpacked_size": size, "files": count,
+        "needs": [], "catalog": "wallpapers", "title": "Hình nền giao diện", "author": "CaramOS",
+        "license": "GPL-3.0", "upstream": "https://github.com/VN-Linux-Family/caramos-looks",
+        "fork": "VN-Linux-Family/caramos-looks", "commit": commit(),
+    }
+    print(f"{file_name}: {len(data) / 1e6:.1f} MB, {count} files")
     manifest = {"schema": 1, "version": version, "sets": sets}
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1, sort_keys=True) + "\n",
                                        encoding="utf-8")
@@ -122,7 +146,7 @@ def release(version, packs, out):
 
 
 def notes(manifest):
-    lines = [f"Bộ icon, theme và con trỏ cho Tùy biến, bản {manifest['version']}.", "",
+    lines = [f"Bộ icon, theme, con trỏ và hình nền cho Tùy biến, bản {manifest['version']}.", "",
              "| Bộ | Gốc | Giấy phép | Tải | Khi cài |", "|---|---|---|---|---|"]
     for name, s in sorted(manifest["sets"].items()):
         lines.append(f"| `{name}` | {s['title']} của {s['author']} ({s['fork']} @ {s['commit'][:8]}) | {s['license']} "

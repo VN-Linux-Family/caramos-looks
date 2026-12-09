@@ -85,10 +85,12 @@ Máy CaramOS không tự dựng các bộ này: Tùy biến tải chúng từ b�
 
 1. Chạy test.
 2. Dựng các bộ bằng `make packs`.
-3. Chạy `tools/release.py`: nén mỗi bộ thành một tệp `<icons|themes>-<tên>.tar.xz` và ghi `manifest.json`. Với mỗi bộ, `manifest.json` ghi SHA-256, cỡ khi tải, cỡ khi cài, bộ nó cần kèm (`needs`) và nguồn gốc.
+3. Chạy `tools/release.py`: nén mỗi bộ thành một tệp `<icons|themes>-<tên>.tar.xz`, nén hình nền (`dist/wallpapers`, do `make build` làm) thành `wallpapers-caramos-wallpapers.tar.xz`, và ghi `manifest.json`. Với mỗi bộ, `manifest.json` ghi SHA-256, cỡ khi tải, cỡ khi cài, bộ nó cần kèm (`needs`) và nguồn gốc.
 4. Ký `manifest.json` bằng khoá CaramOS Looks release (secret `LOOKS_SIGNING_KEY`) thành `manifest.json.sig`, rồi kiểm lại chữ ký bằng `keys/caramos-looks-release.asc` trước khi đăng.
 
 Tùy biến kiểm `manifest.json.sig` bằng khoá công khai đó, rồi chỉ tải những bộ mà kiểu đã chọn cần. Bộ nào sai SHA-256 thì không được cài.
+
+Hình nền không nằm trong `look/` nữa, để gói `caramos-ota` (mang Tùy biến tới máy người dùng) không nặng thêm 4 MB ở mỗi bản cập nhật. `look/Hình nền giao diện` chỉ giữ ảnh nhỏ cho ô chọn. Lần đầu một kiểu dùng hình nền của bộ, Tùy biến tải cả bộ (ảnh đầy đủ và ảnh mờ cho Launchpad) về `~/.local/share/caramos/look/caramos-wallpapers`.
 
 Mỗi tệp nén chỉ có một thư mục trên cùng, mang tên bộ. Chủ sở hữu là root, quyền 0644/0755, thời gian 0, nên dựng lại từ cùng commit cho ra đúng từng byte. Link chỉ được trỏ trong chính bộ đó, hoặc vào bộ cùng mục catalog mà nó ghi trong `needs` (ví dụ `caramos-mactahoe-light` mượn thư mục của `caramos-mactahoe`). Link trỏ chỗ khác thì dừng phát hành.
 

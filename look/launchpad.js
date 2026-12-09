@@ -28,8 +28,9 @@ function blurredWallpaper() {
         const uri = new Gio.Settings({schema_id: 'org.cinnamon.desktop.background'}).get_string('picture-uri');
         const path = Gio.File.new_for_uri(uri).get_path();
         if (!path) return null;
-        // The look's wallpapers have theirs in look/blur/ (same name); any other picture may have <name>-blur.jpg.
-        const own = GLib.build_filenamev([GLib.get_home_dir(), '.local/share/caramos/look/blur',
+        // The look's wallpapers come with theirs (same name, apply.WALLPAPERS); any other picture may have
+        // <name>-blur.jpg next to it.
+        const own = GLib.build_filenamev([GLib.get_home_dir(), '.local/share/caramos/look/caramos-wallpapers/blur',
                                           GLib.path_get_basename(path)]);
         if (GLib.file_test(own, GLib.FileTest.EXISTS)) return own;
         const blur = path.replace(/\.[^./]+$/, '') + '-blur.jpg';

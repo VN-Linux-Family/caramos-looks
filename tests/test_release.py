@@ -84,12 +84,20 @@ def test_manifest_lists_every_set_with_its_checksum(tmp_path, monkeypatch):
     icon_set(packs / "icons", "caramos-x-cursors", ("cursors/left_ptr",))
     icon_set(packs / "themes", "caramos-x-light", ("gtk-3.0/gtk.css",))
     assert base.is_dir()
+    walls = tmp_path / "wallpapers"
+    icon_set(walls, release.WALLPAPERS, ("Hình nền giao diện/Sóng sáng.jpg", "blur/Sóng sáng.jpg"))
     out = tmp_path / "out"
-    m = release.release("0.1.0", packs, out)
+    m = release.release("0.1.0", packs, out, walls)
     assert json.loads((out / "manifest.json").read_text()) == m
     assert m["version"] == "0.1.0"
     assert sorted(m["sets"]) == ["icons/caramos-x", "icons/caramos-x-cursors", "icons/caramos-x-light",
-                                 "themes/caramos-x-light"]
+                                 "themes/caramos-x-light", "wallpapers/caramos-wallpapers"]
+    w = m["sets"]["wallpapers/caramos-wallpapers"]
+    assert (w["kind"], w["folder"], w["file"], w["files"]) == ("wallpapers", "wallpapers",
+                                                               "wallpapers-caramos-wallpapers.tar.xz", 2)
+    assert "caramos-wallpapers/Hình nền giao diện/Sóng sáng.jpg" in [
+        m.name for m in members((out / w["file"]).read_bytes())]
+    assert "Hình nền" in release.notes(m)
     for key, s in m["sets"].items():
         data = (out / s["file"]).read_bytes()
         assert hashlib.sha256(data).hexdigest() == s["sha256"] and len(data) == s["size"]
@@ -99,7 +107,9 @@ def test_manifest_lists_every_set_with_its_checksum(tmp_path, monkeypatch):
     assert m["sets"]["themes/caramos-x-light"]["folder"] == "themes"
     assert "caramos-x-light" in release.notes(m)
     with pytest.raises(SystemExit):
-        release.release("1.0", packs, out)
+        release.release("1.0", packs, out, walls)
+    with pytest.raises(SystemExit, match="make build"):
+        release.release("0.1.0", packs, out, tmp_path / "none")
 
 
 def test_the_release_key_is_the_one_in_the_notes():
