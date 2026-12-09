@@ -26,6 +26,8 @@ Bản này đang thử trên Cinnamon của CaramOS 1.5, chưa có trong bản p
 | `tools/build.py` | Dựng thư mục cài `dist/look` |
 | `catalog/` | Các bộ theme, icon, con trỏ lấy từ fork: fork nào, commit nào, giấy phép, tên dựng ra |
 | `tools/packs.py` | Dựng các bộ đó vào `dist/packs` |
+| `tools/release.py` | Nén từng bộ và ghi `manifest.json` cho một bản phát hành |
+| `keys/` | Khoá công khai CaramOS Looks release, để kiểm `manifest.json` |
 | `tools/strip_logos.py` | Tìm và gỡ logo Apple, Windows trong một bộ icon (đã dùng cho các fork) |
 | `tests/` | Kiểm tra module, kiểu chọn nhanh, mọi giá trị tùy chọn |
 
@@ -76,6 +78,24 @@ cp -r dist/packs/themes/* ~/.local/share/themes/
 `tools/packs.py` tải tarball của đúng commit đó (lưu đệm ở `~/.cache/caramos-looks`). Nó chỉ chép file, không chạy script nào của fork. Mọi tên dựng ra đều bắt đầu bằng `caramos-`, nên bộ mà người dùng tự cài không bị đụng tới. Cuối bước dựng còn soát logo một lần nữa: sót logo nào là dừng.
 
 Trong mỗi bộ icon, `start-here` và `distributor-logo` là link tới logo CaramOS của chính bộ đó: hình tròn trong Fluent, hình vuông bo góc trong MacTahoe. Nhờ vậy menu và Thông tin hệ thống không mượn logo của bộ khác. Mỗi bộ dựng ra đều có tệp `CREDITS` (bản gốc, fork, commit, tác giả, giấy phép, CaramOS đã đổi gì) và tệp giấy phép của fork.
+
+### Phát hành các bộ
+
+Máy CaramOS không tự dựng các bộ này: Tùy biến tải chúng từ bản phát hành mới nhất trên GitHub. Đẩy một tag `vX.Y.Z` thì workflow `Release` làm hết các bước sau:
+
+1. Chạy test.
+2. Dựng các bộ bằng `make packs`.
+3. Chạy `tools/release.py`: nén mỗi bộ thành một tệp `<icons|themes>-<tên>.tar.xz` và ghi `manifest.json`. Với mỗi bộ, `manifest.json` ghi SHA-256, cỡ khi tải, cỡ khi cài, bộ nó cần kèm (`needs`) và nguồn gốc.
+4. Ký `manifest.json` bằng khoá CaramOS Looks release (secret `LOOKS_SIGNING_KEY`) thành `manifest.json.sig`, rồi kiểm lại chữ ký bằng `keys/caramos-looks-release.asc` trước khi đăng.
+
+Tùy biến kiểm `manifest.json.sig` bằng khoá công khai đó, rồi chỉ tải những bộ mà kiểu đã chọn cần. Bộ nào sai SHA-256 thì không được cài.
+
+Mỗi tệp nén chỉ có một thư mục trên cùng, mang tên bộ. Chủ sở hữu là root, quyền 0644/0755, thời gian 0, nên dựng lại từ cùng commit cho ra đúng từng byte. Link chỉ được trỏ trong chính bộ đó, hoặc vào bộ cùng mục catalog mà nó ghi trong `needs` (ví dụ `caramos-mactahoe-light` mượn thư mục của `caramos-mactahoe`). Link trỏ chỗ khác thì dừng phát hành.
+
+```bash
+make packs
+make release VERSION=0.1.0   # ra dist/release và dist/release-notes.md, chưa ký
+```
 
 ## Viết một module
 
