@@ -16,6 +16,8 @@ Usage:
                                          notification unless --quiet
   engine.py variant light|dark           the look in use in light or dark (Control Center's dark mode); exit 5 when
                                          CaramOS's own look is in use
+  engine.py set SLOT.KEY=VALUE           one option of the look in use (Control Center's taskbar Centre/Left); exit 5
+                                         for CaramOS's own look, 6 when the part in use has no such option or value
   engine.py refresh                      make the applet copies and stylesheets again after an update (no setting
                                          changes; CaramOS runs it at login, before Cinnamon starts)
   engine.py css ID                       print the stylesheet a preset makes
@@ -41,7 +43,8 @@ CONF = HOME / ".config/caramos/look"
 ACTIVE = CONF / "active.json"
 DOWNLOAD_FAILED = 3  # exit code: a set the look needs could not be downloaded; stderr says why, in Vietnamese
 NOTHING_TO_UNDO = 4  # exit code of undo
-NOT_A_LOOK = 5  # exit code of variant: CaramOS's own look is in use
+NOT_A_LOOK = 5  # exit code of variant and set: CaramOS's own look is in use
+NO_SUCH_OPTION = 6  # exit code of set: the part in use has no such option, or not that value
 HISTORY = CONF / "history"  # the looks in use before the last ones (newest last), for Hoàn tác
 HISTORY_KEEP = 10
 # A big change waiting for "Giữ": {"engine": this file, "since": time}. Tùy biến writes it when it asks, and takes it
@@ -504,6 +507,26 @@ def switch_variant(variant):
     return True
 
 
+def set_option(slot, key, value):
+    """engine.py set: one option of the look in use, as Tùy biến would change it. False for CaramOS's own look;
+    None when the part in use has no such option or it cannot take that value."""
+    a = json.loads(ACTIVE.read_text(encoding="utf-8"))
+    if a.get("restore"):
+        return False
+    mods, variant = load_modules(), a.get("variant", "light")
+    if slot not in SLOTS:
+        return None
+    sel = resolve(mods, a.get("modules") or {}, variant)
+    opt = next((o for o in mods[slot][sel[slot]["use"]].get("options", []) if o["key"] == key), None)
+    if opt is None or clean(opt, value, variant) != value:
+        return None
+    if sel[slot][key] != value:
+        new = json.loads(json.dumps(a.get("modules") or {}))
+        new.setdefault(slot, {"use": sel[slot]["use"]})[key] = value
+        run(new, variant, a.get("pins"), preset_id=a.get("preset"))
+    return True
+
+
 def big_change(old, new):
     """Whether going from look `old` to `new` (as in active.json) moves or replaces the bars."""
     if family(old) != family(new):
@@ -718,6 +741,16 @@ def commands(argv):
         if argv[1:2] not in (["light"], ["dark"]):
             sys.exit("engine.py variant light|dark")
         if not locked(switch_variant)(argv[1]):
+            sys.exit(NOT_A_LOOK)
+    elif cmd == "set":
+        if len(argv) != 2 or not re.fullmatch(r"[a-z-]+\.[a-z_]+=.+", argv[1]):
+            sys.exit("engine.py set SLOT.KEY=VALUE")
+        (slot, values), = parse_changes(["--set", argv[1]], {}).items()
+        (key, value), = values.items()
+        done = locked(set_option)(slot, key, value)
+        if done is None:
+            sys.exit(NO_SUCH_OPTION)
+        if not done:
             sys.exit(NOT_A_LOOK)
     else:
         sys.exit(f"unknown command {cmd}")

@@ -862,3 +862,32 @@ def test_control_center_dark_mode_goes_through_the_engine(looks, monkeypatch):
     with pytest.raises(SystemExit) as e:
         engine.commands(["variant", "light"])
     assert e.value.code == engine.NOT_A_LOOK and len(ran) == 1
+
+
+def test_control_center_moves_the_windows_taskbar_through_the_engine(looks):
+    ran, _ = looks
+    engine.ACTIVE.parent.mkdir(parents=True, exist_ok=True)
+    engine.ACTIVE.write_text(json.dumps(active_look("win-light")))
+    engine.commands(["set", "taskbar.align=left"])
+    assert ran[-1]["preset"] == "win-light" and ran[-1]["modules"]["taskbar"]["align"] == "left"
+    assert ran[-1]["modules"]["start-menu"]["use"] == "win11"  # only the one option changes
+    assert len(engine.history()) == 1  # Hoàn tác moves it back
+    engine.commands(["set", "taskbar.align=left"])  # already there: nothing to do
+    assert len(ran) == 1
+    with pytest.raises(SystemExit) as e:
+        engine.commands(["set", "taskbar.align=right"])  # not one of the choices
+    assert e.value.code == engine.NO_SUCH_OPTION and len(ran) == 1
+
+
+def test_set_leaves_looks_without_the_option_alone(looks):
+    ran, _ = looks
+    engine.ACTIVE.parent.mkdir(parents=True, exist_ok=True)
+    engine.ACTIVE.write_text(json.dumps(active_look("mac-light")))  # the Dock has no Centre/Left
+    for bad in (["set", "taskbar.align=left"], ["set", "nothing.align=left"], ["set", "taskbar"]):
+        with pytest.raises(SystemExit) as e:
+            engine.commands(bad)
+        assert e.value.code in (engine.NO_SUCH_OPTION, "engine.py set SLOT.KEY=VALUE")
+    engine.ACTIVE.write_text(json.dumps(engine.OWN))
+    with pytest.raises(SystemExit) as e:
+        engine.commands(["set", "taskbar.align=left"])
+    assert e.value.code == engine.NOT_A_LOOK and not ran
