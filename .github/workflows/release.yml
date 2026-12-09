@@ -1,0 +1,43 @@
+name: Release
+
+# Pushing a vX.Y.Z tag publishes the packs (icon sets, window themes, cursors) to CaramOS machines. Tùy biến
+# downloads manifest.json and manifest.json.sig from the newest release, checks the signature against the CaramOS
+# Looks release key it ships (keys/caramos-looks-release.asc), then fetches only the sets a look needs, each checked
+# against its SHA-256 in manifest.json.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Python packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-pil python3-pytest
+      - name: Tests
+        run: make test
+      - name: Build the packs from the forks
+        run: make packs
+      - name: Write the archives and manifest.json
+        run: make release VERSION="${GITHUB_REF_NAME#v}"
+      - name: Sign manifest.json
+        env:
+          SIGNING_KEY: ${{ secrets.LOOKS_SIGNING_KEY }}
+        run: |
+          test -n "${SIGNING_KEY}" || { echo "The LOOKS_SIGNING_KEY secret is not set" >&2; exit 1; }
+          export GNUPGHOME="$(mktemp -d)"
+          printf '%s\n' "${SIGNING_KEY}" | gpg --batch --import
+          gpg --batch --yes --detach-sign --output dist/release/manifest.json.sig dist/release/manifest.json
+          # Fail the release rather than publish something CaramOS machines would reject.
+          gpg --dearmor < keys/caramos-looks-release.asc > "${GNUPGHOME}/release.gpg"
+          gpgv --keyring "${GNUPGHOME}/release.gpg" dist/release/manifest.json.sig dist/release/manifest.json
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/release/* --title "CaramOS Looks ${GITHUB_REF_NAME#v}" \
+            --notes-file dist/release-notes.md
