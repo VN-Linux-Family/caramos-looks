@@ -842,7 +842,10 @@ def test_an_edited_look_keeps_its_parts_in_the_dark():
     light = active_look("mac-light", topbar={"use": "none"})
     assert engine.edited(mods, light)
     new = engine.with_variant(mods, light, "dark")
-    assert new["preset"] == "mac-light" and new["variant"] == "dark" and new["modules"]["topbar"]["use"] == "none"
+    assert new["preset"] == "mac-dark" and new["variant"] == "dark" and new["modules"]["topbar"]["use"] == "none"
+    # what the user left alone follows the dark look: its wallpaper and its white Start logo
+    sel = engine.resolve(mods, new["modules"], "dark")
+    assert sel["wallpaper"]["file"] == "Đồi kính tối.jpg" and sel["start-button"]["icon"] == "khe-white"
     # colours chosen for light go back to the dark default
     for slot, chosen in new["modules"].items():
         for o in mods[slot][chosen["use"]].get("options", []):
@@ -891,3 +894,27 @@ def test_set_leaves_looks_without_the_option_alone(looks):
     with pytest.raises(SystemExit) as e:
         engine.commands(["set", "taskbar.align=left"])
     assert e.value.code == engine.NOT_A_LOOK and not ran
+
+
+def test_a_look_on_screen_is_the_same_however_it_is_written():
+    """Tùy biến follows active.json when Control Center changes the look: its own record of a look and the engine's
+    must compare equal, or the window would reload over the user's work after every apply."""
+    mods = engine.load_modules()
+    p = engine.load_preset("win-light")
+    window = {"schema": 1, "preset": "win-light", "restore": False, "variant": "light",
+              "modules": engine.resolve(mods, p["modules"], "light")}
+    assert engine.on_screen(mods, window) == engine.on_screen(mods, active_look("win-light"))
+    assert engine.on_screen(mods, {"preset": "win-light", "variant": "light", "modules": p["modules"]}) == \
+        engine.on_screen(mods, window)
+    assert engine.on_screen(mods, active_look("win-light", taskbar={"align": "left"})) != engine.on_screen(mods, window)
+
+
+def test_an_edited_option_and_the_users_own_wallpaper_stay_in_the_dark():
+    mods = engine.load_modules()
+    light = active_look("win-light", taskbar={"align": "left"}, wallpaper={"file": "Đồi kính sáng.jpg"})
+    sel = engine.resolve(mods, engine.with_variant(mods, light, "dark")["modules"], "dark")
+    assert sel["taskbar"]["align"] == "left" and sel["wallpaper"]["file"] == "Đồi kính sáng.jpg"
+    # back to light: the Windows look's own parts again, the user's changes kept
+    back = engine.with_variant(mods, {**engine.with_variant(mods, light, "dark"), "modules": sel}, "light")
+    assert back["preset"] == "win-light"
+    assert engine.on_screen(mods, back) == engine.on_screen(mods, light)

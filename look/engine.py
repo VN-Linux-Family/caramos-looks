@@ -479,13 +479,30 @@ def edited(mods, look):
 
 
 def with_variant(mods, look, variant):
-    """The same look in light or dark (Tùy biến's "Sáng hay tối", Control Center's dark mode). A look not edited
-    takes its pair's own parts (mac-light -> mac-dark); an edited one keeps its parts, and the options whose default
-    differs between light and dark (colours) go back to the new default."""
+    """The same look in light or dark (Tùy biến's "Sáng hay tối", Control Center's dark mode). It takes its pair's
+    parts (mac-light -> mac-dark: the dark wallpaper, the white Start logo), with what the user changed on top: an
+    edited Windows look with the taskbar on the left keeps it on the left, but gets the dark wallpaper unless the
+    user picked another one. The options whose default differs between light and dark (colours) go back to the new
+    default."""
     new = json.loads(json.dumps({k: look[k] for k in LOOK_KEYS if k in look}))
     pair = f"{family(look)}-{variant}"
-    if pair != look.get("preset") and (PRESETS / f"{pair}.json").exists() and not edited(mods, look):
-        new.update(preset=pair, modules=json.loads(json.dumps(load_preset(pair)["modules"])))
+    try:
+        own = load_preset(look.get("preset") or "")
+    except (OSError, ValueError):
+        own = None
+    if pair != look.get("preset") and (PRESETS / f"{pair}.json").exists() and own and not own.get("restore"):
+        v = look.get("variant", "light")
+        mine, base = resolve(mods, look.get("modules") or {}, v), resolve(mods, own["modules"], v)
+        modules = json.loads(json.dumps(load_preset(pair)["modules"]))
+        for slot, chosen in mine.items():
+            if chosen["use"] != base[slot]["use"]:  # another part than the look's: the user's, as it is
+                modules[slot] = dict(chosen)
+                continue
+            changed = {k: val for k, val in chosen.items() if k != "use" and val != base[slot].get(k)}
+            ours = modules.setdefault(slot, {"use": chosen["use"]})
+            if changed and ours.get("use", chosen["use"]) == chosen["use"]:
+                ours.update(changed)
+        new.update(preset=pair, modules=modules)
     for slot, chosen in (new.get("modules") or {}).items():
         m = mods.get(slot, {}).get(chosen.get("use"))
         for o in (m or {}).get("options", []):
@@ -525,6 +542,12 @@ def set_option(slot, key, value):
         new.setdefault(slot, {"use": sel[slot]["use"]})[key] = value
         run(new, variant, a.get("pins"), preset_id=a.get("preset"))
     return True
+
+
+def on_screen(mods, look):
+    """A look record (active.json, Tùy biến's state) as the screen shows it: preset, variant and every part."""
+    v = look.get("variant", "light")
+    return {"preset": look.get("preset"), "variant": v, "modules": resolve(mods, look.get("modules") or {}, v)}
 
 
 def big_change(old, new):
