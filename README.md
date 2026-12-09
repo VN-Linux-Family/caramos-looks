@@ -53,6 +53,10 @@ python3 ~/caramos-look/engine.py preset caramos      # trả về giao diện Ca
 
 Lần đổi đầu tiên lưu cài đặt riêng của bạn vào `~/.local/share/caramos/look/orig.json`. Kiểu `caramos` đặt lại đúng các cài đặt đó.
 
+Mỗi lần đổi, kiểu đang dùng được cất vào `~/.config/caramos/look/history` (10 lần gần nhất). Nút Hoàn tác ở đầu cột bên trái, hay `python3 ~/caramos-look/engine.py undo`, lùi lại từng lần một.
+
+Khi đổi kiểu chọn nhanh, hay đổi gì làm thanh tác vụ, thanh trên đổi chỗ, Tùy biến hỏi "Giữ giao diện này?" trong 15 giây. Không bấm Giữ thì nó quay lại kiểu trước. Lỡ đóng Tùy biến hay Cinnamon khởi động lại lúc đang hỏi thì vẫn quay lại: Tùy biến để dấu `~/.config/caramos/look/pending`, và extension thấy dấu đó khi Cinnamon chạy thì gọi `engine.py undo --pending`.
+
 ## Trong CaramOS
 
 Gói `caramos-ota` mang Tùy biến tới máy người dùng. `tools/sync-customize.sh <tag>` trong repo CaramOS dựng repo này ở một tag rồi chép `dist/look` vào `/usr/share/caramos-ota/customize` (lệnh `caramos-customize`). Gói cũng chép applet `caramos-appname@caramos` và extension `caramos-look@caramos` vào chỗ của Cinnamon cho mọi người. Sửa Tùy biến ở repo này, đừng sửa bản chép trong CaramOS.
@@ -151,5 +155,7 @@ GPL-3.0, như CaramOS. Logo khế và hình nền thuộc dự án CaramOS, dùn
 ## English
 
 CaramOS looks and the **Customize** app. Every part of the desktop (taskbar, top bar, Start button and menu, Control Center, windows, icons, cursor, wallpaper, file manager) is a module with its own `module.json`, stylesheet templates and options. Presets (macOS-like, Windows-like, classic Unity) only pick modules; any part can be changed afterwards.
+
+Every change keeps the look it replaces (the last 10) for Undo. A new preset, or a change that moves the bars, asks "Keep this look?" for 15 seconds and goes back unless kept, also when the app is closed or Cinnamon restarts meanwhile.
 
 `make build` creates `dist/look`, which CaramOS ships in `caramos-ota` as `/usr/share/caramos-ota/customize`; `make test` builds and checks every module, preset and option value. Window themes, icon packs and cursors for the macOS and Windows looks are built by `make packs` from VN-Linux-Family forks (branch `caramos`; logos removed from the icon packs, GNOME Shell parts left out of the themes) at the commits pinned in `catalog/`; the repo holds no copy of them. No Apple or Windows logos, and no SF or Segoe fonts, are ever shipped. Licence: GPL-3.0.
