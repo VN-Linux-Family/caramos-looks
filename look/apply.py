@@ -1,0 +1,618 @@
+#!/usr/bin/python3
+"""Switch the Cinnamon session to a look that engine.py built (panels, applets, settings, themes).
+
+The first run saves the user's own values to ~/.local/share/caramos/look/orig.json; caramos() puts them back.
+"""
+import json
+import pathlib
+import re
+import subprocess
+import sys
+import time
+
+HOME = pathlib.Path.home()
+LOOKDIR = HOME / ".local/share/caramos/look"
+ORIG = HOME / ".local/share/caramos/look/orig.json"
+SPICES = HOME / ".config/cinnamon/spices"
+
+RIGHT = [
+    "right:0:systray@cinnamon.org:2",
+    "right:1:caramos-printers@caramos:10",
+    "right:3:notifications@cinnamon.org:5",
+    "right:5:calendar@cinnamon.org:7",
+    "right:6:caramos-control-center@caramos:0",
+    "right:7:caramos-help@caramos:8",
+    "right:8:cornerbar@cinnamon.org:9",
+]
+MENU = ("Cinnamenu@json", "0")
+GWL = ("grouped-window-list@cinnamon.org", "1")
+CAL = ("calendar@cinnamon.org", "7")
+MENU_KEYS = ["show-categories", "apps-grid-icon-size", "custom-menu-width", "custom-menu-height",
+             "menu-icon", "menu-icon-size-custom", "menu-icon-size", "description-placement",
+             "sidebar-placement", "all-apps-old-style", "sidebar-icon-size"]
+GS = [
+    ("org.nemo.window-state", "start-with-menu-bar"),
+    ("org.nemo.window-state", "side-pane-view"),
+    ("net.vietnamlinuxfamily.caramos.control-center", "accent-color"),
+    ("org.x.apps.portal", "color-scheme"),
+    ("org.gnome.desktop.interface", "color-scheme"),
+    ("org.cinnamon.desktop.background", "picture-uri"),
+    ("org.nemo.window-state", "start-with-status-bar"),
+    ("org.nemo.preferences", "show-up-icon-toolbar"),
+    ("org.nemo.preferences", "show-compact-view-icon-toolbar"),
+    ("org.nemo.preferences", "show-edit-icon-toolbar"),
+    ("org.cinnamon.desktop.wm.preferences", "titlebar-font"),
+]
+# Finder: no status bar, no up / compact view / edit-location buttons.
+MAC_NEMO = {("org.nemo.window-state", "start-with-status-bar"): "false",
+            ("org.nemo.preferences", "show-up-icon-toolbar"): "false",
+            ("org.nemo.preferences", "show-compact-view-icon-toolbar"): "false",
+            ("org.nemo.preferences", "show-edit-icon-toolbar"): "false"}
+
+
+def caramos(orig):
+    return {
+        "panels-enabled": ["1:0:bottom"],
+        "enabled-applets": ["panel1:left:0:Cinnamenu@json:0", "panel1:center:0:grouped-window-list@cinnamon.org:1"]
+        + ["panel1:" + a for a in RIGHT],
+        "panels-height": ["1:48"],
+        "panels-autohide": ["1:false"],
+        "zones": [(1, 32, 32, 18, 20, 20, 16)],
+        "theme": "Cinnamon-Delight",
+        "icons": "Tela-circle-light",
+        "cursor": "Bibata-Modern-Classic",
+        "font": "Be Vietnam Pro 10",
+        "buttons": ":minimize,maximize,close",
+        "menu": {"description-placement": 0, **orig["menu"]},
+        "pins": orig["pins"],
+        "calendar": orig["calendar"],
+        "gs": orig["gs"],
+        "shadows": orig["shadows"],
+    }
+
+
+def run(*args, **kw):
+    return subprocess.run(list(args), capture_output=True, text=True, **kw).stdout.strip()
+
+
+def gset(schema, key, value):
+    if not isinstance(value, str):
+        value = json.dumps(value).replace('"', "'")
+    subprocess.run(["gsettings", "set", schema, key, value], check=True)
+
+
+def applet_value(uuid, instance, key):
+    d = json.loads((SPICES / uuid / f"{instance}.json").read_text())
+    return d.get(key, {}).get("value")
+
+
+def save_orig():
+    if ORIG.exists():
+        orig = json.loads(ORIG.read_text())
+        # Keys added to GS later: their current value is still the user's own (no look has changed them yet).
+        missing = {f"{s} {k}": run("gsettings", "get", s, k) for s, k in GS if f"{s} {k}" not in orig["gs"]}
+        missing_menu = {k: applet_value(*MENU, k) for k in MENU_KEYS if k not in orig["menu"]}
+        new_shadows = "shadows" not in orig  # no look had touched the shadows before this key came
+        if new_shadows:
+            orig["shadows"] = get_shadows()
+        if missing or missing_menu or new_shadows:
+            orig["gs"].update(missing)
+            orig["menu"].update(missing_menu)
+            ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1))
+        return orig
+    orig = {
+        "menu": {k: applet_value(*MENU, k) for k in MENU_KEYS},
+        "pins": applet_value(*GWL, "pinned-apps"),
+        "calendar": {k: applet_value(*CAL, k) for k in ("use-custom-format", "custom-format")},
+        "gs": {f"{s} {k}": run("gsettings", "get", s, k) for s, k in GS},
+        "shadows": get_shadows(),
+    }
+    ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1))
+    return orig
+
+
+TRASH = HOME / ".local/share/applications/caramos-trash.desktop"
+TRASH_TEXT = """[Desktop Entry]
+Type=Application
+Name=Thùng rác
+Exec=nemo trash:///
+Icon=user-trash
+NoDisplay=true
+"""
+LAUNCHERS = ("panel-launchers@cinnamon.org", "22")
+USER_GTK = HOME / ".config/gtk-3.0/gtk.css"
+MARK = "/* caramos-look-preview */"  # marks a gtk.css we wrote; kept as is so older files are still ours
+
+GWL_SYS = pathlib.Path("/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org")
+GWL_USER = HOME / ".local/share/cinnamon/applets/grouped-window-list@cinnamon.org"
+GWL_FIXED = "this.iconSize = this.state.isHorizontal ? 32 * global.ui_scale : iconSize;"
+
+
+def gwl_copy(on):
+    """The stock taskbar draws 32 px icons on any horizontal panel; the copy follows the panel zone size."""
+    import shutil
+    if GWL_USER.exists():
+        shutil.rmtree(GWL_USER)
+    if on:
+        shutil.copytree(GWL_SYS, GWL_USER)
+        f = GWL_USER / "appGroup.js"
+        t = f.read_text()
+        fixed_height = "this.actor.height = 40 * global.ui_scale;"
+        assert GWL_FIXED in t and fixed_height in t
+        t = t.replace(GWL_FIXED, "this.iconSize = iconSize;")
+        f.write_text(t.replace(fixed_height, "this.actor.height = this.iconSize + 14 * global.ui_scale;"))
+
+
+CMENU_SYS = pathlib.Path("/usr/share/cinnamon/applets/Cinnamenu@json")
+CMENU_USER = HOME / ".local/share/cinnamon/applets/Cinnamenu@json"
+START_KEY = "caramos-start-layout"
+START_DISPLAY = [
+    ("""        this.bottomPane = new St.BoxLayout({});
+        if (this.applet.settings.showSidebar && (sidebarPlacement === SidebarPlacement.TOP ||""",
+     """        this.bottomPane = new St.BoxLayout({});
+        // CaramOS looks: Windows 11 Start, search across the top, user and power along the bottom.
+        this.startLayout = this.applet.settings.caramosStartLayout && this.applet.settings.showSidebar &&
+                           sidebarPlacement === SidebarPlacement.BOTTOM;
+        if (this.startLayout) {
+            this.searchView.searchEntry.hint_text = 'Tìm ứng dụng, cài đặt và tệp';
+            this.topPane = new St.BoxLayout({style_class: 'caramos-start-top'});
+            this.topPane.add(this.searchView.searchBox, {expand: true, x_fill: true, y_fill: false,
+                                                         y_align: St.Align.MIDDLE});
+            this.bottomPane.add_style_class_name('caramos-start-bottom');
+            this.bottomPane.add(this._startUser(), {expand: true, x_fill: false, y_fill: false,
+                                                    x_align: St.Align.START, y_align: St.Align.MIDDLE});
+            this.bottomPane.add(this.sidebar.sidebarOuterBox, {expand: false, x_fill: false, y_fill: false,
+                                                               x_align: St.Align.END, y_align: St.Align.MIDDLE});
+        } else {
+        if (this.applet.settings.showSidebar && (sidebarPlacement === SidebarPlacement.TOP ||"""),
+    ("""        });
+
+        //=================middlePane======================""",
+     """        });
+        }
+
+        //=================middlePane======================"""),
+    ("""        if (sidebarPlacement === SidebarPlacement.TOP && this.applet.settings.showSidebar) {
+            this.mainBox.add(this.bottomPane);""",
+     """        if (this.startLayout) {
+            this.mainBox.add(this.topPane);
+        }
+        if (sidebarPlacement === SidebarPlacement.TOP && this.applet.settings.showSidebar) {
+            this.mainBox.add(this.bottomPane);"""),
+    ("        let appsHeight = newHeight - this.bottomPane.height;",
+     "        let appsHeight = newHeight - this.bottomPane.height - (this.topPane ? this.topPane.height : 0);"),
+    ("        this.bottomPane.destroy();",
+     "        this.bottomPane.destroy();\n        if (this.topPane) {\n            this.topPane.destroy();\n        }"),
+    ("""    updateMouseTracking() {""",
+     """    _startUser() {
+        const GLib = imports.gi.GLib;
+        const Gio = imports.gi.Gio;
+        const Util = imports.misc.util;
+        const button = new St.Button({style_class: 'caramos-start-user', reactive: true, can_focus: true,
+                                      track_hover: true});
+        const box = new St.BoxLayout({});
+        const icon = new St.Icon({style_class: 'caramos-start-avatar', icon_size: 28});
+        const face = GLib.build_filenamev([GLib.get_home_dir(), '.face']);
+        if (GLib.file_test(face, GLib.FileTest.EXISTS)) {
+            icon.gicon = new Gio.FileIcon({file: Gio.File.new_for_path(face)});
+        } else {
+            icon.icon_name = 'avatar-default';
+        }
+        box.add(icon, {y_fill: false, y_align: St.Align.MIDDLE});
+        box.add(new St.Label({text: GLib.get_real_name() || GLib.get_user_name(), style_class: 'caramos-start-name'}),
+                {y_fill: false, y_align: St.Align.MIDDLE});
+        button.set_child(box);
+        button.connect('clicked', () => {
+            this.applet.menu.close();
+            Util.spawnCommandLine('cinnamon-settings user');
+        });
+        return button;
+    }
+
+    updateMouseTracking() {"""),
+    ("""                    !this.applet.settings.showSidebar) {
+            //set left padding of searchBox to match right padding""",
+     """                    !this.applet.settings.showSidebar || (this.applet.display && this.applet.display.startLayout)) {
+            //set left padding of searchBox to match right padding"""),
+]
+START_APPLET = ("        { key: 'sidebar-placement',         value: 'sidebarPlacement',      cb: refreshDisplay },",
+                "        { key: 'sidebar-placement',         value: 'sidebarPlacement',      cb: refreshDisplay },\n"
+                "        { key: 'caramos-start-layout',      value: 'caramosStartLayout',    cb: refreshDisplay },")
+
+
+LP_KEY = "caramos-launchpad"
+LP_APPLET = [
+    ("const {Display} = require('./display');",
+     "const {Display} = require('./display');\nconst {Launchpad} = require('./launchpad');"),
+    ("        this.apps = new Apps(this.appSystem);",
+     "        this.apps = new Apps(this.appSystem);\n        this.launchpad = new Launchpad(this);"),
+    ("""                    if (Main.overview.visible || Main.expo.visible) return;
+""",
+     """                    if (Main.overview.visible || Main.expo.visible) return;
+                    if (this.settings.caramosLaunchpad) {
+                        this.launchpad.toggle();
+                        return;
+                    }
+"""),
+    ("""    on_applet_clicked() {
+""",
+     """    on_applet_clicked() {
+        if (this.settings.caramosLaunchpad) {
+            this.launchpad.toggle();
+            return;
+        }
+"""),
+    ("        Main.keybindingManager.removeHotKey('overlay-key-' + this.instance_id);",
+     "        Main.keybindingManager.removeHotKey('overlay-key-' + this.instance_id);\n"
+     "        if (this.launchpad) {\n            this.launchpad.destroy();\n        }"),
+    ("        { key: 'sidebar-placement',         value: 'sidebarPlacement',      cb: refreshDisplay },",
+     "        { key: 'sidebar-placement',         value: 'sidebarPlacement',      cb: refreshDisplay },\n"
+     "        { key: 'caramos-launchpad',         value: 'caramosLaunchpad',      cb: null },"),
+]
+
+
+WS_KEY = "caramos-winstart"
+WS_APPLET = [(a, b.replace("{Launchpad} = require('./launchpad')", "{WinStart} = require('./winstart')")
+                  .replace("this.launchpad = new Launchpad(this)", "this.winstart = new WinStart(this)")
+                  .replace("this.launchpad", "this.winstart").replace("caramosLaunchpad", "caramosWinstart")
+                  .replace("caramos-launchpad", "caramos-winstart"))
+             for a, b in LP_APPLET]
+
+
+def start_copy(start, launchpad, winstart=False):
+    """The menu variants the stock Cinnamenu cannot do: the Windows 11 Start (search across the top, user and power
+    along the bottom) and the macOS Launchpad (a full-screen app grid, launchpad.js). The look runs a patched copy
+    from the user's applet folder (it shadows the system one) behind new switches; the real looks would carry the same
+    code in CaramOS's own Cinnamenu. Returns True when the menu code changed and needs a reload."""
+    import shutil
+    existed = CMENU_USER.exists()
+    if existed:
+        shutil.rmtree(CMENU_USER)
+    if not (start or launchpad or winstart):
+        return existed
+    shutil.copytree(CMENU_SYS, CMENU_USER)
+    d = CMENU_USER / "5.8"
+    schema_file = d / "settings-schema.json"
+    schema = json.loads(schema_file.read_text())
+
+    def add_switch(key, description):
+        schema[key] = {"type": "switch", "default": False, "description": description}
+        for v in schema.values():
+            if isinstance(v, dict) and "sidebar-placement" in v.get("keys", []):
+                v["keys"].insert(v["keys"].index("sidebar-placement") + 1, key)
+
+    def patch(name, pairs):
+        f = d / name
+        t = f.read_text()
+        for a, b in pairs:
+            assert t.count(a) == 1, (name, a[:60])
+            t = t.replace(a, b)
+        f.write_text(t)
+
+    if start:
+        patch("display.js", START_DISPLAY)
+        patch("applet.js", [START_APPLET])
+        add_switch(START_KEY, "Windows 11 Start: search on top, user and power at the bottom")
+    if launchpad:
+        shutil.copy2(LOOKDIR / "launchpad.js", d / "launchpad.js")
+        patch("applet.js", LP_APPLET)
+        add_switch(LP_KEY, "Full-screen app grid (Launchpad)")
+    if winstart:
+        shutil.copy2(LOOKDIR / "winstart.js", d / "winstart.js")
+        patch("applet.js", WS_APPLET)
+        add_switch(WS_KEY, "Windows 11 Start menu (pinned, recommended, all apps)")
+    schema_file.write_text(json.dumps(schema, indent=4, ensure_ascii=False))
+    return True
+
+
+CC_SYS = pathlib.Path("/usr/share/cinnamon/applets/caramos-control-center@caramos")
+CC_USER = HOME / ".local/share/cinnamon/applets/caramos-control-center@caramos"
+CC_APPLET = [
+    # Split tiles hand back their two actions, so the Tahoe layout can put them on the badge and the label.
+    ("    mainButton.connect('clicked', onToggle);",
+     "    const toggleId = mainButton.connect('clicked', onToggle);"),
+    ("""        iconSlot: iconSlot.slot,
+        normalIconName: iconName,
+        enabled: true,
+    };
+}
+
+function createSimpleTile(""",
+     """        iconSlot: iconSlot.slot,
+        normalIconName: iconName,
+        enabled: true,
+        toggleId,
+        onToggle,
+        onExpand,
+    };
+}
+
+function createSimpleTile("""),
+    ("        this._container = container;\n",
+     "        this._container = container;\n        this._caramosTahoe();\n"),
+    ("    _buildOverlay() {", r"""    // CaramOS looks: the macOS Tahoe layout. Toggles first, as glass capsules whose round badge switches and
+    // whose label opens the details; then one glass module per slider, its name on top; the round buttons last.
+    _caramosTahoe() {
+        const c = this._container;
+        this.menu.actor.add_style_class_name('caramos-cc-tahoe');
+        const toEnd = actor => {
+            const parent = actor.get_parent();
+            if (parent) parent.remove_child(actor);
+            c.add_child(actor);
+        };
+        const endIcon = (row, name) => {
+            const icon = new St.Icon({ icon_name: name, icon_type: St.IconType.SYMBOLIC,
+                                       style_class: 'caramos-cc-slider-end-icon', y_align: Clutter.ActorAlign.CENTER });
+            if (row.detailsButton) row.actor.insert_child_below(icon, row.detailsButton);
+            else row.actor.add_child(icon);
+        };
+        const title = text => new St.Label({ text, style_class: 'caramos-cc-module-title' });
+        // Apple: no number beside the slider.
+        [this._volumeRow, this._micRow, this._brightnessRow].forEach(row => row.valueLabel.hide());
+        endIcon(this._volumeRow, 'audio-volume-high-symbolic');
+        endIcon(this._micRow, 'microphone-sensitivity-high-symbolic');
+        endIcon(this._brightnessRow, 'display-brightness-symbolic');
+        [[this._audioOutputGroup, 'Âm thanh'], [this._audioInputGroup, 'Mic']].forEach(([group, text]) => {
+            group.add_style_class_name('caramos-cc-module');
+            group.insert_child_at_index(title(text), 0);
+        });
+        // The brightness row hides itself when there is no backlight: its module follows it.
+        const brightness = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-module', x_expand: true });
+        brightness.add_child(title('Màn hình'));
+        this._brightnessRow.actor.get_parent().remove_child(this._brightnessRow.actor);
+        brightness.add_child(this._brightnessRow.actor);
+        brightness.visible = this._brightnessRow.actor.visible;
+        this._brightnessRow.actor.connect('notify::visible', a => { brightness.visible = a.visible; });
+        for (const tile of [this._ethernetTile, this._wifiTile, this._vpnTile, this._bluetoothTile, this._powerModeTile]) {
+            if (!tile || !tile.toggleId) continue;
+            tile.mainButton.disconnect(tile.toggleId);
+            tile.mainButton.connect('clicked', tile.onExpand);
+            const toggle = new St.Button({ style_class: 'caramos-cc-tile-toggle', reactive: true, can_focus: true,
+                                           track_hover: true, y_align: Clutter.ActorAlign.CENTER });
+            const row = tile.iconSlot.get_parent();
+            row.remove_child(tile.iconSlot);
+            toggle.set_child(tile.iconSlot);
+            row.insert_child_at_index(toggle, 0);
+            toggle.connect('clicked', tile.onToggle);
+            tile.button = toggle;
+            tile.arrowButton.hide();
+        }
+        // Tahoe keeps the battery in the menu bar.
+        this._batteryPill.visible = false;
+        this._batteryPill.connect('notify::visible', a => { if (a.visible) a.visible = false; });
+        const spacer = this._header.get_children().find(a => a.constructor === St.Widget && a.x_expand);
+        if (spacer) spacer.destroy();
+        this._header.x_align = Clutter.ActorAlign.CENTER;
+        [this._audioOutputGroup, this._audioInputGroup, brightness, this._ddcGroup, this._header].forEach(toEnd);
+    }
+
+    _buildOverlay() {"""),
+]
+
+
+def cc_copy(on):
+    """macOS Tahoe Control Center: a patched copy of CaramOS's applet in the user's applet folder (it shadows the
+    system one), its stylesheet followed by the Tahoe rules. Returns True when the applet changed and needs a reload."""
+    import shutil
+    existed = CC_USER.exists()
+    if existed:
+        shutil.rmtree(CC_USER)
+    if not on:
+        return existed
+    shutil.copytree(CC_SYS, CC_USER)
+    f = CC_USER / "applet.js"
+    t = f.read_text()
+    for a, b in CC_APPLET:
+        assert t.count(a) == 1, ("cc", a[:60])
+        t = t.replace(a, b)
+    f.write_text(t)
+    src = LOOKDIR / "cc-tahoe"
+    shutil.copytree(src / "glass", CC_USER / "glass")
+    css = CC_USER / "stylesheet.css"
+    # St resolves url("glass/…") from the applets folder, not this applet's (the "@" in its name?): absolute paths.
+    tahoe = (src / "tahoe.css").read_text().replace('url("glass/', f'url("file://{CC_USER}/glass/')
+    css.write_text(css.read_text() + "\n" + tahoe)
+    return True
+
+
+TODAY_USER = HOME / ".local/share/cinnamon/applets/caramos-today@caramos"
+CAL_JS = pathlib.Path("/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js")
+
+
+def today_copy(on):
+    """"Hôm nay" (Windows taskbar, left end): the look's own applet, with the lunar block of CaramOS's calendar applet
+    copied in as lunar.js. Returns True when an applet that was running changed."""
+    import shutil
+    existed = TODAY_USER.exists()
+    if existed:
+        shutil.rmtree(TODAY_USER)
+    if not on:
+        return existed
+    shutil.copytree(LOOKDIR / "caramos-today", TODAY_USER)
+    t = CAL_JS.read_text()
+    start = t.index("// CARAMOS_LUNAR_START")
+    end = t.index("// CARAMOS_LUNAR_END", start)
+    (TODAY_USER / "lunar.js").write_text(t[start:end])
+    return existed
+
+
+WALLS = "Hình nền giao diện"
+BG_FOLDERS = HOME / ".config/cinnamon/backgrounds/user-folders.lst"
+
+
+def walls_folder(on):
+    """List (or unlist) the looks' wallpaper folder in System Settings > Backgrounds, next to the user's own."""
+    folder = str(LOOKDIR / WALLS)
+    lines = BG_FOLDERS.read_text().splitlines() if BG_FOLDERS.exists() else [str(HOME / "Ảnh")]
+    lines = [line for line in lines if line != folder] + ([folder] if on else [])
+    BG_FOLDERS.parent.mkdir(parents=True, exist_ok=True)
+    BG_FOLDERS.write_text("\n".join(lines) + "\n")
+
+
+def dbus(method, sig, args):
+    from gi.repository import Gio, GLib
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    bus.call_sync("org.Cinnamon", "/org/Cinnamon", "org.Cinnamon", method, GLib.Variant(sig, args),
+                  None, Gio.DBusCallFlags.NONE, 10000, None)
+
+
+def cinnamon_eval(js):
+    from gi.repository import Gio, GLib
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    ok, out = bus.call_sync("org.Cinnamon", "/org/Cinnamon", "org.Cinnamon", "Eval", GLib.Variant("(s)", (js,)),
+                            None, Gio.DBusCallFlags.NONE, 10000, None).unpack()
+    if not ok:
+        raise RuntimeError(out)
+    return json.loads(out) if out else None
+
+
+SHADOW_CLASSES = ["normal", "dialog", "modal_dialog"]
+
+
+def get_shadows():
+    js = ("const f = imports.gi.Meta.ShadowFactory.get_default(); let o = {};"
+          f"for (let c of {json.dumps(SHADOW_CLASSES)}) for (let foc of [true, false]) {{"
+          " let p = f.get_params(c, foc); o[c + ':' + foc] = [p.radius, p.top_fade, p.x_offset, p.y_offset, p.opacity]; }"
+          " JSON.stringify(o)")
+    return json.loads(cinnamon_eval(js))
+
+
+def set_shadows(table):
+    """table: {"class:true|false": [radius, top_fade, x_offset, y_offset, opacity]} (Muffin's window shadows)."""
+    js = ("const M = imports.gi.Meta; const f = M.ShadowFactory.get_default();"
+          f"const t = {json.dumps(table)};"
+          " for (let k in t) { let [c, foc] = k.split(':'); let v = t[k];"
+          " let p = new M.ShadowParams(); p.radius = v[0]; p.top_fade = v[1]; p.x_offset = v[2]; p.y_offset = v[3];"
+          " p.opacity = v[4]; f.set_params(c, foc === 'true', p); } 'ok'")
+    cinnamon_eval(js)
+
+
+def shadow_table(focused, unfocused):
+    return {f"{c}:{'true' if foc else 'false'}": (focused if foc else unfocused) for c in SHADOW_CLASSES for foc in (True, False)}
+
+
+def write_setting(applet, key, value):
+    """Write the value into the applet's JSON file and ask Cinnamon to re-read it.
+
+    Never take an applet off the panel to reload it: Cinnamon then deletes its settings file.
+    """
+    uuid, instance = applet
+    f = SPICES / uuid / f"{instance}.json"
+    d = json.loads(f.read_text())
+    if key not in d:  # a switch the stock applet doesn't have (the look's patched copy adds it)
+        d[key] = {"type": "switch", "default": False}
+    d[key]["value"] = value
+    f.write_text(json.dumps(d, indent=4, ensure_ascii=False))
+    dbus("updateSetting", "(ssss)", (uuid, instance, key, json.dumps(value)))
+
+
+def apply(look):
+    zones = look["zones"]
+    # Applets the new layout drops (or moves to another panel) go first: a horizontal-only applet still sitting on a
+    # panel that turns vertical makes Cinnamon ask what to do with it.
+    cur = re.findall(r"'([^']+)'", run("gsettings", "get", "org.cinnamon", "enabled-applets"))
+    new = {(a.split(":")[0], a.split(":")[3], a.split(":")[4]) for a in look["enabled-applets"]}
+    pre = [a for a in cur if (a.split(":")[0], a.split(":")[3], a.split(":")[4]) in new]
+    if pre != cur:
+        gset("org.cinnamon", "enabled-applets", pre)
+        time.sleep(1.5)
+    gset("org.cinnamon", "panels-enabled", look["panels-enabled"])
+    gset("org.cinnamon", "panels-height", look["panels-height"])
+    gset("org.cinnamon", "panels-autohide", look["panels-autohide"])
+    # Zone icon sizes are clamped to the panel height: let the new height land first (Windows -> macOS left the
+    # Dock at the taskbar's 24 px otherwise).
+    time.sleep(1.5)
+    gset("org.cinnamon", "panel-zone-icon-sizes",
+         json.dumps([{"panelId": z[0], "left": z[1], "center": z[2], "right": z[3]} for z in zones]))
+    gset("org.cinnamon", "panel-zone-symbolic-icon-sizes",
+         json.dumps([{"panelId": z[0], "left": z[4], "center": z[5], "right": z[6]} for z in zones]))
+    gset("org.cinnamon", "panel-zone-text-sizes",
+         json.dumps([{"panelId": z[0], "left": 0.0, "center": 0.0, "right": 0.0} for z in zones]))
+    time.sleep(1.5)
+    if "user-gtk-text" in look:
+        if USER_GTK.exists() and not USER_GTK.read_text().startswith(MARK):
+            sys.exit("~/.config/gtk-3.0/gtk.css is the user's own: not touching it")
+        USER_GTK.parent.mkdir(parents=True, exist_ok=True)
+        USER_GTK.write_text(look["user-gtk-text"])
+    elif USER_GTK.exists() and USER_GTK.read_text().startswith(MARK):
+        USER_GTK.unlink()
+    # The desktop (nemo-desktop) reads that file only when it starts.
+    subprocess.run(["nemo-desktop", "--quit"], check=False)
+    # A second nemo-desktop exits at once while the old one is still closing, and the old labels stay.
+    for _ in range(50):
+        if subprocess.run(["pgrep", "-x", "nemo-desktop"], stdout=subprocess.DEVNULL).returncode != 0:
+            break
+        time.sleep(0.1)
+    subprocess.Popen(["setsid", "nemo-desktop"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if "launchers" in look:
+        TRASH.write_text(TRASH_TEXT)
+    elif TRASH.exists():
+        TRASH.unlink()
+    # Swap the Start menu code before the panel changes: reloading it while applets are being added races them
+    # (the Dock came back with 24 px icons and no Trash).
+    if start_copy(look["menu"].get(START_KEY, False), look["menu"].get(LP_KEY, False),
+                  look["menu"].get(WS_KEY, False)):
+        dbus("ReloadXlet", "(ss)", (MENU[0], "APPLET"))
+        time.sleep(2.5)
+    if today_copy(any(":caramos-today@caramos:" in a for a in look["enabled-applets"])):
+        dbus("ReloadXlet", "(ss)", ("caramos-today@caramos", "APPLET"))
+    if cc_copy(look.get("cc-tahoe", False)):
+        dbus("ReloadXlet", "(ss)", ("caramos-control-center@caramos", "APPLET"))
+        time.sleep(2)
+    gset("org.cinnamon", "enabled-applets", look["enabled-applets"])
+    time.sleep(2.5)
+    if "launchers" in look:
+        write_setting(LAUNCHERS, "launcherList", look["launchers"])
+    for k, v in look["menu"].items():
+        write_setting(MENU, k, v)
+    if "calendar" in look:
+        for k, v in look["calendar"].items():
+            write_setting(CAL, k, v)
+    else:
+        write_setting(CAL, "use-custom-format", True)
+        write_setting(CAL, "custom-format", look["clock"])
+    # The taskbar ignores pinned-apps changes until it is reloaded (which keeps its settings file).
+    gwl_copy("gs" not in look)
+    write_setting(GWL, "pinned-apps", look["pins"])
+    dbus("ReloadXlet", "(ss)", (GWL[0], "APPLET"))
+    time.sleep(2)
+    i = "org.cinnamon.desktop.interface"
+    gset(i, "gtk-theme", look["theme"])
+    gset(i, "icon-theme", look["icons"])
+    gset(i, "cursor-theme", look["cursor"])
+    gset(i, "font-name", look["font"])
+    gset("org.gnome.desktop.interface", "font-name", look["font"])
+    gset("org.cinnamon.theme", "name", look["theme"])
+    gset("org.cinnamon.desktop.wm.preferences", "theme", look["theme"])
+    gset("org.cinnamon.desktop.wm.preferences", "button-layout", look["buttons"])
+    if "gs" in look:
+        walls_folder(False)
+        for sk, v in look["gs"].items():
+            s, k = sk.split(" ")
+            cmd = ["gsettings", "reset", s, k] if v == "RESET" else ["gsettings", "set", s, k, v]
+            subprocess.run(cmd, check=False)
+    else:
+        gset("org.nemo.window-state", "start-with-menu-bar", "false")
+        gset("org.nemo.window-state", "side-pane-view", "places")
+        gset("net.vietnamlinuxfamily.caramos.control-center", "accent-color", look["accent"])
+        gset("org.x.apps.portal", "color-scheme", look["scheme"])
+        gset("org.gnome.desktop.interface", "color-scheme", look["scheme"])
+        if look.get("bg"):
+            gset("org.cinnamon.desktop.background", "picture-uri", (LOOKDIR / look["bg"]).as_uri())
+        else:  # the user's own wallpaper
+            subprocess.run(["gsettings", "set", "org.cinnamon.desktop.background", "picture-uri",
+                            save_orig()["gs"]["org.cinnamon.desktop.background picture-uri"]], check=False)
+        walls_folder(True)
+        for (sch, key), val in look.get("nemo", {}).items():
+            gset(sch, key, val)
+        wm_font = "org.cinnamon.desktop.wm.preferences titlebar-font"
+        gset(*wm_font.split(" "), look.get("wm-font") or save_orig()["gs"][wm_font])
+        if "nemo" not in look:
+            for sch, key in MAC_NEMO:
+                orig_v = save_orig()["gs"][f"{sch} {key}"]
+                subprocess.run(["gsettings", "set", sch, key, orig_v], check=False)
+    if "shadows" in look:
+        set_shadows({k: list(v) for k, v in look["shadows"].items()})
+    time.sleep(2)
+
+

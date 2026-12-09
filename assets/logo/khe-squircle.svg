@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 16.933 16.933">
+  <!-- CaramOS logo on the macOS-style rounded square (outline from MacTahoe's app icons, GPL-3.0). -->
+  <defs>
+    <linearGradient id="bg" x1="8.466" x2="8.466" y1="1.058" y2="15.875" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fcc04a"/>
+      <stop offset="1" stop-color="#f29a14"/>
+    </linearGradient>
+    <linearGradient id="hi" x1="8.466" x2="8.466" y1="1.058" y2="15.875" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity=".55"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".25"/>
+    </linearGradient>
+    <path id="sq" d="M5.36 1.058c-1.53 0-2.577.457-3.26 1.2-.678.74-1.042 1.8-1.042 3v6.416c0 1.2.364 2.261 1.043 3 .682.744 1.73 1.2 3.26 1.2h6.23c1.53 0 2.578-.456 3.26-1.2.679-.739 1.024-1.702 1.024-3V5.5c0-1.57-.345-2.502-1.024-3.242-.682-.743-1.73-1.2-3.26-1.2H6.745z"/>
+    <path id="m" d="M 0,0 Q 50,-35 0,-100 -50,-35 0,0"/>
+    <path id="h" d="m 0,-50 q 10,20 0,40 -10,-20 0,-40"/>
+    <mask id="cut" maskUnits="userSpaceOnUse" x="-128" y="-128" width="256" height="256">
+      <rect x="-128" y="-128" width="256" height="256" fill="#fff"/>
+      <g fill="#000"><use href="#h"/><use href="#h" transform="rotate(72)"/><use href="#h" transform="rotate(144)"/><use href="#h" transform="rotate(216)"/><use href="#h" transform="rotate(288)"/></g>
+    </mask>
+  </defs>
+  <use href="#sq" fill="url(#bg)"/>
+  <use href="#sq" fill="none" stroke="url(#hi)" stroke-width=".26"/>
+  <g transform="translate(8.466 8.62) scale(.05)">
+    <g mask="url(#cut)">
+      <g transform="scale(1.12)" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round">
+        <use href="#m"/><use href="#m" transform="rotate(72)"/><use href="#m" transform="rotate(144)"/><use href="#m" transform="rotate(216)"/><use href="#m" transform="rotate(288)"/>
+      </g>
+    </g>
+  </g>
+</svg>
