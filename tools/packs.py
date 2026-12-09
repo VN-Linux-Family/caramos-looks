@@ -273,6 +273,45 @@ RECIPES = {"fluent_icons": fluent_icons, "mactahoe_icons": mactahoe_icons, "mact
 
 # ---------------------------------------------------------------- check
 
+# Names a menu, an About box or System Info asks for the system's own logo: the CaramOS logo of each pack.
+OWN_LOGO_NAMES = ("start-here", "distributor-logo")
+
+
+def khe_as_system_logo(pack):
+    """start-here and distributor-logo show the pack's own CaramOS logo (the forks dropped the Apple and Windows ones,
+    and the menus took another pack's then)."""
+    for logo in pack.rglob("caramos-logo.svg"):
+        for name in OWN_LOGO_NAMES:
+            link = logo.parent / f"{name}.svg"
+            if link.is_symlink() or link.exists():
+                link.unlink()
+            link.symlink_to("caramos-logo.svg")
+
+
+CREDITS = """{name} is built by caramos-looks (tools/packs.py, https://github.com/VN-Linux-Family/caramos-looks)
+from {title} by {author}, licence {license}:
+
+  upstream  {upstream}
+  fork      https://github.com/{fork} (branch caramos)
+  commit    {commit}
+
+What CaramOS changed: the logos of other systems are removed, the CaramOS logo is the system logo (start-here,
+distributor-logo), and the folder and theme names start with caramos-. The licence above still applies (see the
+COPYING or LICENSE file next to this one).
+"""
+
+
+def credits(made, entry):
+    for d in made:
+        (d / "CREDITS").write_text(CREDITS.format(name=d.name, title=entry["name"], **{
+            k: entry[k] for k in ("author", "license", "upstream", "fork", "commit")}), encoding="utf-8")
+
+
+def own_logo(p):
+    """A start-here or distributor-logo of ours: a link to the pack's CaramOS logo."""
+    return p.stem in OWN_LOGO_NAMES and p.is_symlink() and p.readlink().name == "caramos-logo.svg"
+
+
 def check(root):
     """Logo files, Apple glyphs and broken links left in the built packs -> list of problems."""
     bad = []
@@ -280,6 +319,8 @@ def check(root):
         rel = p.relative_to(root).as_posix()
         if p.is_symlink() and not p.exists():
             bad.append(f"broken link {rel}")
+        elif own_logo(p):
+            continue
         elif strip_logos.BANNED_NAME.match(p.name):
             bad.append(f"logo name {rel}")
         elif p.suffix == ".svg" and p.is_file() and not p.is_symlink() and strip_logos.APPLE_GLYPH in p.read_text(errors="replace"):
@@ -298,6 +339,10 @@ def main():
         names = sorted(p.name for p in made)
         if names != sorted(entry["provides"]):
             sys.exit(f"{entry['id']}: made {names}, catalog says {sorted(entry['provides'])}")
+        if entry["kind"] == "icons":
+            for d in made:
+                khe_as_system_logo(d)
+        credits(made, entry)
         print(entry["id"], "->", ", ".join(names))
     shutil.rmtree(WORK)
     bad = check(OUT)

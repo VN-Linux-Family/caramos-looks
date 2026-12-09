@@ -64,3 +64,40 @@ def test_caramos_logo_in_icon_packs():
     for name in ("caramos-mactahoe", "caramos-mactahoe-light", "caramos-mactahoe-dark"):
         logo = PACKS / "icons" / name / "apps" / "scalable" / "caramos-logo.svg"
         assert logo.is_file() and not logo.is_symlink()
+
+
+def test_check_lets_only_our_own_system_logo_through(tmp_path):
+    apps = tmp_path / "icons" / "caramos-x" / "scalable" / "apps"
+    apps.mkdir(parents=True)
+    (apps / "caramos-logo.svg").write_text("<svg/>")
+    (apps / "start-here.svg").symlink_to("caramos-logo.svg")
+    (apps / "distributor-logo.svg").symlink_to("caramos-logo.svg")
+    assert packs.check(tmp_path) == []
+    (apps / "start-here.svg").unlink()
+    (apps / "start-here.svg").write_text("<svg/>")  # somebody else's logo under that name
+    assert packs.check(tmp_path) == ["logo name icons/caramos-x/scalable/apps/start-here.svg"]
+
+
+@built
+def test_system_logo_is_the_caramos_logo():
+    for entry in CATALOG:
+        if entry["kind"] != "icons":
+            continue
+        for name in entry["provides"]:
+            logos = list((PACKS / "icons" / name).rglob("caramos-logo.svg"))
+            assert logos or name.endswith("-cursors"), name
+            for logo in logos:
+                for own in packs.OWN_LOGO_NAMES:
+                    link = logo.parent / f"{own}.svg"
+                    assert link.is_symlink() and link.resolve() == logo.resolve(), link
+
+
+@built
+def test_every_pack_credits_its_fork():
+    for entry in CATALOG:
+        for name in entry["provides"]:
+            folder = PACKS / entry["kind"] / name
+            if not folder.is_dir():
+                folder = PACKS / "icons" / name
+            text = (folder / "CREDITS").read_text(encoding="utf-8")
+            assert entry["fork"] in text and entry["commit"] in text and entry["license"] in text, name
