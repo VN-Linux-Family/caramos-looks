@@ -147,8 +147,11 @@ def wallpaper_tone(path):
         import gi
         gi.require_version("GdkPixbuf", "2.0")
         from gi.repository import GdkPixbuf, GLib
+    except (ImportError, ValueError):
+        return None  # no GdkPixbuf: the variant decides
+    try:
         pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 96, 54, False)
-    except (ImportError, ValueError, GLib.Error):
+    except GLib.Error:
         return None
     px, stride, n = pb.get_pixels(), pb.get_rowstride(), pb.get_n_channels()
     lums = [apply.luminance(px[y * stride + x * n:y * stride + x * n + 3]) for y in range(pb.get_height()) for x in range(32)]
