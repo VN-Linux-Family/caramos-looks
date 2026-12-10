@@ -255,6 +255,20 @@ def test_the_motion_level_holds_on_a_look_s_new_bars(xf, monkeypatch):
     assert motion.load()["keys"] == {}
 
 
+def test_the_lock_of_machine_look_sees_a_change_on_xfce(xf, monkeypatch):
+    """Máy này (design 7.18) compares these at each login while locked: on Xfce they are xfconf's, not Cinnamon's."""
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "XFCE")
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    xfce.apply(*look_for("win-light"))
+    before = engine.live_keys()
+    assert set(before) == {"xfce4-panel bars", "xsettings /Net/ThemeName", "xsettings /Net/IconThemeName",
+                           "xsettings /Gtk/CursorThemeName", "xfwm4 /general/theme", "xfce4-desktop wallpapers"}
+    assert json.loads(before["xfce4-panel bars"]) == {"1": [100, 1, 2, 101, 3, 5, 6, 15]}
+    assert engine.live_keys() == before  # nothing changed: the next login applies nothing
+    xfce.put("xsettings", "/Net/IconThemeName", "string", "Papirus")
+    assert engine.live_keys() != before
+
+
 def test_caramos_look_puts_caramos_panels_back_with_the_favourites_and_pins(xf, monkeypatch):
     monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
     apps = xf.system.parent / "applications"
