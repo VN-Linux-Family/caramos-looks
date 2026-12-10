@@ -487,9 +487,9 @@ def test_switching_looks_leaves_no_second_applet_and_keeps_settings():
                     assert not wiped & back, f"{a} -> {b}, second step deletes {wiped & back}"
 
 
-def test_the_macos_clock_says_the_month_in_the_session_language(monkeypatch):
-    """The macOS look's clock "Thứ, ngày và giờ" has the Vietnamese "thg" (tháng) in its format: an English session
-    shows the month's short name instead."""
+def test_the_macos_clock_says_the_month_in_the_language_of_the_dates(monkeypatch):
+    """The macOS look's clock "Thứ, ngày và giờ" has the Vietnamese "thg" (tháng) in its format: English dates show the
+    month's short name instead."""
     import apply
     import words
     p = engine.load_preset("mac-light")
@@ -497,9 +497,41 @@ def test_the_macos_clock_says_the_month_in_the_session_language(monkeypatch):
     orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
     assert sel["clock"]["format"] == "%a %e thg %m  %H:%M"
     assert engine.build_look(MODS, sel, "light", orig, None)["clock"] == "%a %e thg %m  %H:%M"
-    monkeypatch.setattr(words, "LANG", "en")
+    monkeypatch.setattr(words, "TIME_LANG", "en")
     assert engine.build_look(MODS, sel, "light", orig, None)["clock"] == "%a %e %b  %H:%M"
 
+
+
+def test_the_clock_tooltip_says_the_date_the_caramos_way(tmp_path, monkeypatch):
+    """A look with its own clock format makes Cinnamon read the tooltip's format too. Its default has no translation:
+    "Thứ năm, Tháng 12 10, 17:30". The look writes the date the CaramOS way, and CaramOS's look gives back the user's
+    own, also for a kept file from before this key."""
+    import apply
+    import words
+    orig = {"menu": {}, "pins": [], "calendar": {"custom-tooltip-format": "mine"}, "shadows": {},
+            "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    sel = engine.resolve(MODS, engine.load_preset("win-light")["modules"], "light")
+    assert engine.build_look(MODS, sel, "light", orig, None)["clock-tip"] == "%A, ngày %-e tháng %-m năm %Y"
+    monkeypatch.setattr(words, "LANG", "en")  # English words, Vietnamese dates: still the Vietnamese order
+    assert engine.build_look(MODS, sel, "light", orig, None)["clock-tip"] == "%A, ngày %-e tháng %-m năm %Y"
+    monkeypatch.setattr(words, "TIME_LANG", "en")
+    assert engine.build_look(MODS, sel, "light", orig, None)["clock-tip"] == "%A, %B %-e, %Y"
+    back = engine.build_look(MODS, engine.resolve(MODS, engine.load_preset("caramos")["modules"], "light"), "light",
+                             orig, None)
+    assert "clock-tip" not in back and back["calendar"]["custom-tooltip-format"] == "mine"
+
+    monkeypatch.setattr(apply, "SPICES", tmp_path)
+    monkeypatch.setattr(apply, "ORIG", tmp_path / "orig.json")
+    cal = tmp_path / "calendar@cinnamon.org" / "7.json"
+    cal.parent.mkdir()
+    cal.write_text(json.dumps({"custom-tooltip-format": {"value": "mine"}, "custom-format": {"value": "%H:%M"}}))
+    kept = {"menu": {k: None for k in apply.MENU_KEYS}, "pins": [], "shadows": {}, "lotus-icons": "Auto",
+            "calendar": {"use-custom-format": False, "custom-format": ""},
+            "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    apply.ORIG.write_text(json.dumps(kept))
+    assert apply.save_orig()["calendar"] == {"use-custom-format": False, "custom-format": "",
+                                             "custom-tooltip-format": "mine"}
+    assert json.loads(apply.ORIG.read_text())["calendar"]["custom-tooltip-format"] == "mine"
 
 def test_a_look_sets_the_pointer_size_only_when_one_is_picked():
     """Cỡ con trỏ (design 7.6, Nâng cao): "Như trong cài đặt Chuột" leaves the account's size alone, so a look never
