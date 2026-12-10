@@ -21,7 +21,8 @@ PLACEHOLDER = re.compile(r"\{\w+\}")
 EN = json.loads((LOOK / "en.json").read_text(encoding="utf-8"))
 # Vietnamese that is not words on screen: the wallpapers' folder (a name on disk, shared by every language), the
 # Pictures folder when user-dirs.dirs is missing, and the Trash entry's Name[vi].
-NOT_WORDS = {"Hình nền giao diện", "Ảnh"}
+NOT_WORDS = {"Hình nền giao diện", "Ảnh",
+             "%A, ngày %-e tháng %-m năm %Y"}  # a date format, picked by LC_TIME (words.TIME_LANG), not by tr
 NOT_WORDS_FILES = {"xfce.py"}  # the generated theme's Name[vi]/Comment[vi] and a CSS comment, not shown through tr
 
 
@@ -80,6 +81,20 @@ def tr_keys():
                     other.append(f"{f.name}:{node.lineno}")
     return keys, other
 
+
+
+@pytest.mark.parametrize("env, lang", [
+    ({"LANG": "vi_VN.UTF-8"}, "vi"),
+    ({"LANG": "vi_VN"}, "vi"),
+    ({"LANG": "en_US.UTF-8", "LC_TIME": "vi_VN.UTF-8"}, "vi"),  # an English session with Vietnamese dates
+    ({"LANG": "vi_VN.UTF-8", "LC_TIME": "en_GB.UTF-8"}, "en"),
+    ({"LANG": "vi_VN.UTF-8", "LC_TIME": "en_GB.UTF-8", "LC_ALL": "vi_VN.UTF-8"}, "vi"),
+    ({"LANG": "en_US.UTF-8", "LANGUAGE": "vi"}, "en"),  # LANGUAGE picks words, not dates
+    ({}, "en"),
+])
+def test_dates_follow_lc_time(env, lang):
+    import words
+    assert words.time_language(env) == lang
 
 def wallpaper_names():
     return {f.stem for f in (ROOT / "assets/wallpapers").glob("*.jpg")}
