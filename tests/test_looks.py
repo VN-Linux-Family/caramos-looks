@@ -1201,6 +1201,78 @@ def test_an_edited_option_and_the_users_own_wallpaper_stay_in_the_dark():
     assert engine.on_screen(mods, back) == engine.on_screen(mods, light)
 
 
+
+def own_jpg(tmp_path, name="Ảnh nhà mình.jpg"):
+    from PIL import Image
+    pic = tmp_path / "Ảnh" / name
+    pic.parent.mkdir(exist_ok=True)
+    Image.new("RGB", (160, 90), (20, 30, 40)).save(pic)
+    return pic
+
+
+def test_a_picture_of_the_users_own_is_the_wallpaper(tmp_path):
+    """"Ảnh khác…" on the Hình nền page: the picture stays where it is, as in System Settings > Backgrounds."""
+    import apply
+    pic = own_jpg(tmp_path)
+    o = MODS["wallpaper"]["picture"]["options"][0]
+    assert engine.clean(o, str(pic), "light") == str(pic)
+    for bad in (str(tmp_path / "Ảnh" / "gone.jpg"), str(tmp_path / "Ảnh"), "Ảnh/nhà.jpg", "../Sóng sáng.jpg"):
+        assert engine.clean(o, bad, "light") == o["default"], bad
+    (tmp_path / "notes.txt").write_text("x")
+    assert engine.clean(o, str(tmp_path / "notes.txt"), "light") == o["default"]
+    sel = engine.resolve(MODS, active_look("win-light", wallpaper={"file": str(pic)})["modules"], "light")
+    assert engine.wallpaper_path(sel, {}) == pic
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    look = engine.build_look(MODS, sel, "light", orig, None)
+    assert apply.wallpapers() / look["bg"] == pic  # where apply.py sets picture-uri
+    assert engine.look_parts(look)["wallpaper"] == pic.as_uri()  # what by_hand() compares with
+    assert engine.wallpaper_tone(pic) == "dark"
+    import download
+    assert not any(w.startswith("wallpapers/") for w in download.wanted(MODS, sel))  # nothing to download for it
+
+
+def test_a_picture_of_the_users_own_that_is_gone(tmp_path):
+    """Deleted, moved, or on a USB drive that is out: Tùy biến shows the look's wallpaper, and Áp dụng is on."""
+    mods = engine.load_modules()
+    pic = own_jpg(tmp_path)
+    look = active_look("win-light", wallpaper={"file": str(pic)})
+    look["modules"]["wallpaper"]["file"] = str(pic)
+    assert engine.picture_gone(look) is None
+    pic.rename(pic.with_suffix(".bak"))
+    assert engine.picture_gone(look) == pic
+    assert engine.on_screen(mods, look)["modules"]["wallpaper"] != active_look("win-light")["modules"]["wallpaper"]
+    back = engine.without_gone_picture(look)  # the look's own wallpaper, not the module's first picture
+    assert engine.same_on_screen(mods, back, active_look("win-light"))
+    assert look["modules"]["wallpaper"]["file"] == str(pic)  # left as it was
+    assert engine.picture_gone(back) is None and engine.without_gone_picture(back) is back
+    from_file = {**look, "preset": None}
+    assert "wallpaper" not in engine.without_gone_picture(from_file)["modules"]
+    assert engine.picture_gone(active_look("win-light")) is None
+    assert engine.picture_gone({**look, "restore": True}) is None and engine.picture_gone(None) is None
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert "engine.picture_gone(active) is not None" in src and src.count("self.dirty = self._needs_apply()") == 2
+    assert "a = engine.without_gone_picture(json.loads(engine.ACTIVE.read_text(" in src
+
+
+def test_a_picture_of_the_users_own_stays_in_the_dark_and_out_of_look_files(tmp_path):
+    mods = engine.load_modules()
+    pic = own_jpg(tmp_path)
+    light = active_look("win-light", wallpaper={"file": str(pic)})
+    dark = engine.with_variant(mods, light, "dark")
+    assert engine.resolve(mods, dark["modules"], "dark")["wallpaper"]["file"] == str(pic)
+    path = tmp_path / "Kiểu của mình.caramos-look"
+    engine.export_look(light, path)
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        text = z.read("look.json").decode()
+    assert str(tmp_path) not in text and "Ảnh nhà mình" not in text
+    back, dropped = engine.read_look_file(path, mods)
+    assert not dropped and back["modules"]["wallpaper"]["file"] == engine.load_preset("win-light")["modules"]["wallpaper"]["file"]
+    assert light["modules"]["wallpaper"]["file"] == str(pic)  # export_look left the look in use as it was
+    raw = json.dumps({"schema": 1, "kind": "caramos-look", **light}).encode()  # a file someone wrote by hand
+    look, dropped = engine.read_look_json(raw, mods)
+    assert "wallpaper" in dropped and not look["modules"]["wallpaper"]["file"].startswith("/")
+
 def test_control_center_parts_name_an_accent_control_center_has():
     """Control Center's "auto" accent under a look is the "accent" of the look's Control Center part; CaramOS's
     Control Center has a stylesheet block for each of these colours (ACCENTS in its applet.js)."""
@@ -1244,8 +1316,8 @@ def test_a_look_file_of_the_look_in_use_has_nothing_to_apply(tmp_path):
     assert engine.same_on_screen(mods, {**engine.OWN, "pins": ["firefox.desktop"]}, engine.OWN)  # CaramOS's own, both
     assert not engine.same_on_screen(mods, engine.OWN, look)
     # Compared with active.json, which has the pins (the window's own record of the screen has none).
-    assert ("self.dirty = bool(self.hand) or not engine.same_on_screen(self.mods, self._data(), "
-            "self._active_record())") in src
+    assert "active = self._active_record()" in src and \
+        "not engine.same_on_screen(self.mods, self._data(), active)" in src
 
 
 def write_look_file(path, files):
@@ -1765,7 +1837,7 @@ def test_picture_tiles_work_from_the_keyboard_and_show_a_mark():
     Space), a check mark on the picked tile, and its name for screen readers. The first-run cards are buttons."""
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     assert "GestureClick" not in src
-    assert src.count("\n        pick_flow(flow, ") == 3
+    assert len(re.findall(r"^ +(tiles = )?pick_flow\(flow, ", src, re.M)) == 3
     assert 'flow.connect("child-activated", activated)' in src
     assert 'icon_name="object-select-symbolic"' in src and "mark.set_visible(v == value)" in src
     # Tab from the sidebar goes into the page, not to the next page (GtkListBox takes Tab as Down).
@@ -1780,7 +1852,8 @@ def test_picking_back_the_part_in_use_leaves_nothing_to_apply():
     look in use. The engine's same_on_screen decides, the same check as _open_file's."""
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     changed = src[src.index("    def _changed(self):"):src.index("    def _sync_buttons(self):")]
-    assert "engine.same_on_screen(self.mods, self._data(), self._active_record())" in changed
+    assert "self.dirty = self._needs_apply()" in changed
+    assert "not engine.same_on_screen(self.mods, self._data(), active)" in changed  # in _needs_apply
     assert "self.dirty = True" not in changed
     p = engine.load_preset("win-light")
     a = {"preset": "win-light", "variant": "light", "modules": engine.resolve(MODS, p["modules"], "light")}

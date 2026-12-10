@@ -141,6 +141,8 @@ Tùy biến kiểm `manifest.json.sig` bằng khoá công khai đó, rồi chỉ
 
 Hình nền không nằm trong `look/` nữa, để gói `caramos-ota` (mang Tùy biến tới máy người dùng) không nặng thêm 4 MB ở mỗi bản cập nhật. `look/Hình nền giao diện` chỉ giữ ảnh nhỏ cho ô chọn. Lần đầu một kiểu dùng hình nền của bộ, Tùy biến tải cả bộ (ảnh đầy đủ và ảnh mờ cho Launchpad) về `~/.local/share/caramos/look/caramos-wallpapers`.
 
+Ô "Ảnh khác…" ở cuối trang Hình nền cho chọn một ảnh JPG hay PNG của người dùng, mở sẵn thư mục Ảnh. Tùy biến dùng ảnh ở đúng chỗ của nó, như Cài đặt hệ thống > Hình nền, và chỉ ghi đường dẫn vào `active.json`. Đường dẫn đó không đi vào tệp `.caramos-look`: mở tệp ra thì máy khác thấy hình nền của kiểu. Ảnh bị xóa, bị chuyển chỗ hay nằm trên USB đã rút thì Tùy biến báo, hiện hình nền của kiểu, và bật Áp dụng.
+
 Mỗi tệp nén chỉ có một thư mục trên cùng, mang tên bộ. Chủ sở hữu là root, quyền 0644/0755, thời gian 0, nên dựng lại từ cùng commit cho ra đúng từng byte. Link chỉ được trỏ trong chính bộ đó, hoặc vào bộ cùng mục catalog mà nó ghi trong `needs` (ví dụ `caramos-mactahoe-light` mượn thư mục của `caramos-mactahoe`). Link trỏ chỗ khác thì dừng phát hành.
 
 ```bash
