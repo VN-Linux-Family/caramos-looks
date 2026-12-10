@@ -76,6 +76,13 @@ def xz_tar(entries):
             elif kind == "link":
                 info.type, info.linkname = tarfile.SYMTYPE, value
                 t.addfile(info)
+            elif kind == "hardlink":
+                info.type, info.linkname = tarfile.LNKTYPE, value
+                t.addfile(info)
+            elif kind in ("device", "fifo"):
+                info.type = tarfile.CHRTYPE if kind == "device" else tarfile.FIFOTYPE
+                info.devmajor, info.devminor = (1, 3) if kind == "device" else (0, 0)
+                t.addfile(info)
             else:
                 data = value.encode()
                 info.size, info.mode = len(data), 0o644
@@ -191,6 +198,11 @@ def test_an_archive_that_does_not_match_the_manifest_is_refused(home):
     [("caramos-y", "dir", ""), ("caramos-y/a", "link", "/etc/passwd")],
     [("caramos-y", "dir", ""), ("caramos-y/a", "link", "../Adwaita/index.theme")],
     [("caramos-y", "dir", ""), ("caramos-y/a", "link", "../../../.bashrc")],
+    [("caramos-y", "dir", ""), ("/caramos-y/a", "file", "x")],
+    [("caramos-y", "dir", ""), ("caramos-y/a", "hardlink", "/etc/passwd")],
+    [("caramos-y", "dir", ""), ("caramos-y/a", "hardlink", "caramos-y/b"), ("caramos-y/b", "file", "x")],
+    [("caramos-y", "dir", ""), ("caramos-y/null", "device", "")],
+    [("caramos-y", "dir", ""), ("caramos-y/pipe", "fifo", "")],
 ])
 def test_even_a_signed_archive_stays_in_its_folder(home, entries):
     folders, rel = home
@@ -200,6 +212,29 @@ def test_even_a_signed_archive_stays_in_its_folder(home, entries):
         download.ensure(["icons/caramos-y"])
     assert not (folders["icons"] / "caramos-y").exists() and not leftovers(folders)
     assert not (folders["icons"].parent / "evil").exists()
+
+
+@pytest.mark.parametrize("limit,value", [("UNPACKED_MAX", 100), ("MEMBERS_MAX", 3)])
+def test_an_archive_too_big_once_unpacked_is_refused(home, monkeypatch, limit, value):
+    # A few small members stand for a bomb: the limits are lowered, the checks are the same.
+    folders, rel = home
+    monkeypatch.setattr(download, limit, value)
+    rel.add("icons/caramos-y", xz_tar([("caramos-y", "dir", "")] + [(f"caramos-y/{n}", "file", "x" * 60)
+                                                                      for n in "abc"]))
+    rel.publish()
+    with pytest.raises(download.DownloadError, match="hỏng"):
+        download.ensure(["icons/caramos-y"])
+    assert not (folders["icons"] / "caramos-y").exists() and not leftovers(folders)
+
+
+def test_a_manifest_changed_after_it_was_signed_is_refused(home):
+    folders, rel = home
+    rel.publish()
+    m = rel.dir / "manifest.json"
+    m.write_bytes(m.read_bytes().replace(b'"version": "0.1.0"', b'"version": "0.1.1"'))
+    with pytest.raises(download.DownloadError, match="chữ ký"):
+        download.ensure(["icons/caramos-x-light"])
+    assert not folders["icons"].exists()
 
 
 def test_no_network_says_so(home, monkeypatch):
