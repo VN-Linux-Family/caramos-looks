@@ -1534,9 +1534,11 @@ def refresh():
 
 
 def refresh_layer(mods, sel, a):
-    """Xfce: the theme layer of the look in use again, under its own name (the session has not read it yet)."""
+    """Xfce: the theme layer of the look in use again, under its own name (the session has not read it yet). From
+    xfconf's files, never xfconfd: an xfconfd started this early would lack the session's XDG_CONFIG_DIRS, with
+    CaramOS's panel defaults in it, and the panel starting next would drop every plugin it found without a type."""
     import xfce
-    current = xfce.get("xsettings", "/Net/ThemeName")
+    current = xfce.xml_channel("xsettings").get("/Net/ThemeName")
     if current not in xfce.LAYERS:
         return
     look = xfce_look(mods, sel, a["variant"], {}, compose_xfce(mods, sel, a["variant"], a.get("labels")),
