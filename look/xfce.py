@@ -327,6 +327,19 @@ def panels_now(read=None):
     return out
 
 
+# What the lock of "Máy này" compares at each login on Xfce (engine.live_keys), as SYSTEM_KEYS on Cinnamon.
+LIVE_KEYS = (("xsettings", "/Net/ThemeName"), ("xsettings", "/Net/IconThemeName"),
+             ("xsettings", "/Gtk/CursorThemeName"), ("xfwm4", "/general/theme"))
+
+
+def live_keys():
+    """The bars and what they hold, the theme, icons, pointer, window frames and wallpapers as they are now."""
+    out = {"xfce4-panel bars": json.dumps(panels_now(), sort_keys=True), **{
+        f"{channel} {prop}": get(channel, prop) for channel, prop in LIVE_KEYS}}
+    out["xfce4-desktop wallpapers"] = json.dumps(wallpapers(), sort_keys=True)
+    return out
+
+
 def separators_of(panels):
     return sorted({i for p in panels for i in p["plugins"] if i >= 100})
 
