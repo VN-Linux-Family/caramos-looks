@@ -240,3 +240,13 @@ def test_every_word_a_widget_shows_goes_through_tr():
                     if re.search(r"[A-Za-zÀ-ỹ]{2}", c.value) and c.value not in SAME_IN_BOTH:
                         loose.append(f"{f.name}:{c.lineno}: {c.value!r}")
     assert loose == []
+
+
+# The login script runs motion.py with python3 -I (and download.py, engine.py, session.py run the same way): the
+# script's own folder is then not on sys.path, so each puts it there before it imports words.py.
+@pytest.mark.parametrize("name", ["motion.py", "download.py", "engine.py", "session.py"])
+def test_a_module_run_as_a_script_finds_words_under_isolated_python(name, tmp_path):
+    probe = ("import runpy, sys; runpy.run_path(sys.argv[1], run_name='probe')")
+    run = subprocess.run([sys.executable, "-I", "-c", probe, str(LOOK / name)], cwd=tmp_path, capture_output=True,
+                         text=True, env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8"})
+    assert run.returncode == 0, run.stderr

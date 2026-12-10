@@ -25,9 +25,9 @@ import pathlib
 import subprocess
 import sys
 
-from words import tr
-
 HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))  # the login script runs it with python3 -I: its folder is not on the path
+from words import tr  # noqa: E402
 HOME = pathlib.Path.home()
 CONF = HOME / ".config/caramos/look"
 STATE = CONF / "motion.json"
