@@ -183,6 +183,16 @@ def test_taskbar_with_every_topbar():
         assert len(sides) == len(set(sides)), (tb, top, sides)
 
 
+def test_feedback_and_help_ends_the_bar_it_is_on():
+    """Feedback & Help is last on the right of its bar, or at the bottom of a bar on the side; only the show-desktop
+    sliver in the corner comes after it (design 7.4, the owner's rule for CaramOS's own bar)."""
+    for tb, top in itertools.product(MODS["taskbar"], MODS["topbar"]):
+        sel = engine.resolve(MODS, {"taskbar": {"use": tb}, "topbar": {"use": top}}, "light")
+        for _side, _m, _o, lay in engine.bars(MODS, sel):
+            right = [i for i in lay["right"] if i != "show-desktop"]
+            if "help" in right:
+                assert right[-1] == "help", (tb, top, lay["right"])
+
 # ---------------------------------------------------------------- what may be published
 
 TEXT = (".py", ".js", ".json", ".css", ".in", ".svg", ".md", ".yml", ".sh", ".txt")
