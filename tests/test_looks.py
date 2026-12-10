@@ -915,7 +915,9 @@ def looks(tmp_path, monkeypatch):
         monkeypatch.setattr(engine, name, value)
     ran, said = [], []
 
-    def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=engine.HAND):
+    def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=engine.HAND,
+            partial=False):
+        run.partial = partial
         new = {"schema": 1, "preset": preset_id, "restore": restore, "variant": variant, "modules": chosen,
                **({"pins": pins} if pins else {})}
         run.hand = hand
@@ -1769,7 +1771,8 @@ def test_broken_bars_are_built_again_from_the_look_in_use(repairs):
     state, before = repairs
     assert engine.repair()
     (args, kw), = state["ran"]
-    assert args[:2] == ({"taskbar": {"use": "bar"}}, "light") and kw == {"preset_id": "win-light", "keep": False}
+    assert args[:2] == ({"taskbar": {"use": "bar"}}, "light")
+    assert kw == {"preset_id": "win-light", "keep": False, "partial": True}
     assert json.loads(engine.REPAIRED.read_text()) == before  # for the notice's Hoàn tác
     assert state["notices"][0][-1] == "repair-notice"
     state["broken"] = [None]
@@ -1935,3 +1938,79 @@ def test_picking_back_the_part_in_use_leaves_nothing_to_apply():
     assert not engine.same_on_screen(MODS, a, b)
     b["modules"]["icons"] = json.loads(json.dumps(a["modules"]["icons"]))
     assert engine.same_on_screen(MODS, a, b)
+
+
+@pytest.fixture
+def no_network(tmp_path, monkeypatch):
+    """engine.run() on Cinnamon with none of the caramos-* sets on the computer and no network to download them."""
+    import apply
+    import download
+    conf = tmp_path / "look"
+    rel = {name: getattr(engine, name).relative_to(engine.CONF)
+           for name in ("CONF", "ACTIVE", "HISTORY", "PENDING", "LOCK", "ENGINE_MARK", "APPLYING", "REPAIR_OFF")}
+    for name, path in rel.items():
+        monkeypatch.setattr(engine, name, conf / path)
+    monkeypatch.setattr(apply, "STATE", tmp_path / "state")
+    monkeypatch.setattr(apply, "REFRESHED", tmp_path / "state" / "refreshed")
+    monkeypatch.setattr(engine, "desktop", lambda: "cinnamon")
+    monkeypatch.setattr(engine, "by_hand", lambda a=None: {})
+    monkeypatch.setattr(engine, "ensure_extension", lambda: None)
+    monkeypatch.setattr(engine, "write_css", lambda css: None)
+    monkeypatch.setattr(download, "here", lambda key, system=False: False)
+
+    def offline(keys, progress=None, system=False):
+        raise download.DownloadError(download.OFFLINE)
+    monkeypatch.setattr(download, "ensure", offline)
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gwl": {},
+            "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    monkeypatch.setattr(apply, "save_orig", lambda: orig)
+    applied = []
+    monkeypatch.setattr(apply, "apply", applied.append)
+    return applied
+
+
+def test_a_look_picked_with_no_network_changes_what_it_can(no_network, capsys):
+    """The first login with no network (design 7.5): Kiểu macOS still moves the bars, the window buttons and the
+    Start logo; the icons, window theme, cursor and wallpaper stay CaramOS's own until Tùy biến can download their
+    sets."""
+    import apply
+    p = engine.load_preset("mac-light")
+    with pytest.raises(download_error()):  # Tùy biến's Áp dụng: all of it or nothing
+        engine.run(p["modules"], "light", p.get("pins"), preset_id="mac-light", hand=())
+    assert not no_network and not engine.ACTIVE.exists()
+    engine.run(p["modules"], "light", p.get("pins"), preset_id="mac-light", hand=(), partial=True)
+    assert "download-error Không tải được" in capsys.readouterr().err
+    [look] = no_network
+    own = engine.resolve(MODS, engine.load_preset("caramos")["modules"], "light")
+    mac = engine.resolve(MODS, p["modules"], "light")
+    want = engine.build_look(MODS, own, "light", apply.save_orig(), None)
+    for key in ("theme", "icons", "cursor"):
+        assert look[key] == want[key], key
+    assert look["enabled-applets"] == engine.build_look(MODS, mac, "light", apply.save_orig(), p.get("pins"))[
+        "enabled-applets"]  # the macOS bars
+    a = json.loads(engine.ACTIVE.read_text(encoding="utf-8"))
+    assert a["modules"] == mac and a["preset"] == "mac-light"  # Tùy biến shows the look picked
+    assert a["missing"] == ["windows", "icons", "cursor", "wallpaper"] == engine.missing_parts()
+    assert look["bg"] is None  # the user's own picture from before, as in CaramOS's look
+
+
+def test_the_parts_waiting_for_their_sets_keep_their_options(monkeypatch):
+    import download
+    p = engine.load_preset("mac-light")
+    sel = engine.resolve(MODS, p["modules"], "light")
+    sel["wallpaper"]["file"] = "Hoa khế sáng.jpg"
+    monkeypatch.setattr(download, "wanted_by_part", lambda mods, s: {"windows": ["themes/caramos-mactahoe-light"],
+                                                                     "wallpaper": ["wallpapers/caramos-wallpapers"]})
+    monkeypatch.setattr(download, "here", lambda key, system=False: key.startswith("wallpapers/"))
+    shown, parts = engine.without_missing_sets(MODS, sel, "light")
+    assert parts == ["windows"] and shown["wallpaper"] == sel["wallpaper"]  # the wallpapers are here
+    assert shown["windows"]["use"] == "caramos" and shown["windows"]["buttons"] == "left"  # on the left, as macOS
+    assert {s: shown[s] for s in engine.SLOTS if s != "windows"} == {s: sel[s] for s in engine.SLOTS if s != "windows"}
+    monkeypatch.setattr(download, "here", lambda key, system=False: False)
+    shown, parts = engine.without_missing_sets(MODS, sel, "light")
+    assert parts == ["windows", "wallpaper"] and shown["wallpaper"]["file"] == "caramos"
+
+
+def download_error():
+    import download
+    return download.DownloadError
