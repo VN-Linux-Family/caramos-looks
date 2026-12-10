@@ -2025,6 +2025,30 @@ def test_every_look_of_the_chooser_has_its_presets_and_pictures(build_dir):
             assert (LOOK / "previews/xfce" / f"{family}-{half}.jpg").is_file(), (family, half)  # the Xfce edition's
 
 
+def test_the_chooser_grows_on_a_full_hd_screen():
+    """960 x 640 with 256 x 160 pictures; on Full HD or larger 1200 x 760 with 336 x 210 ones, by the smallest screen
+    (the window opens on any of them). The pictures are made at 512 x 320, so they stay sharp."""
+    import ast
+    src = (LOOK / "firstrun.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    keep = [n for n in tree.body if (isinstance(n, ast.FunctionDef) and n.name == "chooser_size")
+            or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "SIZES" for t in n.targets))]
+    ns = {}
+    exec(compile(ast.Module(body=keep, type_ignores=[]), "firstrun.py", "exec"), ns)
+    small, big = (960, 640, 256, 160), (1200, 760, 336, 210)
+    assert ns["chooser_size"]([]) == small
+    assert ns["chooser_size"]([(1366, 768)]) == small
+    assert ns["chooser_size"]([(1280, 1024)]) == small
+    assert ns["chooser_size"]([(1920, 1080)]) == big
+    assert ns["chooser_size"]([(2560, 1440), (1920, 1080)]) == big
+    assert ns["chooser_size"]([(1920, 1080), (1366, 768)]) == small
+    assert "width_request=pic_width, height_request=pic_height," in src
+    assert "default_width=width, default_height=height)" in src
+    from PIL import Image
+    for f in [*(LOOK / "previews").glob("*.jpg"), *(LOOK / "previews/xfce").glob("*.jpg")]:
+        assert Image.open(f).size == (512, 320), f.name
+
+
 # ---------------------------------------------------------------- self-repair of the bars (design 7.16)
 
 def test_every_look_has_a_start_button_and_a_window_list():
