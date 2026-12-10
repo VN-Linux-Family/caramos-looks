@@ -1205,6 +1205,7 @@ def test_every_look_of_the_chooser_has_its_presets_and_pictures(build_dir):
             if family != "caramos":
                 assert engine.load_preset(f"{family}-{half}")["variant"] == half
             assert (LOOK / "previews" / f"{family}-{half}.jpg").is_file(), (family, half)
+            assert (LOOK / "previews/xfce" / f"{family}-{half}.jpg").is_file(), (family, half)  # the Xfce edition's
 
 
 # ---------------------------------------------------------------- self-repair of the bars (design 7.16)

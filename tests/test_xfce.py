@@ -115,6 +115,8 @@ def xf(tmp_path, monkeypatch):
     fake.restarts = []
     monkeypatch.setattr(xfce, "stop_panel", lambda: fake.restarts.append("stop"))
     monkeypatch.setattr(xfce, "start_panel", lambda: fake.restarts.append("start"))
+    fake.cleared = []  # never the windows of the computer running the tests
+    monkeypatch.setattr(xfce, "clear_of_bars", lambda edges: fake.cleared.append(sorted(edges)))
     for name, islands in (("Cinnamon-Delight", True), ("Cinnamon-Delight-Dark", True),
                           ("caramos-fluent-round-light", False)):
         t = system / name
@@ -422,6 +424,10 @@ def test_a_theme_without_window_frames_gets_caramos_s_not_the_last_look_s(xf, mo
     frames = xfce.theme_path(look["theme"]) / "xfwm4" / "themerc"
     frames.unlink(missing_ok=True)
     xfce.apply(look, orig)
+    assert xf.value("xfwm4", "/general/theme") == "Cinnamon-Delight"
+    xfce.apply({**look, "own-theme": "Cinnamon-Delight-Dark"}, orig)  # a dark look: CaramOS's dark frames
+    assert xf.value("xfwm4", "/general/theme") == "Cinnamon-Delight-Dark"
+    xfce.apply({**look, "own-theme": "no-such-theme"}, orig)  # none at all: Xfce's default
     assert ("xfwm4", "/general/theme") not in xf.own
 
 
@@ -431,3 +437,28 @@ def test_the_desktop_labels_read_on_the_wallpaper():
     assert "color: #1d1d1f;" in engine.compose_xfce(MODS, sel, "light", "light")
     assert "color: #ffffff;" in engine.compose_xfce(MODS, sel, "light", "dark")  # a dark picture in a light look
     assert "color: #ffffff;" in engine.compose_xfce(MODS, sel, "dark")
+
+
+def test_caramos_s_own_look_in_dark_has_caramos_s_dark_wallpaper(xf, monkeypatch, tmp_path):
+    light, dark = tmp_path / "sage.jpg", tmp_path / "indigo.jpg"
+    light.write_bytes(b"x"), dark.write_bytes(b"x")
+    monkeypatch.setattr(xfce, "LIGHT_WALLPAPERS", (str(light),))
+    monkeypatch.setattr(xfce, "DARK_WALLPAPER", str(dark))
+    prop = "/backdrop/screen0/monitorVirtual-1/workspace0/last-image"
+    orig = {"wallpapers": {prop: str(light)}}
+    xfce.apply(xfce.caramos_look(engine.own_set(True), True), orig)
+    assert xf.value("xfce4-desktop", prop) == str(dark)
+    xfce.apply(xfce.caramos_look(engine.own_set(False), False), orig)
+    assert xf.value("xfce4-desktop", prop) == str(light)
+    orig = {"wallpapers": {prop: "/srv/ảnh/nhà.jpg"}}  # the user's own picture stays in both halves
+    xfce.apply(xfce.caramos_look(engine.own_set(True), True), orig)
+    assert xf.value("xfce4-desktop", prop) == "/srv/ảnh/nhà.jpg"
+
+
+def test_windows_move_out_from_under_a_new_top_or_left_bar(xf, monkeypatch):
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    for preset, edges in (("mac-light", [["top"]]), ("unity-light", [["left", "top"]]), ("win-light", [])):
+        xf.cleared.clear()
+        look, orig = look_for(preset)
+        xfce.apply(look, orig)
+        assert xf.cleared == edges, preset  # the Dock hides itself, and the Windows bar is at the bottom

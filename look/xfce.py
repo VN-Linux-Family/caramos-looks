@@ -22,6 +22,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import time
 
 HOME = pathlib.Path.home()
 STATE = HOME / ".local/share/caramos/look"
@@ -227,9 +228,12 @@ def apply(look, orig):
             put("xsettings", prop, "string", look[key])
         else:
             reset("xsettings", prop)
-    if has_frames(look["theme"]):
-        put("xfwm4", "/general/theme", "string", look["theme"])
-    else:  # no frames of its own: CaramOS's, not those of the look before
+    # A theme without frames of its own gets CaramOS's of the same half: not those of the look before (macOS buttons
+    # on the Windows look), nor light ones on a dark look.
+    frames = next((t for t in (look["theme"], look.get("own-theme")) if t and has_frames(t)), None)
+    if frames:
+        put("xfwm4", "/general/theme", "string", frames)
+    else:
         reset("xfwm4", "/general/theme")
     if look.get("buttons"):
         put("xfwm4", "/general/button_layout", "string", WM_LEFT if look["buttons"] == "left" else WM_RIGHT)
@@ -247,6 +251,8 @@ def apply(look, orig):
         set_wallpaper(look["bg"])
     else:
         for prop, picture in orig.get("wallpapers", {}).items():
+            if picture and look.get("css") is None:  # CaramOS's own look
+                picture = own_wallpaper(picture, look.get("dark"))
             if picture:
                 put("xfce4-desktop", prop, "string", picture)
     if look.get("logo"):
@@ -270,6 +276,22 @@ def apply(look, orig):
     if look.get("css") is None:
         drop_layers()
     return name
+
+
+# CaramOS's default wallpapers by day and in dark mode, which the Xfce Control Center swaps when it changes the mode
+# (caramos_xfce_cc/backends/appearance.py): CaramOS's own look in dark has Indigo Night where the account had Sage Mist.
+OWN_WALLPAPERS = "/usr/share/backgrounds/CaramOS"
+LIGHT_WALLPAPERS = (f"{OWN_WALLPAPERS}/03-sage-mist-2k.jpg", "/usr/share/backgrounds/caramos/default.png",
+                    "/usr/share/backgrounds/caramos/03-sage-mist-2k.jpg")
+DARK_WALLPAPER = f"{OWN_WALLPAPERS}/02-indigo-night-2k.jpg"
+
+
+def own_wallpaper(picture, dark):
+    """The account's wallpaper in CaramOS's own look, light or dark: CaramOS's default one of that mode in place of
+    the other mode's, a picture of the user's own as it is."""
+    other = DARK_WALLPAPER if dark and picture in LIGHT_WALLPAPERS else \
+        LIGHT_WALLPAPERS[0] if not dark and picture == DARK_WALLPAPER else None
+    return other if other and os.path.exists(other) else picture
 
 
 def caramos_look(own, dark):
@@ -312,7 +334,6 @@ def panel_running():
 
 
 def stop_panel():
-    import time
     subprocess.run([PANEL, "--quit"], capture_output=True)
     waited = 0.0
     while panel_running() and waited < QUIT_WAIT:
@@ -412,7 +433,53 @@ def write_panels(panels, dock):
     finally:
         if restart:
             start_panel()
+    edges = {side for side, pos in EDGES.items() for p in panels if p["position"] == pos and not p["autohide"]}
+    if edges:
+        clear_of_bars(edges)
     return restart
+
+
+EDGES = {"top": 11, "left": 5}  # snap positions of a whole top or left edge (engine.XFCE_EDGES)
+BARS_WAIT = 4.0  # seconds for the bars to hold their room once the panel is back
+
+
+def clear_of_bars(edges, wait=BARS_WAIT):
+    """Move the windows out from under a new top or left bar (edges: "top", "left"). xfwm4 leaves windows where they
+    are when a bar comes, Cinnamon moves them: on the macOS look the title bar of a window, Tùy biến's own too, sat
+    under the top bar, and on Unity the left side of one under the bar. Once the bars hold their room (the work area
+    has moved), a window whose top or left edge is in that room moves to its edge; its size stays. GDK 3 does it here,
+    in this process; without a display, nothing."""
+    try:
+        import gi
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk
+        if not Gdk.init_check([])[0]:
+            return
+    except (ImportError, ValueError, TypeError):
+        return
+    display, screen = Gdk.Display.get_default(), Gdk.Screen.get_default()
+    if display is None or screen is None:
+        return
+    end = time.monotonic() + wait
+    while True:
+        area = display.get_primary_monitor() or display.get_monitor(0)
+        area = area.get_workarea() if area else None
+        if area and ("top" not in edges or area.y > 0) and ("left" not in edges or area.x > 0):
+            break
+        if time.monotonic() > end:
+            return
+        time.sleep(0.1)
+    for w in screen.get_window_stack() or []:
+        if w.get_type_hint() not in (Gdk.WindowTypeHint.NORMAL, Gdk.WindowTypeHint.DIALOG):
+            continue
+        monitor = display.get_monitor_at_window(w)
+        if monitor is None:
+            continue
+        area, frame = monitor.get_workarea(), w.get_frame_extents()
+        x, y = max(frame.x, area.x) if "left" in edges else frame.x, max(frame.y, area.y) if "top" in edges else frame.y
+        if (x, y) != (frame.x, frame.y):
+            w.move(x, y)
+    display.flush()
 
 
 CARAMOS_PANELS = {1: [1], 2: [2], 3: [3, 5, 6, 15]}  # CaramOS Xfce's xfce4-panel.xml

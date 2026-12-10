@@ -821,6 +821,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "cursor": mods["cursor"][sel["cursor"]["use"]]["set"],
             "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
             "shadow": None if w["shadow"] == "caramos" else w["shadow"], "dark": variant == "dark",
+            "own-theme": own_set(variant == "dark")["theme"],
             "css": css, "islands": variant if sel["taskbar"]["use"] == "islands" else None,
             "bg": str(pic) if pic else None,
             "logo": str(next((HERE / "start").glob(f"{sb['icon']}.*"))) if sb["use"] == "khe" else None,
