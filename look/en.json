@@ -1,6 +1,7 @@
 {
  " (mức {level})": " ({level})",
  " (trừ {names}: máy này không có)": " (except {names}: this computer does not have them)",
+ " (đang chọn)": ", selected",
  " (đã chỉnh)": ", edited",
  " và ": " and ",
  "Báo lỗi": "Report a problem",
