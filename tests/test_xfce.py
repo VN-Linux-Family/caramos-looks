@@ -247,6 +247,20 @@ def test_the_pointer_size_on_xfce(xf, monkeypatch):
     assert xf.value("xsettings", "/Gtk/CursorThemeSize") == "48"
 
 
+def test_a_wallpaper_changed_by_hand_stays_on_xfce(xf, monkeypatch):
+    """engine.by_hand on Xfce: the wallpapers read as one picture, and a look applied over one changed by hand
+    leaves it (keep-bg), where a look without a picture of its own would put back the one from before the first."""
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "XFCE")
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    look, orig = look_for("win-light")
+    xfce.apply(look, orig)
+    assert engine.live_parts()["wallpaper"] == look["bg"] == engine.look_parts(look)["wallpaper"]
+    xfce.set_wallpaper("/srv/ảnh/mèo.jpg")
+    assert engine.live_parts()["wallpaper"] == "/srv/ảnh/mèo.jpg"
+    xfce.apply(engine.keep_by_hand({**look, "bg": None}, {"wallpaper": "/srv/ảnh/mèo.jpg"}), orig)
+    assert set(xfce.wallpapers().values()) == {"/srv/ảnh/mèo.jpg"}
+
+
 def test_the_motion_level_holds_on_a_look_s_new_bars(xf, monkeypatch):
     """Nhẹ and Tắt show autohidden bars at once (popdown-speed 0, motion.py); a look's new bars kept that, and
     motion.json knows them instead of the bars that are gone."""

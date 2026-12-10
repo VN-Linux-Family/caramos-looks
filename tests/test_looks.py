@@ -733,9 +733,10 @@ def looks(tmp_path, monkeypatch):
         monkeypatch.setattr(engine, name, value)
     ran, said = [], []
 
-    def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True):
+    def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=engine.HAND):
         new = {"schema": 1, "preset": preset_id, "restore": restore, "variant": variant, "modules": chosen,
                **({"pins": pins} if pins else {})}
+        run.hand = hand
         if keep:
             engine.remember(new)
         conf.mkdir(parents=True, exist_ok=True)
@@ -826,6 +827,35 @@ def test_the_window_applies_through_stdin(looks, monkeypatch):
     engine.commands(["apply"])
     assert ran[-1]["preset"] == "p5" and ran[-1]["pins"] == ["firefox.desktop"]
     assert len(engine.history()) == 1  # kept the look before
+    assert engine.run.hand == ()  # without "follow" (an older window): the look sets every part, as before
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({**look(6), "follow": ["icons"]})))
+    engine.commands(["apply"])
+    assert engine.run.hand == ("cursor", "wallpaper")  # the parts not picked again keep a change made by hand
+
+
+def test_parts_changed_by_hand(monkeypatch, tmp_path):
+    """Design 7.16: what a person changed outside Tùy biến (icons, pointer, wallpaper) is found by comparing with
+    what the look set, and a look applied over it leaves those parts as they are."""
+    import apply
+    monkeypatch.setattr(engine, "desktop", lambda: "cinnamon")
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/srv/Ảnh"))
+    look = {"icons": "MacTahoe-light", "cursor": "MacTahoe", "bg": "Hình nền giao diện/Sóng sáng.jpg"}
+    want = engine.look_parts(look)
+    assert want["wallpaper"] == "file:///srv/%E1%BA%A2nh/H%C3%ACnh%20n%E1%BB%81n%20giao%20di%E1%BB%87n/" \
+                                "S%C3%B3ng%20s%C3%A1ng.jpg"  # as apply.py writes picture-uri
+    now = {**want, "wallpaper": "file:///srv/%E1%BA%A2nh/con%20m%C3%A8o.jpg"}
+    monkeypatch.setattr(engine, "live_parts", lambda: dict(now))
+    assert engine.by_hand({"modules": {}, "set": want}) == {"wallpaper": now["wallpaper"]}
+    assert engine.by_hand({"modules": {}, "set": want, "restore": True}) == {}  # CaramOS's own look
+    assert engine.by_hand({"modules": {}}) == {}  # applied before Tùy biến kept track
+    assert engine.by_hand({"modules": {}, "set": {**want, "wallpaper": None}}) == {}  # the look left it
+    assert engine.hand_picture(now["wallpaper"]) == pathlib.Path("/srv/Ảnh/con mèo.jpg")
+    kept = engine.keep_by_hand(dict(look), {"wallpaper": now["wallpaper"], "icons": "Papirus"})
+    assert kept == {"icons": "Papirus", "cursor": "MacTahoe", "bg": None, "keep-bg": True}
+    # Without a picture of its own a look puts back the one from before the first look: keep-bg comes first.
+    for f in ("apply.py", "xfce.py"):
+        text = (LOOK / f).read_text(encoding="utf-8")
+        assert text.index('look.get("keep-bg")') < text.index('look.get("bg")'), f
 
 
 @pytest.mark.parametrize("change, big", [
