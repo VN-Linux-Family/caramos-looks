@@ -2365,6 +2365,26 @@ def download_error():
     return download.DownloadError
 
 
+def test_the_window_fits_a_small_screen():
+    """1180 x 780, smaller on a smaller screen with room for the panel and the title bar (the App Center's rule): Xfce
+    left the bottom of the window below a 1366 x 768 screen."""
+    import ast
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    keep = [n for n in ast.parse(src).body if (isinstance(n, ast.FunctionDef) and n.name == "window_size")
+            or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "WINDOW_SIZE" for t in n.targets))]
+    ns = {}
+    exec(compile(ast.Module(body=keep, type_ignores=[]), "customize.py", "exec"), ns)
+    size = ns["window_size"]
+    assert size([]) == (1180, 780)
+    assert size([(1920, 1080)]) == (1180, 780)
+    assert size([(1280, 800)]) == (1180, 736)
+    assert size([(1368, 768)]) == (1180, 704)
+    assert size([(1024, 768)]) == (976, 704)
+    assert size([(1920, 1080), (1366, 768)]) == (1180, 704)
+    assert "width, height = window_size(firstrun.screens())" in src
+    assert "default_width=width, default_height=height)" in src
+
+
 def test_the_pages_grow_on_a_full_hd_screen():
     """Adw.PreferencesPage keeps its groups in a 600 px column: maximized on 1920x1080 that was a thin strip in the
     middle. Every page of the window gets the App Center's 1040 px (narrowing below 720), the cards of a part three to a
