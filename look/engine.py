@@ -26,6 +26,9 @@ Usage:
                                          the computer, its sets installed for all; --lock: back at every login.
                                          Exit 7 without root, 8 for a look that cannot be used
   engine.py system clear                 as root: no look for every account any more (each keeps the one it has)
+  engine.py system sets                  as root: the sets installed for every account again, those with a new
+                                         release (CaramOS's daily check); prints each one. Exit 3 when the release
+                                         cannot be had, 7 without root
   engine.py system boot khe|still       as root: the boot screen, Khế động or Khế tĩnh (update-initramfs, up to a
                                          minute). Exit 7 without root, 9 when it stays as it was
   engine.py system login                 at login, once Cinnamon or Xfce is up: the look for every account, if this
@@ -1770,16 +1773,31 @@ def commands(argv):
         sys.exit(f"unknown command {cmd}")
 
 
+def system_sets():
+    """Design 7.8: the sets installed for every account (download.SYSTEM_FOLDERS, by Máy này), downloaded again when
+    the release has a new archive of them. Only caramos-* folders; CaramOS's own sets are never touched. No network
+    when there are none. -> the sets updated."""
+    import download
+    if not download.installed(system=True):
+        return []
+    sets = download.manifest()["sets"]
+    return download.update(download.outdated(sets, system=True), sets, system=True)
+
+
 def system_command(argv):
     sub = argv[0] if argv else ""
     if sub == "login":
         system_login()
         return
-    if sub not in ("set", "clear", "boot") or (sub == "boot" and argv[1:] not in (["khe"], ["still"])):
-        sys.exit("engine.py system set [--lock] | clear | boot khe|still | login")
+    if sub not in ("set", "clear", "boot", "sets") or (sub == "boot" and argv[1:] not in (["khe"], ["still"])):
+        sys.exit("engine.py system set [--lock] | clear | boot khe|still | sets | login")
     if os.geteuid() != 0:
         print(tr("Cần quyền quản trị."), file=sys.stderr)
         sys.exit(NOT_ROOT)
+    if sub == "sets":
+        for key in system_sets():
+            print(key, flush=True)
+        return
     if sub == "boot":
         why = system_boot(argv[1])
         if why:
