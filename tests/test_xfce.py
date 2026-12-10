@@ -318,8 +318,10 @@ def test_window_names_on_the_xfce_bar(xf, monkeypatch, tmp_path):
     named = look(True, None)  # caramos-app-center is not installed here: no launcher for it
     assert named["panels"][0]["plugins"] == [100, 1, 201, 202, 203, 200, 101, 3, 5, 6, 15]
     css = named["css"]
-    assert "#launcher-201 button,\n#launcher-202 button,\n#launcher-203 button,\n#tasklist-200 button {" in css
-    assert "#launcher-203 button:hover,\n#tasklist-200 button:hover {" in css
+    # Every number a pin can have: refreshed at login after an app went, the CSS still names the panel's launchers.
+    quick = "".join(f"#launcher-{i} button,\n" for i in range(201, 221))
+    assert quick + "#tasklist-200 button {" in css and "#launcher-221" not in css
+    assert "#launcher-220 button:hover,\n#tasklist-200 button:hover {" in css
     assert "#tasklist-200 button:checked {" in css
     xfce.apply(named, orig)
     assert xf.restarts == ["stop", "start"]
@@ -337,7 +339,7 @@ def test_window_names_on_the_xfce_bar(xf, monkeypatch, tmp_path):
     xf.restarts.clear()
     mine = look(True, ["nemo.desktop", "org.gnome.Calculator.desktop"])
     assert mine["panels"][0]["plugins"] == [100, 1, 201, 200, 101, 3, 5, 6, 15]
-    assert "#launcher-202" not in mine["css"]
+    assert mine["css"].count("#launcher-202 button") == 2  # named all the same (above)
     xfce.apply(mine, orig)
     assert xf.restarts == ["stop", "start"]
     assert xf.value("xfce4-panel", "/plugins/plugin-201/items") == [str(apps / "nemo.desktop")]

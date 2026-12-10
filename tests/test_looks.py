@@ -1129,6 +1129,7 @@ def test_parts_changed_by_hand(monkeypatch, tmp_path):
     ({"modules": {"taskbar": {"use": "bar"}}}, True),
     ({"modules": {"taskbar": {"use": "dock", "autohide": "intellihide"}}}, True),
     ({"modules": {"taskbar": {"use": "dock", "icon": 64}}}, False),
+    ({"modules": {"taskbar": {"use": "dock", "position": "top"}}}, True),  # the bar to the top edge
     ({"modules": {"taskbar": {"use": "dock"}, "icons": {"use": "fluent"}}}, False),
     ({"preset": "mac-dark", "variant": "dark"}, False),  # Sáng hay tối: the same bars
     ({"variant": "dark"}, False),  # an edited look keeps its preset when it turns dark
@@ -1266,6 +1267,64 @@ def test_the_solid_bar_at_the_top():
     assert xfce.docklike_values(dock)["indicatorOrientation"] == "1"
 
 
+
+def test_the_top_bar_comes_back_with_the_bar_at_the_bottom(tmp_path):
+    """active.json holds the parts resolved, so the top bar a bar on top took has to wait in the record itself
+    ("under"), through a save, a dark turn and the bar going back down; a .caramos-look file leaves it out."""
+    import zipfile
+    mods = engine.load_modules()
+    look = active_look("mac-light", taskbar={"use": "bar"}, topbar={"color": "#fafafa", "appname": False})
+    up = {**look, "modules": engine.resolve(mods, {**look["modules"], "taskbar": {**look["modules"]["taskbar"],
+                                                                               "position": "top"}}, "light")}
+    assert up["modules"]["topbar"]["use"] == "none"
+    saved = json.loads(json.dumps(up))  # active.json, then read again (engine.py set, Tùy biến)
+    again = engine.resolve(mods, saved["modules"], "light")
+    assert again == up["modules"] and again["topbar"]["under"]["appname"] is False
+    dark = engine.with_variant(mods, saved, "dark")
+    dark_sel = engine.resolve(mods, dark["modules"], "dark")
+    assert dark_sel["topbar"]["use"] == "none"
+    for rec, v, colour in ((saved, "light", "#fafafa"), (dict(dark, modules=dark_sel), "dark", "#000000")):
+        down = engine.resolve(mods, {**rec["modules"], "taskbar": {**rec["modules"]["taskbar"], "position": "bottom"}},
+                              v)
+        assert down["topbar"]["use"] == "menubar" and "under" not in down["topbar"], v
+        assert down["topbar"]["appname"] is False and down["topbar"]["color"] == colour, v  # dark: its own colour
+    # A top bar of the user's own choice, none, stays none; a bad "under" is left out.
+    none = engine.resolve(mods, {**look["modules"], "topbar": {"use": "none"}}, "light")
+    assert none["topbar"] == {"use": "none"}
+    for bad in ("x", {"use": "nope"}, {"use": "none"}):
+        assert engine.resolve(mods, {**saved["modules"], "topbar": {"use": "none", "under": bad},
+                                     "taskbar": {"use": "bar"}}, "light")["topbar"] == {"use": "none"}, bad
+    engine.export_look(saved, tmp_path / "a.caramos-look")
+    with zipfile.ZipFile(tmp_path / "a.caramos-look") as z:
+        assert json.loads(z.read("look.json"))["modules"]["topbar"] == {"use": "none"}
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert 'if slot == "topbar" and mid != "none" and tb.get("position") == "top":' in src
+
+
+@pytest.mark.parametrize("pid, colour, ink", [
+    ("mac-light", None, "#1d1d1f"),  # MacTahoe's panels are white on this light strip
+    ("mac-dark", None, "#f5f5f7"),
+    ("win-light", None, "#1b1b1b"),
+    ("win-light", "#1f3a2b", "#ffffff"),  # a deep colour picked in light mode
+    ("win-dark", "#e8f3ec", "#1b1b1b"),
+])
+def test_the_bar_writes_in_its_own_ink(pid, colour, ink):
+    """Once the bar holds the clock and the tray (no top bar, or the bar on top), its text and tray icons are in the
+    look's ink, or the opposite one on a colour of the other tone."""
+    p = engine.load_preset(pid)
+    modules = json.loads(json.dumps(p["modules"]))
+    modules["taskbar"] = {"use": "bar", "position": "top", **({"color": colour} if colour else {})}
+    sel = engine.resolve(MODS, modules, p["variant"])
+    css = engine.compose(MODS, sel, p["variant"], build=False)[0]
+    bar = css[css.index("taskbar: bar"):]
+    rule = bar[bar.index("#panel.panel-top,\n.caramos-look .panel-top #panelLeft"):]
+    assert rule[:rule.index("}")].rstrip().endswith(f"color: {ink};"), (pid, colour)
+    xcss = engine.compose_xfce(MODS, sel, p["variant"], None, None)
+    for name in ("#systray-3 {", "#systray-3 button {"):
+        rule = xcss[xcss.index(name):]
+        assert f"color: {ink};" in rule[:rule.index("}")], (pid, colour, name)
+    assert f"#clock-button label {{\n  color: {ink};" in xcss
+
 def test_a_bar_offers_five_colours_in_its_tone():
     """Design 7.6: "Màu thanh", five colours besides the look's own. Pale where the look's own colour is light (the
     theme writes dark text on it), deep where it is dark, so the text always reads."""
@@ -1288,6 +1347,26 @@ def test_a_bar_offers_five_colours_in_its_tone():
     assert engine.swatches(unity, "light") == engine.swatches(unity, "dark")  # dark in light mode too: deep both ways
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     assert 'if t == "color" and o.get("swatches"):' in src and "def _swatch_row" in src
+
+
+def test_the_status_says_applying_once_the_download_is_done():
+    """A look with sets to download: "Đang tải … 10,5 / 10,5 MB" stayed up the whole minute the look was then being
+    applied. Once all is there the status goes back to what the window is doing ("Đang áp dụng…")."""
+    import ast
+    import types
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "_downloading")
+    ns = {"tr": lambda s: s, "megabytes": lambda n: f"{n / 1e6:.1f}"}
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), "customize.py", "exec"), ns)
+    shown = []
+    win = types.SimpleNamespace(busy_status="Đang áp dụng…", status=types.SimpleNamespace(set_label=shown.append))
+    ns["_downloading"](win, 2_900_000, 10_500_000)
+    ns["_downloading"](win, 10_500_000, 10_500_000)
+    assert shown == ["Đang tải phần còn thiếu của kiểu này… 2.9 / 10.5 MB", "Đang áp dụng…"]
+    assert "self.busy_status = status" in src
+    # Once applied, the cards and parts whose sets came with it lose their "Tải … MB".
+    fin = src[src.index("    def _finished(self, code, err, done):"):src.index("    def _downloading(")]
+    assert fin.index("done(code, err)") < fin.index("self._refresh_notes()")
 
 
 def test_a_bar_colour_picked_stays_in_the_dark():
@@ -1336,6 +1415,11 @@ def test_control_center_moves_the_windows_taskbar_through_the_engine(looks):
     assert ran[-1]["modules"]["windows"]["font_size"] == "12" and len(ran) == 2
     engine.commands(["set", "cursor.size=48"])
     assert ran[-1]["modules"]["cursor"]["size"] == "48"
+    # engine.py preset … --set the same way (parse_changes reads numbers too).
+    chosen = engine.parse_changes(["--set", "windows.font_size=12", "--set", "cursor.size=48"],
+                                  json.loads(json.dumps(engine.load_preset("win-light")["modules"])))
+    sel = engine.resolve(engine.load_modules(), chosen, "light")
+    assert sel["windows"]["font_size"] == "12" and sel["cursor"]["size"] == "48"
 
 
 def test_caramos_taskbar_has_centre_and_left():
