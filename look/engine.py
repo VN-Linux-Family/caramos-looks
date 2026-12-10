@@ -355,14 +355,14 @@ def compose(mods, sel, variant, build=True, labels=None):
     return "\n".join(css_parts), "\n".join(gtk_parts)
 
 
-def compose_xfce(mods, sel, variant):
+def compose_xfce(mods, sel, variant, labels=None):
     """The CSS the modules make for Xfce (the template named by their "xfce": {"css"}, GTK 3 CSS for the panel and its
-    plugins), for the theme layer of xfce.py. Run compose() first: the templates use the drawings it builds
-    (@ASSETS@)."""
+    plugins), for the theme layer of xfce.py, and the desktop's labels for the wallpaper (labels: 'light' or 'dark',
+    as compose()). Run compose() first: the templates use the drawings it builds (@ASSETS@)."""
     theme = mods["windows"][sel["windows"]["use"]]
     palette, tset = theme["palette"][variant], theme["set"][variant]
     panels = xfce_layout(mods, sel)
-    parts = []
+    parts = [XFCE_DESKTOP_LABELS.format(**XFCE_LABEL_COLOURS[labels or variant])]
     for slot in SLOTS:
         m = mods[slot][sel[slot]["use"]]
         if "css" not in m.get("xfce", {}):
@@ -386,6 +386,45 @@ def compose_xfce(mods, sel, variant):
         parts.append(XFCE_CC_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
     return "\n".join(parts)
 
+
+# The names under the desktop's icons (xfdesktop), as DESKTOP_LABELS for Nemo's desktop on Cinnamon. xfdesktop 4.18
+# styles its icons itself only while the theme never names XfdesktopIconView: these are all of its own rules (as
+# CaramOS's panel-islands.css has them), with the names' colour for the wallpaper.
+XFCE_LABEL_COLOURS = {"light": {"fg": "#1d1d1f", "shadow": "0 1px 1px rgba(255, 255, 255, 0.45)"},
+                      "dark": {"fg": "#ffffff", "shadow": "0 1px 2px rgba(0, 0, 0, 0.85), 0 0 3px rgba(0, 0, 0, 0.6)"}}
+XFCE_DESKTOP_LABELS = """/* ===== The desktop's labels ===== */
+XfdesktopIconView.view {{
+  background: transparent;
+  color: @theme_selected_fg_color;
+  border-radius: 3px;
+}}
+
+XfdesktopIconView.view:active {{
+  background: alpha(@theme_selected_bg_color, 0.5);
+  text-shadow: 0 1px 1px black;
+}}
+
+XfdesktopIconView.view.label {{
+  color: {fg};
+  text-shadow: {shadow};
+}}
+
+XfdesktopIconView.view.label:active,
+XfdesktopIconView.view.label:selected {{
+  color: @theme_selected_fg_color;
+  text-shadow: 0 1px 1px black;
+}}
+
+XfdesktopIconView .rubberband {{
+  background: alpha(@theme_selected_bg_color, 0.2);
+  border: 1px solid @theme_selected_bg_color;
+  border-radius: 0;
+}}
+
+XfdesktopIconView:active {{
+  color: @theme_selected_bg_color;
+}}
+"""
 
 # CSS selectors of the plugins that may come first on a bar: widgets that take a CSS margin (the plugin itself, an
 # event box, does not), so the bar gives the plugin that much more room.
@@ -1247,7 +1286,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     try:
         if xf:
             xfce.apply(xfce.caramos_look(own_set(variant == "dark"), variant == "dark") if restore else
-                       xfce_look(mods, sel, variant, orig, compose_xfce(mods, sel, variant), pins), orig)
+                       xfce_look(mods, sel, variant, orig, compose_xfce(mods, sel, variant, labels), pins), orig)
             apply.user_gtk(None if restore else apply.MARK + "\n" + gtk)
         elif restore:
             ensure_extension()
@@ -1306,7 +1345,8 @@ def refresh_layer(mods, sel, a):
     current = xfce.get("xsettings", "/Net/ThemeName")
     if current not in xfce.LAYERS:
         return
-    look = xfce_look(mods, sel, a["variant"], {}, compose_xfce(mods, sel, a["variant"]), a.get("pins"))
+    look = xfce_look(mods, sel, a["variant"], {}, compose_xfce(mods, sel, a["variant"], a.get("labels")),
+                     a.get("pins"))
     xfce.write_layer(look["theme"], look["css"], current, look.get("islands"), same=True)
 
 

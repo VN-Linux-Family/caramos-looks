@@ -423,3 +423,11 @@ def test_a_theme_without_window_frames_gets_caramos_s_not_the_last_look_s(xf, mo
     frames.unlink(missing_ok=True)
     xfce.apply(look, orig)
     assert ("xfwm4", "/general/theme") not in xf.own
+
+
+def test_the_desktop_labels_read_on_the_wallpaper():
+    p = engine.load_preset("win-light")
+    sel = engine.resolve(MODS, p["modules"], "light")
+    assert "color: #1d1d1f;" in engine.compose_xfce(MODS, sel, "light", "light")
+    assert "color: #ffffff;" in engine.compose_xfce(MODS, sel, "light", "dark")  # a dark picture in a light look
+    assert "color: #ffffff;" in engine.compose_xfce(MODS, sel, "dark")
