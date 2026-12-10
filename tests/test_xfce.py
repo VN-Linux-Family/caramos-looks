@@ -103,6 +103,7 @@ def xf(tmp_path, monkeypatch):
     monkeypatch.setattr(xfce, "THEME_DIRS", (themes, system))
     monkeypatch.setattr(xfce, "ORIG", tmp_path / "orig-xfce.json")
     monkeypatch.setattr(xfce, "PANELS_MARK", tmp_path / "xfce-panels")
+    monkeypatch.setattr(apply, "FONT_MARK", tmp_path / "font.json")
     monkeypatch.setattr(motion, "CONF", tmp_path / "look")  # never the motion level of the account running the tests
     monkeypatch.setattr(motion, "STATE", tmp_path / "look" / "motion.json")
     monkeypatch.setattr(xfce, "DOCKLIKE", tmp_path / "panel" / "docklike-2.rc")
@@ -361,6 +362,27 @@ def test_the_pointer_size_on_xfce(xf, monkeypatch):
     assert ("xsettings", "/Gtk/CursorThemeSize") not in xf.own
     xfce.apply({**look, "cursor-size": 48}, orig)
     assert xf.value("xsettings", "/Gtk/CursorThemeSize") == "48"
+
+
+def test_the_font_picked_on_xfce(xf, monkeypatch):
+    """"Phông chữ" and "Cỡ chữ": xsettings' font and xfwm4's window titles, which stay bold; none picked, neither."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    look, orig = look_for("win-light")
+    for title in (None, "Be Vietnam Pro 9.5"):  # "Chữ tiêu đề": Như CaramOS (bold, 10), Thường nhỏ
+        xf.own.clear()
+        look = {**look, "title": title}
+        xfce.apply(look, orig)
+        assert ("xsettings", "/Gtk/FontName") not in xf.own
+        assert xf.value("xfwm4", "/general/title_font") == (title or "Be Vietnam Pro Bold 10")
+        xfce.apply({**look, "font": {"family": "Noto Sans", "size": "12"}}, orig)
+        assert xf.value("xsettings", "/Gtk/FontName") == "Noto Sans 12"
+        assert xf.value("xfwm4", "/general/title_font") == ("Noto Sans 11.5" if title else "Noto Sans Bold 12")
+        xfce.apply({**look, "font": {"size": "11"}}, orig)  # the family goes back to the account's
+        assert xf.value("xsettings", "/Gtk/FontName") == "Be Vietnam Pro 11"
+        assert xf.value("xfwm4", "/general/title_font") == ("Be Vietnam Pro 10.5" if title else "Be Vietnam Pro Bold 11")
+        xfce.apply(look, orig)  # "Như trong cài đặt": the account's own again
+        assert xf.value("xsettings", "/Gtk/FontName") == "Be Vietnam Pro 10" and not apply.FONT_MARK.exists()
+        assert xf.value("xfwm4", "/general/title_font") == (title or "Be Vietnam Pro Bold 10")
 
 
 def test_a_wallpaper_changed_by_hand_stays_on_xfce(xf, monkeypatch):
