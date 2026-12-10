@@ -1621,3 +1621,19 @@ def test_machine_page_offers_the_boot_screen_through_the_helper():
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     assert 'command=system_command("boot", which)' in src
     assert 'if len(have) < 2:' in src  # hidden without both boot screens
+
+
+def test_picture_tiles_work_from_the_keyboard_and_show_a_mark():
+    """Design 7.3: the window works from the keyboard alone, and colour is not the only sign of the picked tile. Every
+    grid of pictures (sets, logos, wallpapers) goes through pick_flow: FlowBox's child-activated (a click, Enter or
+    Space), a check mark on the picked tile, and its name for screen readers. The first-run cards are buttons."""
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert "GestureClick" not in src
+    assert src.count("\n        pick_flow(flow, ") == 3
+    assert 'flow.connect("child-activated", activated)' in src
+    assert 'icon_name="object-select-symbolic"' in src and "mark.set_visible(v == value)" in src
+    # Tab from the sidebar goes into the page, not to the next page (GtkListBox takes Tab as Down).
+    assert "Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)" in src
+    assert "self.page_box.child_focus(Gtk.DirectionType.TAB_FORWARD)" in src
+    first = (LOOK / "firstrun.py").read_text(encoding="utf-8")
+    assert 'Gtk.Button(css_classes=["first-card"])' in first and "card.mark.set_visible(f == family)" in first
