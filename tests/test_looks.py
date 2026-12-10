@@ -1228,6 +1228,44 @@ def test_space_between_icons_on_the_bar_and_the_dock():
             ET.fromstring(svg)
 
 
+def test_the_solid_bar_at_the_top():
+    """"Vị trí" of the solid bar (design 7.6): bottom, as before, or top. Cinnamon has one panel an edge, so a bar on
+    top takes the top bar's place; the top bar comes back with the bar at the bottom. On top the line and the rounded
+    corners go to the bar's lower side and the marks to the screen's side, as far from the icon's middle."""
+    o = next(o for o in MODS["taskbar"]["bar"]["options"] if o["key"] == "position")
+    assert o["default"] == "bottom" and [c["value"] for c in o["choices"]] == ["bottom", "top"] and not o.get("advanced")
+    chosen = {**engine.load_preset("mac-light")["modules"], "taskbar": {"use": "bar", "position": "top"}}
+    sel = engine.resolve(MODS, chosen, "light")
+    assert sel["topbar"]["use"] == "none" and chosen["topbar"]["use"] == "menubar"
+    lay = engine.layout(MODS, sel)
+    assert lay["panels-enabled"] == ["1:0:top"]
+    assert any(a.endswith("Cinnamenu@json:0") for a in lay["enabled-applets"])  # Start back on the bar
+    css = engine.compose(MODS, sel, "light", build=False)[0]
+    bar = css[css.index("taskbar: bar"):]
+    bar = bar[:bar.index("/* =====", 10)] if "/* =====" in bar[10:] else bar
+    assert ".panel-bottom" not in bar and "#panel.panel-top {" in bar
+    assert "border-bottom: 1px solid" in bar and "border-radius: 0 0 0px 0px;" in bar
+    assert "background-position: 17px 4px;" in bar and "background-position: 12px 4px;" in bar  # the pills
+    bottom = engine.resolve(MODS, active_look("win-light")["modules"], "light")
+    css = engine.compose(MODS, bottom, "light", build=False)[0]
+    assert "background-position: 17px 33px;" in css and "background-position: 12px 33px;" in css  # as before
+    assert engine.layout(MODS, bottom)["panels-enabled"] == ["1:0:bottom"]
+    dot = engine.resolve(MODS, active_look("win-light", taskbar={"position": "top", "indicator": "dot"})["modules"], "light")
+    assert "background-position: 18px 3px;" in engine.compose(MODS, dot, "light", build=False)[0]
+    # Xfce: the panel on the top edge, the window list's marks at its top.
+    panels = engine.xfce_layout(MODS, sel)
+    assert [(p["slot"], p["position"], p["length"]) for p in panels] == [("taskbar", engine.XFCE_EDGES["top"], 100)]
+    labels = engine.resolve(MODS, active_look("win-light", taskbar={"position": "top", "labels": True})["modules"], "light")
+    xcss = engine.compose_xfce(MODS, labels, "light")
+    assert "background-position: center top;" in xcss and "center bottom" not in xcss
+    assert "border-bottom: 1px solid" in xcss
+    import xfce
+    dock = engine.xfce_look(MODS, sel, "light", {"wallpapers": {}}, "", None)["dock"]
+    assert xfce.docklike_values(dock)["indicatorOrientation"] == "3"  # docklike's marks at the top too
+    dock = engine.xfce_look(MODS, bottom, "light", {"wallpapers": {}}, "", None)["dock"]
+    assert xfce.docklike_values(dock)["indicatorOrientation"] == "1"
+
+
 def test_a_bar_offers_five_colours_in_its_tone():
     """Design 7.6: "Màu thanh", five colours besides the look's own. Pale where the look's own colour is light (the
     theme writes dark text on it), deep where it is dark, so the text always reads."""
