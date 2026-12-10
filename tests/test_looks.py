@@ -1637,3 +1637,19 @@ def test_picture_tiles_work_from_the_keyboard_and_show_a_mark():
     assert "self.page_box.child_focus(Gtk.DirectionType.TAB_FORWARD)" in src
     first = (LOOK / "firstrun.py").read_text(encoding="utf-8")
     assert 'Gtk.Button(css_classes=["first-card"])' in first and "card.mark.set_visible(f == family)" in first
+
+
+def test_picking_back_the_part_in_use_leaves_nothing_to_apply():
+    """A tile picked and then the one in use again: Áp dụng stays off and "(đã chỉnh)" goes, as for a file of the
+    look in use. The engine's same_on_screen decides, the same check as _open_file's."""
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    changed = src[src.index("    def _changed(self):"):src.index("    def _sync_buttons(self):")]
+    assert "engine.same_on_screen(self.mods, self._data(), self._active_record())" in changed
+    assert "self.dirty = True" not in changed
+    p = engine.load_preset("win-light")
+    a = {"preset": "win-light", "variant": "light", "modules": engine.resolve(MODS, p["modules"], "light")}
+    b = json.loads(json.dumps(a))
+    b["modules"]["icons"] = {"use": "humanity"}
+    assert not engine.same_on_screen(MODS, a, b)
+    b["modules"]["icons"] = json.loads(json.dumps(a["modules"]["icons"]))
+    assert engine.same_on_screen(MODS, a, b)
