@@ -125,7 +125,7 @@ def build_cc_tahoe():
 
 def build_previews():
     """The cards of "Bạn quen dùng máy nào?" (look/firstrun.py): a screenshot of each look, light and dark, at twice
-    the card's size."""
+    the card's size on a smaller screen (256 x 160; 336 x 210 on Full HD)."""
     for sub in ("", "xfce"):  # xfce/: the Xfce edition's
         (LOOK / "previews" / sub).mkdir(exist_ok=True)
         for f in sorted((ASSETS / "previews" / sub).glob("*.jpg")):
