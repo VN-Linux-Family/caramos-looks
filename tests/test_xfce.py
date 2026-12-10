@@ -361,6 +361,15 @@ def test_xfce_css_puts_a_left_bar_below_the_top_bar_and_paints_the_clock():
     assert "margin-top: 26px" not in css and "Control Center: the colour" not in css  # see-through top bar
 
 
+def test_the_windows_11_look_draws_list_rows_solid_in_xfce_settings():
+    """Fluent's selected row in a list is see-through, alpha(currentColor, 0.1): Xfce's Appearance settings drew the
+    theme in use as a black bar. The layer gives the same colour, solid."""
+    for variant, colour in (("light", "#e9e9e9"), ("dark", "#404040")):
+        sel = engine.resolve(MODS, engine.load_preset(f"win-{variant}")["modules"], variant)
+        css = engine.compose_xfce(MODS, sel, variant)
+        assert f"\ntreeview.view:selected {{\n  background-color: {colour};" in css
+
+
 def test_bars_are_broken_without_a_bar_a_start_a_dock_or_an_installed_plugin(xf):
     assert xfce.bars_broken() == (None, {"panels": {"1": [1], "2": [2], "3": [3, 5, 6, 15]}})
     xf.own[("xfce4-panel", "/panels/panel-1/plugin-ids")] = ["3"]
