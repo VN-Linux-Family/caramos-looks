@@ -42,7 +42,8 @@ def all_modules():
 def compose_checked(sel, variant, build_dir):
     """Compose a selection, then check the stylesheets and every drawn asset."""
     css, gtk = engine.compose(MODS, sel, variant)
-    for name, text in (("cinnamon.css", css), ("gtk.css", gtk)):
+    xfce = engine.compose_xfce(MODS, sel, variant)
+    for name, text in (("cinnamon.css", css), ("gtk.css", gtk), ("xfce.css", xfce)):
         bad = [l for l in text.splitlines() if LEFTOVER.search(l)]
         assert not bad, f"{name}: template left over: {bad[:3]}"
         assert text.count("{") == text.count("}"), f"{name}: braces do not match"
@@ -69,6 +70,14 @@ def test_module_json(slot, mid):
     for key in ("css", "gtk"):
         if key in m:
             assert (m["dir"] / m[key]).is_file(), f"{key} file missing"
+    if "css" in m.get("xfce", {}):
+        assert (m["dir"] / m["xfce"]["css"]).is_file(), "xfce css file missing"
+    assert m.get("xfce", {}).get("panel", "bar") in ("bar", "islands", "dock")
+    assert m.get("xfce", {}).get("background", "clear") in ("clear", "theme", "color")
+    for o in m.get("options", []):
+        assert o.get("xfce", False) is False, f"{o['key']}: \"xfce\" may only be false (Xfce has no such thing)"
+    if m.get("xfce", {}).get("background") == "color":
+        assert {"color", "transparency"} <= {o["key"] for o in m.get("options", [])}
     keys = [o["key"] for o in m.get("options", [])]
     assert len(keys) == len(set(keys)), "an option key is used twice"
     for o in m.get("options", []):
@@ -100,6 +109,7 @@ def test_layout_names_known_items(slot, mid):
 def test_preset(pid, build_dir):
     p = engine.load_preset(pid)
     assert p["id"] == pid and p["variant"] in VARIANTS and p["summary"]["vi"]
+    assert "summary_xfce" not in p or p["summary_xfce"]["vi"]
     for slot, want in p["modules"].items():
         assert slot in engine.SLOTS
         assert want["use"] in MODS[slot], f"{slot}: no module {want['use']}"
@@ -156,6 +166,10 @@ def test_every_option_value_draws(slot, mid, key, value, build_dir):
         if key:
             assert sel[slot][key] == value
         compose_checked(sel, v, build_dir)
+        for p in engine.xfce_layout(MODS, sel):
+            assert p["size"] > 0 and p["plugins"], p
+            assert p["background"] == "theme" or (len(p["background"]) == 4
+                                                   and all(0 <= c <= 1 for c in p["background"])), p
 
 
 def test_taskbar_with_every_topbar():
@@ -1191,6 +1205,7 @@ def test_every_look_of_the_chooser_has_its_presets_and_pictures(build_dir):
             if family != "caramos":
                 assert engine.load_preset(f"{family}-{half}")["variant"] == half
             assert (LOOK / "previews" / f"{family}-{half}.jpg").is_file(), (family, half)
+            assert (LOOK / "previews/xfce" / f"{family}-{half}.jpg").is_file(), (family, half)  # the Xfce edition's
 
 
 # ---------------------------------------------------------------- self-repair of the bars (design 7.16)

@@ -126,11 +126,12 @@ def build_cc_tahoe():
 def build_previews():
     """The cards of "Bạn quen dùng máy nào?" (look/firstrun.py): a screenshot of each look, light and dark, at twice
     the card's size."""
-    (LOOK / "previews").mkdir()
-    for f in sorted((ASSETS / "previews").glob("*.jpg")):
-        im = Image.open(f).convert("RGB")
-        im.thumbnail((512, 320), Image.LANCZOS)
-        im.save(LOOK / "previews" / f.name, quality=84)
+    for sub in ("", "xfce"):  # xfce/: the Xfce edition's
+        (LOOK / "previews" / sub).mkdir(exist_ok=True)
+        for f in sorted((ASSETS / "previews" / sub).glob("*.jpg")):
+            im = Image.open(f).convert("RGB")
+            im.thumbnail((512, 320), Image.LANCZOS)
+            im.save(LOOK / "previews" / sub / f.name, quality=84)
 
 
 def build_credits():
