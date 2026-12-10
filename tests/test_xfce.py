@@ -294,6 +294,65 @@ def test_a_windows_bar_on_xfce_is_one_panel_written_with_one_restart(xf, monkeyp
     assert xf.restarts == []
 
 
+def test_window_names_on_the_xfce_bar(xf, monkeypatch, tmp_path):
+    """"Hiện tên cửa sổ" on Xfce: docklike shows no names, so xfce4-panel's window list takes its place, a button per
+    window with its name, and the pins sit before it as launchers, one each (Quick Launch): the account's dock pins,
+    or the look's. The CSS names each plugin (GTK 3 matches them by name only). Off, or CaramOS's own look, and they
+    are gone; docklike keeps its pins all along."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    apps = tmp_path / "applications"
+    apps.mkdir()
+    for name in ("firefox.desktop", "nemo.desktop", "xfce-settings-manager.desktop"):
+        (apps / name).write_text("")
+    monkeypatch.setattr(engine, "APP_DIRS", (apps,))
+    p = engine.load_preset("win-light")
+    orig = {"wallpapers": {}}
+
+    def look(labels, pins):
+        modules = json.loads(json.dumps(p["modules"]))
+        modules["taskbar"]["labels"] = labels
+        sel = engine.resolve(MODS, modules, "light")
+        return engine.xfce_look(MODS, sel, "light", orig, engine.compose_xfce(MODS, sel, "light", None, pins), pins)
+
+    named = look(True, None)  # caramos-app-center is not installed here: no launcher for it
+    assert named["panels"][0]["plugins"] == [100, 1, 201, 202, 203, 200, 101, 3, 5, 6, 15]
+    css = named["css"]
+    assert "#launcher-201 button,\n#launcher-202 button,\n#launcher-203 button,\n#tasklist-200 button {" in css
+    assert "#launcher-203 button:hover,\n#tasklist-200 button:hover {" in css
+    assert "#tasklist-200 button:checked {" in css
+    xfce.apply(named, orig)
+    assert xf.restarts == ["stop", "start"]
+    assert xf.value("xfce4-panel", "/panels/panel-1/plugin-ids") == [
+        "100", "1", "201", "202", "203", "200", "101", "3", "5", "6", "15"]
+    assert xf.value("xfce4-panel", "/plugins/plugin-200") == "tasklist"
+    assert (xf.value("xfce4-panel", "/plugins/plugin-200/show-labels"),
+            xf.value("xfce4-panel", "/plugins/plugin-200/grouping")) == ("true", "0")
+    assert [xf.value("xfce4-panel", f"/plugins/plugin-{i}/items") for i in (201, 202, 203)] == [
+        [str(apps / "firefox.desktop")], [str(apps / "nemo.desktop")], [str(apps / "xfce-settings-manager.desktop")]]
+    assert xf.value("xfce4-panel", "/plugins/plugin-101") == "separator"
+    assert xfce.read_rc(xfce.DOCKLIKE)["pinned"] == "firefox;nemo;caramos-app-center;xfce-settings-manager;"
+
+    # The look's own pins, one of them installed: one launcher, the others go.
+    xf.restarts.clear()
+    mine = look(True, ["nemo.desktop", "org.gnome.Calculator.desktop"])
+    assert mine["panels"][0]["plugins"] == [100, 1, 201, 200, 101, 3, 5, 6, 15]
+    assert "#launcher-202" not in mine["css"]
+    xfce.apply(mine, orig)
+    assert xf.restarts == ["stop", "start"]
+    assert xf.value("xfce4-panel", "/plugins/plugin-201/items") == [str(apps / "nemo.desktop")]
+    assert xf.value("xfce4-panel", "/plugins/plugin-202") is None
+
+    # Off: docklike again, the window list and its launchers gone.
+    plain = look(False, None)
+    assert plain["panels"][0]["plugins"] == [100, 1, 2, 101, 3, 5, 6, 15] and "own" not in plain["panels"][0]
+    assert "tasklist-200" not in plain["css"]
+    xfce.apply(plain, orig)
+    assert [xf.value("xfce4-panel", f"/plugins/plugin-{i}") for i in (200, 201)] == [None, None]
+    xfce.apply(named, orig)
+    xfce.apply(xfce.caramos_look(engine.own_set(False), False), orig)
+    assert not [k for k in xf.own if k[0] == "xfce4-panel" and k[1].startswith(("/plugins/plugin-20", "/panels"))]
+
+
 def test_the_pointer_size_on_xfce(xf, monkeypatch):
     """Cỡ con trỏ goes into xsettings only when a size is picked (Chuột in Cài đặt writes the same property)."""
     monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))

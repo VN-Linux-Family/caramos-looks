@@ -543,7 +543,7 @@ def test_window_names_on_the_solid_bar(tmp_path, monkeypatch):
     and 10. Off, and in other looks or CaramOS's own, the taskbar's labels are the user's own again."""
     import apply
     o = next(o for o in MODS["taskbar"]["bar"]["options"] if o["key"] == "labels")
-    assert o["default"] is False and o["xfce"] is False  # docklike on Xfce has no labels
+    assert o["default"] is False and "xfce" not in o  # on Xfce the window list takes docklike's place (test_xfce)
     assert all(o["key"] != "labels" for m in ("dock", "unity", "islands") for o in MODS["taskbar"][m]["options"])
     mine = {"title-display": 2, "group-apps": True}
     orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gwl": mine,
