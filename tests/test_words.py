@@ -200,3 +200,43 @@ def test_words_made_when_a_module_loads_follow_the_session(lang, expected):
                           "print(motion.NAMES['auto'])", str(LOOK)], env=env, capture_output=True, text=True,
                          check=True)
     assert out.stdout.strip() == expected
+
+
+# Words on screen without a Vietnamese letter ("Xong") pass the test above: whatever a widget shows goes through
+# tr() too, except these, the same in both languages.
+SAME_IN_BOTH = {"Menu"}
+UI_KEYWORDS = {"label", "title", "subtitle", "description", "button_label", "tooltip_text", "placeholder_text", "body",
+               "heading"}
+
+
+def shown_constants(value):
+    """The string constants that reach a widget as they are: through `a if b else c`, `a + b` and `a or b`, not
+    through a call (tr, pick, a format) or a key (p["name"])."""
+    if isinstance(value, ast.Constant) and isinstance(value.value, str):
+        yield value
+    elif isinstance(value, ast.IfExp):
+        yield from shown_constants(value.body)
+        yield from shown_constants(value.orelse)
+    elif isinstance(value, ast.BinOp):
+        yield from shown_constants(value.left)
+        yield from shown_constants(value.right)
+    elif isinstance(value, ast.BoolOp):
+        for v in value.values:
+            yield from shown_constants(v)
+
+
+def test_every_word_a_widget_shows_goes_through_tr():
+    loose = []
+    for f in sorted(LOOK.glob("*.py")):
+        for node in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            shown = [k.value for k in node.keywords if k.arg in UI_KEYWORDS]
+            if ast.unparse(node.func).endswith(("Toast", "set_label", "set_title", "set_subtitle", "set_tooltip_text",
+                                                "set_button_label", "set_description")):
+                shown += node.args
+            for value in shown:
+                for c in shown_constants(value):
+                    if re.search(r"[A-Za-zÀ-ỹ]{2}", c.value) and c.value not in SAME_IN_BOTH:
+                        loose.append(f"{f.name}:{c.lineno}: {c.value!r}")
+    assert loose == []

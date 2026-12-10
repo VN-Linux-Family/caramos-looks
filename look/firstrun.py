@@ -104,7 +104,7 @@ class Chooser(Adw.ApplicationWindow):
         bottom = Gtk.Box(spacing=8, halign=Gtk.Align.END, margin_end=24, margin_bottom=20)
         self.later = Gtk.Button(label=tr("Để sau"))
         self.later.connect("clicked", lambda _b: self.close())
-        self.done = Gtk.Button(label="Xong", css_classes=["suggested-action"], width_request=96)
+        self.done = Gtk.Button(label=tr("Xong"), css_classes=["suggested-action"], width_request=96)
         self.done.connect("clicked", lambda _b: self.close())
         bottom.append(self.later)
         bottom.append(self.done)
