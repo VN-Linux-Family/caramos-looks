@@ -1280,6 +1280,63 @@ def test_the_first_login_chooser_asks_once_and_only_new_accounts(tmp_path, monke
     assert not engine.first_run_wanted() and not engine.FIRST_RUN.exists()  # chose a look already
 
 
+def test_module_rules_outweigh_the_theme():
+    """St takes the stylesheet loaded first on a tie (the theme), so a module rule that named its element as the theme
+    did (.dialog, .menu) did nothing: every selector starts with the class the extension puts on Main.uiGroup."""
+    assert engine.over_theme("/* a, b { } */\n.a,\n#b > .c:hover {\n  color: red;\n}\n.d { x: y; }\n") == (
+        "/* a, b { } */\n.caramos-look .a,\n.caramos-look #b > .c:hover {\n  color: red;\n}\n.caramos-look .d { x: y; }\n")
+    with pytest.raises(ValueError):
+        engine.over_theme(".a, { color: red; }")
+    for pid in PRESETS:
+        p = engine.load_preset(pid)
+        for variant in VARIANTS:
+            sel = engine.resolve(MODS, p["modules"], variant)
+            css = re.sub(r"/\*.*?\*/", "", engine.compose(MODS, sel, variant, build=False)[0], flags=re.S)
+            for prelude in re.findall(r"([^{}]+)\{", css):
+                for s in prelude.split(","):
+                    assert s.strip().startswith(".caramos-look "), (pid, variant, s)
+    ext = (LOOK / "extension/caramos-look@caramos/extension.js").read_text(encoding="utf-8")
+    assert f"const SCOPE = '{engine.SCOPE}';" in ext
+    assert "Main.uiGroup.add_style_class_name(SCOPE);" in ext and "Main.uiGroup.remove_style_class_name(SCOPE);" in ext
+
+
+def test_mac_dialogs_are_opaque_with_light_text():
+    """The password prompt in Kiểu macOS: MacTahoe draws dialogs dark and 96 % opaque in light and dark alike, so the
+    page behind showed through, and its light theme wrote the account name dark on that dark (VM, 10/12)."""
+    mods = engine.load_modules()
+    for pid in ("mac-light", "mac-dark"):
+        p = engine.load_preset(pid)
+        sel = engine.resolve(mods, p["modules"], p["variant"])
+        css = engine.compose(mods, sel, p["variant"], build=False)[0]
+        mac = css[css.index("===== windows: mactahoe ====="):]
+        assert ".modal-dialog {\n  background-color: rgb(42, 42, 42);" in mac, pid
+        assert ".polkit-dialog-user-combo:insensitive {\n  color: #dedede;" in mac, pid
+        assert ".prompt-dialog-password-entry:focus {\n  color: #ffffff;" in mac, pid
+
+
+def test_menus_are_opaque():
+    """Menus and the Windows Start menu fill with MENUBG: at 98 % the wallpaper showed through the Start menu once
+    the module's rules began to win over the theme's (VM, 10/12)."""
+    for f in sorted((LOOK / "modules/windows").glob("*/module.json")):
+        for variant, values in json.loads(f.read_text(encoding="utf-8"))["palette"].items():
+            assert re.fullmatch(r"rgb\(\d+, \d+, \d+\)", values["MENUBG"]), (f.parent.name, variant)
+
+
+def test_windows_control_center_tiles_react_to_hover():
+    """The win11 tile rules outweigh the applet's own :hover: without rules of their own the tiles did not react to
+    the pointer (VM, 10/12). They come before the "on" rules, which win on a tie and keep the accent."""
+    mods = engine.load_modules()
+    for pid in ("win-light", "win-dark"):
+        p = engine.load_preset(pid)
+        sel = engine.resolve(mods, p["modules"], p["variant"])
+        css = engine.compose(mods, sel, p["variant"], build=False)[0]
+        cc = css[css.index("===== control-center: win11 ====="):]
+        for part in ("simple-tile", "split-main", "split-arrow"):
+            hover = cc.index(f".caramos-cc-grid-row .caramos-cc-{part}:hover")
+            assert hover < cc.index(".caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active"), (pid, part)
+        assert "@" not in cc.split("\n/* =====")[0], pid
+
+
 def test_caramos_light_and_dark_come_from_its_cinnamon_style(tmp_path, monkeypatch):
     monkeypatch.setattr(engine, "STYLES", tmp_path)
     (tmp_path / "10_mint.styles").write_text(json.dumps({"styles": [{"name": "Mint-Y", "light": [{"gtk": "Mint-Y"}]}]}))
