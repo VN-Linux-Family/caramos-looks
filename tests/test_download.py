@@ -402,3 +402,36 @@ def test_a_downloaded_set_can_be_deleted(home, tmp_path):
     (folders["icons"] / "caramos-y").symlink_to(elsewhere)
     assert not download.remove("icons/caramos-y")  # a link is not a downloaded set: never followed
     assert (elsewhere / "keep").exists() and "icons/caramos-y" not in download.installed()
+
+
+def test_the_sets_for_every_account_update_with_the_daily_check(home, tmp_path, monkeypatch, capsys):
+    """Design 7.8: caramos-ota's daily check runs `engine.py system sets` as root: the computer's caramos-* sets with
+    a new release are downloaded again; the accounts' own copies and CaramOS's own sets are left alone."""
+    folders, rel = home
+    system = {"icons": tmp_path / "usr/icons", "themes": tmp_path / "usr/themes"}
+    monkeypatch.setattr(download, "SYSTEM_FOLDERS", system)
+    monkeypatch.setattr(engine.os, "geteuid", lambda: 0)
+    url = download.URL
+    monkeypatch.setattr(download, "URL", "file:///nonexistent/")
+    assert engine.system_sets() == []  # none installed: not even the manifest is fetched
+    monkeypatch.setattr(download, "URL", url)
+    rel.publish()
+    download.ensure(["icons/caramos-x-light"], system=True)
+    own = folders["icons"] / "caramos-x" / download.MARK  # an account's own copy, from before Máy này
+    own.parent.mkdir(parents=True)
+    own.write_text("old\n")
+    (system["icons"] / "Tela-circle-light").mkdir()  # CaramOS's own
+    before = own.read_text()
+    engine.main(["system", "sets"])
+    assert capsys.readouterr().out == ""
+    base = icon_set(tmp_path / "packs3" / "icons", "caramos-x", ["index.theme", "apps/c.svg"])
+    rel.add("icons/caramos-x", release.archive(base)[0])
+    rel.publish()
+    engine.main(["system", "sets"])
+    assert capsys.readouterr().out == "icons/caramos-x\n"
+    assert (system["icons"] / "caramos-x" / "apps/c.svg").is_file() and own.read_text() == before
+    assert sorted(p.name for p in system["icons"].iterdir()) == ["Tela-circle-light", "caramos-x", "caramos-x-light"]
+    monkeypatch.setattr(download, "URL", "file:///nonexistent/")
+    with pytest.raises(SystemExit) as e:
+        engine.main(["system", "sets"])
+    assert e.value.code == engine.DOWNLOAD_FAILED
