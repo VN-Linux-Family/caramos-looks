@@ -664,10 +664,59 @@ def copies(tmp_path, monkeypatch):
     for name, value in (("GWL_SYS", gwl), ("CC_SYS", cc), ("CAL_JS", cal), ("CMENU_SYS", menu),
                         ("GWL_USER", user / gwl.name), ("CC_USER", user / cc.name), ("CMENU_USER", user / menu.name),
                         ("TODAY_USER", user / "caramos-today@caramos"), ("STATE", tmp_path / "home" / "state"),
-                        ("TRASH", tmp_path / "home" / "applications" / "caramos-trash.desktop")):
+                        ("TRASH", tmp_path / "home" / "applications" / "caramos-trash.desktop"),
+                        ("LOCALE", tmp_path / "home" / "locale")):
         monkeypatch.setattr(apply, name, value)
     return apply
 
+
+
+XLETS = [LOOK / "caramos-today", ROOT / "applets" / "caramos-appname@caramos", LOOK / "extension" / "caramos-look@caramos"]
+
+
+def test_the_applet_names_are_english_with_vietnamese_where_cinnamon_reads_it(copies):
+    """Cinnamon shows an applet's metadata name in System Settings and in "Remove '…'" on the panel, translated with
+    the catalog named after the applet in ~/.local/share/locale: "Hôm nay" showed on English Cinnamon."""
+    import gettext
+    apply = copies
+    names = json.loads((LOOK / "xlet-names.json").read_text(encoding="utf-8"))
+    metas = [json.loads((d / "metadata.json").read_text(encoding="utf-8")) for d in XLETS]
+    assert sorted(m["uuid"] for m in metas) == sorted(names)
+    assert {m["uuid"] for m in metas} >= {d.name for d in (ROOT / "applets").iterdir()}  # a new applet gets one too
+    apply.xlet_names()
+    for m in metas:
+        for key in ("name", "description"):
+            assert m[key] == names[m["uuid"]][key]["en"] and not re.search(r"[À-ỹđĐ]", m[key])
+        vi = gettext.translation(m["uuid"], str(apply.LOCALE), languages=["vi_VN", "vi"])
+        assert vi.gettext(m["name"]) == names[m["uuid"]]["name"]["vi"]
+        assert vi.gettext(m["description"]) == names[m["uuid"]]["description"]["vi"]
+        assert vi.gettext("Remove") == "Remove"
+        assert not list(apply.LOCALE.glob(f"en*/LC_MESSAGES/{m['uuid']}.mo"))  # English stays the metadata's
+
+
+def test_the_applet_catalogs_are_written_once_and_never_through_a_link(copies, tmp_path):
+    apply = copies
+    apply.xlet_names()
+    mo = apply.LOCALE / "vi" / "LC_MESSAGES" / "caramos-today@caramos.mo"
+    before = mo.stat()
+    apply.xlet_names()
+    assert (mo.stat().st_ino, mo.stat().st_mtime_ns) == (before.st_ino, before.st_mtime_ns)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.write_text("x")
+    mo.unlink()
+    mo.symlink_to(elsewhere)
+    apply.xlet_names()
+    assert elsewhere.read_text() == "x" and not mo.is_symlink() and mo.read_bytes().startswith(b"\xde\x12\x04\x95")
+    apply.refresh_copies()  # an update that renamed an applet
+    assert mo.is_file()
+
+
+def test_a_catalog_that_cannot_be_written_does_not_stop_a_look(copies, monkeypatch, tmp_path):
+    apply = copies
+    blocker = tmp_path / "file"
+    blocker.write_text("")
+    monkeypatch.setattr(apply, "LOCALE", blocker / "locale")
+    apply.xlet_names()
 
 def test_the_windows_start_finds_its_sleep_icon(copies):
     """winstart.js shows Sleep with ~/.local/share/caramos/look/ws-sleep-symbolic.svg: the copy puts it there."""
