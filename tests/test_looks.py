@@ -1881,6 +1881,9 @@ def test_a_locked_look_cannot_be_picked():
     assert 'if self.locked and row.key != "machine":\n            self._lock_page(page)' in src
     assert "w.set_sensitive(w is self.motion_group)" in src
     assert "self.motion_group = g" in src
+    # "…nên không đổi được ở đây" is not said on Máy này, where an admin's password still changes everything.
+    assert 'self.lock_banner.set_revealed(self.locked and row.key != "machine")' in src
+    assert 'self.lock_banner.set_revealed(self.locked and self.current != "machine")' in src
 
 
 def test_machine_page_runs_the_helper_caramos_installs():
