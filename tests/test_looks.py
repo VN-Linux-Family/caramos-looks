@@ -1387,3 +1387,76 @@ def test_a_look_being_applied_is_marked_and_turns_repairs_back_on(user_files, mo
     with pytest.raises(ZeroDivisionError):
         engine.run({}, "light", restore=True, preset_id="caramos")
     assert not engine.APPLYING.exists()  # also when it fails
+
+
+# ---------------------------------------------------------------- Màn khởi động (Máy này, design 7.9)
+
+@pytest.fixture
+def boot(tmp_path, monkeypatch):
+    themes = tmp_path / "themes"
+    for name in ("caramos/caramos.plymouth", "caramos-khe/caramos-khe.plymouth", "bgrt/bgrt.plymouth"):
+        (themes / name).parent.mkdir(parents=True)
+        (themes / name).write_text("[Plymouth Theme]\n")
+    monkeypatch.setattr(engine, "PLYMOUTH", themes)
+    state = {"listed": [str(themes / "caramos/caramos.plymouth"), str(themes / "bgrt/bgrt.plymouth")],
+             "initramfs": 0, "calls": []}
+    link = themes / "default.plymouth"
+
+    def fake_run(args, **kw):
+        state["calls"].append(list(args))
+        if args[:2] == ["update-alternatives", "--list"]:
+            return subprocess.CompletedProcess(args, 0, "\n".join(state["listed"]) + "\n", "")
+        if args[:2] == ["update-alternatives", "--install"]:
+            state["listed"].append(args[4])
+        if args[:2] == ["update-alternatives", "--set"]:
+            link.unlink(missing_ok=True)
+            link.symlink_to(args[3])
+        if args[0] == "update-initramfs":
+            return subprocess.CompletedProcess(args, state["initramfs"], "", "E: No space left on device\n")
+        return subprocess.CompletedProcess(args, 0, "", "")
+    monkeypatch.setattr(engine.subprocess, "run", fake_run)
+    link.symlink_to(themes / "caramos/caramos.plymouth")
+    return state
+
+
+def test_the_boot_screen_moves_between_khe_dong_and_khe_tinh(boot):
+    themes = engine.PLYMOUTH
+    assert engine.boot_screen() == ("still", ["khe", "still"])
+    assert engine.system_boot("khe") is None
+    khe = str(themes / "caramos-khe/caramos-khe.plymouth")
+    assert boot["calls"][1:] == [
+        ["update-alternatives", "--install", str(themes / "default.plymouth"), "default.plymouth", khe, "100"],
+        ["update-alternatives", "--set", "default.plymouth", khe],
+        ["update-initramfs", "-u"]]
+    assert engine.boot_screen()[0] == "khe"
+    boot["calls"].clear()
+    assert engine.system_boot("khe") is None and boot["calls"] == []  # already: nothing to write
+    assert engine.system_boot("still") is None  # registered by the ISO with 300: its priority stays
+    assert not any(c[:2] == ["update-alternatives", "--install"] for c in boot["calls"])
+    assert engine.boot_screen()[0] == "still"
+    (themes / "default.plymouth").unlink()
+    (themes / "default.plymouth").symlink_to(themes / "bgrt/bgrt.plymouth")
+    assert engine.boot_screen()[0] is None  # someone chose another one: neither is ticked
+
+
+def test_a_boot_screen_that_cannot_be_written_stays_as_it_was(boot, monkeypatch):
+    boot["initramfs"] = 1
+    assert engine.system_boot("khe") == "Ổ /boot đã đầy, nên chưa đổi được màn khởi động."
+    assert engine.boot_screen()[0] == "still"
+    (engine.PLYMOUTH / "caramos-khe/caramos-khe.plymouth").unlink()
+    assert engine.boot_screen() == ("still", ["still"])
+    assert engine.system_boot("khe") == "Máy này không có màn khởi động đó."
+    monkeypatch.setattr(os, "geteuid", lambda: 1000)
+    for argv in (["boot", "still"], ["boot", "khe"]):
+        with pytest.raises(SystemExit) as e:
+            engine.system_command(argv)
+        assert e.value.code == engine.NOT_ROOT
+    with pytest.raises(SystemExit) as e:
+        engine.system_command(["boot", "bgrt"])
+    assert "boot khe|still" in str(e.value.code)
+
+
+def test_machine_page_offers_the_boot_screen_through_the_helper():
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert 'command=system_command("boot", which)' in src
+    assert 'if len(have) < 2:' in src  # hidden without both boot screens
