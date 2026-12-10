@@ -480,6 +480,12 @@
           "left"
          ]
         },
+        "position": {
+         "enum": [
+          "bottom",
+          "top"
+         ]
+        },
         "radius": {
          "type": "integer",
          "minimum": 0,
