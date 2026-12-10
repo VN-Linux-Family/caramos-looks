@@ -788,6 +788,16 @@ def test_undo_goes_back_one_look_at_a_time(looks):
     assert len(ran) == 4  # going back added nothing to go back to
 
 
+def test_going_back_to_caramos_own_look_records_its_parts(capsys, monkeypatch):
+    # Hoàn tác to the desktop before any look (engine.OWN has no parts): the record and Tùy biến show CaramOS's look,
+    # not the first module of every part.
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "X-Cinnamon")
+    engine.run({}, "light", restore=True, dry=True, preset_id="caramos")
+    shown, _ = json.JSONDecoder().raw_decode(capsys.readouterr().out)
+    assert shown["selection"] == engine.resolve(MODS, engine.load_preset("caramos")["modules"], "light")
+    assert shown["selection"]["taskbar"]["use"] == "islands" and shown["selection"]["topbar"]["use"] == "none"
+
+
 def test_a_change_never_kept_goes_back_once(looks, monkeypatch):
     ran, said = looks
     engine.run(look(1)["modules"], "light", preset_id="p1")
