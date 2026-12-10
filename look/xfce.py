@@ -229,6 +229,8 @@ def apply(look, orig):
             reset("xsettings", prop)
     if has_frames(look["theme"]):
         put("xfwm4", "/general/theme", "string", look["theme"])
+    else:  # no frames of its own: CaramOS's, not those of the look before
+        reset("xfwm4", "/general/theme")
     if look.get("buttons"):
         put("xfwm4", "/general/button_layout", "string", WM_LEFT if look["buttons"] == "left" else WM_RIGHT)
     else:

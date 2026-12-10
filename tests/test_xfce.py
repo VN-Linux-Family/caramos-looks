@@ -413,3 +413,13 @@ def test_a_finder_look_hides_nemo_s_bars_and_caramos_gives_them_back(xf, monkeyp
 
 def test_nemo_keys_are_apply_s():
     assert set(xfce.NEMO_KEYS) == set(apply.MAC_NEMO)
+
+
+def test_a_theme_without_window_frames_gets_caramos_s_not_the_last_look_s(xf, monkeypatch):
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    xf.own[("xfwm4", "/general/theme")] = "MacTahoe-Light"
+    look, orig = look_for("win-light")
+    frames = xfce.theme_path(look["theme"]) / "xfwm4" / "themerc"
+    frames.unlink(missing_ok=True)
+    xfce.apply(look, orig)
+    assert ("xfwm4", "/general/theme") not in xf.own
