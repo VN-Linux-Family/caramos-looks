@@ -472,6 +472,24 @@ def test_switching_looks_leaves_no_second_applet_and_keeps_settings():
                     assert not wiped & back, f"{a} -> {b}, second step deletes {wiped & back}"
 
 
+def test_a_look_sets_the_pointer_size_only_when_one_is_picked():
+    """Cỡ con trỏ (design 7.6, Nâng cao): "Như trong cài đặt Chuột" leaves the account's size alone, so a look never
+    undoes a bigger pointer someone needs; every pointer set offers the same sizes."""
+    import apply
+    sizes = {json.dumps(next(o for o in m["options"] if o["key"] == "size"), sort_keys=True)
+             for m in MODS["cursor"].values()}
+    assert len(sizes) == 1
+    p = engine.load_preset("win-light")
+    sel = engine.resolve(MODS, p["modules"], "light")
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    assert sel["cursor"]["size"] == "mouse"
+    assert engine.build_look(MODS, sel, "light", orig, None)["cursor-size"] is None
+    sel["cursor"]["size"] = "48"
+    assert engine.build_look(MODS, sel, "light", orig, None)["cursor-size"] == 48
+    sel["cursor"] = engine.resolve(MODS, {"cursor": {"use": "bibata", "size": "40"}}, "light")["cursor"]
+    assert sel["cursor"]["size"] == "mouse"  # not one of the sizes: the default
+
+
 def test_next_applet_id_stays_above_the_looks(monkeypatch):
     """Cinnamon numbers an applet the user adds from next-applet-id: it must not reuse an id a look gave out."""
     import apply

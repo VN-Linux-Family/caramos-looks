@@ -237,6 +237,16 @@ def test_a_windows_bar_on_xfce_is_one_panel_written_with_one_restart(xf, monkeyp
     assert xf.restarts == []
 
 
+def test_the_pointer_size_on_xfce(xf, monkeypatch):
+    """Cỡ con trỏ goes into xsettings only when a size is picked (Chuột in Cài đặt writes the same property)."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    look, orig = look_for("win-light")
+    xfce.apply(look, orig)
+    assert ("xsettings", "/Gtk/CursorThemeSize") not in xf.own
+    xfce.apply({**look, "cursor-size": 48}, orig)
+    assert xf.value("xsettings", "/Gtk/CursorThemeSize") == "48"
+
+
 def test_the_motion_level_holds_on_a_look_s_new_bars(xf, monkeypatch):
     """Nhẹ and Tắt show autohidden bars at once (popdown-speed 0, motion.py); a look's new bars kept that, and
     motion.json knows them instead of the bars that are gone."""
