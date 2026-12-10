@@ -262,6 +262,57 @@ def install(key, s, progress=None, system=False):
         subprocess.run(["gtk-update-icon-cache", "-q", "-f", "-t", str(folder / name)], capture_output=True)
 
 
+def installed(system=False):
+    """{key: the SHA-256 its MARK holds, "" without one} of the caramos-* sets in the account's folders (system: in
+    the computer's)."""
+    out = {}
+    for kind, folder in (SYSTEM_FOLDERS if system else FOLDERS).items():
+        try:
+            entries = sorted(folder.iterdir())
+        except OSError:
+            continue
+        for d in entries:
+            key = f"{kind}/{d.name}"
+            if SET.match(key) and d.is_dir() and not d.is_symlink():
+                try:
+                    out[key] = (d / MARK).read_text(encoding="utf-8").strip()
+                except OSError:
+                    out[key] = ""
+    return out
+
+
+def outdated(sets, system=False):
+    """The installed sets (installed()) whose archive is not the release's any more, the needed ones first."""
+    have = installed(system)
+    keys = {k for k, sha in have.items() if k in sets and sha != sets[k]["sha256"]}
+    return [k for k in closure(sets, sorted(keys)) if k in keys]
+
+
+def update(keys, sets, progress=None, system=False):
+    """Download keys again from the release (outdated()), each replacing the one there in one rename."""
+    total = sum(sets[k]["size"] for k in keys)
+    done = 0
+    for k in keys:
+        install(k, sets[k], (lambda n, done=done: progress(done + n, total)) if progress else None, system)
+        done += sets[k]["size"]
+    return list(keys)
+
+
+def remove(key, system=False):
+    """Delete a downloaded set: renamed out of the way first, so what is left of a failed delete is never taken for
+    the set. -> whether there was one."""
+    folder, name = place(key, system)
+    d = folder / name
+    if d.is_symlink() or not d.is_dir():
+        return False
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix=".caramos-download-", dir=folder))
+    try:
+        d.rename(tmp / name)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return True
+
+
 def ensure(keys, progress=None, system=False):
     """Download and unpack the sets of keys that are not here yet, with the sets they need. system: for every account
     (as root). progress(done, total) gets the bytes downloaded so far. -> the sets installed."""

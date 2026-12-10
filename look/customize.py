@@ -190,6 +190,7 @@ class Window(Adw.ApplicationWindow):
         menu, files, own, about = Gio.Menu(), Gio.Menu(), Gio.Menu(), Gio.Menu()
         files.append(tr("Lưu kiểu hiện tại thành tệp…"), "win.save-look")
         files.append(tr("Mở tệp kiểu…"), "win.open-look")
+        own.append(tr("Bộ đã tải về…"), "win.sets")
         own.append(tr("Về mặc định CaramOS"), "win.restore-own")
         about.append(tr("Giới thiệu và ghi công"), "win.about")
         for section in (files, own, about):
@@ -200,7 +201,7 @@ class Window(Adw.ApplicationWindow):
         menu_btn.connect("notify::active", lambda b, _p: b.set_has_tooltip(not b.get_active()))
         self.actions = {}
         for name, run in (("save-look", self._save_file), ("open-look", self._pick_file),
-                          ("restore-own", self._restore_own), ("about", self._about)):
+                          ("restore-own", self._restore_own), ("about", self._about), ("sets", self._sets_dialog)):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda _a, _p, run=run: run())
             self.add_action(action)
@@ -327,12 +328,70 @@ class Window(Adw.ApplicationWindow):
 
     def _manifest_known(self, m, online):
         self.manifest, self.online = m or self.manifest, online
+        self._refresh_notes()
+        if m and not self.locked:
+            # Design 7.8: the sets of the look in use update by themselves; the others say "Có bản mới".
+            try:
+                todo = [k for k in download.outdated(m["sets"]) if k in self._in_use()]
+            except download.DownloadError:
+                todo = []
+            if todo:
+                self._run_sets(lambda: download.update(todo, m["sets"]),
+                               tr("Đã cập nhật bộ giao diện đang dùng. Bản mới hiện đủ từ lần đăng nhập sau."))
+        return False
+
+    def _refresh_notes(self):
         self.notes = [n for n in self.notes if n[0].get_root() is not None]
         for widget, setter, keys in self.notes:
             self._show_note(widget, setter, keys)
         if self.dirty and not self.applying:
             self.status.set_label(self._dirty_text())
-        return False
+
+    def _in_use(self):
+        """The sets of the look in use and of the one picked here, with the sets they need: never deleted, and
+        updated by themselves."""
+        keys = set()
+        for look in (self._active_record(), self._look()):
+            if look.get("restore") or not look.get("modules"):
+                continue
+            keys |= set(download.wanted(self.mods, engine.resolve(self.mods, look["modules"],
+                                                                  look.get("variant", "light"))))
+        sets = (self.manifest or {}).get("sets", {})
+        return keys | {n for k in keys for n in self._needs(k, sets)}
+
+    @staticmethod
+    def _needs(key, sets):
+        """The sets key needs, and theirs (from the manifest; none known without one)."""
+        out, todo = set(), [key]
+        while todo:
+            for n in sets.get(todo.pop(), {}).get("needs", []):
+                if n not in out:
+                    out.add(n)
+                    todo.append(n)
+        return out
+
+    def _run_sets(self, work, done, after=None):
+        """work() changes downloaded sets, in a thread and one look change at a time (engine.locked); then the
+        toast done, or what went wrong."""
+        def run():
+            try:
+                engine.locked(work)()
+                msg = done
+            except download.DownloadError as e:
+                msg = tr("Không tải được. Kiểm tra kết nối mạng rồi thử lại.") if str(e) == download.OFFLINE else str(e)
+            except OSError as e:
+                print(f"sets: {e}", file=sys.stderr)
+                msg = tr("Không làm được, xem nhật ký")
+
+            def finish():
+                if after:
+                    after(msg)
+                else:
+                    self.toasts.add_toast(Adw.Toast(title=msg, timeout=6))
+                self._refresh_notes()
+                return False
+            GLib.idle_add(finish)
+        threading.Thread(target=run, daemon=True).start()
 
     def _download_note(self, keys):
         """"Tải 6,2 MB" for the sets of keys not on the computer yet, "Cần mạng để tải" offline, "" otherwise."""
@@ -1277,6 +1336,94 @@ class Window(Adw.ApplicationWindow):
         self._refresh_sidebar()
         self._rerender()
         self._apply(None)
+
+    def _downloaded(self):
+        """[(title, keys with the sets they need, in use, has a new release, bytes or None)] of the sets downloaded
+        for this account, one row per part of a look that uses them, the looks' wallpapers last."""
+        have = download.installed()
+        sets = (self.manifest or {}).get("sets", {})
+        try:
+            new = set(download.outdated(sets)) if sets else set()
+        except download.DownloadError:
+            new = set()
+        in_use = self._in_use()
+        rows = []
+
+        def add(title, direct):
+            keys = set(direct)
+            for k in direct:
+                keys |= self._needs(k, sets)
+            keys = sorted(keys & set(have))
+            size = sum(sets[k].get("unpacked_size", 0) for k in keys) if all(k in sets for k in keys) else None
+            rows.append((title, keys, bool(set(direct) & in_use), bool(set(keys) & new), size))
+        for slot in ("icons", "cursor", "windows"):
+            for m in self.mods[slot].values():
+                direct = [k for k in download.module_sets(slot, m) if k in have]
+                if direct:
+                    add(f"{SLOT_INFO[slot][0]} · {pick(m['name'])}", direct)
+        if "wallpapers/caramos-wallpapers" in have:
+            add(tr("Hình nền của các kiểu"), ["wallpapers/caramos-wallpapers"])
+        return rows
+
+    def _sets_dialog(self):
+        """Bộ đã tải về (design 7.8): each part of a look downloaded for this account, its size, "Có bản mới" with
+        Cập nhật, and Xoá for those no look in use needs."""
+        group = Adw.PreferencesGroup(description=tr(
+            "Bộ icon, theme, con trỏ và hình nền Tùy biến đã tải cho tài khoản này. Bộ của kiểu đang dùng tự cập nhật "
+            "khi mở Tùy biến; bộ đã xoá thì tải lại khi áp kiểu cần nó."))
+        page = Adw.PreferencesPage()
+        page.add(group)
+        toasts = Adw.ToastOverlay(child=page)
+        view = Adw.ToolbarView(content=toasts)
+        view.add_top_bar(Adw.HeaderBar())
+        rows = []
+
+        def fill():
+            for r in rows:
+                group.remove(r)
+            rows.clear()
+            found = self._downloaded()
+            if not found:
+                r = Adw.ActionRow(title=tr("Chưa tải bộ nào"), subtitle=tr(
+                    "Bộ của kiểu Windows và kiểu macOS được tải khi bạn áp kiểu đó."), use_markup=False)
+                group.add(r)
+                rows.append(r)
+            for title, keys, used, new, size in found:
+                bits = ([tr("Đang dùng")] if used else []) + ([tr("Có bản mới")] if new else []) + (
+                    [tr("{size} MB").format(size=megabytes(size))] if size else [])
+                r = Adw.ActionRow(title=title, subtitle=" · ".join(bits), use_markup=False)
+                if new:
+                    b = Gtk.Button(label=tr("Cập nhật"), valign=Gtk.Align.CENTER)
+                    b.connect("clicked", lambda _b, keys=keys, title=title, r=r: update(keys, title, r))
+                    r.add_suffix(b)
+                if not used:
+                    b = Gtk.Button(icon_name="user-trash-symbolic", valign=Gtk.Align.CENTER, css_classes=["flat"],
+                                   tooltip_text=tr("Xoá bộ này"))
+                    b.update_property([Gtk.AccessibleProperty.LABEL], [tr("Xoá bộ {name}").format(name=title)])
+                    b.connect("clicked", lambda _b, keys=keys, title=title, r=r: delete(keys, title, r))
+                    r.add_suffix(b)
+                group.add(r)
+                rows.append(r)
+
+        def say(msg):
+            toasts.add_toast(Adw.Toast(title=msg, timeout=6))
+            fill()
+
+        def update(keys, title, row):
+            sets = self.manifest["sets"]
+            row.set_sensitive(False)
+            row.set_subtitle(tr("Đang tải bản mới…"))
+            todo = [k for k in download.outdated(sets) if k in keys]
+            self._run_sets(lambda: download.update(todo, sets), tr("Đã cập nhật {name}").format(name=title), say)
+
+        def delete(keys, title, row):
+            # What the other downloaded parts or the look in use still need stays.
+            others = {k for t, ks, *_ in self._downloaded() if t != title for k in ks} | self._in_use()
+            row.set_sensitive(False)
+            self._run_sets(lambda: [download.remove(k) for k in keys if k not in others],
+                           tr("Đã xoá {name}").format(name=title), say)
+        fill()
+        Adw.Dialog(title=tr("Bộ đã tải về"), content_width=520, content_height=560, child=view).present(self)
 
     def _about(self):
         """Giới thiệu và ghi công, in Vietnamese (Adw.AboutDialog's own words are English on CaramOS)."""
