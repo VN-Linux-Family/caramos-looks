@@ -107,7 +107,6 @@ def caramos(orig):
         "theme": "Cinnamon-Delight",
         "icons": "Tela-circle-light",
         "cursor": "Bibata-Modern-Classic",
-        "font": "Be Vietnam Pro 10",
         "buttons": ":minimize,maximize,close",
         "menu": {"description-placement": 0, **orig["menu"]},
         "pins": orig["pins"],
@@ -928,8 +927,7 @@ def apply(look):
     gset(i, "cursor-theme", look["cursor"])
     if look.get("cursor-size"):
         gset(i, "cursor-size", look["cursor-size"])
-    gset(i, "font-name", look["font"])
-    gset("org.gnome.desktop.interface", "font-name", look["font"])
+    # The font stays the user's own (Cài đặt > Phông chữ): someone who made the text bigger keeps it.
     gset("org.cinnamon.theme", "name", look["theme"])
     gset("org.cinnamon.desktop.wm.preferences", "theme", look["theme"])
     gset("org.cinnamon.desktop.wm.preferences", "button-layout", look["buttons"])

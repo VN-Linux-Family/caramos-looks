@@ -655,7 +655,7 @@ def build_look(mods, sel, variant, orig, pins):
     import apply
     theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
     look = layout(mods, sel)
-    look.update(theme=theme["theme"], font=theme["font"],
+    look.update(theme=theme["theme"],
                 icons=mods["icons"][sel["icons"]["use"]]["set"][variant],
                 cursor=mods["cursor"][sel["cursor"]["use"]]["set"], **{"cursor-size": cursor_size(sel)},
                 scheme="prefer-dark" if variant == "dark" else "prefer-light")
@@ -955,7 +955,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
     w, sb = sel["windows"], sel["start-button"]
     pic = wallpaper_path(sel, orig) if sel["wallpaper"]["file"] != "caramos" else None
     files = mods["files"][sel["files"]["use"]]
-    return {"theme": theme["theme"], "font": theme["font"],
+    return {"theme": theme["theme"],
             "icons": mods["icons"][sel["icons"]["use"]]["set"][variant],
             "cursor": mods["cursor"][sel["cursor"]["use"]]["set"], "cursor-size": cursor_size(sel),
             "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
