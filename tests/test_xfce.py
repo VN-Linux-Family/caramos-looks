@@ -235,6 +235,18 @@ def test_the_panel_always_starts_with_caramos_defaults(tmp_path, monkeypatch):
     assert "XDG_CONFIG_DIRS" not in xfce.panel_env({"LANG": "C.UTF-8"}), "not on a system without them"
 
 
+def test_windows_leave_the_room_of_new_bars_with_what_shows():
+    """xfwm4 frames: the frame's top at the work area's edge. A window drawing its own frame (Tùy biến's, 55 px of
+    invisible shadow above it) lands with its visible top there, not 55 px lower and its bottom off the screen."""
+    none, csd = (0, 0, 0, 0), (61, 61, 55, 67)
+    assert xfce.out_of_bars((200, 0), (0, 26), none, {"top"}) == (200, 26)
+    assert xfce.out_of_bars((-61, -55), (0, 26), csd, {"top"}) == (-61, -29)
+    assert xfce.out_of_bars((-61, -29), (0, 26), csd, {"top"}) == (-61, -29), "already clear: stays"
+    assert xfce.out_of_bars((300, 100), (0, 26), csd, {"top"}) == (300, 100)
+    assert xfce.out_of_bars((-61, 40), (64, 26), csd, {"top", "left"}) == (3, 40)
+    assert xfce.out_of_bars((-61, -55), (64, 0), csd, {"left"}) == (3, -55), "only the edges that got a bar"
+
+
 def test_the_wallpapers_from_before_are_kept_once(xf):
     first = xfce.save_orig()
     xf.own[("xfce4-desktop", "/backdrop/screen0/monitorVirtual-1/workspace0/last-image")] = "/walls/x.jpg"
