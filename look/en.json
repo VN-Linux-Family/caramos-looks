@@ -191,5 +191,7 @@
  "con trỏ chuột": "mouse pointer",
  "hình nền": "wallpaper",
  "Kiểu này còn thiếu {listed}. Bấm Áp dụng để tải về.": "This look is still missing its {listed}. Click Apply to download them.",
- "Đã đổi thanh tác vụ, menu Start và nút cửa sổ. {listed} của kiểu này cần mạng để tải: lúc có mạng, mở Tùy biến rồi bấm Áp dụng.": "The taskbar, the Start menu and the window buttons have changed. This look's {listed} need the network: when there is one, open Customize and click Apply."
+ "Đã đổi thanh tác vụ, menu Start và nút cửa sổ. {listed} của kiểu này cần mạng để tải: lúc có mạng, mở Tùy biến rồi bấm Áp dụng.": "The taskbar, the Start menu and the window buttons have changed. This look's {listed} need the network: when there is one, open Customize and click Apply.",
+ "Cần mạng để tải": "Needs the network to download",
+ "Tải {size} MB": "Downloads {size} MB"
 }

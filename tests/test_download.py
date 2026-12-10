@@ -48,6 +48,13 @@ class Signer:
         shutil.rmtree(self.home, ignore_errors=True)
 
 
+@pytest.fixture(autouse=True)
+def cache(tmp_path, monkeypatch):
+    """Never the manifest cache of the account running the tests."""
+    monkeypatch.setattr(download, "CACHE", tmp_path / "cache")
+    return tmp_path / "cache"
+
+
 @pytest.fixture(scope="module")
 def keys():
     good, other = Signer("CaramOS Looks test <t@example.org>"), Signer("Someone else <s@example.org>")
@@ -323,3 +330,35 @@ def test_the_wallpapers_come_whole(home, tmp_path):
     got = folders["wallpapers"] / "caramos-wallpapers"
     assert (got / "Hình nền giao diện/Sóng sáng.jpg").is_file() and (got / "blur/Sóng sáng.jpg").is_file()
     assert not leftovers(folders)
+
+
+def test_the_last_manifest_stays_for_the_sizes_offline(home, cache, monkeypatch):
+    """Tùy biến shows "Tải N MB" before a look downloads anything (design 7.8): from the manifest, or offline from the
+    last one that checked out, checked again."""
+    folders, rel = home
+    rel.publish()
+    assert download.cached_manifest() is None
+    m = download.manifest()
+    assert download.cached_manifest() == m and not list(cache.glob(".*.new"))
+    sets = m["sets"]
+    sizes = {k: s["size"] for k, s in sets.items()}
+    assert download.to_download(["icons/caramos-x-light"], sets) == sizes["icons/caramos-x"] + sizes["icons/caramos-x-light"]
+    (folders["icons"] / "caramos-x").mkdir(parents=True)
+    assert download.to_download(["icons/caramos-x-light"], sets) == sizes["icons/caramos-x-light"]
+    assert download.to_download(["icons/caramos-y"], sets) is None  # not in this release
+    monkeypatch.setattr(download, "URL", "file:///nonexistent/")
+    assert download.cached_manifest() == m  # no network: still there
+    (cache / "manifest.json").write_bytes((cache / "manifest.json").read_bytes().replace(b'"size": ', b'"size": 1'))
+    assert download.cached_manifest() is None  # changed after it was checked
+    (cache / "manifest.json").write_bytes(b"x" * (download.MANIFEST_MAX + 1))
+    assert download.cached_manifest() is None
+
+
+def test_each_module_names_the_sets_it_uses():
+    mods = engine.load_modules()
+    assert download.module_sets("icons", mods["icons"]["mactahoe"]) == ["icons/caramos-mactahoe-dark",
+                                                                       "icons/caramos-mactahoe-light"]
+    assert download.module_sets("windows", mods["windows"]["fluent"]) == ["themes/caramos-fluent-round-dark",
+                                                                         "themes/caramos-fluent-round-light"]
+    assert download.module_sets("icons", mods["icons"]["caramos"]) == []  # Tela circle is on every CaramOS
+    assert download.module_sets("cursor", mods["cursor"]["bibata"]) == []

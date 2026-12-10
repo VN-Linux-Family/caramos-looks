@@ -22,6 +22,7 @@ from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E4
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import download  # noqa: E402
 import engine  # noqa: E402
 import motion  # noqa: E402
 from words import bare, listing, megabytes, pick, tr  # noqa: E402
@@ -69,6 +70,7 @@ CSS = b"""
 .other-picture { border-radius: 8px; background: alpha(currentColor, 0.06); }
 .value { font-variant-numeric: tabular-nums; min-width: 52px; }
 .pick { border-radius: 10px; padding: 6px; border: 2px solid transparent; }
+.download-note { color: @accent_color; }
 .pick.picked { border-color: @accent_bg_color; background: alpha(@accent_bg_color, 0.08); }
 .pick-mark { background: @accent_bg_color; color: @accent_fg_color; border-radius: 999px; padding: 3px; }
 .strip { margin-top: 6px; }
@@ -158,6 +160,12 @@ class Window(Adw.ApplicationWindow):
         # A look for every account, locked by an admin (engine.system_look): nothing to change here.
         self.locked = engine.system_look()[1] and not engine.is_admin()
         self.motion_group = None  # Hiệu ứng chuyển động on the page shown: it stays when the look is locked
+        # "Tải N MB" before a look downloads its sets (design 7.8): from the last manifest that checked out until the
+        # release's own comes; online False when the release could not be reached ("Cần mạng để tải").
+        self.manifest = download.cached_manifest()
+        self.online = None
+        self.notes = []  # (widget, its setter, the sets it is about)
+        threading.Thread(target=self._fetch_manifest, daemon=True).start()
         self.left = 0
         # Control Center changes the look too (dark mode, taskbar Centre/Left): the window follows it.
         self.active_timer = 0
@@ -272,7 +280,7 @@ class Window(Adw.ApplicationWindow):
         missing = [] if self.locked else engine.missing_parts()
         if gone or missing:
             self.dirty = True
-            self.status.set_label(tr("Có thay đổi chưa áp dụng"))
+            self.status.set_label(self._dirty_text())
         if missing:
             self.toasts.add_toast(Adw.Toast(
                 title=tr("Kiểu này còn thiếu {listed}. Bấm Áp dụng để tải về.")
@@ -308,6 +316,50 @@ class Window(Adw.ApplicationWindow):
 
     def _sel(self):
         return engine.resolve(self.mods, self.state["modules"], self.state["variant"])
+
+    def _fetch_manifest(self):
+        try:
+            m, online = download.manifest(), True
+        except download.DownloadError as e:
+            print(f"manifest: {e}", file=sys.stderr)
+            m, online = None, str(e) != download.OFFLINE  # reached, but it did not check out: the copy stays
+        GLib.idle_add(self._manifest_known, m, online)
+
+    def _manifest_known(self, m, online):
+        self.manifest, self.online = m or self.manifest, online
+        self.notes = [n for n in self.notes if n[0].get_root() is not None]
+        for widget, setter, keys in self.notes:
+            self._show_note(widget, setter, keys)
+        if self.dirty and not self.applying:
+            self.status.set_label(self._dirty_text())
+        return False
+
+    def _download_note(self, keys):
+        """"Tải 6,2 MB" for the sets of keys not on the computer yet, "Cần mạng để tải" offline, "" otherwise."""
+        keys = [k for k in keys if not download.here(k)]
+        if not keys:
+            return ""
+        if self.online is False:
+            return tr("Cần mạng để tải")
+        n = download.to_download(keys, self.manifest["sets"]) if self.manifest else None
+        return tr("Tải {size} MB").format(size=megabytes(n)) if n else ""
+
+    def _note(self, widget, setter, keys):
+        """A label that says what picking this downloads, now and once the manifest comes."""
+        if keys:
+            self.notes.append((widget, setter, keys))
+        self._show_note(widget, setter, keys)
+        return widget
+
+    def _show_note(self, widget, setter, keys):
+        text = self._download_note(keys) if keys else ""
+        setter(text)
+        widget.set_visible(bool(text))
+
+    def _dirty_text(self):
+        """Có thay đổi chưa áp dụng, and what Áp dụng downloads."""
+        note = self._download_note(download.wanted(self.mods, self._sel()))
+        return tr("Có thay đổi chưa áp dụng") + (" · " + note if note else "")
 
     def _look(self):
         """The look chosen, as the engine gets it: every part with all its options."""
@@ -369,7 +421,7 @@ class Window(Adw.ApplicationWindow):
         if not self.dirty:
             self.state["edited"] = self._initial_state()["edited"]
         self._sync_buttons()
-        self.status.set_label(tr("Có thay đổi chưa áp dụng") if self.dirty else "")
+        self.status.set_label(self._dirty_text() if self.dirty else "")
         self._refresh_sidebar()
 
     def _needs_apply(self):
@@ -516,6 +568,10 @@ class Window(Adw.ApplicationWindow):
             # On Xfce a look has no Hôm nay and no Control Center of its own: its line says what it does there.
             row.set_subtitle(pick(p.get("summary_xfce") if XFCE and p.get("summary_xfce") else p.get("summary", "")))
             row.add_prefix(check)
+            pv = self.presets.get(f"{stem}-{self.state['variant']}", p)
+            note = Gtk.Label(css_classes=["caption", "download-note"], valign=Gtk.Align.CENTER)
+            row.add_suffix(self._note(note, note.set_label, [] if pv.get("restore") else download.wanted(
+                self.mods, engine.resolve(self.mods, pv["modules"], pv["variant"]))))
             check.connect("toggled", self._pick_preset, stem)
             g.add(row)
         page.add(g)
@@ -579,6 +635,9 @@ class Window(Adw.ApplicationWindow):
                 row = Adw.ActionRow(title=pick(m["name"]), subtitle=pick(m.get("description", "")),
                                     activatable_widget=check)
                 row.add_prefix(check)
+                if slot in ("icons", "cursor", "windows"):
+                    note = Gtk.Label(css_classes=["caption", "download-note"], valign=Gtk.Align.CENTER)
+                    row.add_suffix(self._note(note, note.set_label, download.module_sets(slot, m)))
                 check.connect("toggled", self._pick_module, slot, mid)
                 g.add(row)
             page.add(g)
@@ -668,6 +727,8 @@ class Window(Adw.ApplicationWindow):
             if m.get("description"):
                 card.append(Gtk.Label(label=pick(m["description"]), xalign=0, css_classes=["dim-label", "caption"],
                                       margin_start=6))
+            note = Gtk.Label(xalign=0, css_classes=["caption", "download-note"], margin_start=6)
+            card.append(self._note(note, note.set_label, download.module_sets(slot, m)))
             strip = Gtk.Box(spacing=10, css_classes=["strip"], margin_start=6, margin_bottom=6, margin_end=6)
             # The caramos-* sets come only once a look uses them (download.py): until then, pictures made by
             # tools/previews.py stand in for them.
@@ -1183,7 +1244,7 @@ class Window(Adw.ApplicationWindow):
         # The look in use (a file just saved, opened again): nothing to apply. Parts changed by hand would change back.
         self.dirty = self._needs_apply()
         self._sync_buttons()
-        self.status.set_label(tr("Có thay đổi chưa áp dụng") if self.dirty else "")
+        self.status.set_label(self._dirty_text() if self.dirty else "")
         self._refresh_sidebar()
         self.sidebar.select_row(self.sidebar.get_row_at_index(0))
         self._rerender()

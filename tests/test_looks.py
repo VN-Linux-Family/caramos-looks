@@ -31,6 +31,8 @@ LEFTOVER = re.compile(r"@\{|\}@|@[A-Za-z_][A-Za-z0-9_]*@|/\*@")
 
 @pytest.fixture(autouse=True)
 def build_dir(tmp_path, monkeypatch):
+    import download
+    monkeypatch.setattr(download, "CACHE", tmp_path / "cache")  # never the manifest cache of the account running them
     monkeypatch.setattr(engine, "BUILD", tmp_path / "build")
     return tmp_path / "build"
 
