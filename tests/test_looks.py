@@ -1042,6 +1042,27 @@ def test_a_look_file_round_trip(tmp_path):
     assert back["modules"]["taskbar"]["align"] == "left"
 
 
+def test_a_look_file_of_the_look_in_use_has_nothing_to_apply(tmp_path):
+    """Saved, then opened again: Tùy biến says the look is in use, and Áp dụng stays off."""
+    mods = engine.load_modules()
+    look = {**active_look("win-light"), "pins": ["firefox.desktop", "nemo.desktop"]}
+    path = tmp_path / "Kiểu Windows.caramos-look"
+    engine.export_look(look, path)
+    back, _dropped = engine.read_look_file(path, mods)
+    assert engine.same_on_screen(mods, back, look)
+    assert not engine.same_on_screen(mods, {**back, "variant": "dark"}, look)
+    assert not engine.same_on_screen(mods, {**back, "pins": ["firefox.desktop"]}, look)
+    other = json.loads(json.dumps(back))
+    other["modules"]["taskbar"] = {**other["modules"]["taskbar"], "align": "left"}
+    assert not engine.same_on_screen(mods, other, look)
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert engine.same_on_screen(mods, {**engine.OWN, "pins": ["firefox.desktop"]}, engine.OWN)  # CaramOS's own, both
+    assert not engine.same_on_screen(mods, engine.OWN, look)
+    # Compared with active.json, which has the pins (the window's own record of the screen has none).
+    assert ("self.dirty = bool(self.hand) or not engine.same_on_screen(self.mods, self._data(), "
+            "self._active_record())") in src
+
+
 def write_look_file(path, files):
     import zipfile
     with zipfile.ZipFile(path, "w") as z:
