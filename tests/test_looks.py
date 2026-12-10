@@ -1369,6 +1369,24 @@ def test_the_status_says_applying_once_the_download_is_done():
     assert fin.index("done(code, err)") < fin.index("self._refresh_notes()")
 
 
+def test_the_chooser_says_changing_once_the_download_is_done():
+    """The first-login chooser the same way: "Đang tải … 9,8 / 9,8 MB" stayed under the cards while the look was put
+    on the screen afterwards; it goes back to "Đang đổi sang kiểu macOS…"."""
+    import ast
+    import types
+    src = (LOOK / "firstrun.py").read_text(encoding="utf-8")
+    fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "_downloading")
+    ns = {"tr": lambda s: s, "megabytes": lambda n: f"{n / 1e6:.1f}"}
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), "firstrun.py", "exec"), ns)
+    shown = []
+    win = types.SimpleNamespace(busy_status="Đang đổi sang kiểu macOS…",
+                                status=types.SimpleNamespace(set_label=shown.append))
+    ns["_downloading"](win, 2_900_000, 9_800_000)
+    ns["_downloading"](win, 9_800_000, 9_800_000)
+    assert shown == ["Đang tải bộ biểu tượng và theme của kiểu này… 2.9 / 9.8 MB", "Đang đổi sang kiểu macOS…"]
+    assert "self.status.set_label(self.busy_status)" in src[src.index("    def _run(self):"):src.index("    def work")]
+
+
 def test_a_bar_colour_picked_stays_in_the_dark():
     mods = engine.load_modules()
     bar = next(o for o in mods["taskbar"]["bar"]["options"] if o["key"] == "color")
