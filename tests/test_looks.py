@@ -693,7 +693,8 @@ def fake_system(root, mark):
     import apply
     gwl = root / "grouped-window-list@cinnamon.org"
     gwl.mkdir(parents=True)
-    (gwl / "appGroup.js").write_text(f"{apply.GWL_FIXED}\nthis.actor.height = 40 * global.ui_scale;\n// {mark}\n")
+    (gwl / "appGroup.js").write_text(f"{apply.GWL_FIXED}\nthis.actor.height = 40 * global.ui_scale;\n"
+                                     f"{apply.GWL_WIDTH}\n// {mark}\n")
     cc = root / "caramos-control-center@caramos"
     cc.mkdir()
     (cc / "applet.js").write_text("\n".join(a for a, _ in apply.CC_APPLET) + f"\n// {mark}\n")
@@ -795,6 +796,7 @@ def test_refresh_makes_the_copies_again_from_the_updated_applets(copies):
     assert apply.refresh_copies() == []
     assert "v2" in (apply.GWL_USER / "appGroup.js").read_text()
     assert apply.GWL_FIXED not in (apply.GWL_USER / "appGroup.js").read_text()
+    assert apply.GWL_GAP in (apply.GWL_USER / "appGroup.js").read_text()  # "Khoảng cách giữa icon"
     assert "v2" in (apply.CC_USER / "applet.js").read_text()
     assert "v2" in (apply.TODAY_USER / "lunar.js").read_text()
     menu = apply.CMENU_USER / "5.8"
@@ -1138,6 +1140,32 @@ def test_an_edited_look_keeps_its_parts_in_the_dark():
     for slot, chosen in new["modules"].items():
         for o in mods[slot][chosen["use"]].get("options", []):
             assert not (isinstance(o["default"], dict) and o["key"] in chosen)
+
+
+def test_space_between_icons_on_the_bar_and_the_dock():
+    """"Khoảng cách giữa icon" (Nâng cao, design 7.6): the taskbar sets its buttons' padding to none itself and makes
+    them the icon and 16 px wide, so the look gives the width (-caramos-gap, read by the taskbar's copy) and moves the
+    marks under the icon with it; on Xfce docklike's padding. 16 px is the width they always had."""
+    for slot_id, xfce_pad in (("bar", "0 7px"), ("dock", "0 5px")):
+        o = next(o for o in MODS["taskbar"][slot_id]["options"] if o["key"] == "gap")
+        assert (o["default"], o["min"], o["max"], o["step"], o.get("advanced")) == (16, 4, 32, 2, True)
+        preset = "win-light" if slot_id == "bar" else "mac-light"
+        for gap in (16, 4, 32):
+            sel = engine.resolve(MODS, active_look(preset, taskbar={"gap": gap})["modules"], "light")
+            assert sel["taskbar"]["use"] == slot_id
+            css = engine.compose(MODS, sel, "light", build=False)[0]
+            assert f"-caramos-gap: {gap}px;" in css
+            xfce = engine.compose_xfce(MODS, sel, "light")
+            if gap == 16:
+                assert f"#docklike-plugin button {{\n  margin: 0;\n  padding: {xfce_pad};" in xfce
+    # The marks of the solid bar stay under the icon: (24 px icon + 16) / 2 as before, the button's middle otherwise.
+    for gap, grey, accent in ((16, 17, 12), (32, 25, 20), (4, 11, 6)):
+        sel = engine.resolve(MODS, active_look("win-light", taskbar={"gap": gap})["modules"], "light")
+        css = engine.compose(MODS, sel, "light", build=False)[0]
+        assert f"background-position: {grey}px 33px;" in css and f"background-position: {accent}px 33px;" in css
+    # The Unity bar is vertical: its buttons are as wide as the bar.
+    unity = engine.resolve(MODS, active_look("unity-light")["modules"], "light")
+    assert "-caramos-gap" not in engine.compose(MODS, unity, "light", build=False)[0]
 
 
 def test_a_bar_offers_five_colours_in_its_tone():
