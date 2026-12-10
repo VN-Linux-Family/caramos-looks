@@ -617,9 +617,20 @@ def copies(tmp_path, monkeypatch):
     user = tmp_path / "home" / "applets"
     for name, value in (("GWL_SYS", gwl), ("CC_SYS", cc), ("CAL_JS", cal), ("CMENU_SYS", menu),
                         ("GWL_USER", user / gwl.name), ("CC_USER", user / cc.name), ("CMENU_USER", user / menu.name),
-                        ("TODAY_USER", user / "caramos-today@caramos")):
+                        ("TODAY_USER", user / "caramos-today@caramos"), ("STATE", tmp_path / "home" / "state")):
         monkeypatch.setattr(apply, name, value)
     return apply
+
+
+def test_the_windows_start_finds_its_sleep_icon(copies):
+    """winstart.js shows Sleep with ~/.local/share/caramos/look/ws-sleep-symbolic.svg: the copy puts it there."""
+    apply = copies
+    import re
+    js = (LOOK / "winstart.js").read_text(encoding="utf-8")
+    where = re.search(r"SLEEP_ICON = GLib\.build_filenamev\(\[GLib\.get_home_dir\(\), '([^']+)'\]\)", js)[1]
+    assert where == ".local/share/caramos/look/ws-sleep-symbolic.svg"
+    apply.start_copy(False, False, True)
+    assert (apply.STATE / "ws-sleep-symbolic.svg").read_bytes() == (LOOK / "ws-sleep-symbolic.svg").read_bytes()
 
 
 def test_refresh_makes_the_copies_again_from_the_updated_applets(copies):
