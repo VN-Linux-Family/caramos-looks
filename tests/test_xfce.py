@@ -396,16 +396,28 @@ def test_a_session_on_xfce_undoes_a_change_left_waiting_or_repairs(monkeypatch, 
     assert calls == [("repair",), ("undo", True)]
 
 
-def test_refresh_writes_the_layer_in_use_again_under_its_own_name(xf, monkeypatch):
+def test_refresh_writes_the_layer_in_use_again_under_its_own_name(xf, monkeypatch, tmp_path):
     monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
     look, orig = look_for("win-light")
     xfce.apply(look, orig)
     name = xf.value("xsettings", "/Net/ThemeName")
     css = xfce.THEMES / name / "gtk-3.0" / "gtk.css"
     css.write_text("old")
+    # Refresh runs before the session (Xsession.d), so it reads xfconf's files: an xfconfd it started then would lack
+    # the session's XDG_CONFIG_DIRS, with CaramOS's panel defaults in it, and the panel starting next would drop every
+    # plugin it found without a type.
+    home = tmp_path / "config"
+    (home / "xfce4/xfconf/xfce-perchannel-xml").mkdir(parents=True)
+    (home / "xfce4/xfconf/xfce-perchannel-xml/xsettings.xml").write_text(
+        '<channel name="xsettings" version="1.0"><property name="Net" type="empty">'
+        f'<property name="ThemeName" type="string" value="{name}"/></property></channel>')
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home))
+    monkeypatch.setenv("XDG_CONFIG_DIRS", str(tmp_path / "none"))
+    xf.calls.clear()
     p = engine.load_preset("win-light")
     sel = engine.resolve(MODS, p["modules"], "light")
     engine.refresh_layer(MODS, sel, {"variant": "light", "pins": p.get("pins")})
+    assert xf.calls == []  # nothing asked of xfconfd
     assert xf.value("xsettings", "/Net/ThemeName") == name and "XfcePanelWindow" in css.read_text()
     assert not (xfce.THEMES / [n for n in xfce.LAYERS if n != name][0]).exists()
 
