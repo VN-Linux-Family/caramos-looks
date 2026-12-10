@@ -978,6 +978,55 @@ def test_control_center_moves_the_windows_taskbar_through_the_engine(looks):
     assert e.value.code == engine.NO_SUCH_OPTION and len(ran) == 1
 
 
+def test_caramos_taskbar_has_centre_and_left():
+    """Tùy biến has the Centre/Left that Control Center's Taskbar tile gave CaramOS's own taskbar (ticket H-1181; the
+    tile went away 10/12): Left puts the apps after Start, on Xfce in the menu's panel as the tile did."""
+    modules = engine.load_preset("caramos")["modules"]
+    for align, zones in (("center", {"start": "left", "tasks": "center"}), ("left", {"start": "left", "tasks": "left"})):
+        sel = engine.resolve(MODS, {**modules, "taskbar": {"use": "islands", "align": align}}, "light")
+        applets = engine.layout(MODS, sel)["enabled-applets"]
+        for item, zone in zones.items():
+            uuid, inst = engine.ITEMS[item]
+            assert any(a.startswith(f"panel1:{zone}:") and a.endswith(f":{uuid}:{inst}") for a in applets), (align, item)
+        bars = {p["position"]: p["plugins"] for p in engine.xfce_layout(MODS, sel)}
+        start, tasks = engine.XFCE_ITEMS["start"], engine.XFCE_ITEMS["tasks"]
+        assert bars[8][:2] == ([start, tasks] if align == "left" else [start]), align
+        assert (10 in bars) == (align == "center"), align
+
+
+def test_tui_bien_shows_where_caramos_has_the_apps(monkeypatch):
+    """Before any look Tùy biến shows CaramOS's parts: "align" says where the apps are now, or the next change of a
+    part moved them back to the middle."""
+    import apply
+    import xfce
+    monkeypatch.delenv("XDG_CURRENT_DESKTOP", raising=False)
+    tasks = engine.ITEMS["tasks"][0]
+    for zone, want in (("left", "left"), ("center", None)):
+        monkeypatch.setattr(apply, "run", lambda *a, z=zone: f"['panel1:left:0:Cinnamenu@json:0', 'panel1:{z}:1:{tasks}:1']")
+        assert engine.own_align() == want
+    monkeypatch.setattr(apply, "run", lambda *a: "")  # no Cinnamon settings
+    assert engine.own_align() is None
+
+    def missing(*a):
+        raise FileNotFoundError("gsettings")
+    monkeypatch.setattr(apply, "run", missing)
+    assert engine.own_align() is None
+
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "XFCE")
+    monkeypatch.setattr(xfce, "plugin_types", lambda: {1: "whiskermenu", 2: "docklike", 3: "systray"})
+    monkeypatch.setattr(xfce, "panels_now", lambda: {1: [1, 2], 3: [3]})
+    assert engine.own_align() == "left"
+    monkeypatch.setattr(xfce, "panels_now", lambda: {1: [1], 2: [2], 3: [3]})
+    assert engine.own_align() is None
+
+    preset = engine.load_preset("caramos")["modules"]
+    monkeypatch.setattr(engine, "own_align", lambda: "left")
+    shown = engine.own_modules(preset)
+    assert shown["taskbar"] == {"use": "islands", "align": "left"} and preset["taskbar"] == {"use": "islands"}
+    monkeypatch.setattr(engine, "own_align", lambda: None)
+    assert engine.own_modules(preset) == preset
+
+
 def test_set_leaves_looks_without_the_option_alone(looks):
     ran, _ = looks
     engine.ACTIVE.parent.mkdir(parents=True, exist_ok=True)
