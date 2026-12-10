@@ -519,6 +519,11 @@
          "type": "string",
          "pattern": "^#[0-9a-fA-F]{6}$"
         },
+        "gap": {
+         "type": "integer",
+         "minimum": 4,
+         "maximum": 32
+        },
         "autohide": {
          "enum": [
           "false",
@@ -572,6 +577,11 @@
         "color": {
          "type": "string",
          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "gap": {
+         "type": "integer",
+         "minimum": 4,
+         "maximum": 32
         },
         "autohide": {
          "enum": [
