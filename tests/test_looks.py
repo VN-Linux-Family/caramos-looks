@@ -2371,3 +2371,18 @@ def test_the_pages_grow_on_a_full_hd_screen():
             todo.append(child)
             child = child.get_next_sibling()
     assert [c.get_maximum_size() for c in clamps] == [600]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_launchpad_darkens_a_light_wallpaper_more():
+    """White labels and search text on the blurred wallpaper: 30 % darker on a dark picture, as before, up to 55 % on
+    a light one (the macOS look's light wallpaper left the search text white on #b5b5ae)."""
+    js = (LOOK / "launchpad.js").read_text(encoding="utf-8")
+    start = js.index("function dimForLightness(")
+    body = js[start:js.index("\n}\n", start) + 3]
+    check = body + "console.log(JSON.stringify([0, 0.2, 0.45, 0.675, 0.83, 0.9, 1].map(dimForLightness)));"
+    r = subprocess.run(["node", "-e", check], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [0.3, 0.3, 0.3, 0.43, 0.51, 0.55, 0.55]
+    assert "dim.style = `background-color: rgba(0, 0, 0, ${dimFor(blur)});`;" in js
+    assert "GdkPixbuf.Pixbuf.new_from_file_at_scale(blur, 16, 16, false)" in js
