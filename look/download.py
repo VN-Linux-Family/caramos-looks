@@ -30,6 +30,8 @@ import tempfile
 import urllib.error
 import urllib.request
 
+from words import tr
+
 HERE = pathlib.Path(__file__).resolve().parent
 HOME = pathlib.Path.home()
 KEY = HERE / "caramos-looks-release.gpg"
@@ -56,9 +58,9 @@ MEMBERS_MAX = 200_000  # the biggest set (icons/caramos-mactahoe, v0.3.0) has 27
 TIMEOUT = 60
 CHUNK = 64 << 10
 
-OFFLINE = "Không tải được phần còn thiếu của kiểu này. Kiểm tra kết nối mạng rồi bấm Áp dụng lại."
-BAD_SIGNATURE = "Phần tải về không có chữ ký đúng của CaramOS nên không được cài."
-BROKEN = "Tệp tải về bị hỏng nên không được cài. Bấm Áp dụng lại để tải lại."
+OFFLINE = tr("Không tải được phần còn thiếu của kiểu này. Kiểm tra kết nối mạng rồi bấm Áp dụng lại.")
+BAD_SIGNATURE = tr("Phần tải về không có chữ ký đúng của CaramOS nên không được cài.")
+BROKEN = tr("Tệp tải về bị hỏng nên không được cài. Bấm Áp dụng lại để tải lại.")
 
 
 class DownloadError(Exception):
@@ -148,7 +150,8 @@ def closure(sets, keys):
         if k in out:
             return
         if k not in sets:
-            raise DownloadError(f"Bản phát hành mới nhất chưa có bộ {k.split('/', 1)[1]}. Chọn kiểu khác rồi thử lại.")
+            raise DownloadError(tr("Bản phát hành mới nhất chưa có bộ {name}. Chọn kiểu khác rồi thử lại.").format(
+                name=k.split('/', 1)[1]))
         if k in path:
             return
         for n in sets[k].get("needs", []):

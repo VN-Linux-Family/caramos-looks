@@ -1406,7 +1406,7 @@ def test_caramos_light_and_dark_come_from_its_cinnamon_style(tmp_path, monkeypat
 
 def test_every_look_of_the_chooser_has_its_presets_and_pictures(build_dir):
     src = (ROOT / "look/firstrun.py").read_text(encoding="utf-8")
-    families = re.findall(r'^    \("([a-z]+)", "[^"]+", "[^"]+"\),$', src, re.M)
+    families = re.findall(r'^    \("([a-z]+)", "[^"]+", tr\("[^"]+"\)\),$', src, re.M)
     assert families == ["caramos", "win", "mac"]  # design 7.5
     assert (ROOT / "look/presets/caramos.json").exists()
     for family in families:

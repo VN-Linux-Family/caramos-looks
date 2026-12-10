@@ -157,16 +157,19 @@ Một module là một thư mục `look/modules/<phần>/<mã>/` có `module.jso
   "slot": "taskbar",
   "id": "dock",
   "name": {"vi": "Dock", "en": "Dock"},
-  "description": {"vi": "Dock nổi ở giữa đáy màn hình", "en": "..."},
+  "description": {"vi": "Dock nổi ở giữa đáy màn hình", "en": "A dock floating at the bottom middle of the screen"},
   "options": [
-    {"key": "icon", "type": "int", "label": {"vi": "Cỡ icon"}, "default": 48, "min": 32, "max": 64, "step": 4, "unit": "px"},
-    {"key": "glass", "type": "choice", "label": {"vi": "Nhấn góc (viền kính 3D)"}, "default": "soft",
-     "choices": [{"value": "none", "label": {"vi": "Không"}}, {"value": "soft", "label": {"vi": "Nhẹ"}}]}
+    {"key": "icon", "type": "int", "label": {"vi": "Cỡ icon", "en": "Icon size"}, "default": 48, "min": 32, "max": 64,
+     "step": 4, "unit": "px"},
+    {"key": "glass", "type": "choice", "label": {"vi": "Nhấn góc (viền kính 3D)", "en": "Corner highlight (3D glass edge)"},
+     "default": "soft", "choices": [{"value": "none", "label": {"vi": "Không", "en": "None"}},
+                                    {"value": "soft", "label": {"vi": "Nhẹ", "en": "Soft"}}]}
   ],
   "css": "style.css"
 }
 ```
 
+- Mọi chữ hiện ra đều có `vi` và `en`. Tùy biến nói tiếng Việt khi phiên làm việc là tiếng Việt, tiếng Anh với mọi ngôn ngữ khác (bản Xfce của CaramOS cài sẵn tiếng Anh). Chữ trong mã viết tiếng Việt trong `tr("...")`, bản tiếng Anh nằm ở `look/en.json`; chữ trong JavaScript là `tr('tiếng Việt', 'English')`. `tests/test_words.py` đỏ khi có chữ chưa có tiếng Anh.
 - Kiểu tùy chọn: `int`, `switch`, `choice`, `color`, `image` (chọn tệp trong `folder`), `file`. `"advanced": true` đưa tùy chọn vào mục nâng cao.
 - `default` có thể là `{"light": ..., "dark": ...}`.
 - `css` (stylesheet Cinnamon) và `gtk` (CSS GTK 3 cho tệp `~/.config/gtk-3.0/gtk.css`) là mẫu. Mọi tệp `*.in` khác trong thư mục cũng là mẫu, dựng ra cạnh stylesheet (`@ASSETS@`).
@@ -196,5 +199,7 @@ GPL-3.0, như CaramOS. Logo khế và hình nền thuộc dự án CaramOS, dùn
 CaramOS looks and the **Customize** app. Every part of the desktop (taskbar, top bar, Start button and menu, Control Center, windows, icons, cursor, wallpaper, file manager) is a module with its own `module.json`, stylesheet templates and options. Presets (macOS-like, Windows-like, classic Unity) only pick modules; any part can be changed afterwards.
 
 At a new account's first login, `--first-run` asks "Which computer are you used to?" with CaramOS, Windows and macOS cards and a light/dark switch; a card changes the desktop at once. CaramOS puts the mark in /etc/skel, and the first-login windows of the App Center and Driver Check wait while the chooser is open. "This computer" (Máy này) sets the look in use for every account of the computer, locked or not, through pkexec and CaramOS's root helper (`engine.py system set [--lock]`, `system clear`): its sets go to /usr/share for every account, the look to /etc/caramos/look/system.json, and each account gets it once at its next login (`engine.py system login`, from an autostart entry); while locked, accounts that are not admins cannot change it in Tùy biến and get it back at their next login. When Cinnamon starts, the extension looks at the bars; with no bar, or no Start button or window list on one, `engine.py repair` applies the look in use again and says so, with Hoàn tác. Hiệu ứng chuyển động (`look/motion.py`, on the Cửa sổ page) is a level of the computer, not of the look: Tự động picks Tắt without a real graphics driver, Nhẹ with 2 CPU threads or 4 GiB of memory or less, Đầy đủ otherwise; CaramOS's login step runs it again when the machine changes, and keys the user changed are left alone. The menu saves the look to a `.caramos-look` file (a zip holding only `look.json`, nothing about the computer or person) and opens one into the window, checking every part and value and naming the parts this computer lacks; it also goes back to the CaramOS look and lists the credits. Every change keeps the look it replaces (the last 10) for Undo. A new preset, or a change that moves the bars, asks "Keep this look?" for 15 seconds and goes back unless kept, also when the app is closed or Cinnamon restarts meanwhile.
+
+Customize speaks Vietnamese in a Vietnamese session and English in any other (CaramOS Xfce installs in English): `look/words.py` picks the language as gettext does; the code's Vietnamese words go through `tr()`, with their English in `look/en.json`, and every `{"vi": ..., "en": ...}` of the look files has both. `tests/test_words.py` fails on a word without its English.
 
 `make build` creates `dist/look`, which CaramOS ships in `caramos-ota` as `/usr/share/caramos-ota/customize`; `make test` builds and checks every module, preset and option value. Window themes, icon packs and cursors for the macOS and Windows looks are built by `make packs` from VN-Linux-Family forks (branch `caramos`; logos removed from the icon packs, GNOME Shell parts left out of the themes) at the commits pinned in `catalog/`; the repo holds no copy of them. No Apple or Windows logos, and no SF or Segoe fonts, are ever shipped. Licence: GPL-3.0.
