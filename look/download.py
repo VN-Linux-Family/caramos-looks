@@ -70,21 +70,26 @@ class DownloadError(Exception):
 def wanted(mods, sel):
     """folder/name of every caramos-* set the chosen modules use, for both the light and the dark variant: the
     Control Center's Dark mode tile switches variant without the network."""
-    out = set()
+    return sorted({k for keys in wanted_by_part(mods, sel).values() for k in keys})
 
-    def add(folder, name):
+
+def wanted_by_part(mods, sel):
+    """{part: the sets of wanted() it needs}, for the parts that need some (icons, cursor, windows, wallpaper)."""
+    out = {}
+
+    def add(slot, folder, name):
         if isinstance(name, str) and name.startswith(PREFIX):
-            out.add(f"{folder}/{name}")
+            out.setdefault(slot, set()).add(f"{folder}/{name}")
     for slot in ("icons", "cursor"):
         s = mods[slot][sel[slot]["use"]].get("set")
         for name in (s.values() if isinstance(s, dict) else [s]):
-            add("icons", name)
+            add(slot, "icons", name)
     for v in mods["windows"][sel["windows"]["use"]].get("set", {}).values():
-        add("themes", v.get("theme"))
+        add("windows", "themes", v.get("theme"))
     wp = sel.get("wallpaper", {}).get("file")
     if isinstance(wp, str) and "/" not in wp and (HERE / WALLS / wp).is_file():  # not the user's own picture
-        add("wallpapers", "caramos-wallpapers")
-    return sorted(out)
+        add("wallpaper", "wallpapers", "caramos-wallpapers")
+    return {slot: sorted(keys) for slot, keys in out.items()}
 
 
 def place(key, system=False):

@@ -24,7 +24,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import engine  # noqa: E402
 import motion  # noqa: E402
-from words import bare, megabytes, pick, tr  # noqa: E402
+from words import bare, listing, megabytes, pick, tr  # noqa: E402
 
 SLOT_INFO = {
     "icons": (tr("Icon"), "applications-graphics-symbolic"),
@@ -269,9 +269,15 @@ class Window(Adw.ApplicationWindow):
         self.sidebar.append(row)
         self._check_hand()
         gone = None if self.locked else engine.picture_gone(self._active_record())
-        if gone:
+        missing = [] if self.locked else engine.missing_parts()
+        if gone or missing:
             self.dirty = True
             self.status.set_label(tr("Có thay đổi chưa áp dụng"))
+        if missing:
+            self.toasts.add_toast(Adw.Toast(
+                title=tr("Kiểu này còn thiếu {listed}. Bấm Áp dụng để tải về.")
+                .format(listed=listing(engine.missing_names(missing))), timeout=12))
+        elif gone:
             self.toasts.add_toast(Adw.Toast(
                 title=tr("Ảnh “{name}” đã bị xóa hoặc chuyển chỗ. Bấm Áp dụng để dùng hình nền của kiểu.")
                 .format(name=gone.name), timeout=10))
@@ -330,7 +336,7 @@ class Window(Adw.ApplicationWindow):
         self.hand = {} if self.locked else engine.by_hand()
         names = [SLOT_INFO[s][0] for s in engine.HAND if s in self.hand]
         if names:
-            listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + tr(" và ") + names[-1]
+            listed = listing(names)
             these = tr("phần đó") if len(names) == 1 else tr("các phần đó")
             self.hand_banner.set_title(tr("Bạn đã tự đổi {listed} ngoài Tùy biến. Đổi phần khác ở đây thì {these} "
                                           "vẫn giữ nguyên.").format(listed=listed, these=these))
@@ -368,9 +374,10 @@ class Window(Adw.ApplicationWindow):
 
     def _needs_apply(self):
         """Parts changed by hand would change back; a picture of the user's own that is gone (engine.picture_gone)
-        shows as the look's wallpaper, which is not on the screen yet."""
+        shows as the look's wallpaper, which is not on the screen yet; parts still waiting for their sets (a look
+        picked with no network, engine.missing_parts) come with Áp dụng."""
         active = self._active_record()
-        return bool(self.hand) or engine.picture_gone(active) is not None or \
+        return bool(self.hand) or engine.picture_gone(active) is not None or bool(active.get("missing")) or \
             not engine.same_on_screen(self.mods, self._data(), active)
 
     def _sync_buttons(self):
@@ -1181,7 +1188,7 @@ class Window(Adw.ApplicationWindow):
         self.sidebar.select_row(self.sidebar.get_row_at_index(0))
         self._rerender()
         names = [SLOT_INFO[s][0] if s in SLOT_INFO else s for s in dropped]
-        names = tr(" và ").join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+        names = listing(names) if names else ""
         p = self.presets.get(self.state["preset"] or "")
         look_name = bare(pick(p["name"])) if p else "CaramOS"
         self.file_banner.set_title(tr("Máy này không có {names} mà tệp dùng, nên lấy phần của {look} thay vào.").format(
