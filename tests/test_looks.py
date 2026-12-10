@@ -1210,9 +1210,22 @@ def test_space_between_icons_on_the_bar_and_the_dock():
         sel = engine.resolve(MODS, active_look("win-light", taskbar={"gap": gap})["modules"], "light")
         css = engine.compose(MODS, sel, "light", build=False)[0]
         assert f"background-position: {grey}px 33px;" in css and f"background-position: {accent}px 33px;" in css
-    # The Unity bar is vertical: its buttons are as wide as the bar.
-    unity = engine.resolve(MODS, active_look("unity-light")["modules"], "light")
-    assert "-caramos-gap" not in engine.compose(MODS, unity, "light", build=False)[0]
+    # The Unity bar is vertical: its buttons are as wide as the bar, and the taskbar keeps their padding there. The
+    # space goes above and below the tiles, drawn for 10 px (as before) and moved to the middle of the taller button.
+    o = next(o for o in MODS["taskbar"]["unity"]["options"] if o["key"] == "gap")
+    assert (o["default"], o["min"], o["max"], o["step"], o.get("advanced")) == (10, 6, 32, 2, True)
+    for gap, shift, border in ((10, "0", 3), (6, "-2", 1), (32, "11", 14)):
+        unity = engine.resolve(MODS, active_look("unity-light", taskbar={"gap": gap})["modules"], "light")
+        assert unity["taskbar"]["use"] == "unity"
+        css = engine.compose(MODS, unity, "light", build=False)[0]
+        assert "-caramos-gap" not in css and f"padding: {gap // 2}px 0;" in css
+        assert f"#docklike-plugin button {{\n  margin: 0;\n  padding: 0;\n  min-width: 0;\n  min-height: 0;\n  border: {border}px " \
+            in engine.compose_xfce(MODS, unity, "light")
+        for name in ("n", "h", "r", "f", "rh", "fh"):
+            svg = engine.render((ROOT / "look/modules/taskbar/unity" / f"{name}.svg.in").read_text(encoding="utf-8"),
+                                {**unity["taskbar"]}, name)
+            assert f'height="{48 + gap}"' in svg and f'<g transform="translate(0 {shift})">' in svg, (gap, name)
+            ET.fromstring(svg)
 
 
 def test_a_bar_offers_five_colours_in_its_tone():
