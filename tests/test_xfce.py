@@ -395,3 +395,21 @@ def test_the_login_step_knows_the_engine_s_files():
     assert session.CONF == engine.CONF
     assert {session.CONF / n for n in ("pending", "active.json", "repair-off")} == {
         engine.PENDING, engine.ACTIVE, engine.REPAIR_OFF}
+
+
+def test_a_finder_look_hides_nemo_s_bars_and_caramos_gives_them_back(xf, monkeypatch):
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    gs = {f"{s} {k}": "true" for s, k in xfce.NEMO_KEYS}
+    monkeypatch.setattr(xfce, "gget", lambda s, k: gs[f"{s} {k}"])
+    monkeypatch.setattr(xfce, "gset", lambda s, k, v: gs.__setitem__(f"{s} {k}", v))
+    orig = xfce.save_orig()
+    look, _ = look_for("mac-light")
+    nemo = [f"{s} {k}" for s, k in xfce.NEMO_KEYS]
+    xfce.apply(look, orig)
+    assert {gs[k] for k in nemo} == {"false"}
+    xfce.apply(xfce.caramos_look(engine.own_set(False), False), orig)
+    assert {gs[k] for k in nemo} == {"true"}
+
+
+def test_nemo_keys_are_apply_s():
+    assert set(xfce.NEMO_KEYS) == set(apply.MAC_NEMO)

@@ -371,7 +371,7 @@ def compose_xfce(mods, sel, variant):
         held = {i for p in panels if p["slot"] == slot for i in p["plugins"]}
         has = {f"HAS_{name.upper().replace('-', '_')}": pid in held for name, pid in XFCE_ITEMS.items()}
         env = {"VARIANT": variant, "ASSETS": str(BUILD / f"{slot}-{m['id']}"), "THEMEDIR": str(theme_dir(tset["theme"])),
-               **has, **palette, **by_variant(m.get("vars", {}), variant), **sel[slot]}
+               **has, **palette, **by_variant(m.get("vars", {}), variant), **xfce_options(m, sel[slot], variant)}
         env.pop("use", None)
         css = render((m["dir"] / m["xfce"]["css"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/xfce")
         parts.append(f"/* ===== {slot}: {m['id']} ===== */\n{css}")
@@ -471,6 +471,16 @@ XFCE_ISLANDS = (("left", 8), ("center", 10), ("right", 4))  # bottom left, middl
 XFCE_HIDE = {"false": 0, "intel": 1, "true": 2}  # autohide-behavior: never, when a window covers it, always
 
 
+# Parts of a look that CaramOS Xfce has no counterpart for: Tùy biến does not show them there. Options are marked
+# in module.json ("xfce": false); on Xfce they keep their defaults.
+XFCE_SLOTS_OFF = ("control-center", "today", "clock")
+
+
+def xfce_options(m, o, variant="light"):
+    """A module's selected options as Xfce has them: those marked "xfce": false at their defaults."""
+    return {**o, **{x["key"]: clean(x, None, variant) for x in m.get("options", []) if x.get("xfce") is False}}
+
+
 def xfce_layout(mods, sel):
     """The look's Xfce panels, in the order of bars(): [{"slot", "module", "position", "length", "size", "icon",
     "autohide", "vertical", "background", "plugins": [ids]}]. A module's "xfce": {"panel"} says how its bar is laid
@@ -483,6 +493,7 @@ def xfce_layout(mods, sel):
     seps = iter(range(XFCE_SEPARATORS, XFCE_SEPARATORS + 100))
     panels = []
     for side, m, o, lay in bars(mods, sel):
+        o = xfce_options(m, o)
         env = {k: v for k, v in o.items() if k != "use"}
         ids = {z: list(dict.fromkeys(XFCE_ITEMS[i] for i in items if i in XFCE_ITEMS)) for z, items in lay.items()}
         base = {"slot": m["slot"], "module": m["id"], "size": panel_expr([m["panel"]["height"]], env)[0],

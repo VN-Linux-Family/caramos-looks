@@ -173,17 +173,18 @@ def wallpapers():
 
 
 def save_orig():
-    """The account's own settings that looks change, kept once (before the first look): the wallpapers and the dock's
-    pinned apps."""
+    """The account's own settings that looks change, kept once (before the first look): the wallpapers, the dock's
+    pinned apps and Nemo's bars (NEMO_KEYS)."""
     orig = {}
     if ORIG.exists():
         try:
             orig = json.loads(ORIG.read_text(encoding="utf-8"))
         except ValueError:
             pass
-    if "wallpapers" in orig and "pins" in orig:
+    if "wallpapers" in orig and "pins" in orig and "nemo" in orig:
         return orig
     orig.setdefault("wallpapers", wallpapers())
+    orig.setdefault("nemo", {f"{s} {k}": gget(s, k) for s, k in NEMO_KEYS})
     orig.setdefault("pins", (read_rc(DOCKLIKE) or read_rc(DOCKLIKE_DEFAULTS)).get("pinned"))
     ORIG.parent.mkdir(parents=True, exist_ok=True)
     ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -200,6 +201,17 @@ def set_wallpaper(picture):
 
 def gset(schema, key, value):
     subprocess.run(["gsettings", "set", schema, key, value], capture_output=True)
+
+
+def gget(schema, key):
+    r = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+# Nemo's settings a Files look may change (apply.MAC_NEMO): the account's own come back without one.
+NEMO_KEYS = (("org.nemo.window-state", "start-with-status-bar"), ("org.nemo.preferences", "show-up-icon-toolbar"),
+             ("org.nemo.preferences", "show-compact-view-icon-toolbar"),
+             ("org.nemo.preferences", "show-edit-icon-toolbar"))
 
 
 def apply(look, orig):
@@ -248,6 +260,11 @@ def apply(look, orig):
     else:
         caramos_panels(orig.get("pins"))
     gset("org.x.apps.portal", "color-scheme", "prefer-dark" if look.get("dark") else "default")
+    nemo = look.get("nemo") or {}
+    for s, k in NEMO_KEYS:
+        value = nemo.get(f"{s} {k}", (orig.get("nemo") or {}).get(f"{s} {k}"))
+        if value is not None:
+            gset(s, k, value)
     if look.get("css") is None:
         drop_layers()
     return name

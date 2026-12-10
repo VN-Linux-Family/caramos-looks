@@ -74,6 +74,8 @@ def test_module_json(slot, mid):
         assert (m["dir"] / m["xfce"]["css"]).is_file(), "xfce css file missing"
     assert m.get("xfce", {}).get("panel", "bar") in ("bar", "islands", "dock")
     assert m.get("xfce", {}).get("background", "clear") in ("clear", "theme", "color")
+    for o in m.get("options", []):
+        assert o.get("xfce", False) is False, f"{o['key']}: \"xfce\" may only be false (Xfce has no such thing)"
     if m.get("xfce", {}).get("background") == "color":
         assert {"color", "transparency"} <= {o["key"] for o in m.get("options", [])}
     keys = [o["key"] for o in m.get("options", [])]
@@ -107,6 +109,7 @@ def test_layout_names_known_items(slot, mid):
 def test_preset(pid, build_dir):
     p = engine.load_preset(pid)
     assert p["id"] == pid and p["variant"] in VARIANTS and p["summary"]["vi"]
+    assert "summary_xfce" not in p or p["summary_xfce"]["vi"]
     for slot, want in p["modules"].items():
         assert slot in engine.SLOTS
         assert want["use"] in MODS[slot], f"{slot}: no module {want['use']}"
