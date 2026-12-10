@@ -6,7 +6,7 @@ Mỗi phần của màn hình là một module riêng: thanh tác vụ, thanh tr
 
 Kiểu chọn nhanh (macOS, Windows, Unity xưa...) chỉ chọn sẵn module cho mọi phần. Chọn xong vẫn đổi từng phần được. Ví dụ giữ thanh tác vụ kiểu Windows mà vẫn bật thanh trên.
 
-Bản này đang thử trên Cinnamon của CaramOS 1.5, chưa có trong bản phát hành.
+Tùy biến chạy trên cả hai bản CaramOS, Cinnamon và Xfce. Nó đi kèm CaramOS từ bản 1.6.0, qua gói `caramos-ota`.
 
 ## Trong repo có gì
 
@@ -14,7 +14,11 @@ Bản này đang thử trên Cinnamon của CaramOS 1.5, chưa có trong bản p
 |---|---|
 | `look/engine.py` | Đọc module và kiểu chọn nhanh, dựng stylesheet và bố cục panel |
 | `look/apply.py` | Đổi phiên Cinnamon sang bố cục đó: panel, applet, theme, icon, con trỏ, hình nền |
+| `look/xfce.py`, `look/session.py` | Bản Xfce: ghi bố cục vào xfconf của Xfce, và việc lúc mở phiên Xfce |
 | `look/customize.py` | Ứng dụng Tùy biến (GTK 4, libadwaita). Mọi màn hình dựng từ `module.json` |
+| `look/firstrun.py` | Câu hỏi "Bạn quen dùng máy nào?" ở lần đăng nhập đầu của tài khoản mới |
+| `look/download.py` | Tải bộ icon, theme, con trỏ, hình nền còn thiếu từ bản phát hành, sau khi kiểm chữ ký |
+| `look/motion.py` | Hiệu ứng chuyển động: máy yếu tự giảm hiệu ứng |
 | `look/modules/<phần>/<mã>/` | Các module |
 | `look/presets/` | Kiểu chọn nhanh |
 | `look/launchpad.js`, `look/winstart.js` | Bảng ứng dụng toàn màn hình và menu Start kiểu Windows 11, chạy trong Cinnamenu |
