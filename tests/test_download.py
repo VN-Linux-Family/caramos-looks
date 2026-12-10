@@ -362,3 +362,43 @@ def test_each_module_names_the_sets_it_uses():
                                                                          "themes/caramos-fluent-round-light"]
     assert download.module_sets("icons", mods["icons"]["caramos"]) == []  # Tela circle is on every CaramOS
     assert download.module_sets("cursor", mods["cursor"]["bibata"]) == []
+
+
+def test_a_set_with_a_new_release_is_downloaded_again(home):
+    """Design 7.8: a downloaded set whose archive changed in the release is "Có bản mới"; updating it replaces it in
+    one rename, and the sets it needs first."""
+    folders, rel = home
+    rel.publish()
+    download.ensure(["icons/caramos-x-light"])
+    sets = download.manifest()["sets"]
+    assert download.installed() == {k: s["sha256"] for k, s in sets.items()}
+    assert download.outdated(sets) == []
+    base = icon_set(tmp_packs := folders["icons"].parent / "packs2" / "icons", "caramos-x", ["index.theme", "apps/b.svg"])
+    rel.add("icons/caramos-x", release.archive(base)[0])
+    rel.publish()
+    sets = download.manifest()["sets"]
+    assert download.outdated(sets) == ["icons/caramos-x"]
+    seen = []
+    assert download.update(download.outdated(sets), sets, lambda d, t: seen.append((d, t))) == ["icons/caramos-x"]
+    assert (folders["icons"] / "caramos-x" / "apps/b.svg").is_file()
+    assert not (folders["icons"] / "caramos-x" / "apps/scalable/a.svg").exists()
+    assert download.outdated(sets) == [] and seen[-1][0] == seen[-1][1] == sets["icons/caramos-x"]["size"]
+    (folders["icons"] / "caramos-x-light" / download.MARK).unlink()  # from before the mark: always "Có bản mới"
+    assert download.outdated(sets) == ["icons/caramos-x-light"]
+    assert not leftovers(folders) and tmp_packs.is_dir()
+
+
+def test_a_downloaded_set_can_be_deleted(home, tmp_path):
+    folders, rel = home
+    rel.publish()
+    download.ensure(["icons/caramos-x-light"])
+    assert download.remove("icons/caramos-x-light")
+    assert not (folders["icons"] / "caramos-x-light").exists() and not leftovers(folders)
+    assert list(download.installed()) == ["icons/caramos-x"]
+    assert not download.remove("icons/caramos-x-light")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "keep").write_text("x")
+    (folders["icons"] / "caramos-y").symlink_to(elsewhere)
+    assert not download.remove("icons/caramos-y")  # a link is not a downloaded set: never followed
+    assert (elsewhere / "keep").exists() and "icons/caramos-y" not in download.installed()
