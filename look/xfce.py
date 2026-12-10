@@ -123,10 +123,14 @@ def layer_in_use(current):
     return current if current in LAYERS else None
 
 
-def write_layer(base, css, current, islands=None):
+def write_layer(base, css, current, islands=None, same=False):
     """Write the layer over theme `base` with the modules' CSS, under the name not in use now (`current` is
-    /Net/ThemeName). islands: 'light' or 'dark' to import CaramOS's islands too. -> the layer's name."""
-    name = LAYERS[1] if current == LAYERS[0] else LAYERS[0]
+    /Net/ThemeName; same: under `current` itself, for a session not started yet). islands: 'light' or 'dark' to
+    import CaramOS's islands too. -> the layer's name."""
+    if same and current in LAYERS:
+        name = current
+    else:
+        name = LAYERS[1] if current == LAYERS[0] else LAYERS[0]
     src = theme_path(base)
     dst = THEMES / name
     if dst.exists():
@@ -269,12 +273,14 @@ INDICATORS = {"pill": 2, "dot": 1, "arrow": 1, "none": 5}
 QUIT_WAIT = 5.0
 
 
-def panels_now():
-    """{panel number: [plugin ids]} of the panels in use."""
+def panels_now(read=None):
+    """{panel number: [plugin ids]} of the panels in use. read: where values come from (property -> value, as get()
+    for xfce4-panel; xml_channel()'s .get for the login step)."""
+    read = read or (lambda prop: get(PANEL, prop))
     out = {}
-    for n in get(PANEL, "/panels") or []:
+    for n in read("/panels") or []:
         if str(n).isdigit():
-            out[int(n)] = [int(i) for i in get(PANEL, f"/panels/panel-{n}/plugin-ids") or [] if str(i).isdigit()]
+            out[int(n)] = [int(i) for i in read(f"/panels/panel-{n}/plugin-ids") or [] if str(i).isdigit()]
     return out
 
 
@@ -417,6 +423,87 @@ def caramos_panels(pins=None):
             put(PANEL, f"{WHISKER}/favorites", "string", favourites)
         write_rc(DOCKLIKE, rc)
         PANELS_MARK.unlink(missing_ok=True)
+    finally:
+        start_panel()
+    return True
+
+
+# ---------------------------------------------------------------- broken bars (design 7.16)
+
+PLUGINS = pathlib.Path("/usr/share/xfce4/panel/plugins")  # a .desktop file for every plugin installed
+STARTS = {"whiskermenu", "applicationsmenu"}
+TASKS = {"docklike", "tasklist"}
+
+
+def plugin_types(values=None):
+    """{plugin id: type} of every plugin the channel names, in one call (or from xml_channel()'s values)."""
+    out = {}
+    if values is not None:
+        lines = [f"{p} {v}" for p, v in values.items() if isinstance(v, str)]
+    else:
+        lines = query("-c", PANEL, "-l", "-v").stdout.splitlines()
+    for line in lines:
+        m = re.fullmatch(r"/plugins/plugin-(\d+)\s+(\S+)", line.strip())
+        if m:
+            out[int(m.group(1))] = m.group(2)
+    return out
+
+
+def xml_channel(channel):
+    """{property: value} of a channel as xfconfd reads it when a session starts: the account's file over the
+    system's (XDG_CONFIG_DIRS), each property on its own; arrays as lists of strings. Asks nothing of xfconfd: quick,
+    for the login step (design 7.16: 50 ms when there is nothing to do)."""
+    import xml.etree.ElementTree as ET
+    home = os.environ.get("XDG_CONFIG_HOME") or str(HOME / ".config")
+    dirs = [home] + [d for d in (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":") if d]
+    out = {}
+
+    def walk(node, path):
+        for prop in node.findall("property"):
+            p = f"{path}/{prop.get('name')}"
+            if prop.get("type") == "array":
+                out[p] = [v.get("value") for v in prop.findall("value")]
+            elif prop.get("type") != "empty" and prop.get("value") is not None:
+                out[p] = prop.get("value")
+            walk(prop, p)
+    for d in reversed(dirs):  # the account's file last: its properties win
+        try:
+            root = ET.parse(pathlib.Path(d) / "xfce4/xfconf/xfce-perchannel-xml" / f"{channel}.xml").getroot()
+        except (OSError, ET.ParseError):
+            continue
+        walk(root, "")
+    return out
+
+
+def bars_broken(values=None):
+    """Why the bars are broken, or None: no bar, no Start, no dock or window list, or a plugin that is not installed.
+    Anything else is the person's own change. values: xml_channel("xfce4-panel") instead of asking xfconfd.
+    -> (reason, the bars as they are, for put_bars_back())."""
+    now = panels_now(values.get if values is not None else None)
+    before = {"panels": {str(n): ids for n, ids in now.items()}}
+    if not any(now.values()):
+        return "no bar", before
+    types = plugin_types(values)
+    held = [types.get(i) for ids in now.values() for i in ids]
+    if None in held or any(not (PLUGINS / f"{t}.desktop").is_file() for t in held):
+        return "a plugin that is not installed", before
+    if not STARTS & set(held):
+        return "no Start", before
+    if not TASKS & set(held):
+        return "no dock", before
+    return None, before
+
+
+def put_bars_back(before):
+    """Hoàn tác of a repair: the panels and what they held, from bars_broken()."""
+    panels = before.get("panels") if isinstance(before, dict) else None
+    if not isinstance(panels, dict):
+        return False
+    stop_panel()
+    try:
+        for n, ids in panels.items():
+            put(PANEL, f"/panels/panel-{int(n)}/plugin-ids", "int", [int(i) for i in ids])
+        put(PANEL, "/panels", "int", [int(n) for n in panels])
     finally:
         start_panel()
     return True

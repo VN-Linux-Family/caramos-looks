@@ -39,6 +39,9 @@ DEFAULTS = {
     ("xfce4-panel", "/panels/panel-3/position"): "p=4;x=0;y=0",
     ("xfce4-panel", "/panels/panel-3/plugin-ids"): ["3", "5", "6", "15"],
     ("xfce4-panel", "/plugins/plugin-2"): "docklike",
+    ("xfce4-panel", "/plugins/plugin-3"): "systray",
+    ("xfce4-panel", "/plugins/plugin-5"): "caramos-control-center",
+    ("xfce4-panel", "/plugins/plugin-6"): "launcher",
     ("xfce4-panel", "/plugins/plugin-15"): "caramos-show-desktop",
 }
 DOCKLIKE_RC = "[user]\npinned=firefox;nemo;caramos-app-center;xfce-settings-manager;\nforceIconSize=true\niconSize=32\n" \
@@ -64,6 +67,10 @@ class Xfconf:
         if "-l" in a:
             names = sorted({q for c, q in [*self.own, *DEFAULTS] if c == ch and q.startswith(p)
                             and self.value(c, q) is not None})
+            if "-v" in a:  # as xfconf-query prints them: arrays it cannot show
+                return subprocess.CompletedProcess(args, 0, "".join(
+                    f"{n:<46}{'<<UNSUPPORTED>>' if isinstance(self.value(ch, n), list) else self.value(ch, n)}\n"
+                    for n in names), "")
             return subprocess.CompletedProcess(args, 0, "".join(n + "\n" for n in names), "")
         if "-r" in a:
             for key in [k for k in self.own if k[0] == ch and (k[1] == p or "-R" in a and k[1].startswith(p + "/"))]:
@@ -99,6 +106,12 @@ def xf(tmp_path, monkeypatch):
     monkeypatch.setattr(xfce, "DOCKLIKE_DEFAULTS", tmp_path / "xdg" / "docklike.rc")
     (tmp_path / "xdg").mkdir()
     (tmp_path / "xdg" / "docklike.rc").write_text(DOCKLIKE_RC)
+    plugins = tmp_path / "plugins"
+    plugins.mkdir()
+    for t in ("whiskermenu", "docklike", "systray", "caramos-control-center", "launcher", "caramos-show-desktop",
+              "separator"):
+        (plugins / f"{t}.desktop").write_text("")
+    monkeypatch.setattr(xfce, "PLUGINS", plugins)
     fake.restarts = []
     monkeypatch.setattr(xfce, "stop_panel", lambda: fake.restarts.append("stop"))
     monkeypatch.setattr(xfce, "start_panel", lambda: fake.restarts.append("start"))
@@ -281,3 +294,104 @@ def test_xfce_css_puts_a_left_bar_below_the_top_bar_and_paints_the_clock():
     p = engine.load_preset("mac-light")
     css = engine.compose_xfce(MODS, engine.resolve(MODS, p["modules"], "light"), "light")
     assert "margin-top: 26px" not in css and "Control Center: the colour" not in css  # see-through top bar
+
+
+def test_bars_are_broken_without_a_bar_a_start_a_dock_or_an_installed_plugin(xf):
+    assert xfce.bars_broken() == (None, {"panels": {"1": [1], "2": [2], "3": [3, 5, 6, 15]}})
+    xf.own[("xfce4-panel", "/panels/panel-1/plugin-ids")] = ["3"]
+    xf.own[("xfce4-panel", "/panels/panel-3/plugin-ids")] = ["5", "6", "15"]
+    assert xfce.bars_broken()[0] == "no Start"
+    del xf.own[("xfce4-panel", "/panels/panel-1/plugin-ids")]
+    xf.own[("xfce4-panel", "/panels/panel-2/plugin-ids")] = ["1"]
+    assert xfce.bars_broken()[0] == "no dock"
+    xf.own[("xfce4-panel", "/panels/panel-2/plugin-ids")] = ["2", "40"]  # plugin-40 has no type
+    assert xfce.bars_broken()[0] == "a plugin that is not installed"
+    xf.own[("xfce4-panel", "/plugins/plugin-40")] = "weather"  # no weather.desktop
+    assert xfce.bars_broken()[0] == "a plugin that is not installed"
+    xf.own[("xfce4-panel", "/panels")] = []
+    reason, before = xfce.bars_broken()
+    assert reason == "no bar" and before == {"panels": {}}
+
+
+def test_hoan_tac_of_a_repair_puts_the_broken_bars_back(xf):
+    before = {"panels": {"1": [3], "2": [2]}}
+    assert xfce.put_bars_back(before)
+    assert xf.restarts == ["stop", "start"]
+    assert xf.value("xfce4-panel", "/panels") == ["1", "2"]
+    assert xf.value("xfce4-panel", "/panels/panel-1/plugin-ids") == ["3"]
+    assert not xfce.put_bars_back({"panels": None})
+
+
+def test_a_session_on_xfce_undoes_a_change_left_waiting_or_repairs(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(engine, "PENDING", tmp_path / "pending")
+    monkeypatch.setattr(engine, "LOCK", tmp_path / "lock")
+    monkeypatch.setattr(engine, "CONF", tmp_path)
+    monkeypatch.setattr(engine, "undo", lambda pending=False, quiet=False: calls.append(("undo", pending)))
+    monkeypatch.setattr(engine, "repair", lambda: calls.append(("repair",)))
+    engine.session()
+    (tmp_path / "pending").write_text("{}")
+    engine.session()
+    assert calls == [("repair",), ("undo", True)]
+
+
+def test_refresh_writes_the_layer_in_use_again_under_its_own_name(xf, monkeypatch):
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    look, orig = look_for("win-light")
+    xfce.apply(look, orig)
+    name = xf.value("xsettings", "/Net/ThemeName")
+    css = xfce.THEMES / name / "gtk-3.0" / "gtk.css"
+    css.write_text("old")
+    p = engine.load_preset("win-light")
+    sel = engine.resolve(MODS, p["modules"], "light")
+    engine.refresh_layer(MODS, sel, {"variant": "light", "pins": p.get("pins")})
+    assert xf.value("xsettings", "/Net/ThemeName") == name and "XfcePanelWindow" in css.read_text()
+    assert not (xfce.THEMES / [n for n in xfce.LAYERS if n != name][0]).exists()
+
+
+PANEL_XML_SYSTEM = """<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-panel" version="1.0">
+  <property name="panels" type="array">
+    <value type="int" value="1"/>
+    <value type="int" value="2"/>
+    <property name="panel-1" type="empty">
+      <property name="position" type="string" value="p=8;x=0;y=0"/>
+      <property name="plugin-ids" type="array"><value type="int" value="1"/></property>
+    </property>
+    <property name="panel-2" type="empty">
+      <property name="plugin-ids" type="array"><value type="int" value="2"/></property>
+    </property>
+  </property>
+  <property name="plugins" type="empty">
+    <property name="plugin-1" type="string" value="whiskermenu"/>
+    <property name="plugin-2" type="string" value="docklike"/>
+    <property name="plugin-3" type="string" value="systray"/>
+  </property>
+</channel>
+"""
+
+
+def test_the_login_step_reads_the_bars_from_xfconf_files(xf, monkeypatch, tmp_path):
+    system, home = tmp_path / "etc-xdg", tmp_path / "config"
+    for d in (system, home):
+        (d / "xfce4/xfconf/xfce-perchannel-xml").mkdir(parents=True)
+    (system / "xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml").write_text(PANEL_XML_SYSTEM)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home))
+    monkeypatch.setenv("XDG_CONFIG_DIRS", f"{system}:{tmp_path / 'none'}")
+    values = xfce.xml_channel("xfce4-panel")
+    assert values["/panels"] == ["1", "2"] and values["/panels/panel-1/position"] == "p=8;x=0;y=0"
+    assert xfce.bars_broken(values) == (None, {"panels": {"1": [1], "2": [2]}})
+    # The account's own file wins, property by property: its panel 2 holds the tray only, so there is no dock.
+    (home / "xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml").write_text(
+        '<channel name="xfce4-panel" version="1.0"><property name="panels" type="array"><value type="int" value="1"/>'
+        '<value type="int" value="2"/><property name="panel-2" type="empty"><property name="plugin-ids" type="array">'
+        '<value type="int" value="3"/></property></property></property></channel>')
+    assert xfce.bars_broken(xfce.xml_channel("xfce4-panel"))[0] == "no dock"
+    assert xf.calls == []  # nothing asked of xfconfd
+
+
+def test_the_login_step_knows_the_engine_s_files():
+    import session
+    assert session.CONF == engine.CONF
+    assert {session.CONF / n for n in ("pending", "active.json", "repair-off")} == {
+        engine.PENDING, engine.ACTIVE, engine.REPAIR_OFF}

@@ -32,13 +32,14 @@ Usage:
                                          button or no window list), with a notice that can undo it (the extension
                                          runs it when Cinnamon starts and sees one of these)
   engine.py repair-undo                  back to the bars from before the last repair; no repair until the next look
+  engine.py session                      Xfce, at the start of a session: undo --pending, else repair (what the
+                                         extension does on Cinnamon)
 
 Templates: @NAME@ is an option (lower case), a theme colour (TEXT, HOVER, ...), a module colour from "vars", or
 ASSETS / THEMEDIR / VARIANT. @{ expr }@ is a small expression (numbers, strings, + - * / // %, comparisons,
 and/or/not, x if c else y, rgba(hex, alpha), min, max, round, int). Lines /*@if expr@*/, /*@else@*/, /*@end@*/
 keep or drop the lines between them.
 """
-import ast
 import json
 import os
 import pathlib
@@ -231,6 +232,8 @@ class Expr:
         return f"rgba({r}, {g}, {b}, {round(float(alpha), 3):g})"
 
     def eval(self, text):
+        global ast
+        import ast  # here: the login step (session) draws nothing and must start fast
         return self._ev(ast.parse(text.strip(), mode="eval").body)
 
     def _ev(self, n):
@@ -1051,7 +1054,12 @@ def repair():
     does not bring them back, no more tries until the next look."""
     if REPAIR_OFF.exists() or not ACTIVE.exists():
         return False
-    reason, before = bars_broken()
+    if desktop() == "xfce":
+        import xfce
+        check = xfce.bars_broken
+    else:
+        check = bars_broken
+    reason, before = check()
     if not reason:
         return False
     try:
@@ -1060,7 +1068,7 @@ def repair():
     except (OSError, ValueError, KeyError, TypeError):
         return False
     run(chosen, variant, a.get("pins"), a.get("restore", False), preset_id=a.get("preset"), keep=False)
-    if bars_broken()[0]:
+    if check()[0]:
         REPAIR_OFF.write_text(reason, encoding="utf-8")
         return False
     REPAIRED.write_text(json.dumps(before, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -1069,9 +1077,21 @@ def repair():
     return True
 
 
+def session():
+    """Xfce, at the start of a session (CaramOS's autostart entry): what the extension does when Cinnamon starts. A
+    big change still waiting for "Giữ" goes back; else broken bars are built again. Quick when there is nothing to
+    do, and leaves no process behind."""
+    if PENDING.exists():
+        undo(pending=True)
+    else:
+        locked(repair)()
+
+
 def repair_notice():
     """The notice of a repair, in its own process; Hoàn tác puts the bars from before back."""
-    r = subprocess.run(["notify-send", "--app-name=Tùy biến", "--icon=preferences-desktop-theme",
+    # Xfce's notices go after 10 s, and the button with them: this one stays 30 s there.
+    longer = ["--expire-time=30000"] if desktop() == "xfce" else []
+    r = subprocess.run(["notify-send", "--app-name=Tùy biến", "--icon=preferences-desktop-theme", *longer,
                         "--action=undo=Hoàn tác", "Đã dựng lại thanh tác vụ",
                         "Thanh tác vụ bị hỏng nên CaramOS đã dựng lại theo kiểu bạn chọn."],
                        capture_output=True, text=True, check=False)
@@ -1087,6 +1107,11 @@ def repair_undo():
         return False
     CONF.mkdir(parents=True, exist_ok=True)
     REPAIR_OFF.write_text("undo", encoding="utf-8")
+    if desktop() == "xfce":
+        import xfce
+        xfce.put_bars_back(before)
+        REPAIRED.unlink(missing_ok=True)
+        return True
     for key in PANEL_KEYS:
         value = before.get(key) if isinstance(before, dict) else None
         if isinstance(value, str) and value:
@@ -1254,12 +1279,24 @@ def refresh():
                 write_css(css)
                 if apply.USER_GTK.exists() and apply.USER_GTK.read_text().startswith(apply.MARK):
                     apply.USER_GTK.write_text(apply.MARK + "\n" + gtk)
+                if desktop() == "xfce":
+                    refresh_layer(mods, sel, a)
         for name in lost:
             print(f"dropped {name}", file=sys.stderr)
     finally:
         # Once per update, even when something failed: a login must not try again and again.
         apply.STATE.mkdir(parents=True, exist_ok=True)
         apply.REFRESHED.touch()
+
+
+def refresh_layer(mods, sel, a):
+    """Xfce: the theme layer of the look in use again, under its own name (the session has not read it yet)."""
+    import xfce
+    current = xfce.get("xsettings", "/Net/ThemeName")
+    if current not in xfce.LAYERS:
+        return
+    look = xfce_look(mods, sel, a["variant"], {}, compose_xfce(mods, sel, a["variant"]), a.get("pins"))
+    xfce.write_layer(look["theme"], look["css"], current, look.get("islands"), same=True)
 
 
 def parse_changes(args, chosen):
@@ -1332,6 +1369,8 @@ def commands(argv):
         system_command(argv[1:])
     elif cmd == "repair":
         locked(repair)()
+    elif cmd == "session":
+        session()
     elif cmd == "repair-notice":
         repair_notice()
     elif cmd == "repair-undo":
