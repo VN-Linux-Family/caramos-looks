@@ -284,8 +284,13 @@ def test_input_method_back_in_tray(monkeypatch, applets, running, shown, restart
     monkeypatch.setattr(Gio, "bus_get_sync", lambda kind: Bus())
     monkeypatch.setattr(apply, "tray_shows", lambda wm_class: shown and wm_class == "fcitx")
     monkeypatch.setattr(apply.time, "sleep", lambda s: None)
+    asked = []
+    monkeypatch.setattr(apply, "cinnamon_eval", lambda js: asked.append(js))
     assert apply.input_method_back_in_tray(applets) is restarted
     assert ("Restart" in calls) is restarted
+    # A layout with a tray: the tray shows every icon again (a tray moved to another bar was left empty).
+    has_tray = any(":systray@cinnamon.org:" in a for a in applets)
+    assert asked == ([apply.TRAY_REDISPLAY] if has_tray else [])
 
 
 @pytest.mark.parametrize("text_colour, scheme, value", [
