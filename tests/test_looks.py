@@ -894,6 +894,25 @@ def test_the_window_applies_through_stdin(looks, monkeypatch):
     assert engine.run.hand == ("cursor", "wallpaper")  # the parts not picked again keep a change made by hand
 
 
+def test_a_run_under_way_is_seen(monkeypatch, tmp_path):
+    """Tùy biến's window waits for a run() of another process before it reads the parts changed by hand: active.json
+    comes before the settings, and the icons, pointer and wallpaper not set yet read as changed by hand."""
+    import subprocess
+    import sys
+    monkeypatch.setattr(engine, "APPLYING", tmp_path / "applying")
+    assert not engine.applying()
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        engine.APPLYING.write_text(str(child.pid))
+        assert engine.applying()
+    finally:
+        child.kill()
+        child.wait()
+    assert not engine.applying(), "a run that died leaves its file: not under way"
+    engine.APPLYING.write_text("")
+    assert not engine.applying()
+
+
 def test_parts_changed_by_hand(monkeypatch, tmp_path):
     """Design 7.16: what a person changed outside Tùy biến (icons, pointer, wallpaper) is found by comparing with
     what the look set, and a look applied over it leaves those parts as they are."""
