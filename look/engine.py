@@ -694,6 +694,7 @@ def build_look(mods, sel, variant, orig, pins):
     wp = sel["wallpaper"]["file"]
     look["bg"] = None if wp == "caramos" else wp if wp.startswith("/") else f"{apply.WALLS}/{wp}"
     look["pins"] = pins or orig["pins"]
+    look["gwl"] = dict(apply.GWL_NAMES) if sel["taskbar"].get("labels") else orig.get("gwl", {})
     if sel["taskbar"].get("trash"):
         look["launchers"] = ["caramos-trash.desktop"]
     return look

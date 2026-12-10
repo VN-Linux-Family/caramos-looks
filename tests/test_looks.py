@@ -534,6 +534,41 @@ def test_the_clock_tooltip_says_the_date_the_caramos_way(tmp_path, monkeypatch):
                                              "custom-tooltip-format": "mine"}
     assert json.loads(apply.ORIG.read_text())["calendar"]["custom-tooltip-format"] == "mine"
 
+def test_window_names_on_the_solid_bar(tmp_path, monkeypatch):
+    """"Hiện tên cửa sổ" (taskbar Dải liền, design 7.6): each window its own button with its title, as in Windows 7
+    and 10. Off, and in other looks or CaramOS's own, the taskbar's labels are the user's own again."""
+    import apply
+    o = next(o for o in MODS["taskbar"]["bar"]["options"] if o["key"] == "labels")
+    assert o["default"] is False and o["xfce"] is False  # docklike on Xfce has no labels
+    assert all(o["key"] != "labels" for m in ("dock", "unity", "islands") for o in MODS["taskbar"][m]["options"])
+    mine = {"title-display": 2, "group-apps": True}
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gwl": mine,
+            "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    for labels, want in ((True, {"title-display": 3, "group-apps": False}), (False, mine)):
+        sel = engine.resolve(MODS, active_look("win-light", taskbar={"labels": labels})["modules"], "light")
+        assert engine.build_look(MODS, sel, "light", orig, None)["gwl"] == want
+        css = engine.compose(MODS, sel, "light", build=False)[0]
+        assert (".grouped-window-list-button-label" in css) is labels
+    assert apply.caramos(orig)["gwl"] == mine
+    assert engine.build_look(MODS, sel, "light", {**orig, "gwl": {}}, None)["gwl"] == {}  # an orig.json from before
+
+    # orig.json from before this option: the taskbar's labels as they are (no look has set them yet).
+    monkeypatch.setattr(apply, "SPICES", tmp_path)
+    monkeypatch.setattr(apply, "ORIG", tmp_path / "orig.json")
+    kept = {"menu": {k: None for k in apply.MENU_KEYS}, "pins": [], "shadows": {}, "lotus-icons": "Auto",
+            "calendar": {k: None for k in apply.CAL_KEYS}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    apply.ORIG.write_text(json.dumps(kept))
+    assert apply.save_orig()["gwl"] == {"title-display": None, "group-apps": None}  # no settings file: left alone
+    apply.ORIG.write_text(json.dumps(kept))
+    gwl = tmp_path / "grouped-window-list@cinnamon.org" / "1.json"
+    gwl.parent.mkdir()
+    gwl.write_text(json.dumps({"title-display": {"value": 2}, "group-apps": {"value": True}}))
+    assert apply.save_orig()["gwl"] == mine
+    assert json.loads(apply.ORIG.read_text())["gwl"] == mine
+    src = (LOOK / "apply.py").read_text(encoding="utf-8")
+    assert "if v is not None:  # a key the applet's settings file did not have" in src
+
+
 def test_a_look_sets_the_pointer_size_only_when_one_is_picked():
     """Cỡ con trỏ (design 7.6, Nâng cao): "Như trong cài đặt Chuột" leaves the account's size alone, so a look never
     undoes a bigger pointer someone needs; every pointer set offers the same sizes."""
