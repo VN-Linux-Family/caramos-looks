@@ -1314,6 +1314,29 @@ def test_mac_dialogs_are_opaque_with_light_text():
         assert ".prompt-dialog-password-entry:focus {\n  color: #ffffff;" in mac, pid
 
 
+def test_menus_are_opaque():
+    """Menus and the Windows Start menu fill with MENUBG: at 98 % the wallpaper showed through the Start menu once
+    the module's rules began to win over the theme's (VM, 10/12)."""
+    for f in sorted((LOOK / "modules/windows").glob("*/module.json")):
+        for variant, values in json.loads(f.read_text(encoding="utf-8"))["palette"].items():
+            assert re.fullmatch(r"rgb\(\d+, \d+, \d+\)", values["MENUBG"]), (f.parent.name, variant)
+
+
+def test_windows_control_center_tiles_react_to_hover():
+    """The win11 tile rules outweigh the applet's own :hover: without rules of their own the tiles did not react to
+    the pointer (VM, 10/12). They come before the "on" rules, which win on a tie and keep the accent."""
+    mods = engine.load_modules()
+    for pid in ("win-light", "win-dark"):
+        p = engine.load_preset(pid)
+        sel = engine.resolve(mods, p["modules"], p["variant"])
+        css = engine.compose(mods, sel, p["variant"], build=False)[0]
+        cc = css[css.index("===== control-center: win11 ====="):]
+        for part in ("simple-tile", "split-main", "split-arrow"):
+            hover = cc.index(f".caramos-cc-grid-row .caramos-cc-{part}:hover")
+            assert hover < cc.index(".caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active"), (pid, part)
+        assert "@" not in cc.split("\n/* =====")[0], pid
+
+
 def test_caramos_light_and_dark_come_from_its_cinnamon_style(tmp_path, monkeypatch):
     monkeypatch.setattr(engine, "STYLES", tmp_path)
     (tmp_path / "10_mint.styles").write_text(json.dumps({"styles": [{"name": "Mint-Y", "light": [{"gtk": "Mint-Y"}]}]}))
