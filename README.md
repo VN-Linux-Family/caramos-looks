@@ -26,6 +26,7 @@ Tùy biến chạy trên cả hai bản CaramOS, Cinnamon và Xfce. Nó đi kèm
 | `look/cc-tahoe/` | Hình kính cho Control Center kiểu macOS |
 | `look/extension/` | Extension Cinnamon nạp stylesheet của các module |
 | `applets/` | Applet cài vào thư mục applet của Cinnamon (tên ứng dụng trên thanh trên) |
+| `look/xlet-names.json` | Tên và mô tả tiếng Việt của các applet và extension trên. `metadata.json` ghi tiếng Anh; mỗi lần áp kiểu, Tùy biến ghi bản tiếng Việt vào `~/.local/share/locale/vi`, chỗ Cinnamon tìm |
 | `assets/` | Logo khế, ảnh gốc của logo nút Start, hình nền |
 | `tools/build.py` | Dựng thư mục cài `dist/look` |
 | `catalog/` | Các bộ theme, icon, con trỏ lấy từ fork: fork nào, commit nào, giấy phép, tên dựng ra |
