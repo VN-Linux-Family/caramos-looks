@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""schema/look-1.json: the JSON Schema of look.json, the one file in a .caramos-look (design 7.2), made from the
+modules and presets in look/.
+
+    tools/schema.py            write schema/look-1.json
+    tools/schema.py --check    exit 1 when schema/look-1.json is not what the modules make (the tests run this)
+
+The schema says what a good file holds: every part (slot) with a module this repo has, every option with a value its
+module allows. Tùy biến reads files more loosely (engine.read_look_json): a part it lacks falls back to the look's
+own and is named to the person, an unknown field is left out and logged, a number out of range is brought into it.
+Version 1 stays as it is once released; a field that changes meaning takes schema 2, which the engine must read
+next to 1. VNLF's contest checks entries against this file (design 7.17).
+"""
+
+import json
+import pathlib
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+LOOK = ROOT / "look"
+OUT = ROOT / "schema" / "look-1.json"
+PIN = r"^[A-Za-z0-9][A-Za-z0-9._+-]*\.desktop$"  # engine.PIN_RE
+PICTURE = r"^[^/.][^/]*$"  # a picture's file name in its folder, or "caramos"; never a path
+PRIZES = ["first", "second", "third", "most-voted"]
+
+
+def option(o):
+    t = o["type"]
+    if t == "int":
+        return {"type": "integer", "minimum": o["min"], "maximum": o["max"]}
+    if t == "switch":
+        return {"type": "boolean"}
+    if t in ("choice", "image"):
+        return {"enum": [c["value"] for c in o["choices"]]}
+    if t == "color":
+        return {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}
+    if t == "file":
+        return {"type": "string", "maxLength": 255, "pattern": PICTURE}
+    raise SystemExit(f"{o['key']}: no schema for option type {t}")
+
+
+def schema():
+    slots = {}
+    for f in sorted(LOOK.glob("modules/*/*/module.json")):
+        m = json.loads(f.read_text(encoding="utf-8"))
+        props = {"use": {"const": m["id"]}, **{o["key"]: option(o) for o in m.get("options", [])}}
+        slots.setdefault(m["slot"], []).append({"type": "object", "required": ["use"], "additionalProperties": False,
+                                                "properties": props})
+    presets = sorted(p.stem for p in LOOK.glob("presets/*.json"))
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "https://raw.githubusercontent.com/VN-Linux-Family/caramos-looks/main/schema/look-1.json",
+        "title": "CaramOS look file, version 1",
+        "description": "look.json, the only file in a .caramos-look zip (Tùy biến, caramos-looks). Made by "
+                       "tools/schema.py from the modules; do not edit by hand.",
+        "type": "object",
+        "required": ["schema", "kind"],
+        "additionalProperties": False,
+        "properties": {
+            "schema": {"const": 1},
+            "kind": {"const": "caramos-look"},
+            "restore": {"type": "boolean", "description": "true: CaramOS's own look; the other fields are not read"},
+            "preset": {"anyOf": [{"enum": presets}, {"type": "null"}],
+                       "description": "the look it was made from; parts the file leaves out come from it"},
+            "variant": {"enum": ["light", "dark"]},
+            "modules": {"type": "object", "additionalProperties": False,
+                        "properties": {slot: {"oneOf": slots[slot]} for slot in sorted(slots)}},
+            "pins": {"type": "array", "maxItems": 30, "items": {"type": "string", "pattern": PIN},
+                     "description": "apps pinned to the taskbar, by their .desktop file name"},
+            "award": {"type": "object", "required": ["contest", "prize"], "additionalProperties": False,
+                      "description": "contest and prize of a winning look; trusted only in the signed official list",
+                      "properties": {"contest": {"type": "string", "pattern": "^[0-9]{4}-[0-9]+$"},
+                                     "prize": {"enum": PRIZES}}},
+        },
+    }
+
+
+def text():
+    return json.dumps(schema(), ensure_ascii=False, indent=1) + "\n"
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--check"]:
+        if not OUT.exists() or OUT.read_text(encoding="utf-8") != text():
+            sys.exit(f"{OUT.relative_to(ROOT)} is not what the modules make: run tools/schema.py")
+    elif sys.argv[1:]:
+        sys.exit(__doc__)
+    else:
+        OUT.parent.mkdir(exist_ok=True)
+        OUT.write_text(text(), encoding="utf-8")

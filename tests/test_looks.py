@@ -1405,14 +1405,17 @@ def write_look_file(path, files):
     return path
 
 
-def test_a_look_file_from_elsewhere_is_checked(tmp_path):
+def test_a_look_file_from_elsewhere_is_checked(tmp_path, capsys):
     mods = engine.load_modules()
     good = {"schema": 1, "kind": "caramos-look", "preset": "mac-dark", "variant": "dark",
             "modules": {"taskbar": {"use": "dock", "icon": 999, "evil": "rm -rf"}, "nothing": {"use": "x"},
                         "icons": {"use": "no-such-set"}},
-            "pins": ["firefox.desktop", "../../etc/passwd"]}
+            "pins": ["firefox.desktop", "../../etc/passwd"], "comment": "made by hand",
+            "award": {"contest": "2027-1", "prize": "first"}}
     look, dropped = engine.read_look_file(write_look_file(tmp_path / "a.caramos-look", {"look.json": json.dumps(good)}), mods)
     assert sorted(dropped) == ["icons", "nothing"]
+    # fields and options it does not know are logged (design 7.2); the parts it lacks are said to the person instead
+    assert capsys.readouterr().err == "look-file: left out comment, taskbar.evil\n"
     assert look["preset"] == "mac-dark" and look["variant"] == "dark"
     assert "evil" not in look["modules"]["taskbar"]  # options the part does not have are left out
     dock = {o["key"]: o for o in mods["taskbar"]["dock"]["options"]}
@@ -1434,6 +1437,51 @@ def test_a_look_file_from_elsewhere_is_checked(tmp_path):
     own, dropped = engine.read_look_file(write_look_file(tmp_path / "d.caramos-look", {"look.json": json.dumps(
         {"schema": 1, "kind": "caramos-look", "restore": True})}), mods)
     assert own["restore"] is True and not dropped
+
+
+def test_the_schema_is_what_the_modules_make():
+    """schema/look-1.json (design 7.2) is made by tools/schema.py: a module or option added without running it fails."""
+    r = subprocess.run([sys.executable, "-I", str(ROOT / "tools/schema.py"), "--check"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    schema = json.loads((ROOT / "schema/look-1.json").read_text(encoding="utf-8"))
+    assert schema["properties"]["pins"]["items"]["pattern"] == f"^{engine.PIN_RE.pattern}$"
+    assert set(schema["properties"]) == set(engine.LOOK_FILE_FIELDS)
+    assert sorted(schema["properties"]["modules"]["properties"]) == sorted(engine.SLOTS)
+
+
+def test_every_look_file_tuy_bien_saves_fits_the_schema(tmp_path):
+    jsonschema = pytest.importorskip("jsonschema")
+    import zipfile
+    check = jsonschema.Draft202012Validator(json.loads((ROOT / "schema/look-1.json").read_text(encoding="utf-8")))
+    check.check_schema(check.schema)
+    mods = engine.load_modules()
+    for preset, variant in itertools.product(sorted(p.stem for p in (LOOK / "presets").glob("*.json")), engine.VARIANTS):
+        look = {"preset": preset, "restore": False, "variant": variant, "pins": ["firefox.desktop"],
+                "modules": engine.resolve(mods, engine.load_preset(preset)["modules"], variant)}
+        engine.export_look(look, tmp_path / "a.caramos-look")
+        with zipfile.ZipFile(tmp_path / "a.caramos-look") as z:
+            data = json.loads(z.read("look.json"))
+        assert not list(check.iter_errors(data)), (preset, variant)
+    engine.export_look(engine.OWN, tmp_path / "own.caramos-look")
+    with zipfile.ZipFile(tmp_path / "own.caramos-look") as z:
+        assert not list(check.iter_errors(json.loads(z.read("look.json"))))
+    good = {"schema": 1, "kind": "caramos-look", "variant": "dark", "award": {"contest": "2027-1", "prize": "most-voted"},
+            "modules": {"taskbar": {"use": "dock", "icon": 40}}}
+    assert not list(check.iter_errors(good))
+    for bad in ({"taskbar": {"use": "dock", "icon": 999}}, {"taskbar": {"use": "dock", "evil": "rm -rf"}},
+                {"taskbar": {"use": "no-such-bar"}}, {"nothing": {"use": "x"}},
+                {"wallpaper": {"use": "picture", "file": "/home/an/Ảnh/mèo.jpg"}}):
+        assert list(check.iter_errors({**good, "modules": bad})), bad
+    for field in ({"comment": "x"}, {"schema": 2}, {"pins": ["../../etc/passwd"]}, {"award": {"prize": "first"}}):
+        assert list(check.iter_errors({**good, **field})), field
+
+
+def test_customize_opens_at_a_page():
+    """caramos-customize --page KEY (design 7.3), for Control Center and other apps: a page of the sidebar; through an
+    action, so a Tùy biến already open turns to it."""
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert 'self.add_main_option("page"' in src and 'self.activate_action("page", GLib.Variant("s", page))' in src
+    assert "win.show_page(self.page)" in src and "self.split.set_show_content(True)" in src
 
 
 def test_a_look_file_bomb_is_not_unpacked(tmp_path, monkeypatch):

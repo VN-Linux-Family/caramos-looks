@@ -34,6 +34,7 @@ Tùy biến chạy trên cả hai bản CaramOS, Cinnamon và Xfce. Nó đi kèm
 | `tools/release.py` | Nén từng bộ và ghi `manifest.json` cho một bản phát hành |
 | `keys/` | Khoá công khai CaramOS Looks release, để kiểm `manifest.json` |
 | `tools/strip_logos.py` | Tìm và gỡ logo Apple, Windows trong một bộ icon (đã dùng cho các fork) |
+| `schema/look-1.json` | JSON Schema của `look.json` trong tệp `.caramos-look`, do `tools/schema.py` dựng từ các module |
 | `tests/` | Kiểm tra module, kiểu chọn nhanh, mọi giá trị tùy chọn |
 
 ## Dựng và kiểm tra
@@ -43,7 +44,12 @@ Cần Python 3, Pillow và pytest (`sudo apt install python3-pil python3-pytest`
 ```bash
 make build   # ra dist/look và dist/applets
 make test    # dựng rồi chạy test
+make schema  # dựng lại schema/look-1.json sau khi thêm module hay lựa chọn
 ```
+
+`schema/look-1.json` mô tả một tệp kiểu đúng: mỗi phần là một module có trong repo, mỗi lựa chọn có giá trị module đó cho phép, cộng trường `award` (đợt thi và giải) để dành cho cuộc thi. Thêm module hay lựa chọn mà quên `make schema` thì `make test` báo. Các trường ngoài cùng của bản 1 giữ nguyên. Module và lựa chọn mới chỉ làm schema dài thêm: Tùy biến bản cũ gặp chúng thì bỏ qua và ghi nhật ký. Thêm hay đổi nghĩa một trường ngoài cùng thì sang `schema` 2, và Tùy biến phải đọc được cả bản 1.
+
+`caramos-customize --page TÊN` mở thẳng một trang: `presets` (Chọn nhanh), tên một phần (`taskbar`, `start-button`, `start-menu`, `control-center`, `topbar`, `today`, `clock`, `icons`, `windows`, `wallpaper`, `cursor`, `files`) hoặc `machine` (Máy này). Tùy biến đang mở thì cửa sổ đó chuyển sang trang ấy. Trên Xfce không có trang của phần Xfce không dùng.
 
 ## Thử trên máy CaramOS
 
@@ -67,7 +73,7 @@ Khi đổi kiểu chọn nhanh, hay đổi gì làm thanh tác vụ, thanh trên
 Menu ở đầu cột bên trái (nút ba chấm) có:
 
 - **Lưu kiểu hiện tại thành tệp…**: ghi kiểu đang chọn trong cửa sổ ra tệp `.caramos-look`. Tệp là zip chỉ có `look.json` (tên kiểu, sáng hay tối, từng phần và lựa chọn, ứng dụng ghim), không có tên máy, tên người dùng hay đường dẫn. `python3 ~/caramos-look/engine.py export TỆP` ghi kiểu đang dùng.
-- **Mở tệp kiểu…**: đưa kiểu trong tệp vào cửa sổ, chưa áp; bấm Áp dụng thì mới đổi. Cũng mở được bằng `caramos-customize TỆP` hay nhấp đúp tệp. Tệp lấy từ ai cũng được, nên Tùy biến kiểm từng thứ (`engine.read_look_file`): tối đa 20 MB, không có tệp nào khác ngoài `look.json`, phần và lựa chọn phải có trên máy này, giá trị lạ về giá trị của module. Phần máy này không có (bộ icon lạ, ảnh nền riêng của người gửi) thì lấy phần của kiểu, và cửa sổ báo phần nào.
+- **Mở tệp kiểu…**: đưa kiểu trong tệp vào cửa sổ, chưa áp; bấm Áp dụng thì mới đổi. Cũng mở được bằng `caramos-customize TỆP` hay nhấp đúp tệp. Tệp lấy từ ai cũng được, nên Tùy biến kiểm từng thứ (`engine.read_look_file`): tối đa 20 MB, không có tệp nào khác ngoài `look.json`, phần và lựa chọn phải có trên máy này, giá trị lạ về giá trị của module. Phần máy này không có (bộ icon lạ, ảnh nền riêng của người gửi) thì lấy phần của kiểu, và cửa sổ báo phần nào. Trường hay lựa chọn Tùy biến không biết (của bản mới hơn, của tệp tự viết) thì bỏ qua và ghi một dòng `look-file: left out …` vào nhật ký.
 - **Về mặc định CaramOS**: áp kiểu CaramOS ngay, có hỏi "Giữ giao diện này?" như mọi lần đổi lớn.
 - **Giới thiệu và ghi công**: phiên bản, mã nguồn, và các bộ trong `catalog/` (tác giả, giấy phép, link bản gốc; `make build` ghi chúng vào `credits.json`).
 
@@ -206,5 +212,7 @@ CaramOS looks and the **Customize** app. Every part of the desktop (taskbar, top
 At a new account's first login, `--first-run` asks "Which computer are you used to?" with CaramOS, Windows and macOS cards and a light/dark switch; a card changes the desktop at once. With no network, a Windows or macOS card still changes the bars, the Start menu and the window buttons, keeps CaramOS's window theme, icons, cursor and wallpaper where their sets are missing (`missing` in active.json), and says so; Tùy biến then opens with Apply on. CaramOS puts the mark in /etc/skel, and the first-login windows of the App Center and Driver Check wait while the chooser is open. "This computer" (Máy này) sets the look in use for every account of the computer, locked or not, through pkexec and CaramOS's root helper (`engine.py system set [--lock]`, `system clear`): its sets go to /usr/share for every account, the look to /etc/caramos/look/system.json, and each account gets it once at its next login (`engine.py system login`, from an autostart entry); while locked, accounts that are not admins cannot change it in Tùy biến and get it back at their next login. When Cinnamon starts, the extension looks at the bars; with no bar, or no Start button or window list on one, `engine.py repair` applies the look in use again and says so, with Hoàn tác. Hiệu ứng chuyển động (`look/motion.py`, on the Cửa sổ page) is a level of the computer, not of the look: Tự động picks Tắt without a real graphics driver, Nhẹ with 2 CPU threads or 4 GiB of memory or less, Đầy đủ otherwise; CaramOS's login step runs it again when the machine changes, and keys the user changed are left alone. The menu saves the look to a `.caramos-look` file (a zip holding only `look.json`, nothing about the computer or person) and opens one into the window, checking every part and value and naming the parts this computer lacks; it also goes back to the CaramOS look and lists the credits. Every change keeps the look it replaces (the last 10) for Undo. A new preset, or a change that moves the bars, asks "Keep this look?" for 15 seconds and goes back unless kept, also when the app is closed or Cinnamon restarts meanwhile.
 
 Customize speaks Vietnamese in a Vietnamese session and English in any other (CaramOS Xfce installs in English): `look/words.py` picks the language as gettext does; the code's Vietnamese words go through `tr()`, with their English in `look/en.json`, and every `{"vi": ..., "en": ...}` of the look files has both. `tests/test_words.py` fails on a word without its English.
+
+`schema/look-1.json` is the JSON Schema of look.json, made from the modules by `make schema` (the tests fail when it is out of date). Customize reads files more loosely: unknown fields and options are left out and logged (`look-file: left out …`), numbers out of range are brought into it. `caramos-customize --page NAME` opens one page (`presets`, a part such as `taskbar` or `wallpaper`, or `machine`), also in a window already open.
 
 `make build` creates `dist/look`, which CaramOS ships in `caramos-ota` as `/usr/share/caramos-ota/customize`; `make test` builds and checks every module, preset and option value. Window themes, icon packs and cursors for the macOS and Windows looks are built by `make packs` from VN-Linux-Family forks (branch `caramos`; logos removed from the icon packs, GNOME Shell parts left out of the themes) at the commits pinned in `catalog/`; the repo holds no copy of them. No Apple or Windows logos, and no SF or Segoe fonts, are ever shipped. Licence: GPL-3.0.
