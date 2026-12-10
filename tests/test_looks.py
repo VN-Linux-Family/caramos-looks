@@ -1202,6 +1202,29 @@ def test_an_edited_option_and_the_users_own_wallpaper_stay_in_the_dark():
 
 
 
+def have_gdkpixbuf():
+    try:
+        import gi
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import GdkPixbuf  # noqa: F401
+    except (ImportError, ValueError):
+        return False
+    return True
+
+
+def test_desktop_labels_follow_the_variant_without_gdkpixbuf(monkeypatch):
+    """No GdkPixbuf (CI): wallpaper_tone says None, and the variant decides, rather than an UnboundLocalError."""
+    import builtins
+    real = builtins.__import__
+
+    def no_gi(name, *args, **kwargs):
+        if name == "gi" or name.startswith("gi."):
+            raise ImportError(name)
+        return real(name, *args, **kwargs)
+    monkeypatch.setattr(builtins, "__import__", no_gi)
+    assert engine.wallpaper_tone(LOOK / "missing.jpg") is None
+
+
 def own_jpg(tmp_path, name="Ảnh nhà mình.jpg"):
     from PIL import Image
     pic = tmp_path / "Ảnh" / name
@@ -1226,7 +1249,7 @@ def test_a_picture_of_the_users_own_is_the_wallpaper(tmp_path):
     look = engine.build_look(MODS, sel, "light", orig, None)
     assert apply.wallpapers() / look["bg"] == pic  # where apply.py sets picture-uri
     assert engine.look_parts(look)["wallpaper"] == pic.as_uri()  # what by_hand() compares with
-    assert engine.wallpaper_tone(pic) == "dark"
+    assert engine.wallpaper_tone(pic) in ({"dark"} if have_gdkpixbuf() else {None})  # the desktop labels: white
     import download
     assert not any(w.startswith("wallpapers/") for w in download.wanted(MODS, sel))  # nothing to download for it
 
