@@ -136,6 +136,9 @@ def xf(tmp_path, monkeypatch):
         (t / "xfwm4" / "themerc").write_text("button_offset=6\n")
     fake.themes, fake.system = themes, system
     fake.own[("xfce4-desktop", "/backdrop/screen0/monitorVirtual-1/workspace0/last-image")] = "/srv/ảnh/nhà.jpg"
+    fake.lotus = []  # never the Lotus of the account running the tests
+    monkeypatch.setattr(xfce, "lotus_now", lambda: "Auto")
+    monkeypatch.setattr(xfce, "set_lotus", fake.lotus.append)
     return fake
 
 
@@ -203,6 +206,20 @@ def test_caramos_look_on_xfce_gives_everything_back(xf, monkeypatch):
         k: v for k, v in DEFAULTS.items() if k[0] != "xsettings" or k[1] != "/Net/IconThemeName"}
     assert xf.value("xfce4-desktop", "/backdrop/screen0/monitorVirtual-1/workspace0/last-image") == "/srv/ảnh/nhà.jpg"
     assert not any(xf.themes.glob("caramos-look-*")), "the layers go with the look"
+
+
+@pytest.mark.parametrize("preset, lotus", [("unity-light", "Dark"), ("unity-dark", "Auto"), ("mac-light", "Auto"),
+                                           ("mac-dark", "Auto"), ("win-light", "Auto"), ("win-dark", "Auto")])
+def test_lotus_draws_its_v_for_the_bar_that_holds_the_tray(xf, monkeypatch, preset, lotus):
+    """Lotus picks its black or white V by the mode: the light Unity look's dark top bar got the black V. Dark is
+    Lotus's white V. A see-through bar (macOS) leaves it to the mode. CaramOS's own look gives back the account's."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    look, orig = look_for(preset)
+    assert look["lotus"] == lotus
+    xfce.apply(look, orig)
+    orig["lotus-icons"] = "Light"
+    xfce.apply(xfce.caramos_look(engine.own_set(False), False), orig)
+    assert xf.lotus == [lotus, "Light"]
 
 
 def test_the_wallpapers_from_before_are_kept_once(xf):
