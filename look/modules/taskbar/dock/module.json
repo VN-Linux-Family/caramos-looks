@@ -194,5 +194,9 @@
       16
     ]
   },
-  "css": "style.css"
+  "css": "style.css",
+  "xfce": {
+    "panel": "dock",
+    "css": "xfce.css"
+  }
 }

@@ -185,5 +185,9 @@
       16
     ]
   },
-  "css": "style.css"
+  "css": "style.css",
+  "xfce": {
+    "background": "color",
+    "css": "xfce.css"
+  }
 }

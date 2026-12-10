@@ -248,5 +248,10 @@
       16
     ]
   },
-  "css": "style.css"
+  "css": "style.css",
+  "xfce": {
+    "panel": "bar",
+    "background": "theme",
+    "css": "xfce.css"
+  }
 }

@@ -151,6 +151,9 @@ def wallpaper_path(sel, orig):
     wp = sel["wallpaper"]["file"]
     if wp != "caramos":
         return apply.wallpapers() / apply.WALLS / wp
+    if "gs" not in orig:  # Xfce: the first monitor's picture from before the first look
+        own = next((p for p in orig.get("wallpapers", {}).values() if p), None)
+        return pathlib.Path(own) if own else None
     uri = orig["gs"]["org.cinnamon.desktop.background picture-uri"].strip("'")
     return pathlib.Path(uri[len("file://"):]) if uri.startswith("file://") else None
 
@@ -335,7 +338,7 @@ def compose(mods, sel, variant, build=True, labels=None):
                 apply.remove_tree(assets)
             assets.mkdir(parents=True)
             for f in m["dir"].iterdir():
-                if f.name in ("module.json", "style.css", "gtk.css"):
+                if f.name in ("module.json", "style.css", "gtk.css", "xfce.css"):
                     continue
                 if f.suffix == ".in":
                     (assets / f.stem).write_text(render(f.read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/{f.name}"))
@@ -349,12 +352,65 @@ def compose(mods, sel, variant, build=True, labels=None):
     return "\n".join(css_parts), "\n".join(gtk_parts)
 
 
+def compose_xfce(mods, sel, variant):
+    """The CSS the modules make for Xfce (the template named by their "xfce": {"css"}, GTK 3 CSS for the panel and its
+    plugins), for the theme layer of xfce.py. Run compose() first: the templates use the drawings it builds
+    (@ASSETS@)."""
+    theme = mods["windows"][sel["windows"]["use"]]
+    palette, tset = theme["palette"][variant], theme["set"][variant]
+    panels = xfce_layout(mods, sel)
+    parts = []
+    for slot in SLOTS:
+        m = mods[slot][sel[slot]["use"]]
+        if "css" not in m.get("xfce", {}):
+            continue
+        # HAS_START, HAS_TRAY...: whether the module's own bar holds that plugin (a top bar may take some).
+        held = {i for p in panels if p["slot"] == slot for i in p["plugins"]}
+        has = {f"HAS_{name.upper().replace('-', '_')}": pid in held for name, pid in XFCE_ITEMS.items()}
+        env = {"VARIANT": variant, "ASSETS": str(BUILD / f"{slot}-{m['id']}"), "THEMEDIR": str(theme_dir(tset["theme"])),
+               **has, **palette, **by_variant(m.get("vars", {}), variant), **sel[slot]}
+        env.pop("use", None)
+        css = render((m["dir"] / m["xfce"]["css"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/xfce")
+        parts.append(f"/* ===== {slot}: {m['id']} ===== */\n{css}")
+    # A bar on the left edge runs the screen's height, under a top bar: its first plugin starts below that bar.
+    top = next((p for p in panels if p["position"] == XFCE_EDGES["top"] and p["length"] == 100), None)
+    left = next((p for p in panels if p["vertical"] and p["plugins"]), None)
+    if top and left and left["plugins"][0] in XFCE_WIDGETS:
+        parts.append(XFCE_BELOW_TOP.format(XFCE_WIDGETS[left["plugins"][0]], top["size"]))
+    holder = next((p for p in panels if XFCE_ITEMS["clock"] in p["plugins"]), None)
+    if holder and holder["fill"][3] > 0:
+        r, g, b, a = holder["fill"]
+        parts.append(XFCE_CC_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
+    return "\n".join(parts)
+
+
+# CSS selectors of the plugins that may come first on a bar: widgets that take a CSS margin (the plugin itself, an
+# event box, does not), so the bar gives the plugin that much more room.
+XFCE_WIDGETS = {1: "whiskermenu-1 button", 2: "docklike-plugin"}
+XFCE_BELOW_TOP = """/* ===== The left bar starts below the top bar ===== */
+#{} {{
+  margin-top: {}px;
+}}
+"""
+
+# The Control Center's clock and button are drawn by the Control Center, in a window that xfce4-panel shows but does
+# not paint under (a socket): they take the colour of the panel that holds them, as a piece of the strip.
+XFCE_CC_FILL = """/* ===== Control Center: the colour of its panel ===== */
+#caramos-cc-indicator,
+#clock-button {{
+  background-color: rgba({}, {}, {}, {});
+  background-image: none;
+}}
+"""
+
+
 def panel_expr(spec, env):
     ex = Expr(env)
     return [int(ex.eval(v)) if isinstance(v, str) else int(v) for v in spec]
 
 
-def layout(mods, sel):
+def bars(mods, sel):
+    """The look's bars: [(side, module, its options, {zone: items})], the taskbar first."""
     tb = mods["taskbar"][sel["taskbar"]["use"]]
     tbo = sel["taskbar"]
     top = mods["topbar"][sel["topbar"]["use"]]
@@ -383,20 +439,76 @@ def layout(mods, sel):
         for z in lay.values():
             claimed.update(z)
         zones_of[m["slot"]] = lay
+    return [(side, m, o, zones_of[m["slot"]]) for side, m, o in panels]
+
+
+def layout(mods, sel):
     applets, heights, hide, zones, enabled = [], [], [], [], []
-    for n, (side, m, o) in enumerate(panels, start=1):
+    for n, (side, m, o, lay) in enumerate(bars(mods, sel), start=1):
         enabled.append(f"{n}:0:{side}")
         env = {k: v for k, v in o.items() if k != "use"}
         h = panel_expr([m["panel"]["height"]], env)[0]
         heights.append(f"{n}:{h}")
         hide.append(f"{n}:{o.get('autohide', 'false')}")
         zones.append((n, *panel_expr(m["panel"]["zones"], env)))
-        for z, items in zones_of[m["slot"]].items():
+        for z, items in lay.items():
             for order, item in enumerate(items):
                 uuid, inst = ITEMS[item]
                 applets.append(f"panel{n}:{z}:{order}:{uuid}:{inst}")
     return {"panels-enabled": enabled, "enabled-applets": applets, "panels-height": heights,
             "panels-autohide": hide, "zones": zones}
+
+
+# Panel items on Xfce and the panel plugin behind each (CaramOS Xfce's xfce4-panel.xml); the others have none there.
+# The Control Center's plugin holds the clock. Separators a look adds get ids from XFCE_SEPARATORS up.
+XFCE_ITEMS = {"start": 1, "tasks": 2, "tray": 3, "control-center": 5, "clock": 5, "help": 6, "show-desktop": 15}
+XFCE_SEPARATORS = 100
+XFCE_EDGES = {"bottom": 12, "top": 11, "left": 5}  # xfce4-panel's snap positions along a whole edge
+XFCE_ISLANDS = (("left", 8), ("center", 10), ("right", 4))  # bottom left, middle, right: CaramOS's three panels
+XFCE_HIDE = {"false": 0, "intel": 1, "true": 2}  # autohide-behavior: never, when a window covers it, always
+
+
+def xfce_layout(mods, sel):
+    """The look's Xfce panels, in the order of bars(): [{"slot", "module", "position", "length", "size", "icon",
+    "autohide", "vertical", "background", "plugins": [ids]}]. A module's "xfce": {"panel"} says how its bar is laid
+    out: "bar" (the default) a whole edge with its zones apart, "islands" a panel per zone as CaramOS has them, "dock"
+    one panel in the middle of its edge, as long as what it holds. {"background"} says what paints it: "clear" (the
+    default: the panel draws nothing, the module's CSS paints its plugins, as the islands), "theme" (the module's CSS
+    paints the panel window; one such panel per look, the CSS cannot tell panels apart) or "color" (xfce4-panel
+    paints it in the option "color", less "transparency" %): background [r, g, b, a] or "theme". "fill" [r, g, b, a] is
+    the colour the panel shows, either way ([0, 0, 0, 0] when clear)."""
+    seps = iter(range(XFCE_SEPARATORS, XFCE_SEPARATORS + 100))
+    panels = []
+    for side, m, o, lay in bars(mods, sel):
+        env = {k: v for k, v in o.items() if k != "use"}
+        ids = {z: list(dict.fromkeys(XFCE_ITEMS[i] for i in items if i in XFCE_ITEMS)) for z, items in lay.items()}
+        base = {"slot": m["slot"], "module": m["id"], "size": panel_expr([m["panel"]["height"]], env)[0],
+                "icon": int(o.get("icon", 16)), "autohide": XFCE_HIDE[str(o.get("autohide", "false"))],
+                "vertical": side == "left"}
+        kind = m.get("xfce", {}).get("panel", "bar")
+        paint = m.get("xfce", {}).get("background", "clear")
+        if paint == "clear":
+            base["fill"] = [0.0, 0.0, 0.0, 0.0]
+        else:
+            c = str(o.get("color", "#000000")).lstrip("#")
+            base["fill"] = [int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)] + [1 - int(o.get("transparency", 0)) / 100]
+        base["background"] = "theme" if paint == "theme" else base["fill"]
+        if kind == "islands":
+            # The right island's icons are the tray's, 16 px (CaramOS's panel-3).
+            panels += [{**base, "position": pos, "length": 1, "plugins": ids[z], **({"icon": 16} if z == "right" else {})}
+                       for z, pos in XFCE_ISLANDS if ids[z]]
+        elif kind == "dock":
+            panels.append({**base, "position": 10 if side == "bottom" else XFCE_EDGES[side], "length": 1,
+                           "plugins": ids["left"] + ids["center"] + ids["right"]})
+        else:
+            # Expanding separators push the zones apart; with one on each side the middle zone sits near the middle
+            # (xfce4-panel has no centred zone: it is off by half the difference of the two sides' widths).
+            plugins = list(ids["left"])
+            for z in ("center", "right"):
+                if ids[z]:
+                    plugins += [next(seps)] + ids[z]
+            panels.append({**base, "position": XFCE_EDGES[side], "length": 100, "plugins": plugins})
+    return panels
 
 
 def build_look(mods, sel, variant, orig, pins):
@@ -608,6 +720,64 @@ def first_run_wanted():
     except (OSError, ValueError, AttributeError):
         pass
     return True
+
+
+def desktop():
+    """'xfce' in an Xfce session, else 'cinnamon' (the engine's own desktop, also with no session at all)."""
+    return "xfce" if "XFCE" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":") else "cinnamon"
+
+
+def own_set(dark):
+    """CaramOS's own GTK theme, icons and cursor in light or dark, from the CaramOS style in Cinnamon's styles.d
+    (the Xfce edition's Control Center reads the same file)."""
+    found = {k: v for _, k, v in own_variant(dark)}
+    return {"theme": found.get("gtk-theme", "Cinnamon-Delight-Dark" if dark else "Cinnamon-Delight"),
+            "icons": found.get("icon-theme", "Tela-circle-dark" if dark else "Tela-circle-light"),
+            "cursor": found.get("cursor-theme", "Bibata-Modern-Classic")}
+
+
+# Whisker's view (/view-mode: 0 icons, 1 list, 2 tree) for each Start menu; None keeps CaramOS's list.
+XFCE_VIEW = {"launchpad": 0, "win11": 0}
+# Pins of the looks that are Cinnamon's own programs, and Xfce's for them; other pins stay if Xfce has them.
+XFCE_PINS = {"cinnamon-settings.desktop": "xfce-settings-manager.desktop",
+             "org.gnome.Terminal.desktop": "xfce4-terminal.desktop"}
+APP_DIRS = (HOME / ".local/share/applications", pathlib.Path("/usr/local/share/applications"),
+            pathlib.Path("/usr/share/applications"), pathlib.Path("/var/lib/flatpak/exports/share/applications"))
+
+
+def xfce_pins(pins):
+    """A look's pinned apps as the Xfce edition has them; None (keep the account's own) without any."""
+    if not pins:
+        return None
+    out = []
+    for p in pins:
+        p = XFCE_PINS.get(p, p)
+        if p not in out and any((d / p).is_file() for d in APP_DIRS):
+            out.append(p)
+    return out or None
+
+
+def xfce_look(mods, sel, variant, orig, css, pins=None):
+    """The look for xfce.apply(): what build_look() is for Cinnamon."""
+    theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
+    w, sb = sel["windows"], sel["start-button"]
+    pic = wallpaper_path(sel, orig) if sel["wallpaper"]["file"] != "caramos" else None
+    files = mods["files"][sel["files"]["use"]]
+    return {"theme": theme["theme"], "font": theme["font"],
+            "icons": mods["icons"][sel["icons"]["use"]]["set"][variant],
+            "cursor": mods["cursor"][sel["cursor"]["use"]]["set"],
+            "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
+            "shadow": None if w["shadow"] == "caramos" else w["shadow"], "dark": variant == "dark",
+            "css": css, "islands": variant if sel["taskbar"]["use"] == "islands" else None,
+            "bg": str(pic) if pic else None,
+            "logo": str(next((HERE / "start").glob(f"{sb['icon']}.*"))) if sb["use"] == "khe" else None,
+            "view": XFCE_VIEW.get(sel["start-menu"]["use"]),
+            "nemo": files.get("nemo", {}), "panels": xfce_layout(mods, sel),
+            "dock": {"icon": int(sel["taskbar"].get("icon", 32)), "indicator": sel["taskbar"].get("indicator", "dot"),
+                     "color": mods["windows"][sel["windows"]["use"]]["palette"][variant]["ACCENT"],
+                     "inactive": mods["windows"][sel["windows"]["use"]]["palette"][variant]["SUBTEXT"],
+                     "vertical": mods["taskbar"][sel["taskbar"]["use"]]["layout"].get("panel") == "left",
+                     "pins": xfce_pins(pins)}}
 
 
 def own_variant(dark):
@@ -1018,7 +1188,10 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     if not dry and not restore:
         # Before anything changes: without its sets a look would come out half applied.
         download.ensure(download.wanted(mods, sel), progress)
-    orig = apply.save_orig() if not dry else None
+    xf = desktop() == "xfce"
+    if xf:
+        import xfce
+    orig = (xfce.save_orig() if xf else apply.save_orig()) if not dry else None
     pic = wallpaper_path(sel, orig) if orig else None
     labels = wallpaper_tone(pic) if pic else None
     css, gtk = compose(mods, sel, variant, build=not dry, labels=labels)
@@ -1036,11 +1209,16 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     REPAIR_OFF.unlink(missing_ok=True)  # a new look: its bars may be repaired again
     APPLYING.write_text(str(os.getpid()), encoding="utf-8")
     try:
-        ensure_extension()
-        if restore:
+        if xf:
+            xfce.apply(xfce.caramos_look(own_set(variant == "dark"), variant == "dark") if restore else
+                       xfce_look(mods, sel, variant, orig, compose_xfce(mods, sel, variant), pins), orig)
+            apply.user_gtk(None if restore else apply.MARK + "\n" + gtk)
+        elif restore:
+            ensure_extension()
             write_css("")
             apply.apply(apply.caramos(orig))
         else:
+            ensure_extension()
             write_css(css)
             look = build_look(mods, sel, variant, orig, pins)
             look["user-gtk-text"] = apply.MARK + "\n" + gtk
