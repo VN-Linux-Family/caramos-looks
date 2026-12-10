@@ -2339,3 +2339,35 @@ def test_the_parts_waiting_for_their_sets_keep_their_options(monkeypatch):
 def download_error():
     import download
     return download.DownloadError
+
+
+def test_the_pages_grow_on_a_full_hd_screen():
+    """Adw.PreferencesPage keeps its groups in a 600 px column: maximized on 1920x1080 that was a thin strip in the
+    middle. Every page of the window gets the App Center's 1040 px (narrowing below 720), the cards of a part three to a
+    line."""
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert "CONTENT_WIDTH = 1040\nTIGHTENING_WIDTH = 720\n" in src
+    assert "page = Adw.PreferencesPage()\n        self._widen(page)\n        if row.key == \"presets\":" in src
+    assert "max_children_per_line=3, min_children_per_line=1," in src
+    # Cards side by side: the icons of one with "Tải 5,8 MB" under its name stay level with the next card's.
+    assert "vexpand=True, valign=Gtk.Align.END)" in src
+    gi = pytest.importorskip("gi")
+    try:
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, Gtk
+    except (ValueError, ImportError):
+        pytest.skip("no GTK 4 or libadwaita")
+    if not Gtk.init_check():
+        pytest.skip("no display")
+    # What _widen counts on: the page's clamp is there as soon as the page is made.
+    todo, clamps = [Adw.PreferencesPage()], []
+    while todo:
+        w = todo.pop()
+        if isinstance(w, Adw.Clamp):
+            clamps.append(w)
+        child = w.get_first_child()
+        while child is not None:
+            todo.append(child)
+            child = child.get_next_sibling()
+    assert [c.get_maximum_size() for c in clamps] == [600]
