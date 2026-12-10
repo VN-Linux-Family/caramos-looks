@@ -147,6 +147,8 @@ def option_values(o):
         return [True, False]
     if o["type"] == "int":
         return sorted({o["min"], o["max"], o["default"] if isinstance(o["default"], int) else o["min"]})
+    if o["type"] == "color" and o.get("swatches"):
+        return list(engine.SWATCHES["green"])  # a pale and a deep one
     return []
 
 
@@ -1136,6 +1138,43 @@ def test_an_edited_look_keeps_its_parts_in_the_dark():
     for slot, chosen in new["modules"].items():
         for o in mods[slot][chosen["use"]].get("options", []):
             assert not (isinstance(o["default"], dict) and o["key"] in chosen)
+
+
+def test_a_bar_offers_five_colours_in_its_tone():
+    """Design 7.6: "Màu thanh", five colours besides the look's own. Pale where the look's own colour is light (the
+    theme writes dark text on it), deep where it is dark, so the text always reads."""
+    seen = 0
+    for slot, mid in all_modules():
+        for o in MODS[slot][mid].get("options", []):
+            if not o.get("swatches"):
+                continue
+            assert o["type"] == "color" and not o.get("advanced"), (slot, mid)
+            seen += 1
+            for v in VARIANTS:
+                own = engine.by_variant(o["default"], v)
+                s = engine.swatches(o, v)
+                assert list(s) == ["green", "caramel", "blue", "rose", "stone"] and own not in s.values()
+                assert all(engine.light_colour(c) == engine.light_colour(own) for c in s.values()), (mid, v)
+    assert seen == 4  # the bar, the dock, the Unity bar and the top bar
+    for pale, deep in engine.SWATCHES.values():
+        assert engine.light_colour(pale) and not engine.light_colour(deep)
+    unity = next(o for o in MODS["taskbar"]["unity"]["options"] if o["key"] == "color")
+    assert engine.swatches(unity, "light") == engine.swatches(unity, "dark")  # dark in light mode too: deep both ways
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert 'if t == "color" and o.get("swatches"):' in src and "def _swatch_row" in src
+
+
+def test_a_bar_colour_picked_stays_in_the_dark():
+    mods = engine.load_modules()
+    bar = next(o for o in mods["taskbar"]["bar"]["options"] if o["key"] == "color")
+    light = active_look("win-light", taskbar={"color": engine.swatches(bar, "light")["green"]})
+    assert light["modules"]["taskbar"]["use"] == "bar"
+    dark = engine.with_variant(mods, light, "dark")
+    assert dark["modules"]["taskbar"]["color"] == engine.swatches(bar, "dark")["green"] == "#1f3a2b"
+    again = engine.with_variant(mods, {**dark, "modules": engine.resolve(mods, dark["modules"], "dark")}, "light")
+    assert engine.resolve(mods, again["modules"], "light")["taskbar"]["color"] == "#dcebe0"
+    other = engine.with_variant(mods, active_look("win-light", taskbar={"color": "#123456"}), "dark")
+    assert "color" not in other["modules"]["taskbar"]  # any other colour: the dark look's own
 
 
 def test_control_center_dark_mode_goes_through_the_engine(looks, monkeypatch):
