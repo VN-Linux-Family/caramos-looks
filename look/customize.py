@@ -339,9 +339,13 @@ class Window(Adw.ApplicationWindow):
 
     def _changed(self):
         self.state["edited"] = True
-        self.dirty = True
+        # Back to the look in use (a part picked, then the one before it again): nothing to apply, as for a file of
+        # the look in use (_open_file). Parts changed by hand would change back.
+        self.dirty = bool(self.hand) or not engine.same_on_screen(self.mods, self._data(), self._active_record())
+        if not self.dirty:
+            self.state["edited"] = self._initial_state()["edited"]
         self._sync_buttons()
-        self.status.set_label(tr("Có thay đổi chưa áp dụng"))
+        self.status.set_label(tr("Có thay đổi chưa áp dụng") if self.dirty else "")
         self._refresh_sidebar()
 
     def _sync_buttons(self):
