@@ -208,6 +208,17 @@ def test_caramos_look_on_xfce_gives_everything_back(xf, monkeypatch):
     assert not any(xf.themes.glob("caramos-look-*")), "the layers go with the look"
 
 
+def test_the_users_font_stays_on_xfce(xf, monkeypatch):
+    """Cài đặt > Giao diện > Phông chữ: a bigger font stays through a look and back to CaramOS's own."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    xf.own[("xsettings", "/Gtk/FontName")] = "Be Vietnam Pro 12"
+    look, orig = look_for("win-light")
+    xfce.apply(look, orig)
+    assert xf.value("xsettings", "/Gtk/FontName") == "Be Vietnam Pro 12"
+    xfce.apply(xfce.caramos_look(engine.own_set(False), False), orig)
+    assert xf.value("xsettings", "/Gtk/FontName") == "Be Vietnam Pro 12"
+
+
 @pytest.mark.parametrize("preset, lotus", [("unity-light", "Dark"), ("unity-dark", "Auto"), ("mac-light", "Auto"),
                                            ("mac-dark", "Auto"), ("win-light", "Auto"), ("win-dark", "Auto")])
 def test_lotus_draws_its_v_for_the_bar_that_holds_the_tray(xf, monkeypatch, preset, lotus):

@@ -127,8 +127,9 @@ def test_preset(pid, build_dir):
         # What apply.save_orig() keeps of the user's own settings, with made-up values.
         orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
         look = engine.build_look(MODS, sel, p["variant"], orig, p.get("pins"))
-        for key in ("panels-enabled", "enabled-applets", "theme", "icons", "cursor", "font"):
+        for key in ("panels-enabled", "enabled-applets", "theme", "icons", "cursor"):
             assert look[key], key
+        assert "font" not in look  # the user's own (test_a_look_keeps_the_users_font)
         # The person's accent stays ("auto" by default): Control Center shows the look's own colour for "auto".
         assert "accent" not in look
         if look.get("bg"):
@@ -549,6 +550,20 @@ def test_a_look_sets_the_pointer_size_only_when_one_is_picked():
     assert engine.build_look(MODS, sel, "light", orig, None)["cursor-size"] == 48
     sel["cursor"] = engine.resolve(MODS, {"cursor": {"use": "bibata", "size": "40"}}, "light")["cursor"]
     assert sel["cursor"]["size"] == "mouse"  # not one of the sizes: the default
+
+
+def test_a_look_keeps_the_users_font():
+    """Cài đặt > Phông chữ: someone who made the text bigger (Be Vietnam Pro 12) kept it only until the next look,
+    which wrote Be Vietnam Pro 10 again. No look, CaramOS's own included, sets the font any more."""
+    import apply
+    src = (LOOK / "apply.py").read_text(encoding="utf-8")
+    assert '"font-name"' not in src and "font" not in apply.caramos({"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}})
+    for wid, m in MODS["windows"].items():
+        assert all("font" not in s for s in m["set"].values()), wid
+    for pid in ("win-light", "mac-dark", "unity-light"):
+        p = engine.load_preset(pid)
+        sel = engine.resolve(MODS, p["modules"], p["variant"])
+        assert "font" not in engine.xfce_look(MODS, sel, p["variant"], {"wallpapers": {}}, "", None)
 
 
 def test_next_applet_id_stays_above_the_looks(monkeypatch):
