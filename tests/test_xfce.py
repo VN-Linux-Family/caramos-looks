@@ -222,6 +222,19 @@ def test_lotus_draws_its_v_for_the_bar_that_holds_the_tray(xf, monkeypatch, pres
     assert xf.lotus == [lotus, "Light"]
 
 
+def test_the_panel_always_starts_with_caramos_defaults(tmp_path, monkeypatch):
+    """Started without /etc/xdg/caramos-xfce (engine.py from a terminal, ssh, a service), Whisker read Xfce's own
+    favourites, hidden on CaramOS, dropped them all and saved an empty Favourites for good (round 3, 10/12)."""
+    monkeypatch.setattr(xfce, "CARAMOS_XDG", str(tmp_path))
+    assert xfce.panel_env({"LANG": "C.UTF-8"})["XDG_CONFIG_DIRS"] == f"{tmp_path}:/etc/xdg"
+    assert xfce.panel_env({"XDG_CONFIG_DIRS": "/etc/xdg/xdg-xfce:/etc/xdg"})["XDG_CONFIG_DIRS"] == \
+        f"{tmp_path}:/etc/xdg/xdg-xfce:/etc/xdg"
+    session = {"XDG_CONFIG_DIRS": f"{tmp_path}:/etc/xdg/xdg-xfce:/etc/xdg", "LANG": "vi_VN.UTF-8"}
+    assert xfce.panel_env(session) == session, "a session that has them keeps its order"
+    monkeypatch.setattr(xfce, "CARAMOS_XDG", str(tmp_path / "gone"))
+    assert "XDG_CONFIG_DIRS" not in xfce.panel_env({"LANG": "C.UTF-8"}), "not on a system without them"
+
+
 def test_the_wallpapers_from_before_are_kept_once(xf):
     first = xfce.save_orig()
     xf.own[("xfce4-desktop", "/backdrop/screen0/monitorVirtual-1/workspace0/last-image")] = "/walls/x.jpg"
