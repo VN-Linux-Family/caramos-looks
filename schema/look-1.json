@@ -817,6 +817,26 @@
           "soft",
           "medium"
          ]
+        },
+        "font": {
+         "enum": [
+          "system",
+          "Be Vietnam Pro",
+          "Noto Sans",
+          "Ubuntu Sans",
+          "Ubuntu",
+          "DejaVu Sans",
+          "Liberation Sans"
+         ]
+        },
+        "font_size": {
+         "enum": [
+          "system",
+          "9",
+          "10",
+          "11",
+          "12"
+         ]
         }
        }
       },
@@ -849,6 +869,26 @@
           "soft",
           "medium"
          ]
+        },
+        "font": {
+         "enum": [
+          "system",
+          "Be Vietnam Pro",
+          "Noto Sans",
+          "Ubuntu Sans",
+          "Ubuntu",
+          "DejaVu Sans",
+          "Liberation Sans"
+         ]
+        },
+        "font_size": {
+         "enum": [
+          "system",
+          "9",
+          "10",
+          "11",
+          "12"
+         ]
         }
        }
       },
@@ -880,6 +920,26 @@
           "caramos",
           "soft",
           "medium"
+         ]
+        },
+        "font": {
+         "enum": [
+          "system",
+          "Be Vietnam Pro",
+          "Noto Sans",
+          "Ubuntu Sans",
+          "Ubuntu",
+          "DejaVu Sans",
+          "Liberation Sans"
+         ]
+        },
+        "font_size": {
+         "enum": [
+          "system",
+          "9",
+          "10",
+          "11",
+          "12"
          ]
         }
        }

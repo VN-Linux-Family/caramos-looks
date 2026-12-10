@@ -593,16 +593,63 @@ def test_a_look_sets_the_pointer_size_only_when_one_is_picked():
 
 def test_a_look_keeps_the_users_font():
     """Cài đặt > Phông chữ: someone who made the text bigger (Be Vietnam Pro 12) kept it only until the next look,
-    which wrote Be Vietnam Pro 10 again. No look, CaramOS's own included, sets the font any more."""
+    which wrote Be Vietnam Pro 10 again. No look, CaramOS's own included, sets the font; only "Phông chữ" and "Cỡ
+    chữ" picked in Cửa sổ (Nâng cao) do, as the pointer size."""
     import apply
-    src = (LOOK / "apply.py").read_text(encoding="utf-8")
-    assert '"font-name"' not in src and "font" not in apply.caramos({"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}})
+    assert "font" not in apply.caramos({"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}})
     for wid, m in MODS["windows"].items():
         assert all("font" not in s for s in m["set"].values()), wid
-    for pid in ("win-light", "mac-dark", "unity-light"):
+    for pid in ("win-light", "mac-dark", "unity-light", "caramos"):
         p = engine.load_preset(pid)
-        sel = engine.resolve(MODS, p["modules"], p["variant"])
-        assert "font" not in engine.xfce_look(MODS, sel, p["variant"], {"wallpapers": {}}, "", None)
+        sel = engine.resolve(MODS, p["modules"], p.get("variant", "light"))
+        assert engine.font_pick(sel) is None, pid
+        assert "font" not in engine.xfce_look(MODS, sel, p.get("variant", "light"), {"wallpapers": {}}, "", None)
+
+
+def test_font_and_text_size_picked_in_advanced(tmp_path, monkeypatch):
+    """"Phông chữ" and "Cỡ chữ" (Cửa sổ, Nâng cao, design 7.6): the same in every window style, the fonts both
+    editions have; a pick changes the family or the size and keeps the rest of the account's font, and the window
+    titles move by as much (CaramOS's are 0.5 pt smaller, and bold on Xfce)."""
+    import apply
+    opts = {json.dumps([o for o in m["options"] if o["key"] in ("font", "font_size")], sort_keys=True)
+            for m in MODS["windows"].values()}
+    assert len(opts) == 1
+    fonts = [c["value"] for o in json.loads(opts.pop()) if o["key"] == "font" for c in o["choices"]]
+    assert fonts == ["system", "Be Vietnam Pro", "Noto Sans", "Ubuntu Sans", "Ubuntu", "DejaVu Sans", "Liberation Sans"]
+    assert apply.split_font("Be Vietnam Pro Bold 10") == ("Be Vietnam Pro", ["Bold"], 10.0)
+    assert apply.split_font("Ubuntu Sans 9.5") == ("Ubuntu Sans", [], 9.5)
+    assert apply.with_font("Be Vietnam Pro 10", "Noto Sans") == "Noto Sans 10"
+    assert apply.with_font("Be Vietnam Pro 12", size="11") == "Be Vietnam Pro 11"
+    assert apply.with_font("Be Vietnam Pro Bold 10", "Ubuntu", "12", base=10) == "Ubuntu Bold 12"
+    assert apply.with_font("Be Vietnam Pro 9.5", size="12", base=10) == "Be Vietnam Pro 11.5"
+    assert apply.with_font("", "Noto Sans") == "Noto Sans 10"
+    assert apply.title_font({"size": "11"}, "Be Vietnam Pro 9.5") == "Be Vietnam Pro 10.5"  # titles go with 10 pt
+    assert apply.title_font({"family": "Ubuntu"}, "Be Vietnam Pro SemiBold 10") == "Ubuntu SemiBold 10"
+    # A pick changes the font the account had before the first pick; "Như trong cài đặt" puts that back.
+    monkeypatch.setattr(apply, "FONT_MARK", tmp_path / "font.json")
+    font = ["Be Vietnam Pro 12"]  # made bigger in Cài đặt > Phông chữ
+
+    def follow(pick):
+        apply.follow_font(pick, font[0], lambda name: font.__setitem__(0, name))
+        return font[0]
+    assert follow({"family": "Noto Sans"}) == "Noto Sans 12"
+    assert follow({"size": "10"}) == "Be Vietnam Pro 10"  # the family back to the account's: not Noto Sans 10
+    assert follow({"family": "Ubuntu", "size": "11"}) == "Ubuntu 11"
+    assert follow(None) == "Be Vietnam Pro 12" and not apply.FONT_MARK.exists()
+    assert follow(None) == "Be Vietnam Pro 12"
+    follow({"size": "9"})
+    font[0] = "DejaVu Sans 11"  # changed by hand afterwards: the account's own now
+    assert follow(None) == "DejaVu Sans 11"
+    assert follow({"family": "Noto Sans"}) == "Noto Sans 11"
+    apply.FONT_MARK.write_text("{not json")  # a broken mark is no mark
+    assert follow({"size": "12"}) == "Noto Sans 12"
+    p = engine.load_preset("win-light")
+    for font, size, want in (("Noto Sans", "system", {"family": "Noto Sans"}), ("system", "12", {"size": "12"}),
+                             ("Ubuntu", "9", {"family": "Ubuntu", "size": "9"})):
+        sel = engine.resolve(MODS, active_look("win-light", windows={"font": font, "font_size": size})["modules"],
+                             "light")
+        assert engine.font_pick(sel) == want
+        assert engine.xfce_look(MODS, sel, "light", {"wallpapers": {}}, "", None)["font"] == want
 
 
 def test_next_applet_id_stays_above_the_looks(monkeypatch):
@@ -1233,6 +1280,11 @@ def test_control_center_moves_the_windows_taskbar_through_the_engine(looks):
     with pytest.raises(SystemExit) as e:
         engine.commands(["set", "taskbar.align=right"])  # not one of the choices
     assert e.value.code == engine.NO_SUCH_OPTION and len(ran) == 1
+    # A choice that reads as a number (Cỡ con trỏ, Cỡ chữ): the word, not the number the command line made of it.
+    engine.commands(["set", "windows.font_size=12"])
+    assert ran[-1]["modules"]["windows"]["font_size"] == "12" and len(ran) == 2
+    engine.commands(["set", "cursor.size=48"])
+    assert ran[-1]["modules"]["cursor"]["size"] == "48"
 
 
 def test_caramos_taskbar_has_centre_and_left():
