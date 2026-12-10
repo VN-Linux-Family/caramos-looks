@@ -771,6 +771,11 @@ def refresh_copies():
         again(CC_USER, lambda: cc_copy(True))
     if TODAY_USER.exists():
         again(TODAY_USER, lambda: today_copy(True))
+    try:
+        if TRASH.exists() and TRASH.read_text(encoding="utf-8") != TRASH_TEXT:
+            TRASH.write_text(TRASH_TEXT, encoding="utf-8")  # the Dock's Trash: an older one had only "Thùng rác"
+    except OSError:
+        pass
     return lost
 
 

@@ -150,6 +150,10 @@ def test_a_look_goes_to_the_layer_not_in_use(xf):
     gtk4 = (xf.themes / b / "gtk-4.0" / "gtk.css").read_text()
     assert theirs.replace("gtk-3.0", "gtk-4.0") in gtk4 and "color: blue" not in gtk4  # the panel is GTK 3
     assert "include" in (xf.themes / b / "gtk-2.0" / "gtkrc").read_text()
+    # The theme's Name and Comment in English, Vietnamese for vi (for the tools that show them).
+    index = (xf.themes / b / "index.theme").read_text(encoding="utf-8")
+    assert "\nName=CaramOS Customize\n" in index and "\nName[vi]=Tùy biến CaramOS\n" in index
+    assert "\nComment=" in index and "\nComment[vi]=" in index
 
 
 def test_the_layer_over_caramos_theme_leaves_the_islands_out_unless_asked(xf):

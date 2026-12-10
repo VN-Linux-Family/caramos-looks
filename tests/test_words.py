@@ -22,7 +22,7 @@ EN = json.loads((LOOK / "en.json").read_text(encoding="utf-8"))
 # Vietnamese that is not words on screen: the wallpapers' folder (a name on disk, shared by every language), the
 # Pictures folder when user-dirs.dirs is missing, and the Trash entry's Name[vi].
 NOT_WORDS = {"Hình nền giao diện", "Ảnh"}
-NOT_WORDS_FILES = {"xfce.py"}  # the generated theme's name and CSS comment, which no one reads in the session
+NOT_WORDS_FILES = {"xfce.py"}  # the generated theme's Name[vi]/Comment[vi] and a CSS comment, not shown through tr
 
 
 @pytest.mark.parametrize("env, lang", [
@@ -161,7 +161,8 @@ def test_the_presets_drop_light_and_dark_the_same_way_in_english():
         assert (words.bare(vi) == vi) == (words.bare(en) == en), f.name
 
 
-JS = [LOOK / "launchpad.js", LOOK / "winstart.js", LOOK / "caramos-today/applet.js"]
+JS = [LOOK / "launchpad.js", LOOK / "winstart.js", LOOK / "caramos-today/applet.js",
+      *sorted((ROOT / "applets").glob("*/applet.js"))]
 QUOTED_VI = re.compile(r"""(['`])((?:(?!\1).)*[À-ỹđĐ](?:(?!\1).)*)\1""")
 # Vietnamese in JavaScript that is not words on screen: folding accents for search, the Đ group, and the lunar months'
 # names, which an English session never reaches.
