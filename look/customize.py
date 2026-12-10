@@ -607,6 +607,8 @@ class Window(Adw.ApplicationWindow):
             self.content_page.set_title(SLOT_INFO[row.key][0])
         if self.locked and row.key != "machine":
             self._lock_page(page)
+        # Not on Máy này: an admin's password still changes everything there (its own words say so).
+        self.lock_banner.set_revealed(self.locked and row.key != "machine")
         self.toasts.set_child(page)
         self.current = row.key
 
@@ -1304,7 +1306,7 @@ class Window(Adw.ApplicationWindow):
 
     def _machine_changed(self):
         self.locked = engine.system_look()[1] and not engine.is_admin()
-        self.lock_banner.set_revealed(self.locked)
+        self.lock_banner.set_revealed(self.locked and self.current != "machine")
         self._sync_buttons()
         self._refresh_sidebar()
         self._rerender()
