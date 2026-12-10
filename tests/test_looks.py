@@ -487,6 +487,20 @@ def test_switching_looks_leaves_no_second_applet_and_keeps_settings():
                     assert not wiped & back, f"{a} -> {b}, second step deletes {wiped & back}"
 
 
+def test_the_macos_clock_says_the_month_in_the_session_language(monkeypatch):
+    """The macOS look's clock "Thứ, ngày và giờ" has the Vietnamese "thg" (tháng) in its format: an English session
+    shows the month's short name instead."""
+    import apply
+    import words
+    p = engine.load_preset("mac-light")
+    sel = engine.resolve(MODS, p["modules"], "light")
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    assert sel["clock"]["format"] == "%a %e thg %m  %H:%M"
+    assert engine.build_look(MODS, sel, "light", orig, None)["clock"] == "%a %e thg %m  %H:%M"
+    monkeypatch.setattr(words, "LANG", "en")
+    assert engine.build_look(MODS, sel, "light", orig, None)["clock"] == "%a %e %b  %H:%M"
+
+
 def test_a_look_sets_the_pointer_size_only_when_one_is_picked():
     """Cỡ con trỏ (design 7.6, Nâng cao): "Như trong cài đặt Chuột" leaves the account's size alone, so a look never
     undoes a bigger pointer someone needs; every pointer set offers the same sizes."""
@@ -617,9 +631,21 @@ def copies(tmp_path, monkeypatch):
     user = tmp_path / "home" / "applets"
     for name, value in (("GWL_SYS", gwl), ("CC_SYS", cc), ("CAL_JS", cal), ("CMENU_SYS", menu),
                         ("GWL_USER", user / gwl.name), ("CC_USER", user / cc.name), ("CMENU_USER", user / menu.name),
-                        ("TODAY_USER", user / "caramos-today@caramos")):
+                        ("TODAY_USER", user / "caramos-today@caramos"), ("STATE", tmp_path / "home" / "state"),
+                        ("TRASH", tmp_path / "home" / "applications" / "caramos-trash.desktop")):
         monkeypatch.setattr(apply, name, value)
     return apply
+
+
+def test_the_windows_start_finds_its_sleep_icon(copies):
+    """winstart.js shows Sleep with ~/.local/share/caramos/look/ws-sleep-symbolic.svg: the copy puts it there."""
+    apply = copies
+    import re
+    js = (LOOK / "winstart.js").read_text(encoding="utf-8")
+    where = re.search(r"SLEEP_ICON = GLib\.build_filenamev\(\[GLib\.get_home_dir\(\), '([^']+)'\]\)", js)[1]
+    assert where == ".local/share/caramos/look/ws-sleep-symbolic.svg"
+    apply.start_copy(False, False, True)
+    assert (apply.STATE / "ws-sleep-symbolic.svg").read_bytes() == (LOOK / "ws-sleep-symbolic.svg").read_bytes()
 
 
 def test_refresh_makes_the_copies_again_from_the_updated_applets(copies):
@@ -657,6 +683,16 @@ def test_refresh_makes_no_copy_a_look_did_not_make(copies):
     apply = copies
     assert apply.refresh_copies() == []
     assert not apply.GWL_USER.parent.exists()
+    assert not apply.TRASH.exists()
+
+
+def test_refresh_gives_the_docks_trash_its_english_name(copies):
+    """A Dock look applied before Tùy biến spoke English wrote a Trash with only "Thùng rác"."""
+    apply = copies
+    apply.TRASH.parent.mkdir(parents=True)
+    apply.TRASH.write_text("[Desktop Entry]\nType=Application\nName=Thùng rác\nExec=nemo trash:///\n", encoding="utf-8")
+    assert apply.refresh_copies() == []
+    assert apply.TRASH.read_text(encoding="utf-8") == apply.TRASH_TEXT
 
 
 @pytest.fixture

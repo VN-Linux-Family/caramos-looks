@@ -139,6 +139,17 @@ def test_the_reason_under_tu_dong():
     assert motion.why("light", "memory", {"memory": 3915536}) == "Máy này hợp với mức Nhẹ, vì máy có 4 GB RAM"
     assert motion.why("light", "memory", {"memory": 1983000}) == "Máy này hợp với mức Nhẹ, vì máy có 2 GB RAM"
     assert motion.why("full", None, {}) == "Máy này đủ khoẻ để chạy mọi hiệu ứng"
+    assert motion.why("light", "threads", {"threads": 1}) == "Máy này hợp với mức Nhẹ, vì CPU chỉ có một luồng"
+
+
+def test_the_reason_in_english(monkeypatch):
+    """One thread, 2 threads; and the motion level is not "Light", the light half of a look."""
+    import words
+    monkeypatch.setattr(words, "LANG", "en")
+    monkeypatch.setitem(motion.NAMES, "light", words.tr("Nhẹ"))
+    assert motion.why("light", "threads", {"threads": 1}) == "Reduced for this computer: its CPU has only one thread"
+    assert motion.why("light", "threads", {"threads": 2}) == "Reduced for this computer: its CPU has only 2 threads"
+    assert words.tr("Nhẹ") != words.tr("Sáng")
 
 
 def test_each_level_on_cinnamon(store):
