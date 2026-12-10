@@ -269,14 +269,18 @@ class Window(Adw.ApplicationWindow):
 
     def _check_hand(self):
         """Ask the engine which parts were changed by hand, and say so (design 7.16)."""
+        before = set(self.hand)
         self.hand = {} if self.locked else engine.by_hand()
         names = [SLOT_INFO[s][0] for s in engine.HAND if s in self.hand]
         if names:
             listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " và " + names[-1]
-            self.hand_banner.set_title(f"Bạn đã tự đổi {listed} ngoài Tùy biến. Đổi phần khác ở đây thì các chỗ "
-                                       "đó vẫn giữ nguyên.")
+            these = "phần đó" if len(names) == 1 else "các phần đó"
+            self.hand_banner.set_title(f"Bạn đã tự đổi {listed} ngoài Tùy biến. Đổi phần khác ở đây thì {these} "
+                                       "vẫn giữ nguyên.")
         self.hand_banner.set_revealed(bool(names))
         self._refresh_sidebar()
+        if set(self.hand) != before and self.sidebar.get_selected_row() is not None:
+            self._rerender()  # the page lists the parts too
 
     def _follow_look(self):
         """"Theo kiểu": the parts changed by hand back to the look's own."""
@@ -429,7 +433,8 @@ class Window(Adw.ApplicationWindow):
                 continue
             row = Adw.ActionRow(title=SLOT_INFO[key][0], activatable=True, css_classes=["part-row"])
             row.add_prefix(Gtk.Image(icon_name=SLOT_INFO[key][1]))
-            row.add_suffix(Gtk.Label(label=self._summary(key, sel[key]), css_classes=["dim-label"]))
+            row.add_suffix(Gtk.Label(label="Bạn tự đổi" if key in self._kept() else self._summary(key, sel[key]),
+                                     css_classes=["dim-label"]))
             row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
             row.connect("activated", lambda _r, n=i: self.sidebar.select_row(self.sidebar.get_row_at_index(n)))
             g3.add(row)

@@ -852,6 +852,10 @@ def test_parts_changed_by_hand(monkeypatch, tmp_path):
     assert engine.hand_picture(now["wallpaper"]) == pathlib.Path("/srv/Ảnh/con mèo.jpg")
     kept = engine.keep_by_hand(dict(look), {"wallpaper": now["wallpaper"], "icons": "Papirus"})
     assert kept == {"icons": "Papirus", "cursor": "MacTahoe", "bg": None, "keep-bg": True}
+    # Without a picture of its own a look puts back the one from before the first look: keep-bg comes first.
+    for f in ("apply.py", "xfce.py"):
+        text = (LOOK / f).read_text(encoding="utf-8")
+        assert text.index('look.get("keep-bg")') < text.index('look.get("bg")'), f
 
 
 @pytest.mark.parametrize("change, big", [
