@@ -1238,6 +1238,15 @@ def test_the_admin_who_set_it_from_the_look_in_use_has_nothing_to_apply_at_login
     assert not engine.system_login()
 
 
+def test_a_locked_look_cannot_be_picked():
+    """An account that is not an admin, on a computer whose look an admin locked: the pages show the look, greyed out
+    (picking a part changed the window, and Áp dụng stayed off). Máy này and the motion level stay as they are."""
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert 'if self.locked and row.key != "machine":\n            self._lock_page(page)' in src
+    assert "w.set_sensitive(w is self.motion_group)" in src
+    assert "self.motion_group = g" in src
+
+
 def test_machine_page_runs_the_helper_caramos_installs():
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     assert 'SYSTEM_HELPER = pathlib.Path("/usr/share/caramos-ota/look-system/caramos-look-system-helper")' in src
