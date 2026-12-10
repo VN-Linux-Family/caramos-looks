@@ -137,7 +137,7 @@ Máy CaramOS không tự dựng các bộ này: Tùy biến tải chúng từ b�
 3. Chạy `tools/release.py`: nén mỗi bộ thành một tệp `<icons|themes>-<tên>.tar.xz`, nén hình nền (`dist/wallpapers`, do `make build` làm) thành `wallpapers-caramos-wallpapers.tar.xz`, và ghi `manifest.json`. Với mỗi bộ, `manifest.json` ghi SHA-256, cỡ khi tải, cỡ khi cài, bộ nó cần kèm (`needs`) và nguồn gốc.
 4. Ký `manifest.json` bằng khoá CaramOS Looks release (secret `LOOKS_SIGNING_KEY`) thành `manifest.json.sig`, rồi kiểm lại chữ ký bằng `keys/caramos-looks-release.asc` trước khi đăng.
 
-Tùy biến kiểm `manifest.json.sig` bằng khoá công khai đó, rồi chỉ tải những bộ mà kiểu đã chọn cần. Bộ nào sai SHA-256 thì không được cài.
+Tùy biến kiểm `manifest.json.sig` bằng khoá công khai đó, rồi chỉ tải những bộ mà kiểu đã chọn cần. Bộ nào sai SHA-256 thì không được cài. Trước khi tải, Tùy biến cho biết cỡ tải ("Tải 5,0 MB") trên thẻ bộ icon và con trỏ, dòng kiểu cửa sổ, dòng kiểu ở Chọn nhanh, và cạnh nút Áp dụng. Con số lấy từ `manifest.json`; bản đã kiểm gần nhất nằm ở `~/.cache/caramos/look` và được kiểm lại chữ ký mỗi lần đọc, nên mở Tùy biến lúc không có mạng vẫn có số. Không vào được bản phát hành thì các chỗ đó báo "Cần mạng để tải".
 
 Hình nền không nằm trong `look/` nữa, để gói `caramos-ota` (mang Tùy biến tới máy người dùng) không nặng thêm 4 MB ở mỗi bản cập nhật. `look/Hình nền giao diện` chỉ giữ ảnh nhỏ cho ô chọn. Lần đầu một kiểu dùng hình nền của bộ, Tùy biến tải cả bộ (ảnh đầy đủ và ảnh mờ cho Launchpad) về `~/.local/share/caramos/look/caramos-wallpapers`.
 
