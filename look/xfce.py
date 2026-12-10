@@ -24,6 +24,8 @@ import shutil
 import subprocess
 import time
 
+import motion
+
 HOME = pathlib.Path.home()
 STATE = HOME / ".local/share/caramos/look"
 ORIG = STATE / "orig-xfce.json"
@@ -398,6 +400,7 @@ def write_panels(panels, dock):
     want = {n: p["plugins"] for n, p in enumerate(panels, start=1)}
     rc = docklike_values(dock)
     restart = want != panels_now() or rc != read_rc(DOCKLIKE)
+    speeds = motion.bars_written(list(want))  # Hiệu ứng chuyển động Nhẹ or Tắt: autohidden bars show at once
     if restart:
         stop_panel()
     try:
@@ -413,6 +416,8 @@ def write_panels(panels, dock):
             put(PANEL, f"{at}/size", "uint", p["size"])
             put(PANEL, f"{at}/icon-size", "uint", p["icon"])
             put(PANEL, f"{at}/autohide-behavior", "uint", p["autohide"])
+            if n in speeds:
+                put(PANEL, f"{at}/popdown-speed", "uint", int(speeds[n]))
             if p["background"] == "theme":  # the look's CSS paints the panel window
                 put(PANEL, f"{at}/background-style", "uint", 0)
             else:

@@ -15,6 +15,7 @@ if not (LOOK / "xfce.py").exists():
 sys.path.insert(0, str(LOOK))
 import apply  # noqa: E402
 import engine  # noqa: E402
+import motion  # noqa: E402
 import xfce  # noqa: E402
 
 MODS = engine.load_modules()
@@ -102,6 +103,8 @@ def xf(tmp_path, monkeypatch):
     monkeypatch.setattr(xfce, "THEME_DIRS", (themes, system))
     monkeypatch.setattr(xfce, "ORIG", tmp_path / "orig-xfce.json")
     monkeypatch.setattr(xfce, "PANELS_MARK", tmp_path / "xfce-panels")
+    monkeypatch.setattr(motion, "CONF", tmp_path / "look")  # never the motion level of the account running the tests
+    monkeypatch.setattr(motion, "STATE", tmp_path / "look" / "motion.json")
     monkeypatch.setattr(xfce, "DOCKLIKE", tmp_path / "panel" / "docklike-2.rc")
     monkeypatch.setattr(xfce, "DOCKLIKE_DEFAULTS", tmp_path / "xdg" / "docklike.rc")
     (tmp_path / "xdg").mkdir()
@@ -232,6 +235,24 @@ def test_a_windows_bar_on_xfce_is_one_panel_written_with_one_restart(xf, monkeyp
     xf.restarts.clear()
     xfce.apply(look, orig)  # the same look again: the running panel takes it
     assert xf.restarts == []
+
+
+def test_the_motion_level_holds_on_a_look_s_new_bars(xf, monkeypatch):
+    """Nhẹ and Tắt show autohidden bars at once (popdown-speed 0, motion.py); a look's new bars kept that, and
+    motion.json knows them instead of the bars that are gone."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    panel_key = "xfconf xfce4-panel /panels/panel-{}/popdown-speed uint".format
+    others = {"xfconf xsettings /Gtk/EnableAnimations bool": "false"}
+    motion.save({"choice": "auto", "level": "off", "keys": {**others, panel_key(1): "0", panel_key(3): "0"}})
+    xfce.apply(*look_for("mac-light"))
+    panels = xf.value("xfce4-panel", "/panels")
+    assert len(panels) == 2  # the top bar and the dock
+    assert [xf.value("xfce4-panel", f"/panels/panel-{n}/popdown-speed") for n in panels] == ["0", "0"]
+    assert motion.load()["keys"] == {**others, **{panel_key(n): "0" for n in panels}}
+    motion.save({"choice": "full", "level": "full", "keys": {}})
+    xfce.apply(*look_for("win-light"))
+    assert xf.value("xfce4-panel", "/panels/panel-1/popdown-speed") is None  # Đầy đủ: the panel's own speed
+    assert motion.load()["keys"] == {}
 
 
 def test_caramos_look_puts_caramos_panels_back_with_the_favourites_and_pins(xf, monkeypatch):
