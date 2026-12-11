@@ -79,7 +79,7 @@ def build_start():
     start = LOOK / "start"
     start.mkdir()
     src = ASSETS / "start-src"
-    for name in ("khe-color", "khe-white", "khe-dark"):
+    for name in ("khe-color", "khe-white", "khe-dark", "khe-outline-white", "khe-outline-dark"):
         shutil.copy2(ASSETS / "logo" / f"{name}.svg", start / f"{name}.svg")
     for i in (1, 2, 3):
         keyed(src / f"win-start-{i}.png").save(start / f"glass-{i}.png")

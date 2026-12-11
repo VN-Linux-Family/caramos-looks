@@ -390,9 +390,10 @@
         },
         "icon": {
          "enum": [
+          "khe-spin",
           "khe-color",
-          "khe-white",
-          "khe-dark",
+          "khe-mono",
+          "khe-outline",
           "glass-1",
           "glass-2",
           "glass-3",
@@ -400,7 +401,8 @@
           "square-2",
           "square-3",
           "square-dark-1",
-          "square-dark-2"
+          "square-dark-2",
+          "custom"
          ]
         },
         "size": {
