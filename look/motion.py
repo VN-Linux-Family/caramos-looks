@@ -26,6 +26,8 @@ import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))  # the login script runs it with python3 -I: its folder is not on the path
+from words import tr  # noqa: E402
 HOME = pathlib.Path.home()
 CONF = HOME / ".config/caramos/look"
 STATE = CONF / "motion.json"
@@ -46,7 +48,7 @@ MEMINFO = pathlib.Path("/proc/meminfo")
 
 LEVELS = ("full", "light", "off")
 CHOICES = ("auto", *LEVELS)
-NAMES = {"auto": "Tự động", "full": "Đầy đủ", "light": "Nhẹ", "off": "Tắt"}
+NAMES = {"auto": tr("Tự động"), "full": tr("Đầy đủ"), "light": tr("Nhẹ"), "off": tr("Tắt")}
 
 # Each key: its default (what Đầy đủ has) and its value at the levels that change it. A key is "gsettings SCHEMA KEY"
 # or "xfconf CHANNEL PROPERTY TYPE"; values are as `gsettings get` and `xfconf-query` print them.
@@ -153,12 +155,15 @@ def auto_level(m):
 def why(level, reason, m):
     """The line under Tự động in Tùy biến (also when another level is picked)."""
     if reason == "driver":
-        return f"Máy này hợp với mức {NAMES[level]}, vì chưa chạy driver card đồ hoạ"
+        return tr("Máy này hợp với mức {level}, vì chưa chạy driver card đồ hoạ").format(level=NAMES[level])
     if reason == "threads":
-        return f"Máy này hợp với mức {NAMES[level]}, vì CPU chỉ có {m['threads']} luồng"
+        if m['threads'] == 1:  # English: one thread, 2 threads
+            return tr("Máy này hợp với mức {level}, vì CPU chỉ có một luồng").format(level=NAMES[level])
+        return tr("Máy này hợp với mức {level}, vì CPU chỉ có {n} luồng").format(level=NAMES[level], n=m['threads'])
     if reason == "memory":
-        return f"Máy này hợp với mức {NAMES[level]}, vì máy có {max(1, round(m['memory'] / 1024 ** 2))} GB RAM"
-    return "Máy này đủ khoẻ để chạy mọi hiệu ứng"
+        return tr("Máy này hợp với mức {level}, vì máy có {n} GB RAM").format(
+            level=NAMES[level], n=max(1, round(m['memory'] / 1024 ** 2)))
+    return tr("Máy này đủ khoẻ để chạy mọi hiệu ứng")
 
 
 def load():
@@ -202,6 +207,24 @@ def apply(level, force, where):
     return out
 
 
+def bars_written(panels):
+    """Xfce, as a look writes its bars (xfce.write_panels): {panel number: popdown speed} as the level has them, and
+    motion.json keeps the keys of these panels in place of the old ones. A look starts its panels afresh, which took
+    away the speed Nhẹ and Tắt had set: autohidden bars slid in again."""
+    state = load()
+    if state.get("level") not in LEVELS:
+        return {}
+    default, values = XFCE_PANEL_VALUES
+    want = values.get(state["level"], default)
+    speeds = {} if want == default else {n: want for n in panels}
+    old = state.get("keys") if isinstance(state.get("keys"), dict) else {}
+    keys = {k: v for k, v in old.items() if not k.startswith("xfconf xfce4-panel /panels/")}
+    keys.update({XFCE_PANEL.format(n): v for n, v in speeds.items()})
+    if keys != old:
+        save({**state, "keys": keys})
+    return speeds
+
+
 def choose(choice, where=None):
     """The user's choice: Tự động (the level the machine gets now), or a level."""
     where = where or desktop()
@@ -241,14 +264,14 @@ def ask(level):
 
 def notice(level):
     if level == "light":
-        body = ("Máy này hơi yếu nên CaramOS đã bỏ bớt hiệu ứng khi mở, đóng và thu nhỏ cửa sổ, cho máy chạy "
-                "nhanh hơn.")
-        other = "keep=Để vậy"
+        body = tr("Máy này hơi yếu nên CaramOS đã bỏ bớt hiệu ứng khi mở, đóng và thu nhỏ cửa sổ, cho máy chạy "
+                  "nhanh hơn.")
+        other = "keep=" + tr("Để vậy")
     else:
-        body = "Máy này chưa chạy driver card đồ hoạ nên CaramOS đã tắt hiệu ứng chuyển động cho đỡ giật."
-        other = "driver=Kiểm tra driver" if DRIVER_CHECK.exists() else "keep=Để vậy"
-    r = run(["notify-send", "--app-name=Tùy biến", "--icon=preferences-desktop-theme", "--action=full=Bật lại hiệu ứng",
-             f"--action={other}", "Hiệu ứng chuyển động", body])
+        body = tr("Máy này chưa chạy driver card đồ hoạ nên CaramOS đã tắt hiệu ứng chuyển động cho đỡ giật.")
+        other = "driver=" + tr("Kiểm tra driver") if DRIVER_CHECK.exists() else "keep=" + tr("Để vậy")
+    r = run(["notify-send", "--app-name=" + tr("Tùy biến"), "--icon=preferences-desktop-theme",
+             "--action=full=" + tr("Bật lại hiệu ứng"), f"--action={other}", tr("Hiệu ứng chuyển động"), body])
     answer = r.stdout.strip()
     if answer == "full":
         choose("full")

@@ -254,6 +254,12 @@ def fluent_gtk(src_root):
         merge(src / "metacity-1" / "assets-round", m / "assets")
         shutil.copy2(src / "metacity-1" / ("thumbnail-Dark.png" if dark else "thumbnail.png"), m / "thumbnail.png")
         (m / "metacity-theme-1.xml").symlink_to("metacity-theme-2.xml")
+        # The window frames on Xfce: round buttons, as install.sh copies them for a light or dark theme.
+        x = dst / "xfwm4"
+        x.mkdir()
+        for png in (src / "xfwm4" / ("assets-Dark" if dark else "assets-Light")).glob("*.png"):
+            shutil.copy2(png, x / png.name)
+        shutil.copy2(src / "xfwm4" / ("themerc" if dark else "themerc-Light"), x / "themerc")
         name = dst.name
         (dst / "index.theme").write_text(
             f"[Desktop Entry]\nType=X-GNOME-Metatheme\nName=Fluent{' Dark' if dark else ''} (CaramOS)\nEncoding=UTF-8\n\n"
@@ -324,8 +330,13 @@ def own_logo(p):
 
 
 def check(root):
-    """Logo files, Apple glyphs and broken links left in the built packs -> list of problems."""
+    """Logo files, Apple glyphs and broken links left in the built packs, and window themes without the frames of
+    one desktop (Cinnamon's metacity-1, Xfce's xfwm4) -> list of problems."""
     bad = []
+    for t in sorted((root / "themes").glob("*/")) if (root / "themes").is_dir() else []:
+        for frames in ("metacity-1/metacity-theme-3.xml", "xfwm4/themerc"):
+            if not (t / frames).is_file():
+                bad.append(f"no {frames} in themes/{t.name}")
     for p in sorted(root.rglob("*")):
         rel = p.relative_to(root).as_posix()
         if p.is_symlink() and not p.exists():

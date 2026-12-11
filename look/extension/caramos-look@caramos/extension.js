@@ -27,6 +27,7 @@ const ENGINE = GLib.build_filenamev([DIR, 'engine']);
 const APPLYING = GLib.build_filenamev([DIR, 'applying']);
 const REPAIR_OFF = GLib.build_filenamev([DIR, 'repair-off']);
 const ESSENTIAL = ['Cinnamenu@json', 'grouped-window-list@cinnamon.org'];  // engine.ESSENTIAL
+const SCOPE = 'caramos-look';  // engine.SCOPE: every selector of the look's stylesheet starts with it, to outweigh the theme
 const CHECK_AFTER = 4;  // seconds after enable: Cinnamon has settled, and a look being applied has written its mark
 const SPIN = GLib.build_filenamev([DIR, 'start-spin']);
 const ACTIVE = GLib.build_filenamev([DIR, 'active.json']);
@@ -213,6 +214,7 @@ function enable() {
             event === Gio.FileMonitorEvent.CREATED) later();
     });
     themeId = Main.themeManager.connect('theme-set', later);
+    Main.uiGroup.add_style_class_name(SCOPE);
     load();
     goBackIfNeverKept();
     checkTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, CHECK_AFTER, repairIfBroken);
@@ -239,5 +241,6 @@ function disable() {
     themeId = 0;
     unload();
     Main.uiGroup.remove_style_class_name(`caramos-look-${serial}`);
+    Main.uiGroup.remove_style_class_name(SCOPE);
     serial = 0;
 }

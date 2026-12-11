@@ -10,6 +10,8 @@ import subprocess
 import sys
 import time
 
+from words import tr
+
 HOME = pathlib.Path.home()
 # The look files (modules, applets, small copies of the wallpapers): a copy of dist/look while trying them, the
 # read-only /usr/share/caramos-ota/customize once installed. Nothing is written here; what belongs to the user goes to STATE
@@ -69,6 +71,10 @@ RIGHT = [
 MENU = ("Cinnamenu@json", "0")
 GWL = ("grouped-window-list@cinnamon.org", "1")
 CAL = ("calendar@cinnamon.org", "7")
+# The taskbar's button labels: "Hiện tên cửa sổ" (taskbar "Dải liền") sets them, other looks give back the user's.
+GWL_KEYS = ("title-display", "group-apps")
+GWL_NAMES = {"title-display": 3, "group-apps": False}  # the window's title, one button per window
+CAL_KEYS = ("use-custom-format", "custom-format", "custom-tooltip-format")
 MENU_KEYS = ["show-categories", "apps-grid-icon-size", "custom-menu-width", "custom-menu-height",
              "menu-icon", "menu-icon-size-custom", "menu-icon-size", "description-placement",
              "sidebar-placement", "all-apps-old-style", "sidebar-icon-size"]
@@ -104,11 +110,11 @@ def caramos(orig):
         "theme": "Cinnamon-Delight",
         "icons": "Tela-circle-light",
         "cursor": "Bibata-Modern-Classic",
-        "font": "Be Vietnam Pro 10",
         "buttons": ":minimize,maximize,close",
         "menu": {"description-placement": 0, **orig["menu"]},
         "pins": orig["pins"],
         "calendar": orig["calendar"],
+        "gwl": orig.get("gwl", {}),
         "gs": orig["gs"],
         "shadows": orig["shadows"],
     }
@@ -116,6 +122,82 @@ def caramos(orig):
 
 def run(*args, **kw):
     return subprocess.run(list(args), capture_output=True, text=True, **kw).stdout.strip()
+
+
+WM = "org.cinnamon.desktop.wm.preferences"
+FONT_MARK = STATE / "font.json"  # the font a look's pick replaced, and the one it wrote (follow_font)
+# The words of a Pango font name after its family: "Be Vietnam Pro Bold 10" is Be Vietnam Pro, bold, 10 pt.
+FONT_STYLES = {"Thin", "Hairline", "ExtraLight", "UltraLight", "Light", "SemiLight", "Book", "Regular", "Normal",
+               "Medium", "SemiBold", "DemiBold", "Bold", "ExtraBold", "UltraBold", "Black", "Heavy", "ExtraBlack",
+               "Italic", "Oblique", "Condensed", "SemiCondensed", "Expanded", "SemiExpanded", "Small-Caps"}
+
+
+def split_font(name):
+    """A Pango font name -> (family, [style words], size or None)."""
+    words = str(name or "").split()
+    size = float(words.pop()) if words and re.fullmatch(r"\d+(\.\d+)?", words[-1]) else None
+    styles = []
+    while len(words) > 1 and words[-1] in FONT_STYLES:
+        styles.insert(0, words.pop())
+    return " ".join(words), styles, size
+
+
+# The window titles' fonts (CaramOS's, the "Chữ tiêu đề" choices) go with 10 pt text: a text size moves them as much.
+TITLE_BASE = 10.0
+
+
+def with_font(name, family=None, size=None, base=None):
+    """The font name `name` ("Be Vietnam Pro Bold 10") in another family and/or size, its style words kept. With
+    `base` (pt), a size moves `name` by as much as it moves `base`: a window title 0.5 pt smaller stays so."""
+    fam, styles, now = split_font(name)
+    if size is not None:
+        now = float(size) + (now - base if now is not None and base is not None else 0)
+    sz = f"{now:g}" if now is not None else "10"
+    return " ".join([family or fam or "Be Vietnam Pro", *styles, sz])
+
+
+def follow_font(pick, now, write):
+    """The interface font for the look's pick ("Phông chữ", "Cỡ chữ"; {"family", "size"} or None). A pick changes the
+    font the account had before the first one (FONT_MARK keeps it): a family picked alone keeps that size. No pick
+    ("Như trong cài đặt") puts it back, unless the font was changed by hand since (Cài đặt > Phông chữ), when it is
+    the account's own and stays. now: the font name now (None when unset); write(name), None to unset it."""
+    try:
+        mark = json.loads(FONT_MARK.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        mark = None
+    if mark and mark.get("wrote") != now:
+        mark = None  # changed by hand since the last pick
+    if pick:
+        before = mark["before"] if mark else now
+        new = with_font(before, pick.get("family"), pick.get("size"))
+        if new != now:
+            write(new)
+        FONT_MARK.parent.mkdir(parents=True, exist_ok=True)
+        FONT_MARK.write_text(json.dumps({"before": before, "wrote": new}, ensure_ascii=False), encoding="utf-8")
+        return
+    if mark and mark["before"] != now:
+        write(mark["before"])
+    FONT_MARK.unlink(missing_ok=True)
+
+
+def title_font(pick, now):
+    """The window titles' font for a font pick, from the one the look's "Chữ tiêu đề" just set (`now`)."""
+    return with_font(now, pick.get("family"), pick.get("size"), TITLE_BASE)
+
+
+def set_font(pick):
+    """Cinnamon: the interface's font (Cinnamon's, and GNOME's for GTK 4 apps), then the window titles'."""
+    i = "org.cinnamon.desktop.interface"
+
+    def write(name):
+        for schema in (i, "org.gnome.desktop.interface"):
+            if name:
+                gset(schema, "font-name", name)
+            else:
+                subprocess.run(["gsettings", "reset", schema, "font-name"], check=False)
+    follow_font(pick, run("gsettings", "get", i, "font-name").strip("'") or None, write)
+    if pick:
+        gset(WM, "titlebar-font", title_font(pick, run("gsettings", "get", WM, "titlebar-font").strip("'")))
 
 
 def gset(schema, key, value):
@@ -129,30 +211,43 @@ def applet_value(uuid, instance, key):
     return d.get(key, {}).get("value")
 
 
+def gwl_labels():
+    """The taskbar's GWL_KEYS as the user has them; None for one its settings file does not have (or no file)."""
+    try:
+        return {k: applet_value(*GWL, k) for k in GWL_KEYS}
+    except (OSError, ValueError):
+        return dict.fromkeys(GWL_KEYS)
+
+
 def save_orig():
     if ORIG.exists():
         orig = json.loads(ORIG.read_text())
         # Keys added to GS later: their current value is still the user's own (no look has changed them yet).
         missing = {f"{s} {k}": run("gsettings", "get", s, k) for s, k in GS if f"{s} {k}" not in orig["gs"]}
         missing_menu = {k: applet_value(*MENU, k) for k in MENU_KEYS if k not in orig["menu"]}
+        missing_cal = {k: applet_value(*CAL, k) for k in CAL_KEYS if k not in orig["calendar"]}
         new_shadows = "shadows" not in orig  # no look had touched the shadows before this key came
         if new_shadows:
             orig["shadows"] = get_shadows()
         new_lotus = "lotus-icons" not in orig  # the same for Lotus's icon colour
         if new_lotus:
             orig["lotus-icons"] = lotus_icons()
-        if missing or missing_menu or new_shadows or new_lotus:
+        missing_gwl = {k: v for k, v in gwl_labels().items() if k not in orig.setdefault("gwl", {})}
+        orig["gwl"].update(missing_gwl)
+        if missing or missing_menu or missing_cal or new_shadows or new_lotus or missing_gwl:
             orig["gs"].update(missing)
             orig["menu"].update(missing_menu)
+            orig["calendar"].update(missing_cal)
             ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1))
         return orig
     orig = {
         "menu": {k: applet_value(*MENU, k) for k in MENU_KEYS},
         "pins": applet_value(*GWL, "pinned-apps"),
-        "calendar": {k: applet_value(*CAL, k) for k in ("use-custom-format", "custom-format")},
+        "calendar": {k: applet_value(*CAL, k) for k in CAL_KEYS},
         "gs": {f"{s} {k}": run("gsettings", "get", s, k) for s, k in GS},
         "shadows": get_shadows(),
         "lotus-icons": lotus_icons(),
+        "gwl": gwl_labels(),
     }
     ORIG.parent.mkdir(parents=True, exist_ok=True)
     ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1))
@@ -162,7 +257,8 @@ def save_orig():
 TRASH = HOME / ".local/share/applications/caramos-trash.desktop"
 TRASH_TEXT = """[Desktop Entry]
 Type=Application
-Name=Thùng rác
+Name=Trash
+Name[vi]=Thùng rác
 Exec=nemo trash:///
 Icon=user-trash
 NoDisplay=true
@@ -174,6 +270,10 @@ MARK = "/* caramos-look-preview */"  # marks a gtk.css we wrote; kept as is so o
 GWL_SYS = pathlib.Path("/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org")
 GWL_USER = HOME / ".local/share/cinnamon/applets/grouped-window-list@cinnamon.org"
 GWL_FIXED = "this.iconSize = this.state.isHorizontal ? 32 * global.ui_scale : iconSize;"
+# The stock taskbar makes a button the icon and 16 px wide on a horizontal panel, and sets its padding to none itself:
+# the copy takes the width from the look's CSS (-caramos-gap, "Khoảng cách giữa icon"), 16 px without it.
+GWL_WIDTH = "alloc.natural_size = iconNaturalSize + 16 * global.ui_scale;"
+GWL_GAP = "alloc.natural_size = iconNaturalSize + (this.actor.get_theme_node().get_length('-caramos-gap') || 16 * global.ui_scale);"
 
 
 def gwl_copy(on):
@@ -187,7 +287,8 @@ def gwl_copy(on):
         t = f.read_text()
         fixed_height = "this.actor.height = 40 * global.ui_scale;"
         assert GWL_FIXED in t and fixed_height in t
-        t = t.replace(GWL_FIXED, "this.iconSize = iconSize;")
+        # Without the width line (a later Cinnamon), only the gap stays as it is.
+        t = t.replace(GWL_FIXED, "this.iconSize = iconSize;").replace(GWL_WIDTH, GWL_GAP)
         f.write_text(t.replace(fixed_height, "this.actor.height = this.iconSize + 14 * global.ui_scale;"))
 
 
@@ -202,7 +303,8 @@ START_DISPLAY = [
         this.startLayout = this.applet.settings.caramosStartLayout && this.applet.settings.showSidebar &&
                            sidebarPlacement === SidebarPlacement.BOTTOM;
         if (this.startLayout) {
-            this.searchView.searchEntry.hint_text = 'Tìm ứng dụng, cài đặt và tệp';
+            this.searchView.searchEntry.hint_text = imports.gi.GLib.get_language_names()[0].startsWith('vi')
+                ? 'Tìm ứng dụng, cài đặt và tệp' : 'Search for apps, settings and files';
             this.topPane = new St.BoxLayout({style_class: 'caramos-start-top'});
             this.topPane.add(this.searchView.searchBox, {expand: true, x_fill: true, y_fill: false,
                                                          y_align: St.Align.MIDDLE});
@@ -347,6 +449,8 @@ def start_copy(start, launchpad, winstart=False):
         add_switch(LP_KEY, "Full-screen app grid (Launchpad)")
     if winstart:
         copy_in(HERE / "winstart.js", d / "winstart.js")
+        STATE.mkdir(parents=True, exist_ok=True)
+        copy_in(HERE / "ws-sleep-symbolic.svg", STATE / "ws-sleep-symbolic.svg")  # winstart.js's SLEEP_ICON
         patch("applet.js", WS_APPLET)
         add_switch(WS_KEY, "Windows 11 Start menu (pinned, recommended, all apps)")
     schema_file.write_text(json.dumps(schema, indent=4, ensure_ascii=False))
@@ -400,13 +504,14 @@ function createSimpleTile("""),
         endIcon(this._volumeRow, 'audio-volume-high-symbolic');
         endIcon(this._micRow, 'microphone-sensitivity-high-symbolic');
         endIcon(this._brightnessRow, 'display-brightness-symbolic');
-        [[this._audioOutputGroup, 'Âm thanh'], [this._audioInputGroup, 'Mic']].forEach(([group, text]) => {
+        const vi = GLib.get_language_names()[0].startsWith('vi');
+        [[this._audioOutputGroup, vi ? 'Âm thanh' : 'Sound'], [this._audioInputGroup, 'Mic']].forEach(([group, text]) => {
             group.add_style_class_name('caramos-cc-module');
             group.insert_child_at_index(title(text), 0);
         });
         // The brightness row hides itself when there is no backlight: its module follows it.
         const brightness = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-module', x_expand: true });
-        brightness.add_child(title('Màn hình'));
+        brightness.add_child(title(vi ? 'Màn hình' : 'Display'));
         this._brightnessRow.actor.get_parent().remove_child(this._brightnessRow.actor);
         brightness.add_child(this._brightnessRow.actor);
         brightness.visible = this._brightnessRow.actor.visible;
@@ -484,6 +589,50 @@ def today_copy(on):
     return existed
 
 
+# The names of the look's own applets and extension, where Cinnamon shows them: the Applets and Extensions lists in
+# System Settings, and "Remove 'Today'" in the panel's menu. metadata.json holds them in English; Cinnamon finds the
+# Vietnamese in a catalog named after the applet, in ~/.local/share/locale (the panel looks nowhere else).
+XLET_NAMES = HERE / "xlet-names.json"
+LOCALE = HOME / ".local/share/locale"
+
+
+def mo_bytes(catalog):
+    """A gettext catalog (.mo) of {msgid: msgstr}, with the header that says UTF-8."""
+    import struct
+    entries = {"": "Content-Type: text/plain; charset=UTF-8\n", **catalog}
+    keys = sorted(entries, key=lambda k: k.encode())  # gettext searches the msgids in byte order
+    ids = [k.encode() for k in keys]
+    strs = [entries[k].encode() for k in keys]
+    head = 7 * 4
+    id_table, str_table = head, head + 8 * len(keys)
+    data_start = head + 16 * len(keys)
+    table, blob = [], b""
+    for chunk in (ids, strs):
+        for s in chunk:
+            table += [len(s), data_start + len(blob)]
+            blob += s + b"\0"
+    return (struct.pack("<7I", 0x950412DE, 0, len(keys), id_table, str_table, 0, 0)
+            + struct.pack(f"<{len(table)}I", *table) + blob)
+
+
+def xlet_names():
+    """Writes the Vietnamese catalogs of the look's applets and extension where Cinnamon reads them, when they
+    changed. An English name is no reason to stop a look: errors are ignored."""
+    try:
+        names = json.loads(XLET_NAMES.read_text(encoding="utf-8"))
+        for uuid, fields in names.items():
+            data = mo_bytes({f["en"]: f["vi"] for f in fields.values()})
+            mo = LOCALE / "vi" / "LC_MESSAGES" / f"{uuid}.mo"
+            if mo.is_file() and not mo.is_symlink() and mo.read_bytes() == data:
+                continue
+            mo.parent.mkdir(parents=True, exist_ok=True)
+            if mo.is_symlink() or mo.exists():
+                mo.unlink()
+            mo.write_bytes(data)
+    except (OSError, ValueError, KeyError):
+        pass
+
+
 WALLS = "Hình nền giao diện"
 BG_FOLDERS = HOME / ".config/cinnamon/backgrounds/user-folders.lst"
 
@@ -493,11 +642,23 @@ def wallpapers():
     return WALLPAPERS if (WALLPAPERS / WALLS).is_dir() or not (SYSTEM_WALLPAPERS / WALLS).is_dir() else SYSTEM_WALLPAPERS
 
 
+def pictures():
+    """The account's Pictures folder ("Ảnh" in Vietnamese, "Pictures" in English), from XDG_PICTURES_DIR: what
+    Backgrounds lists before user-folders.lst exists."""
+    try:
+        for line in (HOME / ".config/user-dirs.dirs").read_text(encoding="utf-8").splitlines():
+            if line.startswith("XDG_PICTURES_DIR="):
+                return pathlib.Path(line.split("=", 1)[1].strip().strip('"').replace("$HOME", str(HOME)))
+    except OSError:
+        pass
+    return HOME / "Ảnh"
+
+
 def walls_folder(on):
     """List (or unlist) the looks' wallpaper folder in System Settings > Backgrounds, next to the user's own,
     once it has been downloaded."""
     folder = str(wallpapers() / WALLS)
-    lines = BG_FOLDERS.read_text().splitlines() if BG_FOLDERS.exists() else [str(HOME / "Ảnh")]
+    lines = BG_FOLDERS.read_text().splitlines() if BG_FOLDERS.exists() else [str(pictures())]
     # The look's own folder holds only small copies now: it was the one listed (from STATE, where the look was
     # tried) before the wallpapers came from the release.
     lines = [line for line in lines if line not in (folder, str(HERE / WALLS), str(STATE / WALLS),
@@ -596,15 +757,28 @@ def lotus_icons_for(text_colour, scheme):
     return "Auto" if want == ("Dark" if scheme == "prefer-dark" else "Light") else want
 
 
+TRAY_REDISPLAY = "imports.ui.main.statusIconDispatcher.redisplay(); true"
+
+
 def input_method_back_in_tray(applets, restart=False):
-    """Lotus's V in the tray is fcitx5's XEmbed window, docked when fcitx5 starts. A new panel layout makes a new
-    systray applet; the old one lets the window go, and fcitx5 docks again only when a tray manager announces itself,
-    which Cinnamon's does not do again. fcitx5's own Restart (D-Bus) starts it again in place, input method and
-    state kept, and it docks. Only when the layout has a tray, fcitx5 runs and its icon is missing, or when Lotus's
-    settings changed (restart: Lotus reads them again and draws its V again)."""
+    """Every tray icon in the tray of the new layout, Lotus's V included.
+
+    Flameshot, System Reports, Lotus's V... are XEmbed windows that Cinnamon's tray manager holds. The systray applet
+    asks it to show them all again (redisplay) only when the applet is reloaded; a layout that moves the tray to
+    another bar (Thanh trên's "Khay ... ở thanh trên") adds the applet without that, and the new tray stayed empty but
+    for icons that docked again. So the tray asks once here.
+
+    The V is fcitx5's window, docked when fcitx5 starts. If it is still missing, fcitx5's own Restart (D-Bus) starts it
+    again in place, input method and state kept, and it docks. Only when the layout has a tray, fcitx5 runs and its
+    icon is missing, or when Lotus's settings changed (restart: Lotus reads them again and draws its V again)."""
     from gi.repository import Gio, GLib
     if not restart and not any(":systray@cinnamon.org:" in a for a in applets):
         return False
+    if not restart:
+        try:
+            cinnamon_eval(TRAY_REDISPLAY)
+        except (GLib.Error, RuntimeError) as e:
+            print(f"tray: {e}", file=sys.stderr)
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
     running = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
                             GLib.Variant("(s)", ("org.fcitx.Fcitx5",)), None, Gio.DBusCallFlags.NONE, 5000, None)
@@ -739,6 +913,12 @@ def refresh_copies():
         again(CC_USER, lambda: cc_copy(True))
     if TODAY_USER.exists():
         again(TODAY_USER, lambda: today_copy(True))
+    xlet_names()  # an update may have renamed them
+    try:
+        if TRASH.exists() and TRASH.read_text(encoding="utf-8") != TRASH_TEXT:
+            TRASH.write_text(TRASH_TEXT, encoding="utf-8")  # the Dock's Trash: an older one had only "Thùng rác"
+    except OSError:
+        pass
     return lost
 
 
@@ -747,6 +927,18 @@ def next_id_above(applets):
     top = max(int(a.split(":")[4]) for a in applets)
     if int(run("gsettings", "get", "org.cinnamon", "next-applet-id").split()[-1]) <= top:
         gset("org.cinnamon", "next-applet-id", str(top + 1))
+
+
+def user_gtk(text):
+    """~/.config/gtk-3.0/gtk.css: the look's (a file of ours, starting with MARK), or none for CaramOS's own look.
+    A file of the user's own stays."""
+    if text is not None:
+        if USER_GTK.exists() and not USER_GTK.read_text().startswith(MARK):
+            sys.exit("~/.config/gtk-3.0/gtk.css is the user's own: not touching it")
+        USER_GTK.parent.mkdir(parents=True, exist_ok=True)
+        USER_GTK.write_text(text)
+    elif USER_GTK.exists() and USER_GTK.read_text().startswith(MARK):
+        USER_GTK.unlink()
 
 
 def apply(look):
@@ -780,13 +972,7 @@ def apply(look):
     gset("org.cinnamon", "panel-zone-text-sizes",
          json.dumps([{"panelId": z[0], "left": 0.0, "center": 0.0, "right": 0.0} for z in zones]))
     time.sleep(1.5)
-    if "user-gtk-text" in look:
-        if USER_GTK.exists() and not USER_GTK.read_text().startswith(MARK):
-            sys.exit("~/.config/gtk-3.0/gtk.css is the user's own: not touching it")
-        USER_GTK.parent.mkdir(parents=True, exist_ok=True)
-        USER_GTK.write_text(look["user-gtk-text"])
-    elif USER_GTK.exists() and USER_GTK.read_text().startswith(MARK):
-        USER_GTK.unlink()
+    user_gtk(look.get("user-gtk-text"))
     # The desktop (nemo-desktop) reads that file only when it starts.
     subprocess.run(["nemo-desktop", "--quit"], check=False)
     # A second nemo-desktop exits at once while the old one is still closing, and the old labels stay.
@@ -805,6 +991,7 @@ def apply(look):
                   look["menu"].get(WS_KEY, False)):
         dbus("ReloadXlet", "(ss)", (MENU[0], "APPLET"))
         time.sleep(2.5)
+    xlet_names()  # before the applets load: Cinnamon reads an applet's catalog once
     if today_copy(any(":caramos-today@caramos:" in a for a in look["enabled-applets"])):
         dbus("ReloadXlet", "(ss)", ("caramos-today@caramos", "APPLET"))
     if cc_copy(look.get("cc-tahoe", False)):
@@ -823,17 +1010,24 @@ def apply(look):
     else:
         write_setting(CAL, "use-custom-format", True)
         write_setting(CAL, "custom-format", look["clock"])
+        if look.get("clock-tip"):
+            write_setting(CAL, "custom-tooltip-format", look["clock-tip"])
     # The taskbar ignores pinned-apps changes until it is reloaded (which keeps its settings file).
     gwl_copy("gs" not in look)
     write_setting(GWL, "pinned-apps", look["pins"])
+    for k, v in look.get("gwl", {}).items():
+        if v is not None:  # a key the applet's settings file did not have
+            write_setting(GWL, k, v)
     dbus("ReloadXlet", "(ss)", (GWL[0], "APPLET"))
     time.sleep(2)
     i = "org.cinnamon.desktop.interface"
     gset(i, "gtk-theme", look["theme"])
     gset(i, "icon-theme", look["icons"])
     gset(i, "cursor-theme", look["cursor"])
-    gset(i, "font-name", look["font"])
-    gset("org.gnome.desktop.interface", "font-name", look["font"])
+    if look.get("cursor-size"):
+        gset(i, "cursor-size", look["cursor-size"])
+    # The font stays the user's own (Cài đặt > Phông chữ), someone who made the text bigger keeps it, unless the look
+    # picks one (Cửa sổ, Nâng cao: "Phông chữ", "Cỡ chữ"; set_font(), after the window titles).
     gset("org.cinnamon.theme", "name", look["theme"])
     gset("org.cinnamon.desktop.wm.preferences", "theme", look["theme"])
     gset("org.cinnamon.desktop.wm.preferences", "button-layout", look["buttons"])
@@ -850,7 +1044,9 @@ def apply(look):
         gset("org.nemo.window-state", "side-pane-view", "places")
         gset("org.x.apps.portal", "color-scheme", look["scheme"])
         gset("org.gnome.desktop.interface", "color-scheme", look["scheme"])
-        if look.get("bg"):
+        if look.get("keep-bg"):  # changed by hand (engine.by_hand)
+            pass
+        elif look.get("bg"):
             gset("org.cinnamon.desktop.background", "picture-uri", (wallpapers() / look["bg"]).as_uri())
         else:  # the user's own wallpaper
             subprocess.run(["gsettings", "set", "org.cinnamon.desktop.background", "picture-uri",
@@ -864,6 +1060,7 @@ def apply(look):
             for sch, key in MAC_NEMO:
                 orig_v = save_orig()["gs"][f"{sch} {key}"]
                 subprocess.run(["gsettings", "set", sch, key, orig_v], check=False)
+    set_font(look.get("font"))
     if "shadows" in look:
         set_shadows({k: list(v) for k, v in look["shadows"].items()})
     time.sleep(2)

@@ -8,11 +8,16 @@
 
 const Clutter = imports.gi.Clutter;
 const Cinnamon = imports.gi.Cinnamon;
+const GdkPixbuf = imports.gi.GdkPixbuf;
 const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;
 const Pango = imports.gi.Pango;
 const St = imports.gi.St;
 const Main = imports.ui.main;
+
+// Vietnamese as written, English for a session in any other language (as Tùy biến's words.py).
+const VI = GLib.get_language_names()[0].startsWith('vi');
+const tr = (vi, en) => (VI ? vi : en);
 
 const COLS = 7;
 const ROWS = 5;
@@ -39,6 +44,35 @@ function blurredWallpaper() {
         return GLib.file_test(blur, GLib.FileTest.EXISTS) ? blur : null;
     } catch (e) {
         return null;
+    }
+}
+
+// How dark the layer over the blurred wallpaper is: 30 % on a dark or middling picture, up to 55 % on a light one,
+// so the white labels and the search text stay readable there too (on the macOS look's light wallpaper the search
+// text was white on #b5b5ae). By the mean lightness (0 to 1) of the blurred picture.
+function dimForLightness(lightness) {
+    const light = Math.max(0, Math.min(1, (lightness - 0.45) / 0.45));
+    return Math.round((0.30 + 0.25 * light) * 100) / 100;
+}
+
+function dimFor(blur) {
+    if (!blur) return 0.30;
+    try {
+        // A 16 x 16 copy is enough for the mean, and JPEG decodes it scaled down, so it costs next to nothing.
+        const pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(blur, 16, 16, false);
+        const px = pb.get_pixels();
+        const n = pb.get_n_channels();
+        const stride = pb.get_rowstride();
+        let sum = 0;
+        for (let y = 0; y < pb.get_height(); y++) {
+            for (let x = 0; x < pb.get_width(); x++) {
+                const i = y * stride + x * n;
+                sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+            }
+        }
+        return dimForLightness(sum / (pb.get_width() * pb.get_height()) / 255);
+    } catch (e) {
+        return 0.30;
     }
 }
 
@@ -93,7 +127,9 @@ var Launchpad = class Launchpad {
             this.backdrop.add_style_class_name('caramos-lp-backdrop-plain');
         }
         this.actor.add_child(this.backdrop);
-        this.actor.add_child(new St.Widget({style_class: 'caramos-lp-dim', width: mon.width, height: mon.height}));
+        const dim = new St.Widget({style_class: 'caramos-lp-dim', width: mon.width, height: mon.height});
+        dim.style = `background-color: rgba(0, 0, 0, ${dimFor(blur)});`;
+        this.actor.add_child(dim);
 
         // Grid geometry: Launchpad keeps wide side margins and a 7 x 5 grid.
         const gridW = Math.min(Math.round(mon.width * 0.76), 1500);
@@ -104,7 +140,7 @@ var Launchpad = class Launchpad {
         this.gridX = Math.round((mon.width - this.cellW * COLS) / 2);
         this.gridY = Math.round(mon.height * 0.135);
 
-        this.search = new St.Entry({style_class: 'caramos-lp-search', hint_text: 'Tìm kiếm', can_focus: true,
+        this.search = new St.Entry({style_class: 'caramos-lp-search', hint_text: tr('Tìm kiếm', 'Search'), can_focus: true,
                                     track_hover: true});
         this.search.set_primary_icon(new St.Icon({icon_name: 'edit-find-symbolic', style_class: 'caramos-lp-search-icon'}));
         const searchW = Math.max(240, Math.round(mon.width * 0.14));
@@ -198,7 +234,7 @@ var Launchpad = class Launchpad {
             });
         }
         if (this.shown.length === 0) {
-            const none = new St.Label({style_class: 'caramos-lp-empty', text: 'Không tìm thấy ứng dụng'});
+            const none = new St.Label({style_class: 'caramos-lp-empty', text: tr('Không tìm thấy ứng dụng', 'No apps found')});
             this.pages.add_child(none);
             none.set_position(Math.round(this.mon.width / 2 - 120), Math.round(this.mon.height * 0.4));
         }
@@ -310,7 +346,7 @@ var Launchpad = class Launchpad {
         if (!this.isOpen || text === this._preedit) return;
         this._preedit = text;
         // The hint would sit under the word being typed.
-        this.search.hint_text = text ? '' : 'Tìm kiếm';
+        this.search.hint_text = text ? '' : tr('Tìm kiếm', 'Search');
         this._queueSearch();
     }
 

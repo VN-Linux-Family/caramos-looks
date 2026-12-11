@@ -31,6 +31,8 @@ LEFTOVER = re.compile(r"@\{|\}@|@[A-Za-z_][A-Za-z0-9_]*@|/\*@")
 
 @pytest.fixture(autouse=True)
 def build_dir(tmp_path, monkeypatch):
+    import download
+    monkeypatch.setattr(download, "CACHE", tmp_path / "cache")  # never the manifest cache of the account running them
     monkeypatch.setattr(engine, "BUILD", tmp_path / "build")
     return tmp_path / "build"
 
@@ -42,7 +44,8 @@ def all_modules():
 def compose_checked(sel, variant, build_dir):
     """Compose a selection, then check the stylesheets and every drawn asset."""
     css, gtk = engine.compose(MODS, sel, variant)
-    for name, text in (("cinnamon.css", css), ("gtk.css", gtk)):
+    xfce = engine.compose_xfce(MODS, sel, variant)
+    for name, text in (("cinnamon.css", css), ("gtk.css", gtk), ("xfce.css", xfce)):
         bad = [l for l in text.splitlines() if LEFTOVER.search(l)]
         assert not bad, f"{name}: template left over: {bad[:3]}"
         assert text.count("{") == text.count("}"), f"{name}: braces do not match"
@@ -69,6 +72,14 @@ def test_module_json(slot, mid):
     for key in ("css", "gtk"):
         if key in m:
             assert (m["dir"] / m[key]).is_file(), f"{key} file missing"
+    if "css" in m.get("xfce", {}):
+        assert (m["dir"] / m["xfce"]["css"]).is_file(), "xfce css file missing"
+    assert m.get("xfce", {}).get("panel", "bar") in ("bar", "islands", "dock")
+    assert m.get("xfce", {}).get("background", "clear") in ("clear", "theme", "color")
+    for o in m.get("options", []):
+        assert o.get("xfce", False) is False, f"{o['key']}: \"xfce\" may only be false (Xfce has no such thing)"
+    if m.get("xfce", {}).get("background") == "color":
+        assert {"color", "transparency"} <= {o["key"] for o in m.get("options", [])}
     keys = [o["key"] for o in m.get("options", [])]
     assert len(keys) == len(set(keys)), "an option key is used twice"
     for o in m.get("options", []):
@@ -101,6 +112,7 @@ def test_layout_names_known_items(slot, mid):
 def test_preset(pid, build_dir):
     p = engine.load_preset(pid)
     assert p["id"] == pid and p["variant"] in VARIANTS and p["summary"]["vi"]
+    assert "summary_xfce" not in p or p["summary_xfce"]["vi"]
     for slot, want in p["modules"].items():
         assert slot in engine.SLOTS
         assert want["use"] in MODS[slot], f"{slot}: no module {want['use']}"
@@ -118,8 +130,9 @@ def test_preset(pid, build_dir):
         # What apply.save_orig() keeps of the user's own settings, with made-up values.
         orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
         look = engine.build_look(MODS, sel, p["variant"], orig, p.get("pins"))
-        for key in ("panels-enabled", "enabled-applets", "theme", "icons", "cursor", "font"):
+        for key in ("panels-enabled", "enabled-applets", "theme", "icons", "cursor"):
             assert look[key], key
+        assert "font" not in look  # the user's own (test_a_look_keeps_the_users_font)
         # The person's accent stays ("auto" by default): Control Center shows the look's own colour for "auto".
         assert "accent" not in look
         if look.get("bg"):
@@ -135,6 +148,8 @@ def option_values(o):
         return [True, False]
     if o["type"] == "int":
         return sorted({o["min"], o["max"], o["default"] if isinstance(o["default"], int) else o["min"]})
+    if o["type"] == "color" and o.get("swatches"):
+        return list(engine.SWATCHES["green"])  # a pale and a deep one
     return []
 
 
@@ -157,6 +172,10 @@ def test_every_option_value_draws(slot, mid, key, value, build_dir):
         if key:
             assert sel[slot][key] == value
         compose_checked(sel, v, build_dir)
+        for p in engine.xfce_layout(MODS, sel):
+            assert p["size"] > 0 and p["plugins"], p
+            assert p["background"] == "theme" or (len(p["background"]) == 4
+                                                   and all(0 <= c <= 1 for c in p["background"])), p
 
 
 def test_taskbar_with_every_topbar():
@@ -169,6 +188,16 @@ def test_taskbar_with_every_topbar():
         sides = [p.split(":")[2] for p in look["panels-enabled"]]
         assert len(sides) == len(set(sides)), (tb, top, sides)
 
+
+def test_feedback_and_help_ends_the_bar_it_is_on():
+    """Feedback & Help is last on the right of its bar, or at the bottom of a bar on the side; only the show-desktop
+    sliver in the corner comes after it (design 7.4, the owner's rule for CaramOS's own bar)."""
+    for tb, top in itertools.product(MODS["taskbar"], MODS["topbar"]):
+        sel = engine.resolve(MODS, {"taskbar": {"use": tb}, "topbar": {"use": top}}, "light")
+        for _side, _m, _o, lay in engine.bars(MODS, sel):
+            right = [i for i in lay["right"] if i != "show-desktop"]
+            if "help" in right:
+                assert right[-1] == "help", (tb, top, lay["right"])
 
 # ---------------------------------------------------------------- what may be published
 
@@ -261,8 +290,13 @@ def test_input_method_back_in_tray(monkeypatch, applets, running, shown, restart
     monkeypatch.setattr(Gio, "bus_get_sync", lambda kind: Bus())
     monkeypatch.setattr(apply, "tray_shows", lambda wm_class: shown and wm_class == "fcitx")
     monkeypatch.setattr(apply.time, "sleep", lambda s: None)
+    asked = []
+    monkeypatch.setattr(apply, "cinnamon_eval", lambda js: asked.append(js))
     assert apply.input_method_back_in_tray(applets) is restarted
     assert ("Restart" in calls) is restarted
+    # A layout with a tray: the tray shows every icon again (a tray moved to another bar was left empty).
+    has_tray = any(":systray@cinnamon.org:" in a for a in applets)
+    assert asked == ([apply.TRAY_REDISPLAY] if has_tray else [])
 
 
 @pytest.mark.parametrize("text_colour, scheme, value", [
@@ -459,6 +493,166 @@ def test_switching_looks_leaves_no_second_applet_and_keeps_settings():
                     assert not wiped & back, f"{a} -> {b}, second step deletes {wiped & back}"
 
 
+def test_the_macos_clock_says_the_month_in_the_language_of_the_dates(monkeypatch):
+    """The macOS look's clock "Thứ, ngày và giờ" has the Vietnamese "thg" (tháng) in its format: English dates show the
+    month's short name instead."""
+    import apply
+    import words
+    p = engine.load_preset("mac-light")
+    sel = engine.resolve(MODS, p["modules"], "light")
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    assert sel["clock"]["format"] == "%a %e thg %m  %H:%M"
+    assert engine.build_look(MODS, sel, "light", orig, None)["clock"] == "%a %e thg %m  %H:%M"
+    monkeypatch.setattr(words, "TIME_LANG", "en")
+    assert engine.build_look(MODS, sel, "light", orig, None)["clock"] == "%a %e %b  %H:%M"
+
+
+
+def test_the_clock_tooltip_says_the_date_the_caramos_way(tmp_path, monkeypatch):
+    """A look with its own clock format makes Cinnamon read the tooltip's format too. Its default has no translation:
+    "Thứ năm, Tháng 12 10, 17:30". The look writes the date the CaramOS way, and CaramOS's look gives back the user's
+    own, also for a kept file from before this key."""
+    import apply
+    import words
+    orig = {"menu": {}, "pins": [], "calendar": {"custom-tooltip-format": "mine"}, "shadows": {},
+            "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    sel = engine.resolve(MODS, engine.load_preset("win-light")["modules"], "light")
+    assert engine.build_look(MODS, sel, "light", orig, None)["clock-tip"] == "%A, ngày %-e tháng %-m năm %Y"
+    monkeypatch.setattr(words, "LANG", "en")  # English words, Vietnamese dates: still the Vietnamese order
+    assert engine.build_look(MODS, sel, "light", orig, None)["clock-tip"] == "%A, ngày %-e tháng %-m năm %Y"
+    monkeypatch.setattr(words, "TIME_LANG", "en")
+    assert engine.build_look(MODS, sel, "light", orig, None)["clock-tip"] == "%A, %B %-e, %Y"
+    back = engine.build_look(MODS, engine.resolve(MODS, engine.load_preset("caramos")["modules"], "light"), "light",
+                             orig, None)
+    assert "clock-tip" not in back and back["calendar"]["custom-tooltip-format"] == "mine"
+
+    monkeypatch.setattr(apply, "SPICES", tmp_path)
+    monkeypatch.setattr(apply, "ORIG", tmp_path / "orig.json")
+    cal = tmp_path / "calendar@cinnamon.org" / "7.json"
+    cal.parent.mkdir()
+    cal.write_text(json.dumps({"custom-tooltip-format": {"value": "mine"}, "custom-format": {"value": "%H:%M"}}))
+    kept = {"menu": {k: None for k in apply.MENU_KEYS}, "pins": [], "shadows": {}, "lotus-icons": "Auto",
+            "calendar": {"use-custom-format": False, "custom-format": ""},
+            "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    apply.ORIG.write_text(json.dumps(kept))
+    assert apply.save_orig()["calendar"] == {"use-custom-format": False, "custom-format": "",
+                                             "custom-tooltip-format": "mine"}
+    assert json.loads(apply.ORIG.read_text())["calendar"]["custom-tooltip-format"] == "mine"
+
+def test_window_names_on_the_solid_bar(tmp_path, monkeypatch):
+    """"Hiện tên cửa sổ" (taskbar Dải liền, design 7.6): each window its own button with its title, as in Windows 7
+    and 10. Off, and in other looks or CaramOS's own, the taskbar's labels are the user's own again."""
+    import apply
+    o = next(o for o in MODS["taskbar"]["bar"]["options"] if o["key"] == "labels")
+    assert o["default"] is False and "xfce" not in o  # on Xfce the window list takes docklike's place (test_xfce)
+    assert all(o["key"] != "labels" for m in ("dock", "unity", "islands") for o in MODS["taskbar"][m]["options"])
+    mine = {"title-display": 2, "group-apps": True}
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gwl": mine,
+            "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    for labels, want in ((True, {"title-display": 3, "group-apps": False}), (False, mine)):
+        sel = engine.resolve(MODS, active_look("win-light", taskbar={"labels": labels})["modules"], "light")
+        assert engine.build_look(MODS, sel, "light", orig, None)["gwl"] == want
+        css = engine.compose(MODS, sel, "light", build=False)[0]
+        assert (".grouped-window-list-button-label" in css) is labels
+    assert apply.caramos(orig)["gwl"] == mine
+    assert engine.build_look(MODS, sel, "light", {**orig, "gwl": {}}, None)["gwl"] == {}  # an orig.json from before
+
+    # orig.json from before this option: the taskbar's labels as they are (no look has set them yet).
+    monkeypatch.setattr(apply, "SPICES", tmp_path)
+    monkeypatch.setattr(apply, "ORIG", tmp_path / "orig.json")
+    kept = {"menu": {k: None for k in apply.MENU_KEYS}, "pins": [], "shadows": {}, "lotus-icons": "Auto",
+            "calendar": {k: None for k in apply.CAL_KEYS}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    apply.ORIG.write_text(json.dumps(kept))
+    assert apply.save_orig()["gwl"] == {"title-display": None, "group-apps": None}  # no settings file: left alone
+    apply.ORIG.write_text(json.dumps(kept))
+    gwl = tmp_path / "grouped-window-list@cinnamon.org" / "1.json"
+    gwl.parent.mkdir()
+    gwl.write_text(json.dumps({"title-display": {"value": 2}, "group-apps": {"value": True}}))
+    assert apply.save_orig()["gwl"] == mine
+    assert json.loads(apply.ORIG.read_text())["gwl"] == mine
+    src = (LOOK / "apply.py").read_text(encoding="utf-8")
+    assert "if v is not None:  # a key the applet's settings file did not have" in src
+
+
+def test_a_look_sets_the_pointer_size_only_when_one_is_picked():
+    """Cỡ con trỏ (design 7.6, Nâng cao): "Như trong cài đặt Chuột" leaves the account's size alone, so a look never
+    undoes a bigger pointer someone needs; every pointer set offers the same sizes."""
+    import apply
+    sizes = {json.dumps(next(o for o in m["options"] if o["key"] == "size"), sort_keys=True)
+             for m in MODS["cursor"].values()}
+    assert len(sizes) == 1
+    p = engine.load_preset("win-light")
+    sel = engine.resolve(MODS, p["modules"], "light")
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    assert sel["cursor"]["size"] == "mouse"
+    assert engine.build_look(MODS, sel, "light", orig, None)["cursor-size"] is None
+    sel["cursor"]["size"] = "48"
+    assert engine.build_look(MODS, sel, "light", orig, None)["cursor-size"] == 48
+    sel["cursor"] = engine.resolve(MODS, {"cursor": {"use": "bibata", "size": "40"}}, "light")["cursor"]
+    assert sel["cursor"]["size"] == "mouse"  # not one of the sizes: the default
+
+
+def test_a_look_keeps_the_users_font():
+    """Cài đặt > Phông chữ: someone who made the text bigger (Be Vietnam Pro 12) kept it only until the next look,
+    which wrote Be Vietnam Pro 10 again. No look, CaramOS's own included, sets the font; only "Phông chữ" and "Cỡ
+    chữ" picked in Cửa sổ (Nâng cao) do, as the pointer size."""
+    import apply
+    assert "font" not in apply.caramos({"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}})
+    for wid, m in MODS["windows"].items():
+        assert all("font" not in s for s in m["set"].values()), wid
+    for pid in ("win-light", "mac-dark", "unity-light", "caramos"):
+        p = engine.load_preset(pid)
+        sel = engine.resolve(MODS, p["modules"], p.get("variant", "light"))
+        assert engine.font_pick(sel) is None, pid
+        assert "font" not in engine.xfce_look(MODS, sel, p.get("variant", "light"), {"wallpapers": {}}, "", None)
+
+
+def test_font_and_text_size_picked_in_advanced(tmp_path, monkeypatch):
+    """"Phông chữ" and "Cỡ chữ" (Cửa sổ, Nâng cao, design 7.6): the same in every window style, the fonts both
+    editions have; a pick changes the family or the size and keeps the rest of the account's font, and the window
+    titles move by as much (CaramOS's are 0.5 pt smaller, and bold on Xfce)."""
+    import apply
+    opts = {json.dumps([o for o in m["options"] if o["key"] in ("font", "font_size")], sort_keys=True)
+            for m in MODS["windows"].values()}
+    assert len(opts) == 1
+    fonts = [c["value"] for o in json.loads(opts.pop()) if o["key"] == "font" for c in o["choices"]]
+    assert fonts == ["system", "Be Vietnam Pro", "Noto Sans", "Ubuntu Sans", "Ubuntu", "DejaVu Sans", "Liberation Sans"]
+    assert apply.split_font("Be Vietnam Pro Bold 10") == ("Be Vietnam Pro", ["Bold"], 10.0)
+    assert apply.split_font("Ubuntu Sans 9.5") == ("Ubuntu Sans", [], 9.5)
+    assert apply.with_font("Be Vietnam Pro 10", "Noto Sans") == "Noto Sans 10"
+    assert apply.with_font("Be Vietnam Pro 12", size="11") == "Be Vietnam Pro 11"
+    assert apply.with_font("Be Vietnam Pro Bold 10", "Ubuntu", "12", base=10) == "Ubuntu Bold 12"
+    assert apply.with_font("Be Vietnam Pro 9.5", size="12", base=10) == "Be Vietnam Pro 11.5"
+    assert apply.with_font("", "Noto Sans") == "Noto Sans 10"
+    assert apply.title_font({"size": "11"}, "Be Vietnam Pro 9.5") == "Be Vietnam Pro 10.5"  # titles go with 10 pt
+    assert apply.title_font({"family": "Ubuntu"}, "Be Vietnam Pro SemiBold 10") == "Ubuntu SemiBold 10"
+    # A pick changes the font the account had before the first pick; "Như trong cài đặt" puts that back.
+    monkeypatch.setattr(apply, "FONT_MARK", tmp_path / "font.json")
+    font = ["Be Vietnam Pro 12"]  # made bigger in Cài đặt > Phông chữ
+
+    def follow(pick):
+        apply.follow_font(pick, font[0], lambda name: font.__setitem__(0, name))
+        return font[0]
+    assert follow({"family": "Noto Sans"}) == "Noto Sans 12"
+    assert follow({"size": "10"}) == "Be Vietnam Pro 10"  # the family back to the account's: not Noto Sans 10
+    assert follow({"family": "Ubuntu", "size": "11"}) == "Ubuntu 11"
+    assert follow(None) == "Be Vietnam Pro 12" and not apply.FONT_MARK.exists()
+    assert follow(None) == "Be Vietnam Pro 12"
+    follow({"size": "9"})
+    font[0] = "DejaVu Sans 11"  # changed by hand afterwards: the account's own now
+    assert follow(None) == "DejaVu Sans 11"
+    assert follow({"family": "Noto Sans"}) == "Noto Sans 11"
+    apply.FONT_MARK.write_text("{not json")  # a broken mark is no mark
+    assert follow({"size": "12"}) == "Noto Sans 12"
+    p = engine.load_preset("win-light")
+    for font, size, want in (("Noto Sans", "system", {"family": "Noto Sans"}), ("system", "12", {"size": "12"}),
+                             ("Ubuntu", "9", {"family": "Ubuntu", "size": "9"})):
+        sel = engine.resolve(MODS, active_look("win-light", windows={"font": font, "font_size": size})["modules"],
+                             "light")
+        assert engine.font_pick(sel) == want
+        assert engine.xfce_look(MODS, sel, "light", {"wallpapers": {}}, "", None)["font"] == want
+
+
 def test_next_applet_id_stays_above_the_looks(monkeypatch):
     """Cinnamon numbers an applet the user adds from next-applet-id: it must not reuse an id a look gave out."""
     import apply
@@ -547,7 +741,8 @@ def fake_system(root, mark):
     import apply
     gwl = root / "grouped-window-list@cinnamon.org"
     gwl.mkdir(parents=True)
-    (gwl / "appGroup.js").write_text(f"{apply.GWL_FIXED}\nthis.actor.height = 40 * global.ui_scale;\n// {mark}\n")
+    (gwl / "appGroup.js").write_text(f"{apply.GWL_FIXED}\nthis.actor.height = 40 * global.ui_scale;\n"
+                                     f"{apply.GWL_WIDTH}\n// {mark}\n")
     cc = root / "caramos-control-center@caramos"
     cc.mkdir()
     (cc / "applet.js").write_text("\n".join(a for a, _ in apply.CC_APPLET) + f"\n// {mark}\n")
@@ -571,9 +766,70 @@ def copies(tmp_path, monkeypatch):
     user = tmp_path / "home" / "applets"
     for name, value in (("GWL_SYS", gwl), ("CC_SYS", cc), ("CAL_JS", cal), ("CMENU_SYS", menu),
                         ("GWL_USER", user / gwl.name), ("CC_USER", user / cc.name), ("CMENU_USER", user / menu.name),
-                        ("TODAY_USER", user / "caramos-today@caramos")):
+                        ("TODAY_USER", user / "caramos-today@caramos"), ("STATE", tmp_path / "home" / "state"),
+                        ("TRASH", tmp_path / "home" / "applications" / "caramos-trash.desktop"),
+                        ("LOCALE", tmp_path / "home" / "locale")):
         monkeypatch.setattr(apply, name, value)
     return apply
+
+
+
+XLETS = [LOOK / "caramos-today", ROOT / "applets" / "caramos-appname@caramos", LOOK / "extension" / "caramos-look@caramos"]
+
+
+def test_the_applet_names_are_english_with_vietnamese_where_cinnamon_reads_it(copies):
+    """Cinnamon shows an applet's metadata name in System Settings and in "Remove '…'" on the panel, translated with
+    the catalog named after the applet in ~/.local/share/locale: "Hôm nay" showed on English Cinnamon."""
+    import gettext
+    apply = copies
+    names = json.loads((LOOK / "xlet-names.json").read_text(encoding="utf-8"))
+    metas = [json.loads((d / "metadata.json").read_text(encoding="utf-8")) for d in XLETS]
+    assert sorted(m["uuid"] for m in metas) == sorted(names)
+    assert {m["uuid"] for m in metas} >= {d.name for d in (ROOT / "applets").iterdir()}  # a new applet gets one too
+    apply.xlet_names()
+    for m in metas:
+        for key in ("name", "description"):
+            assert m[key] == names[m["uuid"]][key]["en"] and not re.search(r"[À-ỹđĐ]", m[key])
+        vi = gettext.translation(m["uuid"], str(apply.LOCALE), languages=["vi_VN", "vi"])
+        assert vi.gettext(m["name"]) == names[m["uuid"]]["name"]["vi"]
+        assert vi.gettext(m["description"]) == names[m["uuid"]]["description"]["vi"]
+        assert vi.gettext("Remove") == "Remove"
+        assert not list(apply.LOCALE.glob(f"en*/LC_MESSAGES/{m['uuid']}.mo"))  # English stays the metadata's
+
+
+def test_the_applet_catalogs_are_written_once_and_never_through_a_link(copies, tmp_path):
+    apply = copies
+    apply.xlet_names()
+    mo = apply.LOCALE / "vi" / "LC_MESSAGES" / "caramos-today@caramos.mo"
+    before = mo.stat()
+    apply.xlet_names()
+    assert (mo.stat().st_ino, mo.stat().st_mtime_ns) == (before.st_ino, before.st_mtime_ns)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.write_text("x")
+    mo.unlink()
+    mo.symlink_to(elsewhere)
+    apply.xlet_names()
+    assert elsewhere.read_text() == "x" and not mo.is_symlink() and mo.read_bytes().startswith(b"\xde\x12\x04\x95")
+    apply.refresh_copies()  # an update that renamed an applet
+    assert mo.is_file()
+
+
+def test_a_catalog_that_cannot_be_written_does_not_stop_a_look(copies, monkeypatch, tmp_path):
+    apply = copies
+    blocker = tmp_path / "file"
+    blocker.write_text("")
+    monkeypatch.setattr(apply, "LOCALE", blocker / "locale")
+    apply.xlet_names()
+
+def test_the_windows_start_finds_its_sleep_icon(copies):
+    """winstart.js shows Sleep with ~/.local/share/caramos/look/ws-sleep-symbolic.svg: the copy puts it there."""
+    apply = copies
+    import re
+    js = (LOOK / "winstart.js").read_text(encoding="utf-8")
+    where = re.search(r"SLEEP_ICON = GLib\.build_filenamev\(\[GLib\.get_home_dir\(\), '([^']+)'\]\)", js)[1]
+    assert where == ".local/share/caramos/look/ws-sleep-symbolic.svg"
+    apply.start_copy(False, False, True)
+    assert (apply.STATE / "ws-sleep-symbolic.svg").read_bytes() == (LOOK / "ws-sleep-symbolic.svg").read_bytes()
 
 
 def test_refresh_makes_the_copies_again_from_the_updated_applets(copies):
@@ -588,6 +844,7 @@ def test_refresh_makes_the_copies_again_from_the_updated_applets(copies):
     assert apply.refresh_copies() == []
     assert "v2" in (apply.GWL_USER / "appGroup.js").read_text()
     assert apply.GWL_FIXED not in (apply.GWL_USER / "appGroup.js").read_text()
+    assert apply.GWL_GAP in (apply.GWL_USER / "appGroup.js").read_text()  # "Khoảng cách giữa icon"
     assert "v2" in (apply.CC_USER / "applet.js").read_text()
     assert "v2" in (apply.TODAY_USER / "lunar.js").read_text()
     menu = apply.CMENU_USER / "5.8"
@@ -611,6 +868,16 @@ def test_refresh_makes_no_copy_a_look_did_not_make(copies):
     apply = copies
     assert apply.refresh_copies() == []
     assert not apply.GWL_USER.parent.exists()
+    assert not apply.TRASH.exists()
+
+
+def test_refresh_gives_the_docks_trash_its_english_name(copies):
+    """A Dock look applied before Tùy biến spoke English wrote a Trash with only "Thùng rác"."""
+    apply = copies
+    apply.TRASH.parent.mkdir(parents=True)
+    apply.TRASH.write_text("[Desktop Entry]\nType=Application\nName=Thùng rác\nExec=nemo trash:///\n", encoding="utf-8")
+    assert apply.refresh_copies() == []
+    assert apply.TRASH.read_text(encoding="utf-8") == apply.TRASH_TEXT
 
 
 @pytest.fixture
@@ -702,9 +969,12 @@ def looks(tmp_path, monkeypatch):
         monkeypatch.setattr(engine, name, value)
     ran, said = [], []
 
-    def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True):
+    def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=engine.HAND,
+            partial=False):
+        run.partial = partial
         new = {"schema": 1, "preset": preset_id, "restore": restore, "variant": variant, "modules": chosen,
                **({"pins": pins} if pins else {})}
+        run.hand = hand
         if keep:
             engine.remember(new)
         conf.mkdir(parents=True, exist_ok=True)
@@ -744,6 +1014,16 @@ def test_undo_goes_back_one_look_at_a_time(looks):
         engine.undo()
     assert e.value.code == engine.NOTHING_TO_UNDO
     assert len(ran) == 4  # going back added nothing to go back to
+
+
+def test_going_back_to_caramos_own_look_records_its_parts(capsys, monkeypatch):
+    # Hoàn tác to the desktop before any look (engine.OWN has no parts): the record and Tùy biến show CaramOS's look,
+    # not the first module of every part.
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "X-Cinnamon")
+    engine.run({}, "light", restore=True, dry=True, preset_id="caramos")
+    shown, _ = json.JSONDecoder().raw_decode(capsys.readouterr().out)
+    assert shown["selection"] == engine.resolve(MODS, engine.load_preset("caramos")["modules"], "light")
+    assert shown["selection"]["taskbar"]["use"] == "islands" and shown["selection"]["topbar"]["use"] == "none"
 
 
 def test_a_change_never_kept_goes_back_once(looks, monkeypatch):
@@ -795,6 +1075,54 @@ def test_the_window_applies_through_stdin(looks, monkeypatch):
     engine.commands(["apply"])
     assert ran[-1]["preset"] == "p5" and ran[-1]["pins"] == ["firefox.desktop"]
     assert len(engine.history()) == 1  # kept the look before
+    assert engine.run.hand == ()  # without "follow" (an older window): the look sets every part, as before
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({**look(6), "follow": ["icons"]})))
+    engine.commands(["apply"])
+    assert engine.run.hand == ("cursor", "wallpaper")  # the parts not picked again keep a change made by hand
+
+
+def test_a_run_under_way_is_seen(monkeypatch, tmp_path):
+    """Tùy biến's window waits for a run() of another process before it reads the parts changed by hand: active.json
+    comes before the settings, and the icons, pointer and wallpaper not set yet read as changed by hand."""
+    import subprocess
+    import sys
+    monkeypatch.setattr(engine, "APPLYING", tmp_path / "applying")
+    assert not engine.applying()
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        engine.APPLYING.write_text(str(child.pid))
+        assert engine.applying()
+    finally:
+        child.kill()
+        child.wait()
+    assert not engine.applying(), "a run that died leaves its file: not under way"
+    engine.APPLYING.write_text("")
+    assert not engine.applying()
+
+
+def test_parts_changed_by_hand(monkeypatch, tmp_path):
+    """Design 7.16: what a person changed outside Tùy biến (icons, pointer, wallpaper) is found by comparing with
+    what the look set, and a look applied over it leaves those parts as they are."""
+    import apply
+    monkeypatch.setattr(engine, "desktop", lambda: "cinnamon")
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/srv/Ảnh"))
+    look = {"icons": "MacTahoe-light", "cursor": "MacTahoe", "bg": "Hình nền giao diện/Sóng sáng.jpg"}
+    want = engine.look_parts(look)
+    assert want["wallpaper"] == "file:///srv/%E1%BA%A2nh/H%C3%ACnh%20n%E1%BB%81n%20giao%20di%E1%BB%87n/" \
+                                "S%C3%B3ng%20s%C3%A1ng.jpg"  # as apply.py writes picture-uri
+    now = {**want, "wallpaper": "file:///srv/%E1%BA%A2nh/con%20m%C3%A8o.jpg"}
+    monkeypatch.setattr(engine, "live_parts", lambda: dict(now))
+    assert engine.by_hand({"modules": {}, "set": want}) == {"wallpaper": now["wallpaper"]}
+    assert engine.by_hand({"modules": {}, "set": want, "restore": True}) == {}  # CaramOS's own look
+    assert engine.by_hand({"modules": {}}) == {}  # applied before Tùy biến kept track
+    assert engine.by_hand({"modules": {}, "set": {**want, "wallpaper": None}}) == {}  # the look left it
+    assert engine.hand_picture(now["wallpaper"]) == pathlib.Path("/srv/Ảnh/con mèo.jpg")
+    kept = engine.keep_by_hand(dict(look), {"wallpaper": now["wallpaper"], "icons": "Papirus"})
+    assert kept == {"icons": "Papirus", "cursor": "MacTahoe", "bg": None, "keep-bg": True}
+    # Without a picture of its own a look puts back the one from before the first look: keep-bg comes first.
+    for f in ("apply.py", "xfce.py"):
+        text = (LOOK / f).read_text(encoding="utf-8")
+        assert text.index('look.get("keep-bg")') < text.index('look.get("bg")'), f
 
 
 @pytest.mark.parametrize("change, big", [
@@ -802,6 +1130,7 @@ def test_the_window_applies_through_stdin(looks, monkeypatch):
     ({"modules": {"taskbar": {"use": "bar"}}}, True),
     ({"modules": {"taskbar": {"use": "dock", "autohide": "intellihide"}}}, True),
     ({"modules": {"taskbar": {"use": "dock", "icon": 64}}}, False),
+    ({"modules": {"taskbar": {"use": "dock", "position": "top"}}}, True),  # the bar to the top edge
     ({"modules": {"taskbar": {"use": "dock"}, "icons": {"use": "fluent"}}}, False),
     ({"preset": "mac-dark", "variant": "dark"}, False),  # Sáng hay tối: the same bars
     ({"variant": "dark"}, False),  # an edited look keeps its preset when it turns dark
@@ -862,6 +1191,216 @@ def test_an_edited_look_keeps_its_parts_in_the_dark():
             assert not (isinstance(o["default"], dict) and o["key"] in chosen)
 
 
+def test_space_between_icons_on_the_bar_and_the_dock():
+    """"Khoảng cách giữa icon" (Nâng cao, design 7.6): the taskbar sets its buttons' padding to none itself and makes
+    them the icon and 16 px wide, so the look gives the width (-caramos-gap, read by the taskbar's copy) and moves the
+    marks under the icon with it; on Xfce docklike's padding. 16 px is the width they always had."""
+    for slot_id, xfce_pad in (("bar", "0 7px"), ("dock", "0 5px")):
+        o = next(o for o in MODS["taskbar"][slot_id]["options"] if o["key"] == "gap")
+        assert (o["default"], o["min"], o["max"], o["step"], o.get("advanced")) == (16, 4, 32, 2, True)
+        preset = "win-light" if slot_id == "bar" else "mac-light"
+        for gap in (16, 4, 32):
+            sel = engine.resolve(MODS, active_look(preset, taskbar={"gap": gap})["modules"], "light")
+            assert sel["taskbar"]["use"] == slot_id
+            css = engine.compose(MODS, sel, "light", build=False)[0]
+            assert f"-caramos-gap: {gap}px;" in css
+            xfce = engine.compose_xfce(MODS, sel, "light")
+            if gap == 16:
+                assert f"#docklike-plugin button {{\n  margin: 0;\n  padding: {xfce_pad};" in xfce
+    # The marks of the solid bar stay under the icon: (24 px icon + 16) / 2 as before, the button's middle otherwise.
+    for gap, grey, accent in ((16, 17, 12), (32, 25, 20), (4, 11, 6)):
+        sel = engine.resolve(MODS, active_look("win-light", taskbar={"gap": gap})["modules"], "light")
+        css = engine.compose(MODS, sel, "light", build=False)[0]
+        assert f"background-position: {grey}px 33px;" in css and f"background-position: {accent}px 33px;" in css
+    # The Unity bar is vertical: its buttons are as wide as the bar, and the taskbar keeps their padding there. The
+    # space goes above and below the tiles, drawn for 10 px (as before) and moved to the middle of the taller button.
+    o = next(o for o in MODS["taskbar"]["unity"]["options"] if o["key"] == "gap")
+    assert (o["default"], o["min"], o["max"], o["step"], o.get("advanced")) == (10, 6, 32, 2, True)
+    for gap, shift, border in ((10, "0", 3), (6, "-2", 1), (32, "11", 14)):
+        unity = engine.resolve(MODS, active_look("unity-light", taskbar={"gap": gap})["modules"], "light")
+        assert unity["taskbar"]["use"] == "unity"
+        css = engine.compose(MODS, unity, "light", build=False)[0]
+        assert "-caramos-gap" not in css and f"padding: {gap // 2}px 0;" in css
+        assert f"#docklike-plugin button {{\n  margin: 0;\n  padding: 0;\n  min-width: 0;\n  min-height: 0;\n  border: {border}px " \
+            in engine.compose_xfce(MODS, unity, "light")
+        for name in ("n", "h", "r", "f", "rh", "fh"):
+            svg = engine.render((ROOT / "look/modules/taskbar/unity" / f"{name}.svg.in").read_text(encoding="utf-8"),
+                                {**unity["taskbar"]}, name)
+            assert f'height="{48 + gap}"' in svg and f'<g transform="translate(0 {shift})">' in svg, (gap, name)
+            ET.fromstring(svg)
+
+
+def test_the_solid_bar_at_the_top():
+    """"Vị trí" of the solid bar (design 7.6): bottom, as before, or top. Cinnamon has one panel an edge, so a bar on
+    top takes the top bar's place; the top bar comes back with the bar at the bottom. On top the line and the rounded
+    corners go to the bar's lower side and the marks to the screen's side, as far from the icon's middle."""
+    o = next(o for o in MODS["taskbar"]["bar"]["options"] if o["key"] == "position")
+    assert o["default"] == "bottom" and [c["value"] for c in o["choices"]] == ["bottom", "top"] and not o.get("advanced")
+    chosen = {**engine.load_preset("mac-light")["modules"], "taskbar": {"use": "bar", "position": "top"}}
+    sel = engine.resolve(MODS, chosen, "light")
+    assert sel["topbar"]["use"] == "none" and chosen["topbar"]["use"] == "menubar"
+    lay = engine.layout(MODS, sel)
+    assert lay["panels-enabled"] == ["1:0:top"]
+    assert any(a.endswith("Cinnamenu@json:0") for a in lay["enabled-applets"])  # Start back on the bar
+    css = engine.compose(MODS, sel, "light", build=False)[0]
+    bar = css[css.index("taskbar: bar"):]
+    bar = bar[:bar.index("/* =====", 10)] if "/* =====" in bar[10:] else bar
+    assert ".panel-bottom" not in bar and "#panel.panel-top {" in bar
+    assert "border-bottom: 1px solid" in bar and "border-radius: 0 0 0px 0px;" in bar
+    assert "background-position: 17px 4px;" in bar and "background-position: 12px 4px;" in bar  # the pills
+    bottom = engine.resolve(MODS, active_look("win-light")["modules"], "light")
+    css = engine.compose(MODS, bottom, "light", build=False)[0]
+    assert "background-position: 17px 33px;" in css and "background-position: 12px 33px;" in css  # as before
+    assert engine.layout(MODS, bottom)["panels-enabled"] == ["1:0:bottom"]
+    dot = engine.resolve(MODS, active_look("win-light", taskbar={"position": "top", "indicator": "dot"})["modules"], "light")
+    assert "background-position: 18px 3px;" in engine.compose(MODS, dot, "light", build=False)[0]
+    # Xfce: the panel on the top edge, the window list's marks at its top.
+    panels = engine.xfce_layout(MODS, sel)
+    assert [(p["slot"], p["position"], p["length"]) for p in panels] == [("taskbar", engine.XFCE_EDGES["top"], 100)]
+    labels = engine.resolve(MODS, active_look("win-light", taskbar={"position": "top", "labels": True})["modules"], "light")
+    xcss = engine.compose_xfce(MODS, labels, "light")
+    assert "background-position: center top;" in xcss and "center bottom" not in xcss
+    assert "border-bottom: 1px solid" in xcss
+    import xfce
+    dock = engine.xfce_look(MODS, sel, "light", {"wallpapers": {}}, "", None)["dock"]
+    assert xfce.docklike_values(dock)["indicatorOrientation"] == "3"  # docklike's marks at the top too
+    dock = engine.xfce_look(MODS, bottom, "light", {"wallpapers": {}}, "", None)["dock"]
+    assert xfce.docklike_values(dock)["indicatorOrientation"] == "1"
+
+
+
+def test_the_top_bar_comes_back_with_the_bar_at_the_bottom(tmp_path):
+    """active.json holds the parts resolved, so the top bar a bar on top took has to wait in the record itself
+    ("under"), through a save, a dark turn and the bar going back down; a .caramos-look file leaves it out."""
+    import zipfile
+    mods = engine.load_modules()
+    look = active_look("mac-light", taskbar={"use": "bar"}, topbar={"color": "#fafafa", "appname": False})
+    up = {**look, "modules": engine.resolve(mods, {**look["modules"], "taskbar": {**look["modules"]["taskbar"],
+                                                                               "position": "top"}}, "light")}
+    assert up["modules"]["topbar"]["use"] == "none"
+    saved = json.loads(json.dumps(up))  # active.json, then read again (engine.py set, Tùy biến)
+    again = engine.resolve(mods, saved["modules"], "light")
+    assert again == up["modules"] and again["topbar"]["under"]["appname"] is False
+    dark = engine.with_variant(mods, saved, "dark")
+    dark_sel = engine.resolve(mods, dark["modules"], "dark")
+    assert dark_sel["topbar"]["use"] == "none"
+    for rec, v, colour in ((saved, "light", "#fafafa"), (dict(dark, modules=dark_sel), "dark", "#000000")):
+        down = engine.resolve(mods, {**rec["modules"], "taskbar": {**rec["modules"]["taskbar"], "position": "bottom"}},
+                              v)
+        assert down["topbar"]["use"] == "menubar" and "under" not in down["topbar"], v
+        assert down["topbar"]["appname"] is False and down["topbar"]["color"] == colour, v  # dark: its own colour
+    # A top bar of the user's own choice, none, stays none; a bad "under" is left out.
+    none = engine.resolve(mods, {**look["modules"], "topbar": {"use": "none"}}, "light")
+    assert none["topbar"] == {"use": "none"}
+    for bad in ("x", {"use": "nope"}, {"use": "none"}):
+        assert engine.resolve(mods, {**saved["modules"], "topbar": {"use": "none", "under": bad},
+                                     "taskbar": {"use": "bar"}}, "light")["topbar"] == {"use": "none"}, bad
+    engine.export_look(saved, tmp_path / "a.caramos-look")
+    with zipfile.ZipFile(tmp_path / "a.caramos-look") as z:
+        assert json.loads(z.read("look.json"))["modules"]["topbar"] == {"use": "none"}
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert 'if slot == "topbar" and mid != "none" and tb.get("position") == "top":' in src
+
+
+@pytest.mark.parametrize("pid, colour, ink", [
+    ("mac-light", None, "#1d1d1f"),  # MacTahoe's panels are white on this light strip
+    ("mac-dark", None, "#f5f5f7"),
+    ("win-light", None, "#1b1b1b"),
+    ("win-light", "#1f3a2b", "#ffffff"),  # a deep colour picked in light mode
+    ("win-dark", "#e8f3ec", "#1b1b1b"),
+])
+def test_the_bar_writes_in_its_own_ink(pid, colour, ink):
+    """Once the bar holds the clock and the tray (no top bar, or the bar on top), its text and tray icons are in the
+    look's ink, or the opposite one on a colour of the other tone."""
+    p = engine.load_preset(pid)
+    modules = json.loads(json.dumps(p["modules"]))
+    modules["taskbar"] = {"use": "bar", "position": "top", **({"color": colour} if colour else {})}
+    sel = engine.resolve(MODS, modules, p["variant"])
+    css = engine.compose(MODS, sel, p["variant"], build=False)[0]
+    bar = css[css.index("taskbar: bar"):]
+    rule = bar[bar.index("#panel.panel-top,\n.caramos-look .panel-top #panelLeft"):]
+    assert rule[:rule.index("}")].rstrip().endswith(f"color: {ink};"), (pid, colour)
+    xcss = engine.compose_xfce(MODS, sel, p["variant"], None, None)
+    for name in ("#systray-3 {", "#systray-3 button {"):
+        rule = xcss[xcss.index(name):]
+        assert f"color: {ink};" in rule[:rule.index("}")], (pid, colour, name)
+    assert f"#clock-button label {{\n  color: {ink};" in xcss
+
+def test_a_bar_offers_five_colours_in_its_tone():
+    """Design 7.6: "Màu thanh", five colours besides the look's own. Pale where the look's own colour is light (the
+    theme writes dark text on it), deep where it is dark, so the text always reads."""
+    seen = 0
+    for slot, mid in all_modules():
+        for o in MODS[slot][mid].get("options", []):
+            if not o.get("swatches"):
+                continue
+            assert o["type"] == "color" and not o.get("advanced"), (slot, mid)
+            seen += 1
+            for v in VARIANTS:
+                own = engine.by_variant(o["default"], v)
+                s = engine.swatches(o, v)
+                assert list(s) == ["green", "caramel", "blue", "rose", "stone"] and own not in s.values()
+                assert all(engine.light_colour(c) == engine.light_colour(own) for c in s.values()), (mid, v)
+    assert seen == 4  # the bar, the dock, the Unity bar and the top bar
+    for pale, deep in engine.SWATCHES.values():
+        assert engine.light_colour(pale) and not engine.light_colour(deep)
+    unity = next(o for o in MODS["taskbar"]["unity"]["options"] if o["key"] == "color")
+    assert engine.swatches(unity, "light") == engine.swatches(unity, "dark")  # dark in light mode too: deep both ways
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert 'if t == "color" and o.get("swatches"):' in src and "def _swatch_row" in src
+
+
+def test_the_status_says_applying_once_the_download_is_done():
+    """A look with sets to download: "Đang tải … 10,5 / 10,5 MB" stayed up the whole minute the look was then being
+    applied. Once all is there the status goes back to what the window is doing ("Đang áp dụng…")."""
+    import ast
+    import types
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "_downloading")
+    ns = {"tr": lambda s: s, "megabytes": lambda n: f"{n / 1e6:.1f}"}
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), "customize.py", "exec"), ns)
+    shown = []
+    win = types.SimpleNamespace(busy_status="Đang áp dụng…", status=types.SimpleNamespace(set_label=shown.append))
+    ns["_downloading"](win, 2_900_000, 10_500_000)
+    ns["_downloading"](win, 10_500_000, 10_500_000)
+    assert shown == ["Đang tải phần còn thiếu của kiểu này… 2.9 / 10.5 MB", "Đang áp dụng…"]
+    assert "self.busy_status = status" in src
+    # Once applied, the cards and parts whose sets came with it lose their "Tải … MB".
+    fin = src[src.index("    def _finished(self, code, err, done):"):src.index("    def _downloading(")]
+    assert fin.index("done(code, err)") < fin.index("self._refresh_notes()")
+
+
+def test_the_chooser_says_changing_once_the_download_is_done():
+    """The first-login chooser the same way: "Đang tải … 9,8 / 9,8 MB" stayed under the cards while the look was put
+    on the screen afterwards; it goes back to "Đang đổi sang kiểu macOS…"."""
+    import ast
+    import types
+    src = (LOOK / "firstrun.py").read_text(encoding="utf-8")
+    fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "_downloading")
+    ns = {"tr": lambda s: s, "megabytes": lambda n: f"{n / 1e6:.1f}"}
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), "firstrun.py", "exec"), ns)
+    shown = []
+    win = types.SimpleNamespace(busy_status="Đang đổi sang kiểu macOS…",
+                                status=types.SimpleNamespace(set_label=shown.append))
+    ns["_downloading"](win, 2_900_000, 9_800_000)
+    ns["_downloading"](win, 9_800_000, 9_800_000)
+    assert shown == ["Đang tải bộ biểu tượng và theme của kiểu này… 2.9 / 9.8 MB", "Đang đổi sang kiểu macOS…"]
+    assert "self.status.set_label(self.busy_status)" in src[src.index("    def _run(self):"):src.index("    def work")]
+
+
+def test_a_bar_colour_picked_stays_in_the_dark():
+    mods = engine.load_modules()
+    bar = next(o for o in mods["taskbar"]["bar"]["options"] if o["key"] == "color")
+    light = active_look("win-light", taskbar={"color": engine.swatches(bar, "light")["green"]})
+    assert light["modules"]["taskbar"]["use"] == "bar"
+    dark = engine.with_variant(mods, light, "dark")
+    assert dark["modules"]["taskbar"]["color"] == engine.swatches(bar, "dark")["green"] == "#1f3a2b"
+    again = engine.with_variant(mods, {**dark, "modules": engine.resolve(mods, dark["modules"], "dark")}, "light")
+    assert engine.resolve(mods, again["modules"], "light")["taskbar"]["color"] == "#dcebe0"
+    other = engine.with_variant(mods, active_look("win-light", taskbar={"color": "#123456"}), "dark")
+    assert "color" not in other["modules"]["taskbar"]  # any other colour: the dark look's own
+
+
 def test_control_center_dark_mode_goes_through_the_engine(looks, monkeypatch):
     ran, _ = looks
     engine.ACTIVE.parent.mkdir(parents=True, exist_ok=True)
@@ -890,6 +1429,65 @@ def test_control_center_moves_the_windows_taskbar_through_the_engine(looks):
     with pytest.raises(SystemExit) as e:
         engine.commands(["set", "taskbar.align=right"])  # not one of the choices
     assert e.value.code == engine.NO_SUCH_OPTION and len(ran) == 1
+    # A choice that reads as a number (Cỡ con trỏ, Cỡ chữ): the word, not the number the command line made of it.
+    engine.commands(["set", "windows.font_size=12"])
+    assert ran[-1]["modules"]["windows"]["font_size"] == "12" and len(ran) == 2
+    engine.commands(["set", "cursor.size=48"])
+    assert ran[-1]["modules"]["cursor"]["size"] == "48"
+    # engine.py preset … --set the same way (parse_changes reads numbers too).
+    chosen = engine.parse_changes(["--set", "windows.font_size=12", "--set", "cursor.size=48"],
+                                  json.loads(json.dumps(engine.load_preset("win-light")["modules"])))
+    sel = engine.resolve(engine.load_modules(), chosen, "light")
+    assert sel["windows"]["font_size"] == "12" and sel["cursor"]["size"] == "48"
+
+
+def test_caramos_taskbar_has_centre_and_left():
+    """Tùy biến has the Centre/Left that Control Center's Taskbar tile gave CaramOS's own taskbar (ticket H-1181; the
+    tile went away 10/12): Left puts the apps after Start, on Xfce in the menu's panel as the tile did."""
+    modules = engine.load_preset("caramos")["modules"]
+    for align, zones in (("center", {"start": "left", "tasks": "center"}), ("left", {"start": "left", "tasks": "left"})):
+        sel = engine.resolve(MODS, {**modules, "taskbar": {"use": "islands", "align": align}}, "light")
+        applets = engine.layout(MODS, sel)["enabled-applets"]
+        for item, zone in zones.items():
+            uuid, inst = engine.ITEMS[item]
+            assert any(a.startswith(f"panel1:{zone}:") and a.endswith(f":{uuid}:{inst}") for a in applets), (align, item)
+        bars = {p["position"]: p["plugins"] for p in engine.xfce_layout(MODS, sel)}
+        start, tasks = engine.XFCE_ITEMS["start"], engine.XFCE_ITEMS["tasks"]
+        assert bars[8][:2] == ([start, tasks] if align == "left" else [start]), align
+        assert (10 in bars) == (align == "center"), align
+
+
+def test_tui_bien_shows_where_caramos_has_the_apps(monkeypatch):
+    """Before any look Tùy biến shows CaramOS's parts: "align" says where the apps are now, or the next change of a
+    part moved them back to the middle."""
+    import apply
+    import xfce
+    monkeypatch.delenv("XDG_CURRENT_DESKTOP", raising=False)
+    tasks = engine.ITEMS["tasks"][0]
+    for zone, want in (("left", "left"), ("center", None)):
+        monkeypatch.setattr(apply, "run", lambda *a, z=zone: f"['panel1:left:0:Cinnamenu@json:0', 'panel1:{z}:1:{tasks}:1']")
+        assert engine.own_align() == want
+    monkeypatch.setattr(apply, "run", lambda *a: "")  # no Cinnamon settings
+    assert engine.own_align() is None
+
+    def missing(*a):
+        raise FileNotFoundError("gsettings")
+    monkeypatch.setattr(apply, "run", missing)
+    assert engine.own_align() is None
+
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "XFCE")
+    monkeypatch.setattr(xfce, "plugin_types", lambda: {1: "whiskermenu", 2: "docklike", 3: "systray"})
+    monkeypatch.setattr(xfce, "panels_now", lambda: {1: [1, 2], 3: [3]})
+    assert engine.own_align() == "left"
+    monkeypatch.setattr(xfce, "panels_now", lambda: {1: [1], 2: [2], 3: [3]})
+    assert engine.own_align() is None
+
+    preset = engine.load_preset("caramos")["modules"]
+    monkeypatch.setattr(engine, "own_align", lambda: "left")
+    shown = engine.own_modules(preset)
+    assert shown["taskbar"] == {"use": "islands", "align": "left"} and preset["taskbar"] == {"use": "islands"}
+    monkeypatch.setattr(engine, "own_align", lambda: None)
+    assert engine.own_modules(preset) == preset
 
 
 def test_set_leaves_looks_without_the_option_alone(looks):
@@ -930,6 +1528,101 @@ def test_an_edited_option_and_the_users_own_wallpaper_stay_in_the_dark():
     assert engine.on_screen(mods, back) == engine.on_screen(mods, light)
 
 
+
+def have_gdkpixbuf():
+    try:
+        import gi
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import GdkPixbuf  # noqa: F401
+    except (ImportError, ValueError):
+        return False
+    return True
+
+
+def test_desktop_labels_follow_the_variant_without_gdkpixbuf(monkeypatch):
+    """No GdkPixbuf (CI): wallpaper_tone says None, and the variant decides, rather than an UnboundLocalError."""
+    import builtins
+    real = builtins.__import__
+
+    def no_gi(name, *args, **kwargs):
+        if name == "gi" or name.startswith("gi."):
+            raise ImportError(name)
+        return real(name, *args, **kwargs)
+    monkeypatch.setattr(builtins, "__import__", no_gi)
+    assert engine.wallpaper_tone(LOOK / "missing.jpg") is None
+
+
+def own_jpg(tmp_path, name="Ảnh nhà mình.jpg"):
+    from PIL import Image
+    pic = tmp_path / "Ảnh" / name
+    pic.parent.mkdir(exist_ok=True)
+    Image.new("RGB", (160, 90), (20, 30, 40)).save(pic)
+    return pic
+
+
+def test_a_picture_of_the_users_own_is_the_wallpaper(tmp_path):
+    """"Ảnh khác…" on the Hình nền page: the picture stays where it is, as in System Settings > Backgrounds."""
+    import apply
+    pic = own_jpg(tmp_path)
+    o = MODS["wallpaper"]["picture"]["options"][0]
+    assert engine.clean(o, str(pic), "light") == str(pic)
+    for bad in (str(tmp_path / "Ảnh" / "gone.jpg"), str(tmp_path / "Ảnh"), "Ảnh/nhà.jpg", "../Sóng sáng.jpg"):
+        assert engine.clean(o, bad, "light") == o["default"], bad
+    (tmp_path / "notes.txt").write_text("x")
+    assert engine.clean(o, str(tmp_path / "notes.txt"), "light") == o["default"]
+    sel = engine.resolve(MODS, active_look("win-light", wallpaper={"file": str(pic)})["modules"], "light")
+    assert engine.wallpaper_path(sel, {}) == pic
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    look = engine.build_look(MODS, sel, "light", orig, None)
+    assert apply.wallpapers() / look["bg"] == pic  # where apply.py sets picture-uri
+    assert engine.look_parts(look)["wallpaper"] == pic.as_uri()  # what by_hand() compares with
+    assert engine.wallpaper_tone(pic) in ({"dark"} if have_gdkpixbuf() else {None})  # the desktop labels: white
+    import download
+    assert not any(w.startswith("wallpapers/") for w in download.wanted(MODS, sel))  # nothing to download for it
+
+
+def test_a_picture_of_the_users_own_that_is_gone(tmp_path):
+    """Deleted, moved, or on a USB drive that is out: Tùy biến shows the look's wallpaper, and Áp dụng is on."""
+    mods = engine.load_modules()
+    pic = own_jpg(tmp_path)
+    look = active_look("win-light", wallpaper={"file": str(pic)})
+    look["modules"]["wallpaper"]["file"] = str(pic)
+    assert engine.picture_gone(look) is None
+    pic.rename(pic.with_suffix(".bak"))
+    assert engine.picture_gone(look) == pic
+    assert engine.on_screen(mods, look)["modules"]["wallpaper"] != active_look("win-light")["modules"]["wallpaper"]
+    back = engine.without_gone_picture(look)  # the look's own wallpaper, not the module's first picture
+    assert engine.same_on_screen(mods, back, active_look("win-light"))
+    assert look["modules"]["wallpaper"]["file"] == str(pic)  # left as it was
+    assert engine.picture_gone(back) is None and engine.without_gone_picture(back) is back
+    from_file = {**look, "preset": None}
+    assert "wallpaper" not in engine.without_gone_picture(from_file)["modules"]
+    assert engine.picture_gone(active_look("win-light")) is None
+    assert engine.picture_gone({**look, "restore": True}) is None and engine.picture_gone(None) is None
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert "engine.picture_gone(active) is not None" in src and src.count("self.dirty = self._needs_apply()") == 2
+    assert "a = engine.without_gone_picture(json.loads(engine.ACTIVE.read_text(" in src
+
+
+def test_a_picture_of_the_users_own_stays_in_the_dark_and_out_of_look_files(tmp_path):
+    mods = engine.load_modules()
+    pic = own_jpg(tmp_path)
+    light = active_look("win-light", wallpaper={"file": str(pic)})
+    dark = engine.with_variant(mods, light, "dark")
+    assert engine.resolve(mods, dark["modules"], "dark")["wallpaper"]["file"] == str(pic)
+    path = tmp_path / "Kiểu của mình.caramos-look"
+    engine.export_look(light, path)
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        text = z.read("look.json").decode()
+    assert str(tmp_path) not in text and "Ảnh nhà mình" not in text
+    back, dropped = engine.read_look_file(path, mods)
+    assert not dropped and back["modules"]["wallpaper"]["file"] == engine.load_preset("win-light")["modules"]["wallpaper"]["file"]
+    assert light["modules"]["wallpaper"]["file"] == str(pic)  # export_look left the look in use as it was
+    raw = json.dumps({"schema": 1, "kind": "caramos-look", **light}).encode()  # a file someone wrote by hand
+    look, dropped = engine.read_look_json(raw, mods)
+    assert "wallpaper" in dropped and not look["modules"]["wallpaper"]["file"].startswith("/")
+
 def test_control_center_parts_name_an_accent_control_center_has():
     """Control Center's "auto" accent under a look is the "accent" of the look's Control Center part; CaramOS's
     Control Center has a stylesheet block for each of these colours (ACCENTS in its applet.js)."""
@@ -956,6 +1649,27 @@ def test_a_look_file_round_trip(tmp_path):
     assert back["modules"]["taskbar"]["align"] == "left"
 
 
+def test_a_look_file_of_the_look_in_use_has_nothing_to_apply(tmp_path):
+    """Saved, then opened again: Tùy biến says the look is in use, and Áp dụng stays off."""
+    mods = engine.load_modules()
+    look = {**active_look("win-light"), "pins": ["firefox.desktop", "nemo.desktop"]}
+    path = tmp_path / "Kiểu Windows.caramos-look"
+    engine.export_look(look, path)
+    back, _dropped = engine.read_look_file(path, mods)
+    assert engine.same_on_screen(mods, back, look)
+    assert not engine.same_on_screen(mods, {**back, "variant": "dark"}, look)
+    assert not engine.same_on_screen(mods, {**back, "pins": ["firefox.desktop"]}, look)
+    other = json.loads(json.dumps(back))
+    other["modules"]["taskbar"] = {**other["modules"]["taskbar"], "align": "left"}
+    assert not engine.same_on_screen(mods, other, look)
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert engine.same_on_screen(mods, {**engine.OWN, "pins": ["firefox.desktop"]}, engine.OWN)  # CaramOS's own, both
+    assert not engine.same_on_screen(mods, engine.OWN, look)
+    # Compared with active.json, which has the pins (the window's own record of the screen has none).
+    assert "active = self._active_record()" in src and \
+        "not engine.same_on_screen(self.mods, self._data(), active)" in src
+
+
 def write_look_file(path, files):
     import zipfile
     with zipfile.ZipFile(path, "w") as z:
@@ -964,14 +1678,17 @@ def write_look_file(path, files):
     return path
 
 
-def test_a_look_file_from_elsewhere_is_checked(tmp_path):
+def test_a_look_file_from_elsewhere_is_checked(tmp_path, capsys):
     mods = engine.load_modules()
     good = {"schema": 1, "kind": "caramos-look", "preset": "mac-dark", "variant": "dark",
             "modules": {"taskbar": {"use": "dock", "icon": 999, "evil": "rm -rf"}, "nothing": {"use": "x"},
                         "icons": {"use": "no-such-set"}},
-            "pins": ["firefox.desktop", "../../etc/passwd"]}
+            "pins": ["firefox.desktop", "../../etc/passwd"], "comment": "made by hand",
+            "award": {"contest": "2027-1", "prize": "first"}}
     look, dropped = engine.read_look_file(write_look_file(tmp_path / "a.caramos-look", {"look.json": json.dumps(good)}), mods)
     assert sorted(dropped) == ["icons", "nothing"]
+    # fields and options it does not know are logged (design 7.2); the parts it lacks are said to the person instead
+    assert capsys.readouterr().err == "look-file: left out comment, taskbar.evil\n"
     assert look["preset"] == "mac-dark" and look["variant"] == "dark"
     assert "evil" not in look["modules"]["taskbar"]  # options the part does not have are left out
     dock = {o["key"]: o for o in mods["taskbar"]["dock"]["options"]}
@@ -993,6 +1710,51 @@ def test_a_look_file_from_elsewhere_is_checked(tmp_path):
     own, dropped = engine.read_look_file(write_look_file(tmp_path / "d.caramos-look", {"look.json": json.dumps(
         {"schema": 1, "kind": "caramos-look", "restore": True})}), mods)
     assert own["restore"] is True and not dropped
+
+
+def test_the_schema_is_what_the_modules_make():
+    """schema/look-1.json (design 7.2) is made by tools/schema.py: a module or option added without running it fails."""
+    r = subprocess.run([sys.executable, "-I", str(ROOT / "tools/schema.py"), "--check"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    schema = json.loads((ROOT / "schema/look-1.json").read_text(encoding="utf-8"))
+    assert schema["properties"]["pins"]["items"]["pattern"] == f"^{engine.PIN_RE.pattern}$"
+    assert set(schema["properties"]) == set(engine.LOOK_FILE_FIELDS)
+    assert sorted(schema["properties"]["modules"]["properties"]) == sorted(engine.SLOTS)
+
+
+def test_every_look_file_tuy_bien_saves_fits_the_schema(tmp_path):
+    jsonschema = pytest.importorskip("jsonschema")
+    import zipfile
+    check = jsonschema.Draft202012Validator(json.loads((ROOT / "schema/look-1.json").read_text(encoding="utf-8")))
+    check.check_schema(check.schema)
+    mods = engine.load_modules()
+    for preset, variant in itertools.product(sorted(p.stem for p in (LOOK / "presets").glob("*.json")), engine.VARIANTS):
+        look = {"preset": preset, "restore": False, "variant": variant, "pins": ["firefox.desktop"],
+                "modules": engine.resolve(mods, engine.load_preset(preset)["modules"], variant)}
+        engine.export_look(look, tmp_path / "a.caramos-look")
+        with zipfile.ZipFile(tmp_path / "a.caramos-look") as z:
+            data = json.loads(z.read("look.json"))
+        assert not list(check.iter_errors(data)), (preset, variant)
+    engine.export_look(engine.OWN, tmp_path / "own.caramos-look")
+    with zipfile.ZipFile(tmp_path / "own.caramos-look") as z:
+        assert not list(check.iter_errors(json.loads(z.read("look.json"))))
+    good = {"schema": 1, "kind": "caramos-look", "variant": "dark", "award": {"contest": "2027-1", "prize": "most-voted"},
+            "modules": {"taskbar": {"use": "dock", "icon": 40}}}
+    assert not list(check.iter_errors(good))
+    for bad in ({"taskbar": {"use": "dock", "icon": 999}}, {"taskbar": {"use": "dock", "evil": "rm -rf"}},
+                {"taskbar": {"use": "no-such-bar"}}, {"nothing": {"use": "x"}},
+                {"wallpaper": {"use": "picture", "file": "/home/an/Ảnh/mèo.jpg"}}):
+        assert list(check.iter_errors({**good, "modules": bad})), bad
+    for field in ({"comment": "x"}, {"schema": 2}, {"pins": ["../../etc/passwd"]}, {"award": {"prize": "first"}}):
+        assert list(check.iter_errors({**good, **field})), field
+
+
+def test_customize_opens_at_a_page():
+    """caramos-customize --page KEY (design 7.3), for Control Center and other apps: a page of the sidebar; through an
+    action, so a Tùy biến already open turns to it."""
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert 'self.add_main_option("page"' in src and 'self.activate_action("page", GLib.Variant("s", page))' in src
+    assert "win.show_page(self.page)" in src and "self.split.set_show_content(True)" in src
 
 
 def test_a_look_file_bomb_is_not_unpacked(tmp_path, monkeypatch):
@@ -1131,6 +1893,18 @@ def test_the_admin_who_set_it_from_the_look_in_use_has_nothing_to_apply_at_login
     assert not engine.system_login()
 
 
+def test_a_locked_look_cannot_be_picked():
+    """An account that is not an admin, on a computer whose look an admin locked: the pages show the look, greyed out
+    (picking a part changed the window, and Áp dụng stayed off). Máy này and the motion level stay as they are."""
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert 'if self.locked and row.key != "machine":\n            self._lock_page(page)' in src
+    assert "w.set_sensitive(w is self.motion_group)" in src
+    assert "self.motion_group = g" in src
+    # "…nên không đổi được ở đây" is not said on Máy này, where an admin's password still changes everything.
+    assert 'self.lock_banner.set_revealed(self.locked and row.key != "machine")' in src
+    assert 'self.lock_banner.set_revealed(self.locked and self.current != "machine")' in src
+
+
 def test_machine_page_runs_the_helper_caramos_installs():
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     assert 'SYSTEM_HELPER = pathlib.Path("/usr/share/caramos-ota/look-system/caramos-look-system-helper")' in src
@@ -1164,6 +1938,63 @@ def test_the_first_login_chooser_asks_once_and_only_new_accounts(tmp_path, monke
     assert not engine.first_run_wanted() and not engine.FIRST_RUN.exists()  # chose a look already
 
 
+def test_module_rules_outweigh_the_theme():
+    """St takes the stylesheet loaded first on a tie (the theme), so a module rule that named its element as the theme
+    did (.dialog, .menu) did nothing: every selector starts with the class the extension puts on Main.uiGroup."""
+    assert engine.over_theme("/* a, b { } */\n.a,\n#b > .c:hover {\n  color: red;\n}\n.d { x: y; }\n") == (
+        "/* a, b { } */\n.caramos-look .a,\n.caramos-look #b > .c:hover {\n  color: red;\n}\n.caramos-look .d { x: y; }\n")
+    with pytest.raises(ValueError):
+        engine.over_theme(".a, { color: red; }")
+    for pid in PRESETS:
+        p = engine.load_preset(pid)
+        for variant in VARIANTS:
+            sel = engine.resolve(MODS, p["modules"], variant)
+            css = re.sub(r"/\*.*?\*/", "", engine.compose(MODS, sel, variant, build=False)[0], flags=re.S)
+            for prelude in re.findall(r"([^{}]+)\{", css):
+                for s in prelude.split(","):
+                    assert s.strip().startswith(".caramos-look "), (pid, variant, s)
+    ext = (LOOK / "extension/caramos-look@caramos/extension.js").read_text(encoding="utf-8")
+    assert f"const SCOPE = '{engine.SCOPE}';" in ext
+    assert "Main.uiGroup.add_style_class_name(SCOPE);" in ext and "Main.uiGroup.remove_style_class_name(SCOPE);" in ext
+
+
+def test_mac_dialogs_are_opaque_with_light_text():
+    """The password prompt in Kiểu macOS: MacTahoe draws dialogs dark and 96 % opaque in light and dark alike, so the
+    page behind showed through, and its light theme wrote the account name dark on that dark (VM, 10/12)."""
+    mods = engine.load_modules()
+    for pid in ("mac-light", "mac-dark"):
+        p = engine.load_preset(pid)
+        sel = engine.resolve(mods, p["modules"], p["variant"])
+        css = engine.compose(mods, sel, p["variant"], build=False)[0]
+        mac = css[css.index("===== windows: mactahoe ====="):]
+        assert ".modal-dialog {\n  background-color: rgb(42, 42, 42);" in mac, pid
+        assert ".polkit-dialog-user-combo:insensitive {\n  color: #dedede;" in mac, pid
+        assert ".prompt-dialog-password-entry:focus {\n  color: #ffffff;" in mac, pid
+
+
+def test_menus_are_opaque():
+    """Menus and the Windows Start menu fill with MENUBG: at 98 % the wallpaper showed through the Start menu once
+    the module's rules began to win over the theme's (VM, 10/12)."""
+    for f in sorted((LOOK / "modules/windows").glob("*/module.json")):
+        for variant, values in json.loads(f.read_text(encoding="utf-8"))["palette"].items():
+            assert re.fullmatch(r"rgb\(\d+, \d+, \d+\)", values["MENUBG"]), (f.parent.name, variant)
+
+
+def test_windows_control_center_tiles_react_to_hover():
+    """The win11 tile rules outweigh the applet's own :hover: without rules of their own the tiles did not react to
+    the pointer (VM, 10/12). They come before the "on" rules, which win on a tie and keep the accent."""
+    mods = engine.load_modules()
+    for pid in ("win-light", "win-dark"):
+        p = engine.load_preset(pid)
+        sel = engine.resolve(mods, p["modules"], p["variant"])
+        css = engine.compose(mods, sel, p["variant"], build=False)[0]
+        cc = css[css.index("===== control-center: win11 ====="):]
+        for part in ("simple-tile", "split-main", "split-arrow"):
+            hover = cc.index(f".caramos-cc-grid-row .caramos-cc-{part}:hover")
+            assert hover < cc.index(".caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active"), (pid, part)
+        assert "@" not in cc.split("\n/* =====")[0], pid
+
+
 def test_caramos_light_and_dark_come_from_its_cinnamon_style(tmp_path, monkeypatch):
     monkeypatch.setattr(engine, "STYLES", tmp_path)
     (tmp_path / "10_mint.styles").write_text(json.dumps({"styles": [{"name": "Mint-Y", "light": [{"gtk": "Mint-Y"}]}]}))
@@ -1184,7 +2015,7 @@ def test_caramos_light_and_dark_come_from_its_cinnamon_style(tmp_path, monkeypat
 
 def test_every_look_of_the_chooser_has_its_presets_and_pictures(build_dir):
     src = (ROOT / "look/firstrun.py").read_text(encoding="utf-8")
-    families = re.findall(r'^    \("([a-z]+)", "[^"]+", "[^"]+"\),$', src, re.M)
+    families = re.findall(r'^    \("([a-z]+)", "[^"]+", tr\("[^"]+"\)\),$', src, re.M)
     assert families == ["caramos", "win", "mac"]  # design 7.5
     assert (ROOT / "look/presets/caramos.json").exists()
     for family in families:
@@ -1192,6 +2023,31 @@ def test_every_look_of_the_chooser_has_its_presets_and_pictures(build_dir):
             if family != "caramos":
                 assert engine.load_preset(f"{family}-{half}")["variant"] == half
             assert (LOOK / "previews" / f"{family}-{half}.jpg").is_file(), (family, half)
+            assert (LOOK / "previews/xfce" / f"{family}-{half}.jpg").is_file(), (family, half)  # the Xfce edition's
+
+
+def test_the_chooser_grows_on_a_full_hd_screen():
+    """960 x 640 with 256 x 160 pictures; on Full HD or larger 1200 x 760 with 336 x 210 ones, by the smallest screen
+    (the window opens on any of them). The pictures are made at 512 x 320, so they stay sharp."""
+    import ast
+    src = (LOOK / "firstrun.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    keep = [n for n in tree.body if (isinstance(n, ast.FunctionDef) and n.name == "chooser_size")
+            or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "SIZES" for t in n.targets))]
+    ns = {}
+    exec(compile(ast.Module(body=keep, type_ignores=[]), "firstrun.py", "exec"), ns)
+    small, big = (960, 640, 256, 160), (1200, 760, 336, 210)
+    assert ns["chooser_size"]([]) == small
+    assert ns["chooser_size"]([(1366, 768)]) == small
+    assert ns["chooser_size"]([(1280, 1024)]) == small
+    assert ns["chooser_size"]([(1920, 1080)]) == big
+    assert ns["chooser_size"]([(2560, 1440), (1920, 1080)]) == big
+    assert ns["chooser_size"]([(1920, 1080), (1366, 768)]) == small
+    assert "width_request=pic_width, height_request=pic_height," in src
+    assert "default_width=width, default_height=height)" in src
+    from PIL import Image
+    for f in [*(LOOK / "previews").glob("*.jpg"), *(LOOK / "previews/xfce").glob("*.jpg")]:
+        assert Image.open(f).size == (512, 320), f.name
 
 
 # ---------------------------------------------------------------- self-repair of the bars (design 7.16)
@@ -1265,7 +2121,8 @@ def test_broken_bars_are_built_again_from_the_look_in_use(repairs):
     state, before = repairs
     assert engine.repair()
     (args, kw), = state["ran"]
-    assert args[:2] == ({"taskbar": {"use": "bar"}}, "light") and kw == {"preset_id": "win-light", "keep": False}
+    assert args[:2] == ({"taskbar": {"use": "bar"}}, "light")
+    assert kw == {"preset_id": "win-light", "keep": False, "partial": True}
     assert json.loads(engine.REPAIRED.read_text()) == before  # for the notice's Hoàn tác
     assert state["notices"][0][-1] == "repair-notice"
     state["broken"] = [None]
@@ -1325,6 +2182,255 @@ def test_a_look_being_applied_is_marked_and_turns_repairs_back_on(user_files, mo
     with pytest.raises(ZeroDivisionError):
         engine.run({}, "light", restore=True, preset_id="caramos")
     assert not engine.APPLYING.exists()  # also when it fails
+
+
+# ---------------------------------------------------------------- Màn khởi động (Máy này, design 7.9)
+
+@pytest.fixture
+def boot(tmp_path, monkeypatch):
+    themes = tmp_path / "themes"
+    for name in ("caramos/caramos.plymouth", "caramos-khe/caramos-khe.plymouth", "bgrt/bgrt.plymouth"):
+        (themes / name).parent.mkdir(parents=True)
+        (themes / name).write_text("[Plymouth Theme]\n")
+    monkeypatch.setattr(engine, "PLYMOUTH", themes)
+    state = {"listed": [str(themes / "caramos/caramos.plymouth"), str(themes / "bgrt/bgrt.plymouth")],
+             "initramfs": 0, "calls": []}
+    link = themes / "default.plymouth"
+
+    def fake_run(args, **kw):
+        state["calls"].append(list(args))
+        if args[:2] == ["update-alternatives", "--list"]:
+            return subprocess.CompletedProcess(args, 0, "\n".join(state["listed"]) + "\n", "")
+        if args[:2] == ["update-alternatives", "--install"]:
+            state["listed"].append(args[4])
+        if args[:2] == ["update-alternatives", "--set"]:
+            link.unlink(missing_ok=True)
+            link.symlink_to(args[3])
+        if args[0] == "update-initramfs":
+            return subprocess.CompletedProcess(args, state["initramfs"], "", "E: No space left on device\n")
+        return subprocess.CompletedProcess(args, 0, "", "")
+    monkeypatch.setattr(engine.subprocess, "run", fake_run)
+    link.symlink_to(themes / "caramos/caramos.plymouth")
+    return state
+
+
+def test_the_boot_screen_moves_between_khe_dong_and_khe_tinh(boot):
+    themes = engine.PLYMOUTH
+    assert engine.boot_screen() == ("still", ["khe", "still"])
+    assert engine.system_boot("khe") is None
+    khe = str(themes / "caramos-khe/caramos-khe.plymouth")
+    assert boot["calls"][1:] == [
+        ["update-alternatives", "--install", str(themes / "default.plymouth"), "default.plymouth", khe, "100"],
+        ["update-alternatives", "--set", "default.plymouth", khe],
+        ["update-initramfs", "-u"]]
+    assert engine.boot_screen()[0] == "khe"
+    boot["calls"].clear()
+    assert engine.system_boot("khe") is None and boot["calls"] == []  # already: nothing to write
+    assert engine.system_boot("still") is None  # registered by the ISO with 300: its priority stays
+    assert not any(c[:2] == ["update-alternatives", "--install"] for c in boot["calls"])
+    assert engine.boot_screen()[0] == "still"
+    (themes / "default.plymouth").unlink()
+    (themes / "default.plymouth").symlink_to(themes / "bgrt/bgrt.plymouth")
+    assert engine.boot_screen()[0] is None  # someone chose another one: neither is ticked
+
+
+def test_a_boot_screen_that_cannot_be_written_stays_as_it_was(boot, monkeypatch):
+    boot["initramfs"] = 1
+    assert engine.system_boot("khe") == "Ổ /boot đã đầy, nên chưa đổi được màn khởi động."
+    assert engine.boot_screen()[0] == "still"
+    (engine.PLYMOUTH / "caramos-khe/caramos-khe.plymouth").unlink()
+    assert engine.boot_screen() == ("still", ["still"])
+    assert engine.system_boot("khe") == "Máy này không có màn khởi động đó."
+    monkeypatch.setattr(os, "geteuid", lambda: 1000)
+    for argv in (["boot", "still"], ["boot", "khe"]):
+        with pytest.raises(SystemExit) as e:
+            engine.system_command(argv)
+        assert e.value.code == engine.NOT_ROOT
+    with pytest.raises(SystemExit) as e:
+        engine.system_command(["boot", "bgrt"])
+    assert "boot khe|still" in str(e.value.code)
+
+
+def test_machine_page_offers_the_boot_screen_through_the_helper():
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert 'command=system_command("boot", which)' in src
+    assert 'if len(have) < 2:' in src  # hidden without both boot screens
+
+
+def test_picture_tiles_work_from_the_keyboard_and_show_a_mark():
+    """Design 7.3: the window works from the keyboard alone, and colour is not the only sign of the picked tile. Every
+    grid of pictures (sets, logos, wallpapers) goes through pick_flow: FlowBox's child-activated (a click, Enter or
+    Space), a check mark on the picked tile, and its name for screen readers. The first-run cards are buttons."""
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert "GestureClick" not in src
+    assert len(re.findall(r"^ +(tiles = )?pick_flow\(flow, ", src, re.M)) == 3
+    assert 'flow.connect("child-activated", activated)' in src
+    assert 'icon_name="object-select-symbolic"' in src and "mark.set_visible(v == value)" in src
+    # Tab from the sidebar goes into the page, not to the next page (GtkListBox takes Tab as Down).
+    assert "Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)" in src
+    assert "self.page_box.child_focus(Gtk.DirectionType.TAB_FORWARD)" in src
+    first = (LOOK / "firstrun.py").read_text(encoding="utf-8")
+    assert 'Gtk.Button(css_classes=["first-card"])' in first and "card.mark.set_visible(f == family)" in first
+
+
+def test_picking_back_the_part_in_use_leaves_nothing_to_apply():
+    """A tile picked and then the one in use again: Áp dụng stays off and "(đã chỉnh)" goes, as for a file of the
+    look in use. The engine's same_on_screen decides, the same check as _open_file's."""
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    changed = src[src.index("    def _changed(self):"):src.index("    def _sync_buttons(self):")]
+    assert "self.dirty = self._needs_apply()" in changed
+    assert "not engine.same_on_screen(self.mods, self._data(), active)" in changed  # in _needs_apply
+    assert "self.dirty = True" not in changed
+    p = engine.load_preset("win-light")
+    a = {"preset": "win-light", "variant": "light", "modules": engine.resolve(MODS, p["modules"], "light")}
+    b = json.loads(json.dumps(a))
+    b["modules"]["icons"] = {"use": "humanity"}
+    assert not engine.same_on_screen(MODS, a, b)
+    b["modules"]["icons"] = json.loads(json.dumps(a["modules"]["icons"]))
+    assert engine.same_on_screen(MODS, a, b)
+
+
+@pytest.fixture
+def no_network(tmp_path, monkeypatch):
+    """engine.run() on Cinnamon with none of the caramos-* sets on the computer and no network to download them."""
+    import apply
+    import download
+    conf = tmp_path / "look"
+    rel = {name: getattr(engine, name).relative_to(engine.CONF)
+           for name in ("CONF", "ACTIVE", "HISTORY", "PENDING", "LOCK", "ENGINE_MARK", "APPLYING", "REPAIR_OFF")}
+    for name, path in rel.items():
+        monkeypatch.setattr(engine, name, conf / path)
+    monkeypatch.setattr(apply, "STATE", tmp_path / "state")
+    monkeypatch.setattr(apply, "REFRESHED", tmp_path / "state" / "refreshed")
+    monkeypatch.setattr(engine, "desktop", lambda: "cinnamon")
+    monkeypatch.setattr(engine, "by_hand", lambda a=None: {})
+    monkeypatch.setattr(engine, "ensure_extension", lambda: None)
+    monkeypatch.setattr(engine, "write_css", lambda css: None)
+    monkeypatch.setattr(download, "here", lambda key, system=False: False)
+
+    def offline(keys, progress=None, system=False):
+        raise download.DownloadError(download.OFFLINE)
+    monkeypatch.setattr(download, "ensure", offline)
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gwl": {},
+            "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    monkeypatch.setattr(apply, "save_orig", lambda: orig)
+    applied = []
+    monkeypatch.setattr(apply, "apply", applied.append)
+    return applied
+
+
+def test_a_look_picked_with_no_network_changes_what_it_can(no_network, capsys):
+    """The first login with no network (design 7.5): Kiểu macOS still moves the bars, the window buttons and the
+    Start logo; the icons, window theme, cursor and wallpaper stay CaramOS's own until Tùy biến can download their
+    sets."""
+    import apply
+    p = engine.load_preset("mac-light")
+    with pytest.raises(download_error()):  # Tùy biến's Áp dụng: all of it or nothing
+        engine.run(p["modules"], "light", p.get("pins"), preset_id="mac-light", hand=())
+    assert not no_network and not engine.ACTIVE.exists()
+    engine.run(p["modules"], "light", p.get("pins"), preset_id="mac-light", hand=(), partial=True)
+    assert "download-error Không tải được" in capsys.readouterr().err
+    [look] = no_network
+    own = engine.resolve(MODS, engine.load_preset("caramos")["modules"], "light")
+    mac = engine.resolve(MODS, p["modules"], "light")
+    want = engine.build_look(MODS, own, "light", apply.save_orig(), None)
+    for key in ("theme", "icons", "cursor"):
+        assert look[key] == want[key], key
+    assert look["enabled-applets"] == engine.build_look(MODS, mac, "light", apply.save_orig(), p.get("pins"))[
+        "enabled-applets"]  # the macOS bars
+    a = json.loads(engine.ACTIVE.read_text(encoding="utf-8"))
+    assert a["modules"] == mac and a["preset"] == "mac-light"  # Tùy biến shows the look picked
+    assert a["missing"] == ["windows", "icons", "cursor", "wallpaper"] == engine.missing_parts()
+    assert look["bg"] is None  # the user's own picture from before, as in CaramOS's look
+
+
+def test_the_parts_waiting_for_their_sets_keep_their_options(monkeypatch):
+    import download
+    p = engine.load_preset("mac-light")
+    sel = engine.resolve(MODS, p["modules"], "light")
+    sel["wallpaper"]["file"] = "Hoa khế sáng.jpg"
+    monkeypatch.setattr(download, "wanted_by_part", lambda mods, s: {"windows": ["themes/caramos-mactahoe-light"],
+                                                                     "wallpaper": ["wallpapers/caramos-wallpapers"]})
+    monkeypatch.setattr(download, "here", lambda key, system=False: key.startswith("wallpapers/"))
+    shown, parts = engine.without_missing_sets(MODS, sel, "light")
+    assert parts == ["windows"] and shown["wallpaper"] == sel["wallpaper"]  # the wallpapers are here
+    assert shown["windows"]["use"] == "caramos" and shown["windows"]["buttons"] == "left"  # on the left, as macOS
+    assert {s: shown[s] for s in engine.SLOTS if s != "windows"} == {s: sel[s] for s in engine.SLOTS if s != "windows"}
+    monkeypatch.setattr(download, "here", lambda key, system=False: False)
+    shown, parts = engine.without_missing_sets(MODS, sel, "light")
+    assert parts == ["windows", "wallpaper"] and shown["wallpaper"]["file"] == "caramos"
+
+
+def download_error():
+    import download
+    return download.DownloadError
+
+
+def test_the_window_fits_a_small_screen():
+    """1180 x 780, smaller on a smaller screen with room for the panel and the title bar (the App Center's rule): Xfce
+    left the bottom of the window below a 1366 x 768 screen."""
+    import ast
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    keep = [n for n in ast.parse(src).body if (isinstance(n, ast.FunctionDef) and n.name == "window_size")
+            or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "WINDOW_SIZE" for t in n.targets))]
+    ns = {}
+    exec(compile(ast.Module(body=keep, type_ignores=[]), "customize.py", "exec"), ns)
+    size = ns["window_size"]
+    assert size([]) == (1180, 780)
+    assert size([(1920, 1080)]) == (1180, 780)
+    assert size([(1280, 800)]) == (1180, 736)
+    assert size([(1368, 768)]) == (1180, 704)
+    assert size([(1024, 768)]) == (976, 704)
+    assert size([(1920, 1080), (1366, 768)]) == (1180, 704)
+    assert "width, height = window_size(firstrun.screens())" in src
+    assert "default_width=width, default_height=height)" in src
+
+
+def test_the_pages_grow_on_a_full_hd_screen():
+    """Adw.PreferencesPage keeps its groups in a 600 px column: maximized on 1920x1080 that was a thin strip in the
+    middle. Every page of the window gets the App Center's 1040 px (narrowing below 720), the cards of a part three to a
+    line."""
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert "CONTENT_WIDTH = 1040\nTIGHTENING_WIDTH = 720\n" in src
+    assert "page = Adw.PreferencesPage()\n        self._widen(page)\n        if row.key == \"presets\":" in src
+    assert "max_children_per_line=3, min_children_per_line=1," in src
+    # Cards side by side: the icons of one with "Tải 5,8 MB" under its name stay level with the next card's.
+    assert "vexpand=True, valign=Gtk.Align.END)" in src
+    gi = pytest.importorskip("gi")
+    try:
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, Gtk
+    except (ValueError, ImportError):
+        pytest.skip("no GTK 4 or libadwaita")
+    if not Gtk.init_check():
+        pytest.skip("no display")
+    # What _widen counts on: the page's clamp is there as soon as the page is made.
+    todo, clamps = [Adw.PreferencesPage()], []
+    while todo:
+        w = todo.pop()
+        if isinstance(w, Adw.Clamp):
+            clamps.append(w)
+        child = w.get_first_child()
+        while child is not None:
+            todo.append(child)
+            child = child.get_next_sibling()
+    assert [c.get_maximum_size() for c in clamps] == [600]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_launchpad_darkens_a_light_wallpaper_more():
+    """White labels and search text on the blurred wallpaper: 30 % darker on a dark picture, as before, up to 55 % on
+    a light one (the macOS look's light wallpaper left the search text white on #b5b5ae)."""
+    js = (LOOK / "launchpad.js").read_text(encoding="utf-8")
+    start = js.index("function dimForLightness(")
+    body = js[start:js.index("\n}\n", start) + 3]
+    check = body + "console.log(JSON.stringify([0, 0.2, 0.45, 0.675, 0.83, 0.9, 1].map(dimForLightness)));"
+    r = subprocess.run(["node", "-e", check], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [0.3, 0.3, 0.3, 0.43, 0.51, 0.55, 0.55]
+    assert "dim.style = `background-color: rgba(0, 0, 0, ${dimFor(blur)});`;" in js
+    assert "GdkPixbuf.Pixbuf.new_from_file_at_scale(blur, 16, 16, false)" in js
 
 
 # ---------------------------------------------------------------- Start logos (design 7.9)
@@ -1441,3 +2547,31 @@ def test_a_picked_picture_becomes_a_small_png(tmp_path):
     out.write_bytes(png)
     pb = GdkPixbuf.Pixbuf.new_from_file(str(out))
     assert (pb.get_width(), pb.get_height()) == (256, 256) and pb.get_has_alpha()
+
+
+def test_xfce_gets_the_logo_the_bar_needs_and_never_a_turning_one():
+    """Whisker draws a still picture: the turning khế is the coloured one there, and the one-colour khế follows the
+    bar as on Cinnamon. Tùy biến leaves the turning choice out on Xfce and shows the coloured one picked."""
+    mods = engine.load_modules()
+    for pid, icon, want in (("win-light", "khe-spin", "khe-color"), ("win-dark", "khe-mono", "khe-white"),
+                            ("win-light", "khe-mono", "khe-dark"), ("unity-light", None, "khe-white")):
+        p = engine.load_preset(pid)
+        chosen = json.loads(json.dumps(p["modules"]))
+        if icon:
+            chosen["start-button"] = {"use": "khe", "icon": icon}
+        sel = engine.resolve(mods, chosen, p["variant"])
+        look = engine.xfce_look(mods, sel, p["variant"], {"menu": {}, "pins": [], "gs": {}, "calendar": {}}, "")
+        assert pathlib.Path(look["logo"]).stem == want, (pid, icon)
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert "if XFCE and c.get(\"spin\"):" in src and "value = shown_value(o, value)" in src
+
+
+def test_the_white_and_black_khe_of_older_looks_become_the_one_colour_khe():
+    """Before the one-colour khế the module had "khe-white" and "khe-dark" (looks saved then, the Unity and macOS
+    presets): they read as the one-colour khế, which is white on their dark bars, not as the default."""
+    mods = engine.load_modules()
+    opt = next(o for o in mods["start-button"]["khe"]["options"] if o["key"] == "icon")
+    for old in ("khe-white", "khe-dark"):
+        assert engine.clean(opt, old, "dark") == "khe-mono"
+    assert engine.clean(opt, "khe-nothing", "dark") == opt["default"]
+    assert logo_for("mac-dark", **{"start-button": {"use": "khe", "icon": "khe-white"}}) == ("khe-white", False)

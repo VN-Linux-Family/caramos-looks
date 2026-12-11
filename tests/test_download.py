@@ -48,6 +48,13 @@ class Signer:
         shutil.rmtree(self.home, ignore_errors=True)
 
 
+@pytest.fixture(autouse=True)
+def cache(tmp_path, monkeypatch):
+    """Never the manifest cache of the account running the tests."""
+    monkeypatch.setattr(download, "CACHE", tmp_path / "cache")
+    return tmp_path / "cache"
+
+
 @pytest.fixture(scope="module")
 def keys():
     good, other = Signer("CaramOS Looks test <t@example.org>"), Signer("Someone else <s@example.org>")
@@ -75,6 +82,13 @@ def xz_tar(entries):
                 t.addfile(info)
             elif kind == "link":
                 info.type, info.linkname = tarfile.SYMTYPE, value
+                t.addfile(info)
+            elif kind == "hardlink":
+                info.type, info.linkname = tarfile.LNKTYPE, value
+                t.addfile(info)
+            elif kind in ("device", "fifo"):
+                info.type = tarfile.CHRTYPE if kind == "device" else tarfile.FIFOTYPE
+                info.devmajor, info.devminor = (1, 3) if kind == "device" else (0, 0)
                 t.addfile(info)
             else:
                 data = value.encode()
@@ -191,6 +205,11 @@ def test_an_archive_that_does_not_match_the_manifest_is_refused(home):
     [("caramos-y", "dir", ""), ("caramos-y/a", "link", "/etc/passwd")],
     [("caramos-y", "dir", ""), ("caramos-y/a", "link", "../Adwaita/index.theme")],
     [("caramos-y", "dir", ""), ("caramos-y/a", "link", "../../../.bashrc")],
+    [("caramos-y", "dir", ""), ("/caramos-y/a", "file", "x")],
+    [("caramos-y", "dir", ""), ("caramos-y/a", "hardlink", "/etc/passwd")],
+    [("caramos-y", "dir", ""), ("caramos-y/a", "hardlink", "caramos-y/b"), ("caramos-y/b", "file", "x")],
+    [("caramos-y", "dir", ""), ("caramos-y/null", "device", "")],
+    [("caramos-y", "dir", ""), ("caramos-y/pipe", "fifo", "")],
 ])
 def test_even_a_signed_archive_stays_in_its_folder(home, entries):
     folders, rel = home
@@ -200,6 +219,29 @@ def test_even_a_signed_archive_stays_in_its_folder(home, entries):
         download.ensure(["icons/caramos-y"])
     assert not (folders["icons"] / "caramos-y").exists() and not leftovers(folders)
     assert not (folders["icons"].parent / "evil").exists()
+
+
+@pytest.mark.parametrize("limit,value", [("UNPACKED_MAX", 100), ("MEMBERS_MAX", 3)])
+def test_an_archive_too_big_once_unpacked_is_refused(home, monkeypatch, limit, value):
+    # A few small members stand for a bomb: the limits are lowered, the checks are the same.
+    folders, rel = home
+    monkeypatch.setattr(download, limit, value)
+    rel.add("icons/caramos-y", xz_tar([("caramos-y", "dir", "")] + [(f"caramos-y/{n}", "file", "x" * 60)
+                                                                      for n in "abc"]))
+    rel.publish()
+    with pytest.raises(download.DownloadError, match="hỏng"):
+        download.ensure(["icons/caramos-y"])
+    assert not (folders["icons"] / "caramos-y").exists() and not leftovers(folders)
+
+
+def test_a_manifest_changed_after_it_was_signed_is_refused(home):
+    folders, rel = home
+    rel.publish()
+    m = rel.dir / "manifest.json"
+    m.write_bytes(m.read_bytes().replace(b'"version": "0.1.0"', b'"version": "0.1.1"'))
+    with pytest.raises(download.DownloadError, match="chữ ký"):
+        download.ensure(["icons/caramos-x-light"])
+    assert not folders["icons"].exists()
 
 
 def test_no_network_says_so(home, monkeypatch):
@@ -288,3 +330,108 @@ def test_the_wallpapers_come_whole(home, tmp_path):
     got = folders["wallpapers"] / "caramos-wallpapers"
     assert (got / "Hình nền giao diện/Sóng sáng.jpg").is_file() and (got / "blur/Sóng sáng.jpg").is_file()
     assert not leftovers(folders)
+
+
+def test_the_last_manifest_stays_for_the_sizes_offline(home, cache, monkeypatch):
+    """Tùy biến shows "Tải N MB" before a look downloads anything (design 7.8): from the manifest, or offline from the
+    last one that checked out, checked again."""
+    folders, rel = home
+    rel.publish()
+    assert download.cached_manifest() is None
+    m = download.manifest()
+    assert download.cached_manifest() == m and not list(cache.glob(".*.new"))
+    sets = m["sets"]
+    sizes = {k: s["size"] for k, s in sets.items()}
+    assert download.to_download(["icons/caramos-x-light"], sets) == sizes["icons/caramos-x"] + sizes["icons/caramos-x-light"]
+    (folders["icons"] / "caramos-x").mkdir(parents=True)
+    assert download.to_download(["icons/caramos-x-light"], sets) == sizes["icons/caramos-x-light"]
+    assert download.to_download(["icons/caramos-y"], sets) is None  # not in this release
+    monkeypatch.setattr(download, "URL", "file:///nonexistent/")
+    assert download.cached_manifest() == m  # no network: still there
+    (cache / "manifest.json").write_bytes((cache / "manifest.json").read_bytes().replace(b'"size": ', b'"size": 1'))
+    assert download.cached_manifest() is None  # changed after it was checked
+    (cache / "manifest.json").write_bytes(b"x" * (download.MANIFEST_MAX + 1))
+    assert download.cached_manifest() is None
+
+
+def test_each_module_names_the_sets_it_uses():
+    mods = engine.load_modules()
+    assert download.module_sets("icons", mods["icons"]["mactahoe"]) == ["icons/caramos-mactahoe-dark",
+                                                                       "icons/caramos-mactahoe-light"]
+    assert download.module_sets("windows", mods["windows"]["fluent"]) == ["themes/caramos-fluent-round-dark",
+                                                                         "themes/caramos-fluent-round-light"]
+    assert download.module_sets("icons", mods["icons"]["caramos"]) == []  # Tela circle is on every CaramOS
+    assert download.module_sets("cursor", mods["cursor"]["bibata"]) == []
+
+
+def test_a_set_with_a_new_release_is_downloaded_again(home):
+    """Design 7.8: a downloaded set whose archive changed in the release is "Có bản mới"; updating it replaces it in
+    one rename, and the sets it needs first."""
+    folders, rel = home
+    rel.publish()
+    download.ensure(["icons/caramos-x-light"])
+    sets = download.manifest()["sets"]
+    assert download.installed() == {k: s["sha256"] for k, s in sets.items()}
+    assert download.outdated(sets) == []
+    base = icon_set(tmp_packs := folders["icons"].parent / "packs2" / "icons", "caramos-x", ["index.theme", "apps/b.svg"])
+    rel.add("icons/caramos-x", release.archive(base)[0])
+    rel.publish()
+    sets = download.manifest()["sets"]
+    assert download.outdated(sets) == ["icons/caramos-x"]
+    seen = []
+    assert download.update(download.outdated(sets), sets, lambda d, t: seen.append((d, t))) == ["icons/caramos-x"]
+    assert (folders["icons"] / "caramos-x" / "apps/b.svg").is_file()
+    assert not (folders["icons"] / "caramos-x" / "apps/scalable/a.svg").exists()
+    assert download.outdated(sets) == [] and seen[-1][0] == seen[-1][1] == sets["icons/caramos-x"]["size"]
+    (folders["icons"] / "caramos-x-light" / download.MARK).unlink()  # from before the mark: always "Có bản mới"
+    assert download.outdated(sets) == ["icons/caramos-x-light"]
+    assert not leftovers(folders) and tmp_packs.is_dir()
+
+
+def test_a_downloaded_set_can_be_deleted(home, tmp_path):
+    folders, rel = home
+    rel.publish()
+    download.ensure(["icons/caramos-x-light"])
+    assert download.remove("icons/caramos-x-light")
+    assert not (folders["icons"] / "caramos-x-light").exists() and not leftovers(folders)
+    assert list(download.installed()) == ["icons/caramos-x"]
+    assert not download.remove("icons/caramos-x-light")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "keep").write_text("x")
+    (folders["icons"] / "caramos-y").symlink_to(elsewhere)
+    assert not download.remove("icons/caramos-y")  # a link is not a downloaded set: never followed
+    assert (elsewhere / "keep").exists() and "icons/caramos-y" not in download.installed()
+
+
+def test_the_sets_for_every_account_update_with_the_daily_check(home, tmp_path, monkeypatch, capsys):
+    """Design 7.8: caramos-ota's daily check runs `engine.py system sets` as root: the computer's caramos-* sets with
+    a new release are downloaded again; the accounts' own copies and CaramOS's own sets are left alone."""
+    folders, rel = home
+    system = {"icons": tmp_path / "usr/icons", "themes": tmp_path / "usr/themes"}
+    monkeypatch.setattr(download, "SYSTEM_FOLDERS", system)
+    monkeypatch.setattr(engine.os, "geteuid", lambda: 0)
+    url = download.URL
+    monkeypatch.setattr(download, "URL", "file:///nonexistent/")
+    assert engine.system_sets() == []  # none installed: not even the manifest is fetched
+    monkeypatch.setattr(download, "URL", url)
+    rel.publish()
+    download.ensure(["icons/caramos-x-light"], system=True)
+    own = folders["icons"] / "caramos-x" / download.MARK  # an account's own copy, from before Máy này
+    own.parent.mkdir(parents=True)
+    own.write_text("old\n")
+    (system["icons"] / "Tela-circle-light").mkdir()  # CaramOS's own
+    before = own.read_text()
+    engine.main(["system", "sets"])
+    assert capsys.readouterr().out == ""
+    base = icon_set(tmp_path / "packs3" / "icons", "caramos-x", ["index.theme", "apps/c.svg"])
+    rel.add("icons/caramos-x", release.archive(base)[0])
+    rel.publish()
+    engine.main(["system", "sets"])
+    assert capsys.readouterr().out == "icons/caramos-x\n"
+    assert (system["icons"] / "caramos-x" / "apps/c.svg").is_file() and own.read_text() == before
+    assert sorted(p.name for p in system["icons"].iterdir()) == ["Tela-circle-light", "caramos-x", "caramos-x-light"]
+    monkeypatch.setattr(download, "URL", "file:///nonexistent/")
+    with pytest.raises(SystemExit) as e:
+        engine.main(["system", "sets"])
+    assert e.value.code == engine.DOWNLOAD_FAILED

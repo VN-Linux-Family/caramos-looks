@@ -4,11 +4,11 @@
   "id": "fluent",
   "name": {
     "vi": "Kiểu Windows 11",
-    "en": "Kiểu Windows 11"
+    "en": "Windows 11 style"
   },
   "description": {
     "vi": "Nút vuông bên phải, góc bo nhỏ, menu nổi viền mảnh",
-    "en": "Nút vuông bên phải, góc bo nhỏ, menu nổi viền mảnh"
+    "en": "Square buttons on the right, small rounded corners, floating menus with a thin border"
   },
   "options": [
     {
@@ -16,7 +16,7 @@
       "type": "choice",
       "label": {
         "vi": "Nút đóng, thu nhỏ",
-        "en": "Nút đóng, thu nhỏ"
+        "en": "Close and minimize buttons"
       },
       "default": "right",
       "choices": [
@@ -24,14 +24,14 @@
           "value": "right",
           "label": {
             "vi": "Bên phải",
-            "en": "Bên phải"
+            "en": "On the right"
           }
         },
         {
           "value": "left",
           "label": {
             "vi": "Bên trái",
-            "en": "Bên trái"
+            "en": "On the left"
           }
         }
       ]
@@ -41,7 +41,7 @@
       "type": "choice",
       "label": {
         "vi": "Chữ tiêu đề",
-        "en": "Chữ tiêu đề"
+        "en": "Title text"
       },
       "default": "caramos",
       "choices": [
@@ -49,21 +49,21 @@
           "value": "caramos",
           "label": {
             "vi": "Như CaramOS",
-            "en": "Như CaramOS"
+            "en": "As in CaramOS"
           }
         },
         {
           "value": "Be Vietnam Pro SemiBold 10",
           "label": {
             "vi": "Đậm",
-            "en": "Đậm"
+            "en": "Bold"
           }
         },
         {
           "value": "Be Vietnam Pro 9.5",
           "label": {
             "vi": "Thường, nhỏ",
-            "en": "Thường, nhỏ"
+            "en": "Regular, small"
           }
         }
       ]
@@ -73,7 +73,7 @@
       "type": "choice",
       "label": {
         "vi": "Bóng cửa sổ",
-        "en": "Bóng cửa sổ"
+        "en": "Window shadow"
       },
       "default": "caramos",
       "choices": [
@@ -81,21 +81,129 @@
           "value": "caramos",
           "label": {
             "vi": "Như CaramOS",
-            "en": "Như CaramOS"
+            "en": "As in CaramOS"
           }
         },
         {
           "value": "soft",
           "label": {
             "vi": "Lớn và mềm",
-            "en": "Lớn và mềm"
+            "en": "Large and soft"
           }
         },
         {
           "value": "medium",
           "label": {
             "vi": "Vừa",
-            "en": "Vừa"
+            "en": "Medium"
+          }
+        }
+      ]
+    },
+    {
+      "key": "font",
+      "type": "choice",
+      "label": {
+        "vi": "Phông chữ",
+        "en": "Font"
+      },
+      "default": "system",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "Be Vietnam Pro",
+          "label": {
+            "vi": "Be Vietnam Pro (của CaramOS)",
+            "en": "Be Vietnam Pro (CaramOS's)"
+          }
+        },
+        {
+          "value": "Noto Sans",
+          "label": {
+            "vi": "Noto Sans",
+            "en": "Noto Sans"
+          }
+        },
+        {
+          "value": "Ubuntu Sans",
+          "label": {
+            "vi": "Ubuntu Sans",
+            "en": "Ubuntu Sans"
+          }
+        },
+        {
+          "value": "Ubuntu",
+          "label": {
+            "vi": "Ubuntu",
+            "en": "Ubuntu"
+          }
+        },
+        {
+          "value": "DejaVu Sans",
+          "label": {
+            "vi": "DejaVu Sans",
+            "en": "DejaVu Sans"
+          }
+        },
+        {
+          "value": "Liberation Sans",
+          "label": {
+            "vi": "Liberation Sans (như Arial)",
+            "en": "Liberation Sans (like Arial)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "font_size",
+      "type": "choice",
+      "label": {
+        "vi": "Cỡ chữ",
+        "en": "Text size"
+      },
+      "default": "system",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "9",
+          "label": {
+            "vi": "Nhỏ (9)",
+            "en": "Small (9)"
+          }
+        },
+        {
+          "value": "10",
+          "label": {
+            "vi": "Vừa (10)",
+            "en": "Medium (10)"
+          }
+        },
+        {
+          "value": "11",
+          "label": {
+            "vi": "Lớn (11)",
+            "en": "Large (11)"
+          }
+        },
+        {
+          "value": "12",
+          "label": {
+            "vi": "Rất lớn (12)",
+            "en": "Extra large (12)"
           }
         }
       ]
@@ -103,12 +211,10 @@
   ],
   "set": {
     "light": {
-      "theme": "caramos-fluent-round-light",
-      "font": "Be Vietnam Pro 10"
+      "theme": "caramos-fluent-round-light"
     },
     "dark": {
-      "theme": "caramos-fluent-round-dark",
-      "font": "Be Vietnam Pro 10"
+      "theme": "caramos-fluent-round-dark"
     }
   },
   "palette": {
@@ -120,7 +226,7 @@
       "FOCUS": "rgba(0, 0, 0, 0.035)",
       "ACCENT": "#005fb8",
       "ONACCENT": "#ffffff",
-      "MENUBG": "rgba(243, 243, 243, 0.98)",
+      "MENUBG": "rgb(243, 243, 243)",
       "MENULINE": "rgba(0, 0, 0, 0.10)",
       "MENUSHADOW": "0.20",
       "LINE": "rgba(0, 0, 0, 0.08)"
@@ -133,11 +239,24 @@
       "FOCUS": "rgba(255, 255, 255, 0.05)",
       "ACCENT": "#60cdff",
       "ONACCENT": "#000000",
-      "MENUBG": "rgba(40, 40, 40, 0.98)",
+      "MENUBG": "rgb(40, 40, 40)",
       "MENULINE": "rgba(255, 255, 255, 0.08)",
       "MENUSHADOW": "0.45",
       "LINE": "rgba(255, 255, 255, 0.08)"
     }
   },
-  "css": "style.css"
+  "css": "style.css",
+  "xfce": {
+    "css": "xfce.css"
+  },
+  "vars": {
+    "light": {
+      "ROWSEL": "#e9e9e9",
+      "ROWSEL_NOTEBOOK": "#ebebeb"
+    },
+    "dark": {
+      "ROWSEL": "#404040",
+      "ROWSEL_NOTEBOOK": "#404040"
+    }
+  }
 }

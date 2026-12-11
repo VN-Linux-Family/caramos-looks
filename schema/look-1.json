@@ -1,0 +1,997 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://raw.githubusercontent.com/VN-Linux-Family/caramos-looks/main/schema/look-1.json",
+ "title": "CaramOS look file, version 1",
+ "description": "look.json, the only file in a .caramos-look zip (Tùy biến, caramos-looks). Made by tools/schema.py from the modules; do not edit by hand.",
+ "type": "object",
+ "required": [
+  "schema",
+  "kind"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {
+   "const": 1
+  },
+  "kind": {
+   "const": "caramos-look"
+  },
+  "restore": {
+   "type": "boolean",
+   "description": "true: CaramOS's own look; the other fields are not read"
+  },
+  "preset": {
+   "anyOf": [
+    {
+     "enum": [
+      "caramos",
+      "mac-dark",
+      "mac-light",
+      "unity-dark",
+      "unity-light",
+      "win-dark",
+      "win-light"
+     ]
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "description": "the look it was made from; parts the file leaves out come from it"
+  },
+  "variant": {
+   "enum": [
+    "light",
+    "dark"
+   ]
+  },
+  "modules": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "clock": {
+     "oneOf": [
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "clock"
+        },
+        "format": {
+         "enum": [
+          "caramos",
+          "%H:%M",
+          "%a %e thg %m  %H:%M"
+         ]
+        }
+       }
+      }
+     ]
+    },
+    "control-center": {
+     "oneOf": [
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "caramos"
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "tahoe"
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "win11"
+        }
+       }
+      }
+     ]
+    },
+    "cursor": {
+     "oneOf": [
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "bibata"
+        },
+        "size": {
+         "enum": [
+          "mouse",
+          "24",
+          "32",
+          "48"
+         ]
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "bibata-ice"
+        },
+        "size": {
+         "enum": [
+          "mouse",
+          "24",
+          "32",
+          "48"
+         ]
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "dmz"
+        },
+        "size": {
+         "enum": [
+          "mouse",
+          "24",
+          "32",
+          "48"
+         ]
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "fluent"
+        },
+        "size": {
+         "enum": [
+          "mouse",
+          "24",
+          "32",
+          "48"
+         ]
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "googledot"
+        },
+        "size": {
+         "enum": [
+          "mouse",
+          "24",
+          "32",
+          "48"
+         ]
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "mactahoe"
+        },
+        "size": {
+         "enum": [
+          "mouse",
+          "24",
+          "32",
+          "48"
+         ]
+        }
+       }
+      }
+     ]
+    },
+    "files": {
+     "oneOf": [
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "caramos"
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "explorer"
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "finder"
+        }
+       }
+      }
+     ]
+    },
+    "icons": {
+     "oneOf": [
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "caramos"
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "fluent"
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "humanity"
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "mactahoe"
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "mint"
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "papirus"
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "yaru"
+        }
+       }
+      }
+     ]
+    },
+    "start-button": {
+     "oneOf": [
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "caramos"
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "khe"
+        },
+        "icon": {
+         "enum": [
+          "khe-spin",
+          "khe-color",
+          "khe-mono",
+          "khe-outline",
+          "glass-1",
+          "glass-2",
+          "glass-3",
+          "square-1",
+          "square-2",
+          "square-3",
+          "square-dark-1",
+          "square-dark-2",
+          "custom"
+         ]
+        },
+        "size": {
+         "type": "integer",
+         "minimum": 14,
+         "maximum": 32
+        }
+       }
+      }
+     ]
+    },
+    "start-menu": {
+     "oneOf": [
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "cinnamenu"
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "launchpad"
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "win11"
+        }
+       }
+      }
+     ]
+    },
+    "taskbar": {
+     "oneOf": [
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "bar"
+        },
+        "height": {
+         "type": "integer",
+         "minimum": 36,
+         "maximum": 64
+        },
+        "icon": {
+         "type": "integer",
+         "minimum": 16,
+         "maximum": 32
+        },
+        "align": {
+         "enum": [
+          "center",
+          "left"
+         ]
+        },
+        "position": {
+         "enum": [
+          "bottom",
+          "top"
+         ]
+        },
+        "radius": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 24
+        },
+        "float": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 16
+        },
+        "transparency": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 60
+        },
+        "indicator": {
+         "enum": [
+          "pill",
+          "dot",
+          "none"
+         ]
+        },
+        "glass": {
+         "enum": [
+          "none",
+          "soft",
+          "strong"
+         ]
+        },
+        "show_desktop": {
+         "type": "boolean"
+        },
+        "labels": {
+         "type": "boolean"
+        },
+        "color": {
+         "type": "string",
+         "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "gap": {
+         "type": "integer",
+         "minimum": 4,
+         "maximum": 32
+        },
+        "autohide": {
+         "enum": [
+          "false",
+          "intel",
+          "true"
+         ]
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "dock"
+        },
+        "icon": {
+         "type": "integer",
+         "minimum": 40,
+         "maximum": 80
+        },
+        "radius": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 32
+        },
+        "transparency": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 90
+        },
+        "indicator": {
+         "enum": [
+          "dot",
+          "none"
+         ]
+        },
+        "trash": {
+         "type": "boolean"
+        },
+        "glass": {
+         "enum": [
+          "none",
+          "soft",
+          "strong"
+         ]
+        },
+        "color": {
+         "type": "string",
+         "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "gap": {
+         "type": "integer",
+         "minimum": 4,
+         "maximum": 32
+        },
+        "autohide": {
+         "enum": [
+          "false",
+          "intel",
+          "true"
+         ]
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "islands"
+        },
+        "icon": {
+         "type": "integer",
+         "minimum": 24,
+         "maximum": 40
+        },
+        "align": {
+         "enum": [
+          "center",
+          "left"
+         ]
+        },
+        "show_desktop": {
+         "type": "boolean"
+        },
+        "autohide": {
+         "enum": [
+          "false",
+          "intel",
+          "true"
+         ]
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "unity"
+        },
+        "icon": {
+         "type": "integer",
+         "minimum": 32,
+         "maximum": 64
+        },
+        "tile": {
+         "type": "boolean"
+        },
+        "glass": {
+         "enum": [
+          "none",
+          "soft",
+          "strong"
+         ]
+        },
+        "indicator": {
+         "enum": [
+          "arrow",
+          "none"
+         ]
+        },
+        "transparency": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 60
+        },
+        "trash": {
+         "type": "boolean"
+        },
+        "color": {
+         "type": "string",
+         "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "gap": {
+         "type": "integer",
+         "minimum": 6,
+         "maximum": 32
+        },
+        "autohide": {
+         "enum": [
+          "false",
+          "intel",
+          "true"
+         ]
+        }
+       }
+      }
+     ]
+    },
+    "today": {
+     "oneOf": [
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "none"
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "today"
+        }
+       }
+      }
+     ]
+    },
+    "topbar": {
+     "oneOf": [
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "menubar"
+        },
+        "start_here": {
+         "type": "boolean"
+        },
+        "tray_here": {
+         "type": "boolean"
+        },
+        "height": {
+         "type": "integer",
+         "minimum": 22,
+         "maximum": 36
+        },
+        "transparency": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 100
+        },
+        "appname": {
+         "type": "boolean"
+        },
+        "bold": {
+         "type": "boolean"
+        },
+        "color": {
+         "type": "string",
+         "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "fg": {
+         "type": "string",
+         "pattern": "^#[0-9a-fA-F]{6}$"
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "none"
+        }
+       }
+      }
+     ]
+    },
+    "wallpaper": {
+     "oneOf": [
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "picture"
+        },
+        "file": {
+         "type": "string",
+         "maxLength": 255,
+         "pattern": "^[^/.][^/]*$"
+        }
+       }
+      }
+     ]
+    },
+    "windows": {
+     "oneOf": [
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "caramos"
+        },
+        "buttons": {
+         "enum": [
+          "right",
+          "left"
+         ]
+        },
+        "title": {
+         "enum": [
+          "caramos",
+          "Be Vietnam Pro SemiBold 10",
+          "Be Vietnam Pro 9.5"
+         ]
+        },
+        "shadow": {
+         "enum": [
+          "caramos",
+          "soft",
+          "medium"
+         ]
+        },
+        "font": {
+         "enum": [
+          "system",
+          "Be Vietnam Pro",
+          "Noto Sans",
+          "Ubuntu Sans",
+          "Ubuntu",
+          "DejaVu Sans",
+          "Liberation Sans"
+         ]
+        },
+        "font_size": {
+         "enum": [
+          "system",
+          "9",
+          "10",
+          "11",
+          "12"
+         ]
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "fluent"
+        },
+        "buttons": {
+         "enum": [
+          "right",
+          "left"
+         ]
+        },
+        "title": {
+         "enum": [
+          "caramos",
+          "Be Vietnam Pro SemiBold 10",
+          "Be Vietnam Pro 9.5"
+         ]
+        },
+        "shadow": {
+         "enum": [
+          "caramos",
+          "soft",
+          "medium"
+         ]
+        },
+        "font": {
+         "enum": [
+          "system",
+          "Be Vietnam Pro",
+          "Noto Sans",
+          "Ubuntu Sans",
+          "Ubuntu",
+          "DejaVu Sans",
+          "Liberation Sans"
+         ]
+        },
+        "font_size": {
+         "enum": [
+          "system",
+          "9",
+          "10",
+          "11",
+          "12"
+         ]
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "mactahoe"
+        },
+        "buttons": {
+         "enum": [
+          "right",
+          "left"
+         ]
+        },
+        "title": {
+         "enum": [
+          "caramos",
+          "Be Vietnam Pro SemiBold 10",
+          "Be Vietnam Pro 9.5"
+         ]
+        },
+        "shadow": {
+         "enum": [
+          "caramos",
+          "soft",
+          "medium"
+         ]
+        },
+        "font": {
+         "enum": [
+          "system",
+          "Be Vietnam Pro",
+          "Noto Sans",
+          "Ubuntu Sans",
+          "Ubuntu",
+          "DejaVu Sans",
+          "Liberation Sans"
+         ]
+        },
+        "font_size": {
+         "enum": [
+          "system",
+          "9",
+          "10",
+          "11",
+          "12"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "pins": {
+   "type": "array",
+   "maxItems": 30,
+   "items": {
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*\\.desktop$"
+   },
+   "description": "apps pinned to the taskbar, by their .desktop file name"
+  },
+  "award": {
+   "type": "object",
+   "required": [
+    "contest",
+    "prize"
+   ],
+   "additionalProperties": false,
+   "description": "contest and prize of a winning look; trusted only in the signed official list",
+   "properties": {
+    "contest": {
+     "type": "string",
+     "pattern": "^[0-9]{4}-[0-9]+$"
+    },
+    "prize": {
+     "enum": [
+      "first",
+      "second",
+      "third",
+      "most-voted"
+     ]
+    }
+   }
+  }
+ }
+}

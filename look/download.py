@@ -31,6 +31,8 @@ import urllib.error
 import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))  # run by itself with python3 -I, its folder is not on the path
+from words import tr  # noqa: E402
 HOME = pathlib.Path.home()
 KEY = HERE / "caramos-looks-release.gpg"
 # Where the release is does not matter for safety: what comes from there is used only when its signature checks out
@@ -43,6 +45,7 @@ FOLDERS = {"icons": HOME / ".local/share/icons", "themes": HOME / ".local/share/
 # ~/.local/share/icons and /usr/share/icons only (libXcursor). apply.SYSTEM_WALLPAPERS is the set in the last one.
 SYSTEM_FOLDERS = {"icons": pathlib.Path("/usr/share/icons"), "themes": pathlib.Path("/usr/share/themes"),
                   "wallpapers": pathlib.Path("/usr/share/caramos/look")}
+CACHE = HOME / ".cache/caramos/look"  # the last manifest that checked out, for the sizes Tùy biến shows offline
 PREFIX = "caramos-"
 SET = re.compile(r"^(icons|themes|wallpapers)/(caramos-[a-z0-9-]+)$")
 WALLS = "Hình nền giao diện"  # as apply.WALLS: the look holds a small copy of each wallpaper there
@@ -52,12 +55,13 @@ MANIFEST_MAX = 1 << 20
 SIG_MAX = 64 << 10
 ARCHIVE_MAX = 64 << 20
 UNPACKED_MAX = 1 << 30
+MEMBERS_MAX = 200_000  # the biggest set (icons/caramos-mactahoe, v0.3.0) has 27 497
 TIMEOUT = 60
 CHUNK = 64 << 10
 
-OFFLINE = "Không tải được phần còn thiếu của kiểu này. Kiểm tra kết nối mạng rồi bấm Áp dụng lại."
-BAD_SIGNATURE = "Phần tải về không có chữ ký đúng của CaramOS nên không được cài."
-BROKEN = "Tệp tải về bị hỏng nên không được cài. Bấm Áp dụng lại để tải lại."
+OFFLINE = tr("Không tải được phần còn thiếu của kiểu này. Kiểm tra kết nối mạng rồi bấm Áp dụng lại.")
+BAD_SIGNATURE = tr("Phần tải về không có chữ ký đúng của CaramOS nên không được cài.")
+BROKEN = tr("Tệp tải về bị hỏng nên không được cài. Bấm Áp dụng lại để tải lại.")
 
 
 class DownloadError(Exception):
@@ -67,21 +71,26 @@ class DownloadError(Exception):
 def wanted(mods, sel):
     """folder/name of every caramos-* set the chosen modules use, for both the light and the dark variant: the
     Control Center's Dark mode tile switches variant without the network."""
-    out = set()
+    return sorted({k for keys in wanted_by_part(mods, sel).values() for k in keys})
 
-    def add(folder, name):
-        if isinstance(name, str) and name.startswith(PREFIX):
-            out.add(f"{folder}/{name}")
-    for slot in ("icons", "cursor"):
-        s = mods[slot][sel[slot]["use"]].get("set")
-        for name in (s.values() if isinstance(s, dict) else [s]):
-            add("icons", name)
-    for v in mods["windows"][sel["windows"]["use"]].get("set", {}).values():
-        add("themes", v.get("theme"))
+
+def wanted_by_part(mods, sel):
+    """{part: the sets of wanted() it needs}, for the parts that need some (icons, cursor, windows, wallpaper)."""
+    out = {slot: module_sets(slot, mods[slot][sel[slot]["use"]]) for slot in ("icons", "cursor", "windows")}
     wp = sel.get("wallpaper", {}).get("file")
     if isinstance(wp, str) and "/" not in wp and (HERE / WALLS / wp).is_file():  # not the user's own picture
-        add("wallpapers", "caramos-wallpapers")
-    return sorted(out)
+        out["wallpaper"] = ["wallpapers/caramos-wallpapers"]
+    return {slot: keys for slot, keys in out.items() if keys}
+
+
+def module_sets(slot, m):
+    """The caramos-* sets of a module of icons, cursor or windows, for both variants."""
+    if slot == "windows":
+        names, folder = [v.get("theme") for v in m.get("set", {}).values()], "themes"
+    else:
+        s = m.get("set")
+        names, folder = (s.values() if isinstance(s, dict) else [s]), "icons"
+    return sorted({f"{folder}/{n}" for n in names if isinstance(n, str) and n.startswith(PREFIX)})
 
 
 def place(key, system=False):
@@ -115,9 +124,41 @@ def get(name, limit, progress=None):
 
 
 def manifest():
-    """The release's manifest.json, once its signature checks out."""
+    """The release's manifest.json, once its signature checks out. A copy goes to CACHE."""
     data = get("manifest.json", MANIFEST_MAX)
     sig = get("manifest.json.sig", SIG_MAX)
+    m = checked(data, sig)
+    try:
+        CACHE.mkdir(parents=True, exist_ok=True)
+        for name, content in (("manifest.json", data), ("manifest.json.sig", sig)):
+            tmp = CACHE / f".{name}.new"
+            tmp.write_bytes(content)
+            tmp.replace(CACHE / name)
+    except OSError:
+        pass
+    return m
+
+
+def cached_manifest():
+    """The manifest CACHE holds, checked again against KEY; None when there is none or it does not check out."""
+    try:
+        data = (CACHE / "manifest.json").read_bytes()[:MANIFEST_MAX + 1]
+        sig = (CACHE / "manifest.json.sig").read_bytes()[:SIG_MAX + 1]
+        return checked(data, sig) if len(data) <= MANIFEST_MAX and len(sig) <= SIG_MAX else None
+    except (OSError, ValueError, DownloadError):
+        return None
+
+
+def to_download(keys, sets, system=False):
+    """Bytes to download for keys and what they need that are not here yet; None when the manifest lacks one."""
+    try:
+        return sum(sets[k]["size"] for k in closure(sets, keys) if not here(k, system))
+    except DownloadError:
+        return None
+
+
+def checked(data, sig):
+    """A manifest and its signature -> the manifest, if the signature checks out against KEY and it is well formed."""
     with tempfile.TemporaryDirectory(prefix="caramos-looks-") as d:
         d = pathlib.Path(d)
         (d / "manifest.json").write_bytes(data)
@@ -147,7 +188,8 @@ def closure(sets, keys):
         if k in out:
             return
         if k not in sets:
-            raise DownloadError(f"Bản phát hành mới nhất chưa có bộ {k.split('/', 1)[1]}. Chọn kiểu khác rồi thử lại.")
+            raise DownloadError(tr("Bản phát hành mới nhất chưa có bộ {name}. Chọn kiểu khác rồi thử lại.").format(
+                name=k.split('/', 1)[1]))
         if k in path:
             return
         for n in sets[k].get("needs", []):
@@ -164,6 +206,8 @@ def unpack(data, root, name, allowed):
     try:
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:xz") as t:
             members = t.getmembers()
+            if len(members) > MEMBERS_MAX:
+                raise DownloadError(BROKEN)
             total = 0
             for m in members:
                 p = posixpath.normpath(m.name)
@@ -216,6 +260,57 @@ def install(key, s, progress=None, system=False):
         shutil.rmtree(tmp, ignore_errors=True)
     if key.startswith("icons/") and shutil.which("gtk-update-icon-cache"):
         subprocess.run(["gtk-update-icon-cache", "-q", "-f", "-t", str(folder / name)], capture_output=True)
+
+
+def installed(system=False):
+    """{key: the SHA-256 its MARK holds, "" without one} of the caramos-* sets in the account's folders (system: in
+    the computer's)."""
+    out = {}
+    for kind, folder in (SYSTEM_FOLDERS if system else FOLDERS).items():
+        try:
+            entries = sorted(folder.iterdir())
+        except OSError:
+            continue
+        for d in entries:
+            key = f"{kind}/{d.name}"
+            if SET.match(key) and d.is_dir() and not d.is_symlink():
+                try:
+                    out[key] = (d / MARK).read_text(encoding="utf-8").strip()
+                except OSError:
+                    out[key] = ""
+    return out
+
+
+def outdated(sets, system=False):
+    """The installed sets (installed()) whose archive is not the release's any more, the needed ones first."""
+    have = installed(system)
+    keys = {k for k, sha in have.items() if k in sets and sha != sets[k]["sha256"]}
+    return [k for k in closure(sets, sorted(keys)) if k in keys]
+
+
+def update(keys, sets, progress=None, system=False):
+    """Download keys again from the release (outdated()), each replacing the one there in one rename."""
+    total = sum(sets[k]["size"] for k in keys)
+    done = 0
+    for k in keys:
+        install(k, sets[k], (lambda n, done=done: progress(done + n, total)) if progress else None, system)
+        done += sets[k]["size"]
+    return list(keys)
+
+
+def remove(key, system=False):
+    """Delete a downloaded set: renamed out of the way first, so what is left of a failed delete is never taken for
+    the set. -> whether there was one."""
+    folder, name = place(key, system)
+    d = folder / name
+    if d.is_symlink() or not d.is_dir():
+        return False
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix=".caramos-download-", dir=folder))
+    try:
+        d.rename(tmp / name)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return True
 
 
 def ensure(keys, progress=None, system=False):

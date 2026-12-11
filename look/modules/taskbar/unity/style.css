@@ -34,13 +34,15 @@
 .panel-left .applet-box:hover {
   background-color: @{ rgba('#ffffff', 0.10) }@;
 }
+/* .panel-launchers too: Cinnamon-Delight pads vertical launchers 2 px with a selector as specific as the plain one. */
 .panel-left .grouped-window-list-item-box,
-.panel-left .launcher {
+.panel-left .launcher,
+.panel-left .panel-launchers .launcher {
   border: none;
   border-width: 0;
   border-radius: 0;
   margin: 0;
-  padding: 5px 0;
+  padding: @{ gap // 2 }@px 0;  /* "Khoảng cách giữa icon": the tiles (n.svg and the rest) are icon + gap tall */
   background-color: transparent;
   background-image: url("file://@ASSETS@/n.svg");
   background-position: 0px 0px;
