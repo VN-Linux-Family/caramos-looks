@@ -155,8 +155,15 @@ def option_values(o):
         return [True, False]
     if o["type"] == "int":
         return sorted({o["min"], o["max"], o["default"] if isinstance(o["default"], int) else o["min"]})
-    if o["type"] == "color" and o.get("swatches"):
-        return list(engine.SWATCHES["green"])  # a pale and a deep one
+    if o["type"] == "color":
+        values = ["auto"] if o.get("auto") else []
+        if o.get("swatches") is True:
+            values += list(engine.SWATCHES["green"])  # a pale and a deep one
+        elif o.get("swatches") == "text":
+            values += list(engine.TEXT_SWATCHES.values())
+        elif o.get("auto"):
+            values.append("#123456")
+        return values
     return []
 
 
@@ -1389,16 +1396,19 @@ def test_a_bar_offers_five_colours_in_its_tone():
     seen = 0
     for slot, mid in all_modules():
         for o in MODS[slot][mid].get("options", []):
-            if not o.get("swatches"):
+            if o.get("swatches") is not True:
                 continue
             assert o["type"] == "color" and not o.get("advanced"), (slot, mid)
             seen += 1
             for v in VARIANTS:
                 own = engine.by_variant(o["default"], v)
+                tone = engine.by_variant(o.get("tone", o["default"]), v)  # an "auto" colour names its tone
+                assert own != "auto" or o.get("auto") and tone != "auto", (mid, o["key"])
                 s = engine.swatches(o, v)
                 assert list(s) == ["green", "caramel", "blue", "rose", "stone"] and own not in s.values()
-                assert all(engine.light_colour(c) == engine.light_colour(own) for c in s.values()), (mid, v)
-    assert seen == 5  # the bar, the dock, the Unity bar, the top bar and the shelf
+                assert all(engine.light_colour(c) == engine.light_colour(tone) for c in s.values()), (mid, v)
+    # the bar, the dock, the Unity bar, the top bar, the shelf and its pills, the islands
+    assert seen == 7
     for pale, deep in engine.SWATCHES.values():
         assert engine.light_colour(pale) and not engine.light_colour(deep)
     unity = next(o for o in MODS["taskbar"]["unity"]["options"] if o["key"] == "color")
@@ -2073,6 +2083,8 @@ def test_see_through_surfaces_keep_text_readable():
         surfaces = {"launcher": MODS["start-menu"]["launcher"]["vars"][v]["LNBG"],
                     "quick": MODS["control-center"]["quick"]["vars"][v]["QSURFACE"], "menus": pal[v]["MENUBG"]}
         shelf = MODS["taskbar"]["shelf"]["vars"][v]
+        see_through = next(o for o in MODS["taskbar"]["shelf"]["options"] if o["key"] == "transparency")["default"][v]
+        shelf = {**shelf, "SHELF_ALPHA": 1 - see_through / 100}
         bar = "#eef3ef" if v == "light" else "#161a17"
         for under in ((255, 255, 255), (0, 0, 0)):
             for name, value in surfaces.items():
@@ -2088,7 +2100,9 @@ def test_see_through_surfaces_keep_text_readable():
               "taskbar/shelf/style.css"):
         css = (LOOK / "modules" / f).read_text(encoding="utf-8")
         for shadow in re.findall(r"box-shadow:([^;]*);", css):
-            assert shadow.strip() == "none" or re.match(r"\s*(inset )?0 0 0 \d+px ", shadow), (f, shadow)
+            # a ring (0 0 0 Npx) or a line along the top edge (inset 0 Npx 0 0): no blur either way
+            assert shadow.strip() == "none" or re.match(r"\s*(inset )?0 0 0 \d+px |\s*inset 0 \d+px 0 0 ", shadow), \
+                (f, shadow)
 
 
 def test_windows_control_center_tiles_react_to_hover():
@@ -3200,3 +3214,105 @@ def test_desktop_labels_follow_caramos_own_wallpaper_in_the_dark(tmp_path, monke
     assert engine.wallpaper_path(sel, mine, "dark") == tmp_path / "mine.jpg"  # the user's own picture as it is
     src = (LOOK / "engine.py").read_text(encoding="utf-8")
     assert "pic = wallpaper_path(shown, orig, variant) if orig else None" in src
+
+
+# ---------------------------------------------------------------- the bars' colours (docs/building-blocks-gap.md, 2)
+
+def bar_css(slot_choices, variant, preset="caramos"):
+    """The Cinnamon and Xfce stylesheets of a preset with some options of its taskbar changed."""
+    modules = json.loads(json.dumps(engine.load_preset(preset)["modules"]))
+    modules["taskbar"].update(slot_choices)
+    sel = engine.resolve(MODS, modules, variant)
+    return engine.compose(MODS, sel, variant, build=False)[0], engine.compose_xfce(MODS, sel, variant)
+
+
+def test_a_colour_option_may_be_auto():
+    """"Tự động": the look picks the colour. Only an option that says so takes "auto"; others keep their default."""
+    shelf = {o["key"]: o for o in MODS["taskbar"]["shelf"]["options"]}
+    bar = {o["key"]: o for o in MODS["taskbar"]["bar"]["options"]}
+    assert engine.clean(shelf["fg"], "auto", "light") == "auto"
+    assert engine.clean(shelf["fg"], "#ABCDEF", "light") == "#ABCDEF"
+    assert engine.clean(bar["color"], "auto", "light") == "#f3f3f3"
+    assert engine.swatches(shelf["fg"], "dark") == {"white": "#ffffff", "black": "#1b1b1b"}
+    assert engine.Expr({"fg": "auto", "TEXT": "#111111"}).eval("auto(fg, TEXT)") == "#111111"
+    assert engine.Expr({"fg": "#222222", "TEXT": "#111111"}).eval("auto(fg, TEXT)") == "#222222"
+    schema = json.loads((ROOT / "schema" / "look-1.json").read_text(encoding="utf-8"))
+    assert "|auto)$" in json.dumps(schema)
+
+
+def test_the_shelf_takes_its_colours():
+    """Kệ CaramOS: see-through as the look says (18 % light, 22 % dark: as before the option), the pills' colour,
+    the text colour and an outline, on Cinnamon and Xfce. The defaults draw what the shelf drew before."""
+    css, xcss = bar_css({}, "light")
+    assert "background-color: rgba(238, 243, 239, 0.82);" in css and "rgba(238, 243, 239, 0.82)" in xcss
+    assert "background-color: rgba(216, 227, 219, 0.88);" in css  # the pills: PILL as before
+    assert "inset 0 1px 0 0" not in css + xcss  # one shelf: no outline
+    dark, xdark = bar_css({}, "dark")
+    assert "rgba(22, 26, 23, 0.78)" in dark and "rgba(22, 26, 23, 0.78)" in xdark
+    css, xcss = bar_css({"transparency": 40, "pill_color": "#123456", "fg": "#ffffff", "border": "accent"}, "light")
+    assert "rgba(238, 243, 239, 0.6)" in css and "rgba(238, 243, 239, 0.6)" in xcss
+    assert "rgba(18, 52, 86, 0.88)" in css and "rgba(18, 52, 86, 0.88)" in xcss
+    assert "color: #ffffff;" in css and "color: #ffffff;" in xcss
+    assert "inset 0 1px 0 0 #2b6a44" in css and "inset 0 1px 0 0 #2b6a44" in xcss
+    # "Tự động" pills go with the shelf's colour, not the mode: deep pills on a deep green shelf in the light look
+    css, xcss = bar_css({"color": "#1f3a2b"}, "light")
+    assert "rgba(43, 50, 45, 0.82)" in css and "rgba(43, 50, 45, 0.82)" in xcss
+    css, xcss = bar_css({"pill_color": "#dcebe0"}, "dark")  # pale pills on the dark shelf: dark text on them
+    assert "color: #1b1b1b;" in css[css.index("A pill colour of the person's own"):]
+    assert "color: #1b1b1b;" in xcss[xcss.index("#clock-button label {"):]
+    css, xcss = bar_css({"style": "islands", "border": "none"}, "dark")
+    assert "inset 0 0 0 1px transparent" in css and "@define-color caramos_island_ring transparent;" in xcss
+    css, xcss = bar_css({"style": "islands"}, "dark")  # 3 đảo keeps its hairline
+    assert "inset 0 0 0 1px rgba(255, 255, 255, 0.08)" in css
+
+
+def test_the_islands_change_only_what_was_picked():
+    """Đảo CaramOS: CaramOS's theme draws the islands, so at the defaults the look writes no rule for them; each
+    option picked writes only its own rule, the colour of the islands at the theme's see-through by default."""
+    for v in VARIANTS:
+        css, xcss = bar_css({}, v, "caramos-classic")
+        part = css[css.index("taskbar: islands"):]
+        assert "{" not in part, v
+        assert "@define-color" not in xcss[xcss.index("taskbar: islands"):], v
+    css, xcss = bar_css({"color": "#1f3a2b"}, "dark", "caramos-classic")
+    assert "background-color: rgba(31, 58, 43, 0.86);" in css and "@define-color caramos_island rgba(31, 58, 43, 0.86);" in xcss
+    assert "box-shadow" not in css[css.index("taskbar: islands"):] and "caramos_island_fg" not in xcss
+    css, xcss = bar_css({"color": "#dcebe0"}, "light", "caramos-classic")
+    assert "rgba(220, 235, 224, 0.82)" in css and "rgba(220, 235, 224, 0.86)" in xcss  # each edition's own alpha
+    css, xcss = bar_css({"transparency": 50, "fg": "#1b1b1b", "border": "hairline"}, "light", "caramos-classic")
+    assert "rgba(247, 243, 233, 0.5)" in css and "rgba(247, 243, 233, 0.5)" in xcss
+    assert "color: #1b1b1b;" in css and "@define-color caramos_island_fg #1b1b1b;" in xcss
+    assert "inset 0 0 0 1px rgba(0, 0, 0, 0.08)" in css
+
+
+def test_lotus_reads_the_islands_own_colour_on_xfce():
+    """The islands' panels are clear (their CSS paints them): the colour picked for them is what Lotus's V stands on, a
+    white V on deep blue islands in the light look. At "Tự động" the mode decides, as before; xfce4-panel paints
+    nothing and the Control Center gets no fill behind the clock either way."""
+    def look(**taskbar):
+        modules = json.loads(json.dumps(engine.load_preset("caramos-classic")["modules"]))
+        modules["taskbar"].update(taskbar)
+        sel = engine.resolve(MODS, modules, "light")
+        return engine.xfce_layout(MODS, sel), engine.compose_xfce(MODS, sel, "light")
+    panels, xcss = look()
+    assert engine.xfce_lotus(panels, "light") == "Auto"
+    panels, xcss = look(color="#1c2a3c", transparency=25)
+    assert engine.xfce_lotus(panels, "light") == "Dark"
+    assert all(p["background"] == [0.0, 0.0, 0.0, 0.0] for p in panels if p["slot"] == "taskbar")
+    assert "Control Center: the colour of its panel" not in xcss
+
+
+def test_a_pill_colour_turns_with_the_look():
+    """A pill colour from the five goes to its pair in the other tone; "auto" and one from the picker stay."""
+    mods = engine.load_modules()
+    pill = next(o for o in mods["taskbar"]["shelf"]["options"] if o["key"] == "pill_color")
+    light = active_look("caramos", taskbar={"pill_color": engine.swatches(pill, "light")["blue"]})
+    light["variant"] = "light"
+    dark = engine.with_variant(mods, light, "dark")
+    assert dark["modules"]["taskbar"]["pill_color"] == engine.swatches(pill, "dark")["blue"] == "#1c2a3c"
+    own = engine.with_variant(mods, {**active_look("caramos", taskbar={"pill_color": "#123456", "fg": "#ffffff"}),
+                                     "variant": "light"}, "dark")
+    assert own["modules"]["taskbar"]["pill_color"] == "#123456" and own["modules"]["taskbar"]["fg"] == "#ffffff"
+    auto = engine.with_variant(mods, {**light, "modules": {**light["modules"], "taskbar": {
+        **light["modules"]["taskbar"], "pill_color": "auto"}}}, "dark")
+    assert engine.resolve(mods, auto["modules"], "dark")["taskbar"]["pill_color"] == "auto"

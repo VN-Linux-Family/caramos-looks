@@ -33,6 +33,8 @@ def option(o):
     if t in ("choice", "image"):
         return {"enum": [c["value"] for c in o["choices"]]}
     if t == "color":
+        if o.get("auto"):  # "auto": the look picks the colour (engine.AUTO)
+            return {"type": "string", "pattern": "^(#[0-9a-fA-F]{6}|auto)$"}
         return {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}
     if t == "file":
         return {"type": "string", "maxLength": 255, "pattern": PICTURE}

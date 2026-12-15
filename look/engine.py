@@ -290,6 +290,12 @@ def by_variant(value, variant):
 # keeps the colour picked (with_variant).
 SWATCHES = {"green": ("#dcebe0", "#1f3a2b"), "caramel": ("#f5e4cf", "#47301d"), "blue": ("#dde7f3", "#1c2a3c"),
             "rose": ("#f3dfe4", "#3c2028"), "stone": ("#e9e7e1", "#2d2c29")}
+# A text colour option ("swatches": "text"): white or near black, besides "auto" (dark or light, whichever reads on
+# the bar's colour).
+TEXT_SWATCHES = {"white": "#ffffff", "black": "#1b1b1b"}
+# The value of a colour option with "auto": the look picks it (from the light or dark half, the bar's colour, the
+# theme). Such an option names its tone (pale or deep) in "tone", as its default does not.
+AUTO = "auto"
 
 
 def light_colour(hexcolour):
@@ -305,7 +311,9 @@ def swatches(o, variant):
     """{name: #rrggbb} a colour option offers in a variant: pale or deep as the look's own colour there."""
     if o.get("type") != "color" or not o.get("swatches"):
         return {}
-    tone = 0 if light_colour(by_variant(o["default"], variant)) else 1
+    if o["swatches"] == "text":
+        return dict(TEXT_SWATCHES)
+    tone = 0 if light_colour(by_variant(o.get("tone", o["default"]), variant)) else 1
     return {name: pair[tone] for name, pair in SWATCHES.items()}
 
 
@@ -327,6 +335,8 @@ def clean(o, value, variant):
                 value = json.dumps(value)  # --set cursor.size=48: the choices are words ("48"), the command line a number
             return value if value in [c["value"] for c in o["choices"]] else default
         if t == "color":
+            if value == AUTO and o.get("auto"):
+                return AUTO
             return value if re.fullmatch(r"#[0-9a-fA-F]{6}", str(value)) else default
         if t == "file":
             v = str(value)
@@ -370,7 +380,9 @@ def resolve(mods, chosen, variant):
 # ---------------------------------------------------------------- templates
 
 class Expr:
-    FUNCS = {"min": min, "max": max, "round": round, "int": int, "light": light_colour}
+    # auto(option, fallback): a colour option's value, or the fallback while it is "auto".
+    FUNCS = {"min": min, "max": max, "round": round, "int": int, "light": light_colour,
+             "auto": lambda value, fallback: fallback if value == AUTO else value}
 
     def __init__(self, env):
         self.env = env
@@ -590,8 +602,8 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     # Only under a bar xfce4-panel paints itself (a colour in its settings): a bar the layer's CSS paints (background
     # "theme": the shelf, the Windows bar) shows through the Control Center as through every other plugin, and a fill
     # there painted the bar's colour twice, a square box behind the clock and the status (owner, 15/12).
-    if holder and holder["background"] != "theme" and holder["fill"][3] > 0:
-        r, g, b, a = holder["fill"]
+    if holder and holder["background"] != "theme" and holder["background"][3] > 0:
+        r, g, b, a = holder["background"]
         parts.append(XFCE_CC_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
     return "\n".join(parts)
 
@@ -726,9 +738,9 @@ def start_bar_dark(mods, sel, variant):
         and top.get("start_here", True)
     slot = "topbar" if on_top else "taskbar"
     o = sel[slot]
-    if isinstance(o.get("fg"), str):
+    if isinstance(o.get("fg"), str) and o["fg"] != AUTO:
         return luminance(o["fg"]) > 0.5
-    if isinstance(o.get("color"), str):
+    if isinstance(o.get("color"), str) and o["color"] != AUTO:
         return luminance(o["color"]) < 0.5
     return variant == "dark"
 
@@ -819,7 +831,8 @@ def xfce_layout(mods, sel, pins=None):
     default: the panel draws nothing, the module's CSS paints its plugins, as the islands), "theme" (the module's CSS
     paints the panel window; one such panel per look, the CSS cannot tell panels apart) or "color" (xfce4-panel
     paints it in the option "color", less "transparency" %): background [r, g, b, a] or "theme". "fill" [r, g, b, a] is
-    the colour the panel shows, either way ([0, 0, 0, 0] when clear)."""
+    the colour the panel shows, either way ([0, 0, 0, 0] when clear, unless {"fill": ["color"]} says the CSS paints
+    the plugins in the option "color": the islands, once the person picked their colour)."""
     seps = iter(range(XFCE_SEPARATORS, XFCE_SEPARATORS + 100))
     panels = []
     for side, m, o, lay in bars(mods, sel):
@@ -841,12 +854,13 @@ def xfce_layout(mods, sel, pins=None):
                 "vertical": side == "left", **({"own": own} if own else {})}
         kind = xfce_part(m, o, "panel", "bar")
         paint = xfce_part(m, o, "background", "clear")
-        if paint == "clear":
-            base["fill"] = [0.0, 0.0, 0.0, 0.0]
-        else:
-            c = str(o.get("color", "#000000")).lstrip("#")
-            base["fill"] = [int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)] + [1 - int(o.get("transparency", 0)) / 100]
-        base["background"] = "theme" if paint == "theme" else base["fill"]
+        colour = str(o.get("color", "#000000"))
+        shown = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)] + [1 - int(o.get("transparency", 0)) / 100] \
+            if colour.startswith("#") else None
+        # A clear panel shows what the module's CSS paints: the islands' own colour once the person picked one.
+        painted = paint != "clear" or "color" in m.get("xfce", {}).get("fill", [])
+        base["fill"] = shown if shown and painted else [0.0, 0.0, 0.0, 0.0]
+        base["background"] = "theme" if paint == "theme" else [0.0, 0.0, 0.0, 0.0] if paint == "clear" else base["fill"]
         if kind == "islands":
             # The right island's icons are the tray's, 16 px (CaramOS's panel-3).
             panels += [{**base, "position": pos, "length": 1, "plugins": ids[z], **({"icon": 16} if z == "right" else {})}
@@ -1064,12 +1078,13 @@ def with_variant(mods, look, variant):
     for slot, chosen in parts:
         m = mods.get(slot, {}).get(chosen.get("use"))
         for o in (m or {}).get("options", []):
-            if isinstance(o["default"], dict) and o["key"] in chosen:
-                # One of the five colours: the same one in the other tone. Another colour: the new variant's own.
+            if o["key"] in chosen and (isinstance(o["default"], dict) or o.get("swatches")):
+                # One of the five colours: the same one in the other tone. Another colour: the new variant's own,
+                # where the default differs between light and dark; "auto" and the colour picked stay otherwise.
                 name = next((n for n, v in swatches(o, was).items() if v == str(chosen[o["key"]]).lower()), None)
                 if name:
                     chosen[o["key"]] = swatches(o, variant)[name]
-                else:
+                elif isinstance(o["default"], dict):
                     chosen.pop(o["key"])
     new["variant"] = variant
     return new
