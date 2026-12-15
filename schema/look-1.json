@@ -70,6 +70,15 @@
           "%a %e thg %m  %H:%M",
           "date-lunar"
          ]
+        },
+        "hours": {
+         "enum": [
+          "24",
+          "12"
+         ]
+        },
+        "seconds": {
+         "type": "boolean"
         }
        }
       }

@@ -173,7 +173,14 @@ GS = [
     ("org.nemo.preferences", "show-compact-view-icon-toolbar"),
     ("org.nemo.preferences", "show-edit-icon-toolbar"),
     ("org.cinnamon.desktop.wm.preferences", "titlebar-font"),
+    ("org.cinnamon.desktop.interface", "clock-use-24h"),
+    ("org.cinnamon.desktop.interface", "clock-show-seconds"),
 ]
+# The clock "Như CaramOS" is Cinnamon's own: "Kiểu giờ" and "Hiện giây" are the desktop's settings then. CLOCK_SET
+# marks that a look wrote them: a look that does not gives back the account's own, once, and leaves alone what the
+# person changes in Cinnamon's settings after that.
+CLOCK_GS = ("clock-use-24h", "clock-show-seconds")
+CLOCK_SET = STATE / "clock-set"
 # Finder: no status bar, no up / compact view / edit-location buttons.
 MAC_NEMO = {("org.nemo.window-state", "start-with-status-bar"): "false",
             ("org.nemo.preferences", "show-up-icon-toolbar"): "false",
@@ -286,6 +293,18 @@ def gset(schema, key, value):
     if not isinstance(value, str):
         value = json.dumps(value).replace('"', "'")
     subprocess.run(["gsettings", "set", schema, key, value], check=True)
+
+
+def set_clock_gs(look):
+    if any(k in look for k in CLOCK_GS):
+        for key in CLOCK_GS:
+            gset("org.cinnamon.desktop.interface", key, look[key])
+        CLOCK_SET.parent.mkdir(parents=True, exist_ok=True)
+        CLOCK_SET.touch()
+    elif CLOCK_SET.exists():
+        for key in CLOCK_GS:
+            gset("org.cinnamon.desktop.interface", key, save_orig()["gs"][f"org.cinnamon.desktop.interface {key}"])
+        CLOCK_SET.unlink()
 
 
 def applet_value(uuid, instance, key):
@@ -1364,8 +1383,11 @@ def apply(look):
         walls_folder(False)
         for sk, v in look["gs"].items():
             s, k = sk.split(" ")
+            if k in CLOCK_GS:
+                continue  # only if a look changed them (set_clock_gs)
             cmd = ["gsettings", "reset", s, k] if v == "RESET" else ["gsettings", "set", s, k, v]
             subprocess.run(cmd, check=False)
+        set_clock_gs({})
     else:
         # Without it, every open Nemo window pops up "the main menu is now hidden" when the menu bar goes.
         gset("org.nemo.preferences", "disable-menu-warning", "true")
@@ -1387,6 +1409,7 @@ def apply(look):
             gset(sch, key, val)
         wm_font = "org.cinnamon.desktop.wm.preferences titlebar-font"
         gset(*wm_font.split(" "), look.get("wm-font") or save_orig()["gs"][wm_font])
+        set_clock_gs(look)
         if "nemo" not in look:
             for sch, key in MAC_NEMO:
                 orig_v = save_orig()["gs"][f"{sch} {key}"]
