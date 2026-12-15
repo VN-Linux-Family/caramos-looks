@@ -851,7 +851,8 @@ def build_look(mods, sel, variant, orig, pins):
         menu.update({"menu-icon": str(logo), "menu-icon-size-custom": True,
                      "menu-icon-size": sb["size"]})
     sm = sel["start-menu"]["use"]
-    menu.update({apply.START_KEY: False, apply.LP_KEY: sm == "launchpad", apply.WS_KEY: sm == "win11"})
+    menu.update({apply.START_KEY: False, apply.LP_KEY: sm == "launchpad", apply.WS_KEY: sm == "win11",
+                 apply.LN_KEY: sm == "launcher"})
     look["menu"] = menu
     cc = mods["control-center"][sel["control-center"]["use"]]
     hooks = cc.get("hooks", [])
@@ -1120,7 +1121,7 @@ def own_set(dark):
 
 
 # Whisker's view (/view-mode: 0 icons, 1 list, 2 tree) for each Start menu; None keeps CaramOS's list.
-XFCE_VIEW = {"launchpad": 0, "win11": 0}
+XFCE_VIEW = {"launchpad": 0, "win11": 0, "launcher": 0}
 # Pins of the looks that are Cinnamon's own programs, and Xfce's for them; other pins stay if Xfce has them.
 XFCE_PINS = {"cinnamon-settings.desktop": "xfce-settings-manager.desktop",
              "org.gnome.Terminal.desktop": "xfce4-terminal.desktop"}

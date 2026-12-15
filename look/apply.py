@@ -426,16 +426,25 @@ WS_APPLET = [(a, b.replace("{Launchpad} = require('./launchpad')", "{WinStart} =
              for a, b in LP_APPLET]
 
 
-def start_copy(start, launchpad, winstart=False):
+LN_KEY = "caramos-launcher"
+LN_APPLET = [(a, b.replace("{Launchpad} = require('./launchpad')", "{Launcher} = require('./launcher')")
+                  .replace("this.launchpad = new Launchpad(this)", "this.launcher = new Launcher(this)")
+                  .replace("this.launchpad", "this.launcher").replace("caramosLaunchpad", "caramosLauncher")
+                  .replace("caramos-launchpad", "caramos-launcher"))
+             for a, b in LP_APPLET]
+
+
+def start_copy(start, launchpad, winstart=False, launcher=False):
     """The menu variants the stock Cinnamenu cannot do: the Windows 11 Start (search across the top, user and power
     along the bottom) and the macOS Launchpad (a full-screen app grid, launchpad.js). The look runs a patched copy
     from the user's applet folder (it shadows the system one) behind new switches; the real looks would carry the same
-    code in CaramOS's own Cinnamenu. Returns True when the menu code changed and needs a reload."""
+    code in CaramOS's own Cinnamenu. The CaramOS look's launcher (launcher.js) is a bubble over the shelf. Returns
+    True when the menu code changed and needs a reload."""
     import shutil
     existed = CMENU_USER.exists()
     if existed:
         remove_tree(CMENU_USER)
-    if not (start or launchpad or winstart):
+    if not (start or launchpad or winstart or launcher):
         return existed
     copy_in(CMENU_SYS, CMENU_USER)
     d = CMENU_USER / "5.8"
@@ -470,6 +479,10 @@ def start_copy(start, launchpad, winstart=False):
         copy_in(HERE / "ws-sleep-symbolic.svg", STATE / "ws-sleep-symbolic.svg")  # winstart.js's SLEEP_ICON
         patch("applet.js", WS_APPLET)
         add_switch(WS_KEY, "Windows 11 Start menu (pinned, recommended, all apps)")
+    if launcher:
+        copy_in(HERE / "launcher.js", d / "launcher.js")
+        patch("applet.js", LN_APPLET)
+        add_switch(LN_KEY, "CaramOS launcher (recently opened, all apps)")
     schema_file.write_text(json.dumps(schema, indent=4, ensure_ascii=False))
     return True
 
@@ -1067,7 +1080,7 @@ def refresh_copies():
     if CMENU_USER.exists():
         def menu():
             keys = json.loads((CMENU_USER / "5.8" / "settings-schema.json").read_text())
-            start_copy(START_KEY in keys, LP_KEY in keys, WS_KEY in keys)
+            start_copy(START_KEY in keys, LP_KEY in keys, WS_KEY in keys, LN_KEY in keys)
         again(CMENU_USER, menu)
     if CC_USER.exists():
         kind = cc_kind(CC_USER)
@@ -1155,7 +1168,7 @@ def apply(look):
     # Swap the Start menu code before the panel changes: reloading it while applets are being added races them
     # (the Dock came back with 24 px icons and no Trash).
     if start_copy(look["menu"].get(START_KEY, False), look["menu"].get(LP_KEY, False),
-                  look["menu"].get(WS_KEY, False)):
+                  look["menu"].get(WS_KEY, False), look["menu"].get(LN_KEY, False)):
         dbus("ReloadXlet", "(ss)", (MENU[0], "APPLET"))
         time.sleep(2.5)
     xlet_names()  # before the applets load: Cinnamon reads an applet's catalog once

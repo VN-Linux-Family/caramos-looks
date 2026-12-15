@@ -2863,3 +2863,58 @@ def test_quick_settings_module_is_green_on_both_editions(build_dir):
     assert "#327a50" in dark and "#1e2320" in dark
     assert MODS["control-center"]["quick"]["accent"] == "green"
     assert look["cc-copy"] == "quick"
+
+
+def test_launcher_switch_in_the_menu_copy(copies):
+    """start-menu/launcher: the patched Cinnamenu copy carries launcher.js behind its own switch (caramos-launcher);
+    the look turns it on, and a refresh after an update keeps it."""
+    apply = copies
+    assert apply.start_copy(False, False, False, True) is True
+    menu = apply.CMENU_USER / "5.8"
+    assert (menu / "launcher.js").read_text(encoding="utf-8") == (LOOK / "launcher.js").read_text(encoding="utf-8")
+    js = (menu / "applet.js").read_text()
+    assert "const {Launcher} = require('./launcher');" in js and "this.launcher = new Launcher(this);" in js
+    assert "this.settings.caramosLauncher" in js and "launchpad" not in js.replace("Launchpad", "")
+    keys = json.loads((menu / "settings-schema.json").read_text())
+    assert keys[apply.LN_KEY]["type"] == "switch" and apply.LP_KEY not in keys
+    (apply.CMENU_SYS / "5.8" / "applet.js").write_text((apply.CMENU_SYS / "5.8" / "applet.js").read_text() + "// v9\n")
+    assert apply.refresh_copies() == []
+    assert apply.LN_KEY in json.loads((menu / "settings-schema.json").read_text())
+    assert "// v9" in (menu / "applet.js").read_text()
+    sel = engine.resolve(MODS, active_look("win-light", **{"start-menu": {"use": "launcher"}})["modules"], "light")
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    look = engine.build_look(MODS, sel, "light", orig, None)
+    assert look["menu"][apply.LN_KEY] is True and not look["menu"][apply.LP_KEY] and not look["menu"][apply.WS_KEY]
+    assert engine.XFCE_VIEW["launcher"] == 0  # Whisker shows its icons in a grid
+
+
+def test_launcher_is_the_new_looks_bubble():
+    """The launcher of the CaramOS look: a 624 x 656 bubble 8 px from the screen edge and the shelf, 5 columns, the
+    5 most used apps first, no power buttons (they are in quick settings), and the Lotus preedit searched."""
+    # St blurs a box-shadow on the CPU at every opening: 48 px held the first frame 1.2 s without a graphics driver.
+    # The shadow is a picture under the bubble instead.
+    css = (ROOT / "look/modules/start-menu/launcher/style.css").read_text(encoding="utf-8")
+    bubble = re.search(r"\n\.caramos-ln \{[^}]*\}", css)[0]
+    assert "box-shadow" not in bubble
+    assert 'border-image: url("file://@ASSETS@/shadow.svg") 96 96 96 96;' in css
+    js = (ROOT / "look/launcher.js").read_text(encoding="utf-8")
+    assert "style_class: 'caramos-ln-shade'" in js and "const SHADE = 56;" in js
+    for v in ("light", "dark"):
+        env = MODS["windows"]["chromeos"]["palette"][v]
+        svg = engine.render((ROOT / "look/modules/start-menu/launcher/shadow.svg.in").read_text(encoding="utf-8"),
+                            env, "shadow")
+        root = ET.fromstring(svg)
+        assert root.get("width") == root.get("height") == "208"
+        assert f'fill-opacity="{env["MENUSHADOW"]}"' in svg
+    js = (LOOK / "launcher.js").read_text(encoding="utf-8")
+    for want in ("const WIDTH = 624;", "const HEIGHT = 656;", "const COLS = 5;", "const RECENT = 5;", "const GAP = 8;",
+                 "Cinnamon.AppUsage.get_default()", "'update-preedit-text'", "Main.pushModal(this.actor)",
+                 # perfbench menu-open: 1.7 s with every tile built before the first frame; the first rows now
+                 "const FIRST = COLS * 4;", "GLib.PRIORITY_DEFAULT_IDLE, this._rest", "this._startRest();",
+                 "FITS.get(text)"):
+        assert want in js, want
+    assert "shutdown" not in js and "suspend" not in js and "GLib.timeout_add" not in js
+    css = (LOOK / "modules/start-menu/launcher/style.css").read_text(encoding="utf-8")
+    assert "border-radius: 24px" in css and "background-color: @LNBG@;" in css
+    assert MODS["start-menu"]["launcher"]["vars"]["light"]["LNBG"] == "#f7f9f7"
+    assert MODS["start-menu"]["launcher"]["vars"]["dark"]["LNBG"] == "#1e2320"

@@ -176,7 +176,7 @@ def test_the_presets_drop_light_and_dark_the_same_way_in_english():
         assert (words.bare(vi) == vi) == (words.bare(en) == en), f.name
 
 
-JS = [LOOK / "launchpad.js", LOOK / "winstart.js", LOOK / "caramos-today/applet.js",
+JS = [LOOK / "launchpad.js", LOOK / "winstart.js", LOOK / "launcher.js", LOOK / "caramos-today/applet.js",
       *sorted((ROOT / "applets").glob("*/applet.js"))]
 QUOTED_VI = re.compile(r"""(['`])((?:(?!\1).)*[À-ỹđĐ](?:(?!\1).)*)\1""")
 # Vietnamese in JavaScript that is not words on screen: folding accents for search, the Đ group, and the lunar months'
