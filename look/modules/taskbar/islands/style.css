@@ -20,6 +20,10 @@
 }
 /*@end@*/
 /*@if fg != 'auto'@*/
+#panel.panel-bottom,
+.panel-bottom #panelLeft,
+.panel-bottom #panelCenter,
+.panel-bottom #panelRight,
 .panel-bottom .applet-box,
 .panel-bottom .applet-label,
 .panel-bottom .applet-icon,

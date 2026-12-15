@@ -3254,6 +3254,12 @@ def test_the_shelf_takes_its_colours():
     assert "rgba(18, 52, 86, 0.88)" in css and "rgba(18, 52, 86, 0.88)" in xcss
     assert "color: #ffffff;" in css and "color: #ffffff;" in xcss
     assert "inset 0 1px 0 0 #2b6a44" in css and "inset 0 1px 0 0 #2b6a44" in xcss
+    # "Tự động" pills go with the shelf's colour, not the mode: deep pills on a deep green shelf in the light look
+    css, xcss = bar_css({"color": "#1f3a2b"}, "light")
+    assert "rgba(43, 50, 45, 0.82)" in css and "rgba(43, 50, 45, 0.82)" in xcss
+    css, xcss = bar_css({"pill_color": "#dcebe0"}, "dark")  # pale pills on the dark shelf: dark text on them
+    assert "color: #1b1b1b;" in css[css.index("A pill colour of the person's own"):]
+    assert "color: #1b1b1b;" in xcss[xcss.index("#clock-button label {"):]
     css, xcss = bar_css({"style": "islands", "border": "none"}, "dark")
     assert "inset 0 0 0 1px transparent" in css and "@define-color caramos_island_ring transparent;" in xcss
     css, xcss = bar_css({"style": "islands"}, "dark")  # 3 đảo keeps its hairline
@@ -3277,6 +3283,23 @@ def test_the_islands_change_only_what_was_picked():
     assert "rgba(247, 243, 233, 0.5)" in css and "rgba(247, 243, 233, 0.5)" in xcss
     assert "color: #1b1b1b;" in css and "@define-color caramos_island_fg #1b1b1b;" in xcss
     assert "inset 0 0 0 1px rgba(0, 0, 0, 0.08)" in css
+
+
+def test_lotus_reads_the_islands_own_colour_on_xfce():
+    """The islands' panels are clear (their CSS paints them): the colour picked for them is what Lotus's V stands on, a
+    white V on deep blue islands in the light look. At "Tự động" the mode decides, as before; xfce4-panel paints
+    nothing and the Control Center gets no fill behind the clock either way."""
+    def look(**taskbar):
+        modules = json.loads(json.dumps(engine.load_preset("caramos-classic")["modules"]))
+        modules["taskbar"].update(taskbar)
+        sel = engine.resolve(MODS, modules, "light")
+        return engine.xfce_layout(MODS, sel), engine.compose_xfce(MODS, sel, "light")
+    panels, xcss = look()
+    assert engine.xfce_lotus(panels, "light") == "Auto"
+    panels, xcss = look(color="#1c2a3c", transparency=25)
+    assert engine.xfce_lotus(panels, "light") == "Dark"
+    assert all(p["background"] == [0.0, 0.0, 0.0, 0.0] for p in panels if p["slot"] == "taskbar")
+    assert "Control Center: the colour of its panel" not in xcss
 
 
 def test_a_pill_colour_turns_with_the_look():

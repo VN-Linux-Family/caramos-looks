@@ -602,8 +602,8 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     # Only under a bar xfce4-panel paints itself (a colour in its settings): a bar the layer's CSS paints (background
     # "theme": the shelf, the Windows bar) shows through the Control Center as through every other plugin, and a fill
     # there painted the bar's colour twice, a square box behind the clock and the status (owner, 15/12).
-    if holder and holder["background"] != "theme" and holder["fill"][3] > 0:
-        r, g, b, a = holder["fill"]
+    if holder and holder["background"] != "theme" and holder["background"][3] > 0:
+        r, g, b, a = holder["background"]
         parts.append(XFCE_CC_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
     return "\n".join(parts)
 
@@ -831,7 +831,8 @@ def xfce_layout(mods, sel, pins=None):
     default: the panel draws nothing, the module's CSS paints its plugins, as the islands), "theme" (the module's CSS
     paints the panel window; one such panel per look, the CSS cannot tell panels apart) or "color" (xfce4-panel
     paints it in the option "color", less "transparency" %): background [r, g, b, a] or "theme". "fill" [r, g, b, a] is
-    the colour the panel shows, either way ([0, 0, 0, 0] when clear)."""
+    the colour the panel shows, either way ([0, 0, 0, 0] when clear, unless {"fill": ["color"]} says the CSS paints
+    the plugins in the option "color": the islands, once the person picked their colour)."""
     seps = iter(range(XFCE_SEPARATORS, XFCE_SEPARATORS + 100))
     panels = []
     for side, m, o, lay in bars(mods, sel):
@@ -853,12 +854,13 @@ def xfce_layout(mods, sel, pins=None):
                 "vertical": side == "left", **({"own": own} if own else {})}
         kind = xfce_part(m, o, "panel", "bar")
         paint = xfce_part(m, o, "background", "clear")
-        if paint == "clear":
-            base["fill"] = [0.0, 0.0, 0.0, 0.0]
-        else:
-            c = str(o.get("color", "#000000")).lstrip("#")
-            base["fill"] = [int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)] + [1 - int(o.get("transparency", 0)) / 100]
-        base["background"] = "theme" if paint == "theme" else base["fill"]
+        colour = str(o.get("color", "#000000"))
+        shown = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)] + [1 - int(o.get("transparency", 0)) / 100] \
+            if colour.startswith("#") else None
+        # A clear panel shows what the module's CSS paints: the islands' own colour once the person picked one.
+        painted = paint != "clear" or "color" in m.get("xfce", {}).get("fill", [])
+        base["fill"] = shown if shown and painted else [0.0, 0.0, 0.0, 0.0]
+        base["background"] = "theme" if paint == "theme" else [0.0, 0.0, 0.0, 0.0] if paint == "clear" else base["fill"]
         if kind == "islands":
             # The right island's icons are the tray's, 16 px (CaramOS's panel-3).
             panels += [{**base, "position": pos, "length": 1, "plugins": ids[z], **({"icon": 16} if z == "right" else {})}

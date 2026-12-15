@@ -118,20 +118,20 @@
   margin: @{ (icon + 16 - 32) // 2 }@px 0;
   padding: 0 12px;
   border-radius: 16px;
-  background-color: @{ rgba(auto(pill_color, PILL), PILL_ALPHA) }@;
+  background-color: @{ rgba(auto(pill_color, PILL_PALE if light(color) else PILL_DEEP), PILL_PALE_ALPHA if light(color) else PILL_DEEP_ALPHA) }@;
 }
 
 #caramos-cc-indicator:hover > box,
 #caramos-cc-indicator:active > box,
 #clock-button:hover label,
 #clock-button:checked label {
-  background-color: @{ auto(pill_color, PILL_HOVER) }@;
+  background-color: @{ auto(pill_color, PILL_PALE_HOVER if light(color) else PILL_DEEP_HOVER) }@;
 }
 
 #caramos-cc-indicator image,
 #caramos-cc-indicator label,
 #clock-button label {
-  color: @{ auto(fg, TEXT) }@;
+  color: @{ auto(fg, TEXT if pill_color == 'auto' else ('#1b1b1b' if light(pill_color) else '#ffffff')) }@;
   font-weight: 500;
 }
 /*@end@*/

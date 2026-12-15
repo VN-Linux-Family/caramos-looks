@@ -80,7 +80,7 @@
   border-radius: 16px;
 }
 .panel-bottom .panelRight .applet-box.caramos-pill {
-  background-color: @{ rgba(auto(pill_color, PILL), PILL_ALPHA) }@;
+  background-color: @{ rgba(auto(pill_color, PILL_PALE if light(color) else PILL_DEEP), PILL_PALE_ALPHA if light(color) else PILL_DEEP_ALPHA) }@;
   padding: 0 12px;
 }
 .panel-bottom .panelRight .applet-box:hover,
@@ -92,7 +92,7 @@
 }
 .panel-bottom .panelRight .applet-box.caramos-pill:hover,
 .panel-bottom .panelRight .applet-box.caramos-pill:checked {
-  background-color: @{ auto(pill_color, PILL_HOVER) }@;
+  background-color: @{ auto(pill_color, PILL_PALE_HOVER if light(color) else PILL_DEEP_HOVER) }@;
 }
 .panel-bottom .applet-label {
   font-weight: 500;
@@ -112,6 +112,15 @@
 .panel-bottom .applet-box:checked .applet-icon {
   color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
 }
+/*@if pill_color != 'auto' and fg == 'auto'@*/
+/* A pill colour of the person's own: the text on the pills reads on it. */
+.panel-bottom .panelRight .applet-box.caramos-pill,
+.panel-bottom .panelRight .applet-box.caramos-pill .applet-label,
+.panel-bottom .panelRight .applet-box.caramos-pill:hover .applet-label,
+.panel-bottom .panelRight .applet-box.caramos-pill:checked .applet-label {
+  color: @{ '#1b1b1b' if light(pill_color) else '#ffffff' }@;
+}
+/*@end@*/
 
 /* The apps: a button the shelf's height and the icon and -caramos-gap wide (the taskbar's copy, apply.GWL_GAP), so
    the marks can sit under the 40 px plate: the plate and the marks are pictures, as tall as the shelf. */

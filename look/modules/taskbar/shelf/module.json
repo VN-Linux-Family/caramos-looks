@@ -259,13 +259,25 @@
       "PILL": "#d8e3db",
       "MARK": "#f9a825",
       "PILL_HOVER": "#cbd8ce",
-      "PILL_ALPHA": "0.88"
+      "PILL_ALPHA": "0.88",
+      "PILL_PALE": "#d8e3db",
+      "PILL_PALE_HOVER": "#cbd8ce",
+      "PILL_PALE_ALPHA": "0.88",
+      "PILL_DEEP": "#2b322d",
+      "PILL_DEEP_HOVER": "#353d37",
+      "PILL_DEEP_ALPHA": "0.82"
     },
     "dark": {
       "PILL": "#2b322d",
       "MARK": "#f9a825",
       "PILL_HOVER": "#353d37",
-      "PILL_ALPHA": "0.82"
+      "PILL_ALPHA": "0.82",
+      "PILL_PALE": "#d8e3db",
+      "PILL_PALE_HOVER": "#cbd8ce",
+      "PILL_PALE_ALPHA": "0.88",
+      "PILL_DEEP": "#2b322d",
+      "PILL_DEEP_HOVER": "#353d37",
+      "PILL_DEEP_ALPHA": "0.82"
     }
   },
   "panel": {
