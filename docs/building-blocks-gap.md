@@ -158,9 +158,8 @@ Một trình sửa đầy đủ (kéo thả từng mục giữa ba vùng) cần 
 customize.py. Đề xuất làm sau, khi bốn khoá trên chạy ổn: chúng đủ cho mọi bố cục chủ dự án nêu. Engine đã có sẵn
 `moves` và `have` để bỏ hoặc dời mục.
 
-Thanh nào cũng giữ nút Start và danh sách ứng dụng (`ESSENTIAL`), để không ai mất đường mở ứng dụng. Ảnh không có ứng
-dụng nào trên thanh. Muốn thanh gọn như ảnh thì chọn `clock_place` = `center` và `align` = `left`; danh sách ứng dụng
-vẫn còn, nằm nhỏ ở trái. Tắt hẳn danh sách ứng dụng là việc chủ dự án quyết (phần 12).
+Thanh nào cũng giữ nút Start. Danh sách ứng dụng tắt được bằng `tasks` ở "Nâng cao", mặc định bật (phần 13). Muốn
+thanh gọn như ảnh mà vẫn giữ danh sách ứng dụng thì chọn `clock_place` = `center` và `align` = `left`.
 
 ### 3.2 Bên phải tách thành viên
 
@@ -282,12 +281,12 @@ trên phải.
 |---|---|---|---|---|
 | `notify_place` | choice | `top`; `bottom`: góc dưới phải, ngay trên thanh | `top` | XML (`xfce4-notifyd /notify-location`) |
 | `notify_count` | choice | `number`: chuông có số, như hôm nay; `pill`: viên "3 thông báo mới"; `bell`: chỉ chuông | `number` | C (`cc-notifications.c`), trong đặc tả status |
-| `notify_summary` | switch | viên nổi "11 thông báo mới" ngay trên thanh, như ảnh | tắt | Không, trừ khi viết thêm C |
+| `notify_summary` | switch | viên nổi "11 thông báo mới" ngay trên thanh, như ảnh | tắt | C (đặc tả status) |
 
 **Cinnamon:**
 - `notify_place`: `org.cinnamon.desktop.notifications bottom-notifications`;
 - `notify_count`: bản vá nhỏ của applet thông báo (nhãn đã có, chỉ đổi chữ);
-- `notify_summary`: mã mới trong extension của CaramOS Looks. Để sau, làm nếu chủ dự án muốn.
+- `notify_summary`: mã mới trong extension của CaramOS Looks (chủ dự án đã chọn làm, phần 13).
 
 ---
 
@@ -458,8 +457,8 @@ Phông nào cũng phải kiểm đủ dấu tiếng Việt bằng `fc-query` tr�
 | menu Start `font` | như trên | `system` | Whisker: CSS; C: C |
 | đồng hồ `font` | như trên | `system` | XML |
 
-JetBrains Mono, Fira Code, IBM Plex Mono: đề xuất thêm sau, qua bộ tải về của CaramOS Looks (`catalog/`, giấy phép OFL)
-hoặc qua `Depends` của caramos-ota. Chủ dự án quyết, vì gói cài nặng thêm (phần 12).
+JetBrains Mono, Fira Code, IBM Plex Mono: tải về khi người dùng chọn, qua bộ tải về của CaramOS Looks (`catalog/`, giấy
+phép OFL), như chủ dự án đã quyết (phần 13).
 
 ---
 
@@ -512,17 +511,24 @@ Tắt `icons` thì Thùng rác và App Center trên màn hình nền cũng ẩn.
 | `bar.float` | Thử: nền panel trong suốt, khung vẽ bên trong bằng `margin` | |
 | `glass` (kính mờ) | Không: xfwm4 không làm mờ | giữ tắt |
 | `dock.trash`, `unity.trash` | XML: thêm plugin launcher trỏ `caramos-trash.desktop`, id riêng | biểu tượng đầy, rỗng không tự đổi |
-| `menubar.appname` | Cần gói `xfce4-windowck-plugin` (kho Ubuntu, chưa cài) hoặc C | chủ dự án chọn |
+| `menubar.appname` | C (chủ dự án chọn, phần 13) | đặc tả `docs/xfce-plugin-spec-appname.md` |
 | `menubar.bold` | CSS, khi đã có `appname` | |
 
-## 13. Cần chủ dự án quyết
+## 13. Chủ dự án đã quyết (16/12)
 
-1. **Thanh không có danh sách ứng dụng.** Ảnh không có. Đề xuất: không cho tắt, để không ai mất đường mở ứng dụng. Nếu
-   muốn cho tắt: Super mở bảng ứng dụng, Alt + Tab đổi cửa sổ, và màn chọn nói rõ.
-2. **Phông monospace tải thêm** (JetBrains Mono, Fira Code, IBM Plex Mono): qua bộ tải về của CaramOS Looks hay cài sẵn
-   trong caramos-ota.
-3. **Tên thanh hiện ứng dụng đang dùng trên Xfce**: thêm gói `xfce4-windowck-plugin` hay viết trong plugin C.
-4. **Viên tổng kết "11 thông báo mới"** nổi trên thanh: có cần không.
+1. **Thanh không có danh sách ứng dụng: được tắt.**
+   - Lựa chọn `tasks` (switch) ở "Nâng cao" của mọi thanh, mặc định bật. Mọi kiểu chọn nhanh giữ danh sách ứng dụng.
+   - Khi tắt, màn chọn nói rõ: "Bấm phím Super để mở ứng dụng, Alt + Tab để đổi cửa sổ."
+   - `ESSENTIAL` của engine đổi thành: thanh phải có nút Start; danh sách ứng dụng chỉ bắt buộc khi `tasks` bật.
+2. **Phông monospace: tải về khi cần, qua bộ tải về của CaramOS Looks.**
+   - Không cài sẵn trong caramos-ota.
+   - Ưu tiên phông Ubuntu đóng gói (`fonts-jetbrains-mono`, `fonts-firacode`, `fonts-ibm-plex`): lấy tệp phông từ gói,
+     đưa vào bộ phát hành của CaramOS Looks như các bộ icon và theme (`catalog/`), cài vào `~/.local/share/fonts`, không
+     cần sudo.
+   - Phông có sẵn trong CaramOS (Ubuntu Sans Mono, Noto Sans Mono, DejaVu Sans Mono) dùng ngay, không tải.
+3. **Tên ứng dụng đang dùng trên thanh trên của Xfce (`menubar.appname`): viết trong plugin C**, không dùng
+   `xfce4-windowck-plugin`. Đặc tả `docs/xfce-plugin-spec-appname.md`.
+4. **Viên "N thông báo mới": làm.** Lựa chọn `notify_summary` trong phần "Khay và trạng thái", mặc định tắt.
 
 ## 14. Thứ tự làm
 
