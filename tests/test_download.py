@@ -333,7 +333,7 @@ def test_the_wallpapers_come_whole(home, tmp_path):
 
 
 def test_the_last_manifest_stays_for_the_sizes_offline(home, cache, monkeypatch):
-    """Tùy biến shows "Tải N MB" before a look downloads anything (design 7.8): from the manifest, or offline from the
+    """CaramOS Looks shows "Tải N MB" before a look downloads anything (design 7.8): from the manifest, or offline from the
     last one that checked out, checked again."""
     folders, rel = home
     rel.publish()

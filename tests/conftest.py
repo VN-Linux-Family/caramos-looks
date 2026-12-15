@@ -1,4 +1,4 @@
-"""The tests read Tùy biến's Vietnamese words, as a CaramOS Cinnamon session shows them (look/words.py picks the
+"""The tests read CaramOS Looks's Vietnamese words, as a CaramOS Cinnamon session shows them (look/words.py picks the
 language once, when it is imported); test_words.py checks the English ones."""
 
 import os

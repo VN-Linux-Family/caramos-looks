@@ -6,14 +6,14 @@
 The wallpapers are one more set, wallpapers/caramos-wallpapers, from dist/wallpapers (made by make build): the
 wallpapers in "Hình nền giao diện" and Launchpad's blurred copies in "blur", unpacked into ~/.local/share/caramos/look.
 
-Tùy biến downloads manifest.json and manifest.json.sig from the newest GitHub release, checks the signature against
+CaramOS Looks downloads manifest.json and manifest.json.sig from the newest GitHub release, checks the signature against
 the CaramOS Looks release key (keys/caramos-looks-release.asc, shipped with the look), then fetches only the sets a
 module asks for, each checked against its sha256 here, and unpacks it into ~/.local/share/icons or themes.
 
 The archives are reproducible: sorted members, owner root, modes 0644 and 0755, mtime 0. Members are "<name>/...", one
 top folder named after the set. Links stay links: the packs link many icons to others in the same set, and a variant
 (caramos-mactahoe-light, -dark) links most of its folders to its base set, which it then needs installed next to it:
-manifest.json lists those in "needs". A link that is absolute, or leads anywhere else, stops the release: Tùy biến
+manifest.json lists those in "needs". A link that is absolute, or leads anywhere else, stops the release: CaramOS Looks
 would refuse that archive.
 """
 
@@ -146,7 +146,7 @@ def release(version, packs, out, wallpapers=None):
 
 
 def notes(manifest):
-    lines = [f"Bộ icon, theme, con trỏ và hình nền cho Tùy biến, bản {manifest['version']}.", "",
+    lines = [f"Bộ icon, theme, con trỏ và hình nền cho CaramOS Looks, bản {manifest['version']}.", "",
              "| Bộ | Gốc | Giấy phép | Tải | Khi cài |", "|---|---|---|---|---|"]
     for name, s in sorted(manifest["sets"].items()):
         lines.append(f"| `{name}` | {s['title']} của {s['author']} ({s['fork']} @ {s['commit'][:8]}) | {s['license']} "

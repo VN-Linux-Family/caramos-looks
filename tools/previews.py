@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Pictures of the caramos-* icon sets and cursors for Tùy biến's pick lists, drawn from the built packs.
+"""Pictures of the caramos-* icon sets and cursors for CaramOS Looks's pick lists, drawn from the built packs.
 
-Tùy biến shows each icon module as a row of its preview_icons, and each cursor module as four pointers. The
+CaramOS Looks shows each icon module as a row of its preview_icons, and each cursor module as four pointers. The
 caramos-* sets are downloaded only once a look uses them (look/download.py), so before that the app has nothing to
 draw them from: it shows these pictures instead, kept in the module's folder.
 
