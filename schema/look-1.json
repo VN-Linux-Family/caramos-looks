@@ -861,6 +861,58 @@
        "additionalProperties": false,
        "properties": {
         "use": {
+         "const": "chromeos"
+        },
+        "buttons": {
+         "enum": [
+          "right",
+          "left"
+         ]
+        },
+        "title": {
+         "enum": [
+          "caramos",
+          "Be Vietnam Pro SemiBold 10",
+          "Be Vietnam Pro 9.5"
+         ]
+        },
+        "shadow": {
+         "enum": [
+          "caramos",
+          "soft",
+          "medium"
+         ]
+        },
+        "font": {
+         "enum": [
+          "system",
+          "Be Vietnam Pro",
+          "Noto Sans",
+          "Ubuntu Sans",
+          "Ubuntu",
+          "DejaVu Sans",
+          "Liberation Sans"
+         ]
+        },
+        "font_size": {
+         "enum": [
+          "system",
+          "9",
+          "10",
+          "11",
+          "12"
+         ]
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
          "const": "fluent"
         },
         "buttons": {

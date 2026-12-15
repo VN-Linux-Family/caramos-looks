@@ -36,7 +36,21 @@ def test_every_caramos_name_in_the_modules_is_built():
         used |= set(re.findall(r'"(caramos-[a-z0-9-]+)"', f.read_text(encoding="utf-8")))
     # Names the engine sets as a theme, icon pack or cursor; other caramos-* strings (applet ids) are not packs.
     names = {n for n in used if not n.endswith("@caramos") and n.startswith(("caramos-mactahoe", "caramos-fluent"))}
+    # And every theme, icon set or cursor a module sets ("set"), whatever its caramos-* name.
+    for f in (ROOT / "look" / "modules").glob("*/*/module.json"):
+        sets = json.loads(f.read_text(encoding="utf-8")).get("set", {})
+        for v in (sets.values() if isinstance(sets, dict) else [sets]):
+            for n in (v.values() if isinstance(v, dict) else [v]):
+                if isinstance(n, str) and n.startswith("caramos-"):
+                    names.add(n)
     assert names <= set(provided), names - set(provided)
+
+
+def test_the_new_look_theme_comes_from_the_chromeos_fork():
+    entry = next(e for e in CATALOG if e["id"] == "chromeos-gtk")
+    assert entry["fork"] == "VN-Linux-Family/ChromeOS-theme" and entry["kind"] == "themes"
+    assert sorted(entry["provides"]) == ["caramos-dark", "caramos-light"]
+    assert entry["recipe"] == "chromeos_gtk" and entry["license"] == "GPL-3.0"
 
 
 built = pytest.mark.skipif(not PACKS.is_dir(), reason="packs not built (make packs)")
