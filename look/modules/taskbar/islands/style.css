@@ -36,3 +36,8 @@
   color: @fg@;
 }
 /*@end@*/
+/*@if active_color != 'auto'@*/
+.panel-bottom .grouped-window-list-item-box:focus {
+  background-color: @active_color@;
+}
+/*@end@*/

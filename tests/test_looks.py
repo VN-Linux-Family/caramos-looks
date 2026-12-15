@@ -1446,8 +1446,9 @@ def test_a_bar_offers_five_colours_in_its_tone():
                 s = engine.swatches(o, v)
                 assert list(s) == ["green", "caramel", "blue", "rose", "stone"] and own not in s.values()
                 assert all(engine.light_colour(c) == engine.light_colour(tone) for c in s.values()), (mid, v)
-    # the bar, the dock, the Unity bar, the top bar, the shelf and its pills, the islands
-    assert seen == 7
+    # the bar, the dock, the Unity bar, the top bar, the shelf and its pills, the islands; and the plate behind the app
+    # in use on the five taskbars
+    assert seen == 12
     for pale, deep in engine.SWATCHES.values():
         assert engine.light_colour(pale) and not engine.light_colour(deep)
     unity = next(o for o in MODS["taskbar"]["unity"]["options"] if o["key"] == "color")
@@ -3372,3 +3373,80 @@ def test_text_on_a_deep_shelf_reads_on_xfce_too():
     assert "color: #ffffff;" not in xcss[xcss.index("#launcher-6,\n#systray-3 {"):].split("}")[0]
     _, xcss = bar_css({"style": "islands", "color": "#1f3a2b"}, "light")
     assert "@define-color caramos_island_fg #ffffff;" in xcss
+
+
+def drawn(slot_choices, preset, picture, variant=None):
+    """A picture of a preset's taskbar module (an .svg.in) with some options changed, as compose() draws it."""
+    p = engine.load_preset(preset)
+    v = variant or p["variant"]
+    modules = json.loads(json.dumps(p["modules"]))
+    modules["taskbar"].update(slot_choices)
+    sel = engine.resolve(MODS, modules, v)
+    m = MODS["taskbar"][sel["taskbar"]["use"]]
+    env = {**{k: x for k, x in sel["taskbar"].items() if k != "use"}, "VARIANT": v,
+           **MODS["windows"][sel["windows"]["use"]]["palette"][v], **engine.by_variant(m.get("vars", {}), v)}
+    text = engine.render((m["dir"] / f"{picture}.svg.in").read_text(encoding="utf-8"), env, picture)
+    ET.fromstring(text)
+    return text
+
+
+def test_every_taskbar_colours_the_app_in_use():
+    """Step 1.2 of docs/building-blocks-gap.md: the plate behind the app in use ("Màu nền ứng dụng đang dùng") on the
+    five taskbars, and its mark ("Màu dấu ứng dụng đang dùng", bright colours the same in light and dark) on the four
+    that draw one. "Tự động" is the look as it was."""
+    for mid in ("bar", "dock", "unity", "shelf", "islands"):
+        opts = {o["key"]: o for o in MODS["taskbar"][mid]["options"]}
+        assert opts["active_color"]["default"] == "auto" and opts["active_color"]["swatches"] is True, mid
+        assert ("mark_color" in opts) is (mid != "islands"), mid
+        if mid != "islands":
+            assert opts["mark_color"]["advanced"] and engine.swatches(opts["mark_color"], "dark") == engine.MARK_SWATCHES
+    assert list(engine.MARK_SWATCHES.values())[0] == "#f9a825"  # CaramOS's orange first
+    # The Windows bar: its plate and its accent line, or its dot.
+    css, xcss = bar_css({"active_color": "#dde7f3"}, "light", "win-light")
+    focus = css[css.index(".grouped-window-list-item-box:focus {"):]
+    assert "background-color: #dde7f3;" in focus.split("}")[0]
+    assert "background-color: #dde7f3;" in xcss[xcss.index("#docklike-plugin button.active_group {"):].split("}")[0]
+    assert 'fill="#3fae6a"' in drawn({"mark_color": "#3fae6a"}, "win-light", "pill-accent")
+    css, _ = bar_css({"indicator": "dot", "mark_color": "#3fae6a"}, "light", "win-light")
+    focus = css[css.index(".grouped-window-list-item-box:focus {"):].split("}")[0]
+    assert "dot-focus.svg" in focus and 'fill="#3fae6a"' in drawn({"mark_color": "#3fae6a"}, "win-light", "dot-focus")
+    css, _ = bar_css({"indicator": "dot"}, "light", "win-light")
+    assert "dot-focus" not in css  # as it was
+    # The dock: a tile and its own dot, written only when picked.
+    css, xcss = bar_css({"active_color": "#1c2a3c", "mark_color": "#f9a825"}, "dark", "mac-dark")
+    assert "background-color: rgba(28, 42, 60, 0.7);" in css and "dot-focus.svg" in css
+    assert "rgba(28, 42, 60, 0.7)" in xcss
+    assert "dot-focus" not in bar_css({}, "dark", "mac-dark")[0]
+    # Unity: its tile in the colour, the arrow at the right edge (the app in front) in the mark's.
+    f = drawn({"active_color": "#dde7f3", "mark_color": "#f9a825"}, "unity-light", "f")
+    assert 'fill="#dde7f3" fill-opacity="0.5"' in f and 'Z" fill="#f9a825"' in f and 'Z" fill="#ffffff"' in f
+    assert 'fill="#f9a825"' not in drawn({"mark_color": "#f9a825"}, "unity-light", "r")  # the running arrow stays
+    # The shelf: the plate, the orange line or a dot, or no mark.
+    focus = drawn({"active_color": "#f5e4cf", "mark_color": "#3d8fe0"}, "caramos", "focus")
+    assert 'fill="#f5e4cf"' in focus and 'width="14" height="4" rx="2" fill="#3d8fe0"' in focus
+    focus = drawn({"indicator": "dot"}, "caramos", "focus")
+    assert 'width="4" height="4" rx="2" fill="#f9a825"' in focus and 'width="14"' not in focus
+    assert "<rect" not in drawn({"indicator": "none"}, "caramos", "run")
+    assert drawn({"indicator": "none"}, "caramos", "focus").count("<rect") == 1  # the plate only
+    # The islands (CaramOS classic): CaramOS's theme draws them; the plate only when picked.
+    css, xcss = bar_css({"active_color": "#dcebe0"}, "light", "caramos-classic")
+    assert ".grouped-window-list-item-box:focus {\n  background-color: #dcebe0;" in css
+    assert "#docklike-plugin button.active_group {\n  background-color: #dcebe0;" in xcss
+    css, xcss = bar_css({}, "light", "caramos-classic")
+    assert ":focus" not in css[css.index("taskbar: islands"):] and "active_group" not in xcss[xcss.index("taskbar: islands"):]
+
+
+def test_docklike_marks_follow_the_shelf_and_the_mark_colour():
+    """Xfce's docklike draws the marks: the shelf's line, dot or none ("Dấu ứng dụng đang mở"), its orange or the
+    colour picked for the app in use."""
+    shelf = MODS["taskbar"]["shelf"]
+    assert engine.xfce_marks(shelf, {"indicator": "pill", "mark_color": "auto"}) == {
+        "indicator": "pill", "inactive_indicator": "dot", "color": "#f9a825"}
+    assert engine.xfce_marks(shelf, {"indicator": "dot", "mark_color": "#3d8fe0"}) == {
+        "indicator": "dot", "inactive_indicator": "dot", "color": "#3d8fe0"}
+    assert engine.xfce_marks(shelf, {"indicator": "none", "mark_color": "auto"})["inactive_indicator"] == "none"
+    assert engine.xfce_marks(MODS["taskbar"]["bar"], {"mark_color": "#3fae6a"}) == {"color": "#3fae6a"}
+    assert engine.xfce_marks(MODS["taskbar"]["dock"], {"mark_color": "auto"}) == {}
+    import xfce
+    rc = xfce.docklike_values({"icon": 32, "indicator": "none", "inactive_indicator": "none", "color": "#3d8fe0"})
+    assert (rc["indicatorStyle"], rc["inactiveIndicatorStyle"], rc["indicatorColor"]) == ("5", "5", "rgb(61,143,224)")

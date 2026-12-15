@@ -70,7 +70,7 @@
 }
 
 #docklike-plugin button.active_group {
-  background-color: @FOCUS@;
+  background-color: @{ auto(active_color, FOCUS) }@;
 }
 
 #docklike-plugin button.active_group:hover {

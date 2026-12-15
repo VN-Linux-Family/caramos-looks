@@ -293,6 +293,8 @@ SWATCHES = {"green": ("#dcebe0", "#1f3a2b"), "caramel": ("#f5e4cf", "#47301d"), 
 # A text colour option ("swatches": "text"): white or near black, besides "auto" (dark or light, whichever reads on
 # the bar's colour).
 TEXT_SWATCHES = {"white": "#ffffff", "black": "#1b1b1b"}
+# A mark's colour ("swatches": "marks"): bright, the same in light and dark (CaramOS's orange first).
+MARK_SWATCHES = {"orange": "#f9a825", "leaf": "#3fae6a", "sky": "#3d8fe0", "pink": "#e5577b", "white": "#ffffff"}
 # The value of a colour option with "auto": the look picks it (from the light or dark half, the bar's colour, the
 # theme). Such an option names its tone (pale or deep) in "tone", as its default does not.
 AUTO = "auto"
@@ -313,6 +315,8 @@ def swatches(o, variant):
         return {}
     if o["swatches"] == "text":
         return dict(TEXT_SWATCHES)
+    if o["swatches"] == "marks":
+        return dict(MARK_SWATCHES)
     tone = 0 if light_colour(by_variant(o.get("tone", o["default"]), variant)) else 1
     return {name: pair[tone] for name, pair in SWATCHES.items()}
 
@@ -1309,7 +1313,17 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
                      "top": sel["taskbar"].get("position") == "top",
                      "pins": xfce_pins(pins),
                      # A taskbar's own marks (the shelf: an orange bar under the focused app, a dot under the others).
-                     **tb.get("xfce", {}).get("dock", {})}}
+                     **xfce_marks(tb, sel["taskbar"])}}
+
+
+def xfce_marks(m, o):
+    """docklike's marks a taskbar module asks for: its "xfce" {"dock"}, a value of which may be picked by an option as
+    in xfce_part() (the shelf's "Dấu ứng dụng đang mở"), then the option "mark_color" when the person picked one."""
+    dock = {k: v[str(o.get(v["by"]))] if isinstance(v, dict) and "by" in v else v
+            for k, v in m.get("xfce", {}).get("dock", {}).items()}
+    if str(o.get("mark_color", AUTO)).startswith("#"):
+        dock["color"] = o["mark_color"]
+    return dock
 
 
 def own_variant(dark):

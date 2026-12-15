@@ -555,6 +555,10 @@
          "type": "string",
          "pattern": "^#[0-9a-fA-F]{6}$"
         },
+        "active_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+        },
         "gap": {
          "type": "integer",
          "minimum": 4,
@@ -566,6 +570,10 @@
           "intel",
           "true"
          ]
+        },
+        "mark_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
         }
        }
       },
@@ -614,6 +622,10 @@
          "type": "string",
          "pattern": "^#[0-9a-fA-F]{6}$"
         },
+        "active_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+        },
         "gap": {
          "type": "integer",
          "minimum": 4,
@@ -625,6 +637,10 @@
           "intel",
           "true"
          ]
+        },
+        "mark_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
         }
        }
       },
@@ -660,6 +676,10 @@
          "type": "integer",
          "minimum": 0,
          "maximum": 90
+        },
+        "active_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
         },
         "fg": {
          "type": "string",
@@ -727,6 +747,17 @@
          "type": "string",
          "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
         },
+        "indicator": {
+         "enum": [
+          "pill",
+          "dot",
+          "none"
+         ]
+        },
+        "active_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+        },
         "fg": {
          "type": "string",
          "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
@@ -755,6 +786,10 @@
           "intel",
           "true"
          ]
+        },
+        "mark_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
         }
        }
       },
@@ -801,6 +836,10 @@
          "type": "string",
          "pattern": "^#[0-9a-fA-F]{6}$"
         },
+        "active_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+        },
         "gap": {
          "type": "integer",
          "minimum": 6,
@@ -812,6 +851,10 @@
           "intel",
           "true"
          ]
+        },
+        "mark_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
         }
        }
       }
