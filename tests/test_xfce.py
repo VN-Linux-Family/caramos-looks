@@ -742,6 +742,30 @@ def test_caramos_s_own_look_in_dark_has_caramos_s_dark_wallpaper(xf, monkeypatch
     assert xf.value("xfce4-desktop", prop) == "/srv/ảnh/nhà.jpg"
 
 
+def test_the_caramos_look_in_dark_has_indigo_night_on_xfce_too(xf, monkeypatch, tmp_path):
+    """The dark CaramOS look, the default of a new account, kept Sage Mist on Xfce with the dark half's white labels
+    (VM, 16/12): only CaramOS cổ điển swapped the picture. Now every look that keeps the account's wallpaper does,
+    as on Cinnamon (engine.own_half_uri); a picture of the user's own and a look's own picture stay as they are."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    light, dark = tmp_path / "sage.jpg", tmp_path / "indigo.jpg"
+    light.write_bytes(b"x"), dark.write_bytes(b"x")
+    monkeypatch.setattr(xfce, "LIGHT_WALLPAPERS", (str(light),))
+    monkeypatch.setattr(xfce, "DARK_WALLPAPER", str(dark))
+    prop = "/backdrop/screen0/monitorVirtual-1/workspace0/last-image"
+    for preset, picture in (("caramos-dark", dark), ("caramos", light), ("caramos-dark", dark), ("caramos", light)):
+        look, orig = look_for(preset, css=True)
+        assert look["bg"] is None and look["css"]
+        orig = {"wallpapers": {prop: str(light)}}
+        xfce.apply(look, orig)
+        assert xf.value("xfce4-desktop", prop) == str(picture), preset
+    look, _ = look_for("caramos-dark", css=True)
+    xfce.apply(look, {"wallpapers": {prop: "/srv/ảnh/nhà.jpg"}})
+    assert xf.value("xfce4-desktop", prop) == "/srv/ảnh/nhà.jpg"
+    look, orig = look_for("win-light")
+    xfce.apply(look, orig)
+    assert xf.value("xfce4-desktop", prop).endswith("Hoa khế sáng.jpg")
+
+
 def test_windows_move_out_from_under_a_new_top_or_left_bar(xf, monkeypatch):
     monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
     for preset, edges in (("mac-light", [["top"]]), ("unity-light", [["left", "top"]]), ("win-light", [])):
