@@ -2943,6 +2943,41 @@ def test_launcher_is_the_new_looks_bubble():
     assert MODS["start-menu"]["launcher"]["vars"]["dark"]["LNBG"] == "#1e2320"
 
 
+def test_every_menu_keeps_the_classic_groups(copies):
+    """Every Start menu of the looks keeps apps in the classic menu's groups (the XDG menu's folders with their own
+    names and translations), CaramOS's own folder first (caramos-ota's caramos.menu), Quản trị and Cài đặt last as in
+    Cinnamenu. The launcher shows them as folders under "Mở gần đây" (four icons two by two and the name), opens one
+    in place with a way back (Esc goes back one level), shows a group of one app as that app, and searches every app
+    flat; Launchpad shows them as folders too; the Windows 11 Start lists "Tất cả" by group."""
+    groups = (LOOK / "menugroups.js").read_text(encoding="utf-8")
+    assert "const FIRST_GROUP = 'CARAMOS';" in groups and "const LAST = ['ADMINISTRATION', 'PREFERENCES'];" in groups
+    assert "get_root_directory()" in groups and "dir.get_name()" in groups and "get_is_nodisplay()" in groups
+    assert "rank(a) - rank(b) || a.name.localeCompare(b.name, 'vi')" in groups
+    assert "module.exports = {menuGroups, FIRST_GROUP};" in groups
+    for name in ("launcher.js", "launchpad.js", "winstart.js"):
+        assert "const {menuGroups} = require('./menugroups');" in (LOOK / name).read_text(encoding="utf-8"), name
+    ln = (LOOK / "launcher.js").read_text(encoding="utf-8")
+    assert "this.groups = menuGroups(shown);" in ln  # with the app list, before the first opening
+    assert "(this.groups || []).map(g => (g.apps.length === 1 ? g.apps[0] : g))" in ln
+    assert "app.apps ? this._folderTile(app) : this._tile(app)" in ln and "this._gridSoon(group.apps);" in ln
+    assert "else if (this.view === 'folder') this._home();" in ln
+    assert "const FOLDER_ICON = 20;" in ln
+    css = (LOOK / "modules/start-menu/launcher/style.css").read_text(encoding="utf-8")
+    assert ".caramos-ln-folder {" in css and "width: 48px;" in css and ".caramos-ln-back" in css
+    lp = (LOOK / "launchpad.js").read_text(encoding="utf-8")
+    assert "this.root = menuGroups(listed).map(g => (g.apps.length === 1 ? g.apps[0] : g));" in lp
+    assert "else if (this.folder) this._openFolder(null);" in lp and "this.shown = this.folder ? this.folder.apps : this.root;" in lp
+    ws = (LOOK / "winstart.js").read_text(encoding="utf-8")
+    assert "for (const group of menuGroups(listed))" in ws and "letterOf" not in ws
+    # The patched menu copy carries the shared file next to the menus that use it.
+    apply = copies
+    for args in ((False, True, False, False), (False, False, True, False), (False, False, False, True)):
+        apply.start_copy(*args)
+        assert (apply.CMENU_USER / "5.8" / "menugroups.js").read_text(encoding="utf-8") == groups
+    apply.start_copy(True, False, False, False)
+    assert not (apply.CMENU_USER / "5.8" / "menugroups.js").exists()
+
+
 def test_old_records_of_caramos_own_look_are_the_classic_one():
     """active.json of an older engine says {"preset": "caramos", "restore": true}: that is CaramOS cổ điển, never the
     new CaramOS look that has the id "caramos" now."""

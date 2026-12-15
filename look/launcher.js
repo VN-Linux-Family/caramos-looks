@@ -14,6 +14,7 @@ const GLib = imports.gi.GLib;
 const Pango = imports.gi.Pango;
 const St = imports.gi.St;
 const Main = imports.ui.main;
+const {menuGroups} = require('./menugroups');
 
 const WIDTH = 624;
 const HEIGHT = 656;
@@ -25,6 +26,7 @@ const BAR = 12;                                 // room for the scroll bar on th
 const CELL_W = Math.floor((WIDTH - 2 * PAD - BAR) / COLS);
 const CELL_H = 112;
 const ICON = 48;
+const FOLDER_ICON = 20;                         // the four icons on a folder's 48 px plate
 const SHADE = 56;                               // the shadow picture's room around the bubble (shadow.svg)
 // Opening shows the first rows at once and adds the others once it has risen, a few rows at a time while Cinnamon is
 // idle: building every tile before the first frame took 1.7 s on a computer without a graphics driver (perfbench,
@@ -90,6 +92,7 @@ var Launcher = class Launcher {
         }
         if (!this.pool) {
             this.pool = this._pool();
+            this.groups = menuGroups(shown);
             this.view = null;
         }
         return true;
@@ -366,7 +369,25 @@ var Launcher = class Launcher {
         this.body.add(this.top, {x_fill: true});
         this._nRecent = 0;
         this._fillRecent(this._recent());
-        this._gridSoon(this.pool.filter(e => !e.settings).map(e => e.app));
+        // The classic menu's groups as folders, CaramOS's first; a group of one app is that app.
+        this._gridSoon((this.groups || []).map(g => (g.apps.length === 1 ? g.apps[0] : g)));
+    }
+
+    // A folder opened in the launcher: its name with a way back, and its apps (built when it opens).
+    _folder(group) {
+        this.view = 'folder';
+        this._clear();
+        const head = new St.BoxLayout({style_class: 'caramos-ln-head'});
+        const back = new St.Button({style_class: 'caramos-ln-back', reactive: true, track_hover: true,
+                                    accessible_name: tr('Quay lại', 'Back'),
+                                    child: new St.Icon({icon_name: 'go-previous-symbolic', icon_size: 16})});
+        back.connect('clicked', () => this._home());
+        head.add(back, {y_fill: false, y_align: St.Align.MIDDLE});
+        head.add(new St.Label({style_class: 'caramos-ln-title caramos-ln-folder-title', text: group.name}),
+                 {y_fill: false, y_align: St.Align.MIDDLE});
+        this.body.add(head, {x_fill: true});
+        this.top = head;
+        this._gridSoon(group.apps);
     }
 
     // "Mở gần đây": its tiles are the first of this.rows.
@@ -447,7 +468,7 @@ var Launcher = class Launcher {
         const grid = new St.BoxLayout({style_class: 'caramos-ln-grid', vertical: true});
         for (let r = 0; r * COLS < apps.length; r++) {
             const row = new St.BoxLayout({style_class: 'caramos-ln-row'});
-            apps.slice(r * COLS, (r + 1) * COLS).forEach(app => row.add(this._tile(app)));
+            apps.slice(r * COLS, (r + 1) * COLS).forEach(app => row.add(app.apps ? this._folderTile(app) : this._tile(app)));
             grid.add(row);
         }
         parent.add(grid, {x_fill: false, x_align: St.Align.START});
@@ -470,6 +491,32 @@ var Launcher = class Launcher {
         button.set_child(box);
         button.connect('clicked', () => this._launch(app));
         button._activate = () => this._launch(app);
+        this.rows.push(button);
+        return button;
+    }
+
+    // A folder: the first four icons of its apps on a round plate, two by two, and its name.
+    _folderTile(group) {
+        const button = new St.Button({style_class: 'caramos-ln-tile caramos-ln-folder-tile', reactive: true,
+                                      track_hover: true, width: CELL_W, height: CELL_H, x_fill: true, y_fill: true});
+        const box = new St.BoxLayout({vertical: true, style_class: 'caramos-ln-tile-box'});
+        const plate = new St.BoxLayout({vertical: true, style_class: 'caramos-ln-folder'});
+        for (let r = 0; r < 2; r++) {
+            const row = new St.BoxLayout({style_class: 'caramos-ln-folder-row'});
+            group.apps.slice(r * 2, r * 2 + 2).forEach(app => row.add(app.create_icon_texture(FOLDER_ICON)));
+            plate.add(row);
+        }
+        box.add(plate, {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});
+        const lines = [0, 1].map(() => {
+            const label = new St.Label({style_class: 'caramos-ln-label', text: ''});
+            label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            box.add(label, {x_fill: false, x_align: St.Align.MIDDLE});
+            return label;
+        });
+        this._fit.push({lines, text: group.name});
+        button.set_child(box);
+        button.connect('clicked', () => this._folder(group));
+        button._activate = () => this._folder(group);
         this.rows.push(button);
         return button;
     }
@@ -609,6 +656,7 @@ var Launcher = class Launcher {
         const sym = event.get_key_symbol();
         if (sym === Clutter.KEY_Escape) {
             if (this.search.get_text() || this._preedit) this._clearSearch();
+            else if (this.view === 'folder') this._home();
             else this.close();
             return Clutter.EVENT_STOP;
         }

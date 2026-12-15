@@ -483,6 +483,9 @@ def start_copy(start, launchpad, winstart=False, launcher=False):
         copy_in(HERE / "launcher.js", d / "launcher.js")
         patch("applet.js", LN_APPLET)
         add_switch(LN_KEY, "CaramOS launcher (recently opened, all apps)")
+    if launchpad or winstart or launcher:
+        # Their folders are the classic menu's groups, CaramOS's own first (menugroups.js).
+        copy_in(HERE / "menugroups.js", d / "menugroups.js")
     schema_file.write_text(json.dumps(schema, indent=4, ensure_ascii=False))
     return True
 

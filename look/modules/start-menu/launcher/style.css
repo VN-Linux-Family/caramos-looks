@@ -56,3 +56,25 @@ StEntry.caramos-ln-search StLabel.hint-text { color: @SUBTEXT@; }
 .caramos-ln-tile-box StIcon { margin-bottom: 8px; }
 .caramos-ln-label { font-size: 9.5pt; color: @TEXT@; }
 .caramos-ln-empty { padding: 32px 0; color: @SUBTEXT@; }
+/* Folders: the classic menu's groups (CaramOS first), four icons on a 48 px round plate; opened in the launcher
+   under its name and a back button (Esc goes back too). */
+.caramos-ln-folder {
+  width: 48px;
+  height: 48px;
+  padding: 3px;
+  spacing: 2px;
+  border-radius: 16px;
+  background-color: @LNSEARCH@;
+}
+.caramos-ln-folder-row { spacing: 2px; }
+.caramos-ln-tile-box .caramos-ln-folder { margin-bottom: 8px; }
+.caramos-ln-head { padding: 0 4px 4px 4px; spacing: 6px; }
+.caramos-ln-back {
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  color: @TEXT@;
+}
+.caramos-ln-back:hover,
+.caramos-ln-back:focus { background-color: @HOVER@; }
+.caramos-ln-folder-title { font-size: 11pt; color: @TEXT@; padding: 0; }
