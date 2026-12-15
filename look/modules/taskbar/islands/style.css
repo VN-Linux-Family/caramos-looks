@@ -41,3 +41,10 @@
   background-color: @active_color@;
 }
 /*@end@*/
+/*@if gap != 16@*/
+/* "Khoảng cách giữa icon": the taskbar's copy makes a button the icon and -caramos-gap wide (apply.GWL_GAP); 16 px,
+   as the theme has it, without it. */
+.panel-bottom .grouped-window-list-item-box {
+  -caramos-gap: @gap@px;
+}
+/*@end@*/

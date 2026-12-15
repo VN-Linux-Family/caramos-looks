@@ -120,6 +120,32 @@
       "unit": "%"
     },
     {
+      "key": "radius",
+      "type": "int",
+      "label": {
+        "vi": "Bo góc kệ liền",
+        "en": "Rounded corners (one strip)"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 24,
+      "unit": "px",
+      "xfce": false
+    },
+    {
+      "key": "float",
+      "type": "int",
+      "label": {
+        "vi": "Kệ liền cách mép màn hình",
+        "en": "Gap from the screen edge (one strip)"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 16,
+      "unit": "px",
+      "xfce": false
+    },
+    {
       "key": "pill_color",
       "type": "color",
       "label": {
@@ -340,7 +366,7 @@
     }
   },
   "panel": {
-    "height": "icon + 16",
+    "height": "icon + 16 + (2 * float if style == 'shelf' else 0)",
     "zones": [
       24,
       "icon",

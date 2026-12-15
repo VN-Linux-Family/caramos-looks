@@ -597,6 +597,11 @@
          "minimum": 0,
          "maximum": 32
         },
+        "float": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 24
+        },
         "transparency": {
          "type": "integer",
          "minimum": 0,
@@ -698,6 +703,11 @@
          "type": "string",
          "pattern": "^#[0-9a-fA-F]{6}$"
         },
+        "gap": {
+         "type": "integer",
+         "minimum": 8,
+         "maximum": 32
+        },
         "autohide": {
          "enum": [
           "false",
@@ -742,6 +752,16 @@
          "type": "integer",
          "minimum": 0,
          "maximum": 90
+        },
+        "radius": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 24
+        },
+        "float": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 16
         },
         "pill_color": {
          "type": "string",
