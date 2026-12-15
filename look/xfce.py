@@ -504,6 +504,13 @@ def live_keys():
 OWN = range(100, 300)  # plugins a look writes itself: separators from 100, engine.XFCE_TASKLIST and its pins from 200
 
 
+def own_plugins():
+    """The plugins of OWN the panel has: one xfconf-query for all (once per id made 200, 5 s before the first login's
+    desktop on the VM)."""
+    have = set(props(PANEL, "/plugins"))
+    return [i for i in OWN if f"/plugins/plugin-{i}" in have]
+
+
 def separators_of(panels):
     return sorted({i for p in panels for i in p["plugins"] if 100 <= i < 200})
 
@@ -641,7 +648,7 @@ def write_panels(panels, dock, start=None):
         if restart and start:
             put_start(start)
         if restart:
-            for i in [i for i in OWN if f"/plugins/plugin-{i}" in props(PANEL, "/plugins")]:
+            for i in own_plugins():
                 reset(PANEL, f"/plugins/plugin-{i}", recursive=True)
             for i in separators_of(panels):
                 put(PANEL, f"/plugins/plugin-{i}", "string", "separator")
@@ -751,7 +758,7 @@ def caramos_panels(pins=None, start=None):
     rc = docklike_values(None)
     if pins:
         rc["pinned"] = pins
-    seps = [i for i in OWN if f"/plugins/plugin-{i}" in props(PANEL, "/plugins")]
+    seps = own_plugins()
     if not PANELS_MARK.exists() and not seps and panels_now() == CARAMOS_PANELS and rc == read_rc(DOCKLIKE):
         return False
     stop_panel()

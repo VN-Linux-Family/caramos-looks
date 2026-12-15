@@ -2114,6 +2114,10 @@ def test_before_the_desktop_starts_nothing_waits_for_or_starts_a_part_of_it(tmp_
     stops = []
     monkeypatch.setattr(xfce, "stop_panel", lambda: stops.append("stop"))
     monkeypatch.setattr(xfce, "start_panel", lambda: stops.append("start"))
+    asked = []
+    monkeypatch.setattr(xfce, "props", lambda ch, base="/": asked.append(base) or ["/plugins/plugin-1", "/plugins/plugin-205",
+                                                                                   "/plugins/plugin-205/expand"])
+    assert xfce.own_plugins() == [205] and asked == ["/plugins"]  # one xfconf-query, not one per id of OWN
     xtext = (LOOK / "xfce.py").read_text(encoding="utf-8")
     assert "if restart and running:\n        stop_panel()" in xtext and "if restart and running:\n            start_panel()" in xtext
     # A new account's settings file, made from the applet's schema and its override.
