@@ -20,10 +20,14 @@ nobody gets the new look unless they pick it in CaramOS Looks.
 3. *Done on #131's branch: `caramos-restore-look` calls `preset caramos-classic`, or the account's own new look
    again.* **"Về mặc định CaramOS" restores the classic look** (the `restore` preset) for now. That stays right until the ISO
    default changes (item 4). After that, it should restore whatever the ISO default is.
-4. **ISO default.** New installs get the new look in its dark half, as ChromeOS (owner, 15/12): a gschema
+4. *Done on #131's branch, by the first-login path of item 5 instead of a gschema override: a new account gets
+   `preset caramos-dark --partial` offline at once (verified 16/12 on fresh accounts, Cinnamon and Xfce, network cut).
+   Left: the classic desktop shows for 5–7 s before the chooser applies the look; an override equal to the look
+   would hide that.* **ISO default.** New installs get the new look in its dark half, as ChromeOS (owner, 15/12): a gschema
    override (Cinnamon) and caramos-xfce xfconf (Xfce) equal to what `engine.py preset caramos-dark` writes, plus a build check that both stay equal (spec section 8,
    item 10).
-5. **First login.** `first_run_wanted` returns False when the active record is not a `restore` one. After
+5. *Done (CaramOS Looks `firstrun.first_pick` and the skel mark `first-run`): the chooser opens once with CaramOS and
+   "Tối" picked, the look already applied; then Driver Check, App Center and its tip, one at a time.* **First login.** `first_run_wanted` returns False when the active record is not a `restore` one. After
    `engine.py adopt` writes the new default as the active look, the chooser must still show once. It offers
    CaramOS, CaramOS cổ điển, Windows and macOS, with CaramOS and "Tối" picked for a new account (light stays one
    click away).
@@ -32,7 +36,9 @@ nobody gets the new look unless they pick it in CaramOS Looks.
    **Invite only classic users.** The migration that invites old machines to the new look offers it only to accounts
    still on the old CaramOS look (`caramos-classic` or an old `caramos` restore record). It does not offer it to
    accounts that picked Windows, macOS or their own look. Add a notification and a line in the Update Center.
-7. **Migration audit.** Every migration that writes panel, theme or applet settings must skip accounts on a
+7. *Done 16/12: no migration reads `caramos-look-a/b` or the old ids; the ones after CaramOS Looks are system-wide or
+   guarded by `user_has_custom_look`; the ISO runs migrations with no accounts, so new installs are never invited;
+   the invite leaves a stamp (`invited`) so a re-run never invites twice (#131, 1122295).* **Migration audit.** Every migration that writes panel, theme or applet settings must skip accounts on a
    CaramOS Looks look (the custom-look guard). Re-check them all against the new module ids and against
    `caramos-look-a/b` (Xfce theme layer).
 
@@ -50,7 +56,9 @@ panel); the Python popup is gone, so the Xfce items below point at the C files.
      Looks active record), and give green for `caramos-light/dark`.
 9. **Xfce "Dark mode" tile.** `theme_is_dark()` in `cc-appearance.c` looks for "-dark" in `/Net/ThemeName`. The layer
    name never has it, so the tile says "Disabled" under a dark look. It needs the same fix as item 8.
-10. **Xfce quick-settings layout.** The popup (`cc-popup.c`) packs the sliders above the tiles and has no date line.
+10. *Spec handed to the C plugin's agent (16/12) for items 8–14 on Xfce: the plugin reads the Looks active record
+    (`~/.config/caramos/look/active.json`: `restore`, `variant`, `control-center`, `clock`) as the old Python Control
+    Center did, so no new xfconf setting is needed.* **Xfce quick-settings layout.** The popup (`cc-popup.c`) packs the sliders above the tiles and has no date line.
     The new look (mockups 09, 10) has the tiles first, then the sliders, then the date and the lunar date
     (`cc_lunar_text()` in `cc-lunar.c` already makes the words). A GTK stylesheet cannot reorder widgets or add a
     label, so the plugin needs a layout switch: an xfconf setting that CaramOS Looks turns on, as
@@ -66,17 +74,21 @@ panel); the Python popup is gone, so the Xfce items below point at the C files.
     corners and the card come out over black. The popup window should get the class `caramos-cc-solid` when
     `gdk_screen_is_composited()` is false (and again on `composited-changed`); Looks' gtk.css then fills the card with
     the solid colour (`QSOLID`).
-14. **Popup gap.** Mockups 05 and 06 leave 8 px between the quick-settings popup and the screen edge. Cinnamon's
+14. *Cinnamon done (#107: 8 px from the edge and above the bar); Xfce is in the C plugin's spec.* **Popup gap.** Mockups 05 and 06 leave 8 px between the quick-settings popup and the screen edge. Cinnamon's
     applet has `POPUP_EDGE_MARGIN` 0; the Xfce plugin's `CC_POPUP_EDGE` (`cc-popupbase.h`) is 4.
 
 ## Start menus
 
-15. **CaramOS's folder first in the classic menu.** The looks' own menus (launcher, Launchpad, Windows 11 Start) put
+15. *Done on #131's branch: migration `20261216100100_start_menu_caramos_first` (Cinnamenu 5.8; an order the account
+    saved that differs only in where CaramOS is gets the new one too), checked by the ISO build.* **CaramOS's folder
+    first in the classic menu.** The looks' own menus (launcher, Launchpad, Windows 11 Start) put
     the "CaramOS" group first (`look/menugroups.js`). The classic menu is the system Cinnamenu, which sorts its
     groups by name (`_initAppCategories`), so "CaramOS" comes third in Vietnamese. caramos-ota already patches that
     Cinnamenu (migration `20261203100000_start_menu_search`); a migration and the ISO hook should give the `CaramOS`
     menu id rank 0 in that sort.
-16. **Whisker (Xfce).** Whisker 2.8.3 sorts its groups by name unless its `/sort-categories` is off; then they
+16. *Done on #131's branch: `caramos-order.menu` in `/etc/xdg/caramos-xfce/menus/applications-merged` (the Xfce
+    session only), `sort-categories=false` in the ISO's `whiskermenu-1.rc`, migration
+    `20261216100200_whisker_caramos_first` for computers installed before.* **Whisker (Xfce).** Whisker 2.8.3 sorts its groups by name unless its `/sort-categories` is off; then they
     follow the menu's `<Layout>`. The CaramOS look turns it off and writes a merged menu of the account's own
     (`xfce.MENU_ORDER`: CaramOS first, Settings last). CaramOS's own Whisker (the classic look) still sorts by name,
     "CaramOS" second after "Accessories"; the same two lines in caramos-xfce's `whiskermenu-1.rc` and
