@@ -3,9 +3,10 @@
 // search across the top, "Mở gần đây" (the five apps opened most), then every app A to Z in five columns. Typing
 // searches apps and settings. No power buttons: they are in the quick settings.
 //
-// Light by design, like launchpad.js and winstart.js: nothing exists while it is closed (built on open, destroyed on
-// close), and the only animation is the rise on open and the drop on close, which follow Cinnamon's "effects on
-// menus" switch.
+// Built on the first opening and kept, hidden, while closed, as Cinnamon's own menu is: building it at every opening
+// held the first frame 0.6 to 1.7 s on a computer without a graphics driver (perfbench, menu-open). The list is
+// built again only when apps come or go, the "Mở gần đây" row when it changes. The only animation is the rise on
+// open and the drop on close, which follow Cinnamon's "effects on menus" switch.
 
 const Clutter = imports.gi.Clutter;
 const Cinnamon = imports.gi.Cinnamon;
@@ -55,10 +56,18 @@ var Launcher = class Launcher {
     constructor(applet) {
         this.applet = applet;
         this.actor = null;
+        this._open = false;
+        this.pool = null;
+        this.rows = [];
+        this.selected = -1;
+        // Apps installed or removed: the list is built again at the next opening.
+        this._appsId = Cinnamon.AppSystem.get_default().connect('installed-changed', () => {
+            this.pool = null;
+        });
     }
 
     get isOpen() {
-        return this.actor !== null;
+        return this._open;
     }
 
     toggle() {
@@ -122,18 +131,18 @@ var Launcher = class Launcher {
         return out;
     }
 
-    open() {
-        if (this.isOpen) return;
-        const mon = Main.layoutManager.primaryMonitor;
+    // The bubble and its catcher, for this screen and bar: built again when they change.
+    _build(mon, barH) {
+        if (this.actor) this.actor.destroy();
         this.mon = mon;
-        this.pool = this._pool();
         this.rows = [];
         this.selected = -1;
+        this.view = null;
+        this._recentKey = null;
 
         // A see-through layer over the whole screen: a click outside the bubble closes it.
         this.actor = new St.Widget({style_class: 'caramos-ln-catcher', reactive: true, x: mon.x, y: mon.y,
                                     width: mon.width, height: mon.height});
-        const barH = this._panelHeight();
         const height = Math.min(HEIGHT, mon.height - barH - 2 * GAP);
         const width = Math.min(WIDTH, mon.width - 2 * GAP);
         // The bubble over its shadow, which is a picture (the theme's .caramos-ln-shade): neither takes clicks, so
@@ -163,7 +172,6 @@ var Launcher = class Launcher {
         this.panel.add(scroll, {expand: true, x_fill: true, y_fill: true});
 
         this.search.clutter_text.connect('text-changed', () => this._queueSearch());
-        this._connectPreedit();
         this.search.clutter_text.connect('key-press-event', (a, e) => this._onKey(e));
         this.search.clutter_text.connect('key-release-event', (a, e) => this._onKeyRelease(e));
         // Only a full click outside counts: the release of the click that opened it lands here too.
@@ -180,16 +188,41 @@ var Launcher = class Launcher {
         // Super closes it on release: closing on press would hand the release to Cinnamon, which opens it again.
         this.actor.connect('key-release-event', (a, e) => this._onKeyRelease(e));
 
+        this.actor.hide();
         Main.uiGroup.add_child(this.actor);
+    }
+
+    open() {
+        if (this.isOpen) return;
+        const mon = Main.layoutManager.primaryMonitor;
+        const barH = this._panelHeight();
+        const where = `${mon.x},${mon.y},${mon.width}x${mon.height},${barH},${this._atTop()}`;
+        if (!this.actor || this._where !== where) {
+            this._build(mon, barH);
+            this._where = where;
+        }
+        if (!this.pool) {
+            this.pool = this._pool();
+            this.view = null;
+        }
+        this._open = true;
+        this._pressed = false;
+        this._connectPreedit();
         this._rising = this._animate();
-        this._home();
+        if (this.view !== 'home') this._home();
+        else this._freshen();
+        this.actor.show();
         if (!Main.pushModal(this.actor)) {
-            this.actor.destroy();
-            this.actor = null;
+            this.actor.hide();
+            this._open = false;
+            this._disconnectPreedit();
             return;
         }
         global.stage.set_key_focus(this.search);
 
+        this.bubble.remove_all_transitions();
+        this.bubble.opacity = 255;
+        this.bubble.translation_y = 0;
         if (this._animate()) {
             this.bubble.opacity = 0;
             this.bubble.translation_y = this._atTop() ? -24 : 24;
@@ -207,23 +240,28 @@ var Launcher = class Launcher {
             GLib.source_remove(this._restId);
             this._restId = 0;
         }
-        this._rest = null;
         this._rising = false;
+        this._open = false;
         const actor = this.actor;
-        this.actor = null;
         Main.popModal(actor);
         this._disconnectPreedit();
         if (this._searchId) {
             GLib.source_remove(this._searchId);
             this._searchId = 0;
         }
-        this.rows = [];
-        this.scroll = null;
+        // Hidden, it finishes the list and goes back to it from a search, so the next opening shows it at once.
+        const after = () => {
+            if (this.isOpen || this.actor !== actor) return;
+            actor.hide();
+            if (this.search.get_text()) this.search.set_text('');
+            if (this.view !== 'home') this._home();
+            this._startRest();
+        };
         if (this._animate()) {
             this.bubble.ease({opacity: 0, translation_y: this._atTop() ? -16 : 16, duration: 120,
-                             mode: Clutter.AnimationMode.EASE_IN_QUAD, onComplete: () => actor.destroy()});
+                              mode: Clutter.AnimationMode.EASE_IN_QUAD, onComplete: after});
         } else {
-            actor.destroy();
+            after();
         }
     }
 
@@ -247,14 +285,38 @@ var Launcher = class Launcher {
     _home() {
         this.view = 'home';
         this._clear();
-        const recent = this._recent();
-        if (recent.length) {
-            this.body.add(new St.Label({style_class: 'caramos-ln-title', text: tr('Mở gần đây', 'Recently opened')}),
-                          {x_fill: false, x_align: St.Align.START});
-            this._grid(recent);
-            this.body.add(new St.Widget({style_class: 'caramos-ln-line'}), {x_fill: true});
-        }
+        this.top = new St.BoxLayout({vertical: true});
+        this.body.add(this.top, {x_fill: true});
+        this._nRecent = 0;
+        this._fillRecent(this._recent());
         this._gridSoon(this.pool.filter(e => !e.settings).map(e => e.app));
+    }
+
+    // "Mở gần đây": its tiles are the first of this.rows.
+    _fillRecent(recent) {
+        this._recentKey = recent.map(a => a.get_id()).join(' ');
+        this.top.destroy_all_children();
+        const rest = this.rows.slice(this._nRecent);
+        this.rows = [];
+        if (recent.length) {
+            this.top.add(new St.Label({style_class: 'caramos-ln-title', text: tr('Mở gần đây', 'Recently opened')}),
+                         {x_fill: false, x_align: St.Align.START});
+            this._grid(recent, this.top);
+            this.top.add(new St.Widget({style_class: 'caramos-ln-line'}), {x_fill: true});
+            this._fitLabels();
+        }
+        this._nRecent = this.rows.length;
+        this.rows = this.rows.concat(rest);
+    }
+
+    // An opening of the kept list: at the top, nothing chosen, "Mở gần đây" as it is now.
+    _freshen() {
+        this._select(-1);
+        const recent = this._recent();
+        if (recent.map(a => a.get_id()).join(' ') !== this._recentKey) this._fillRecent(recent);
+        const bar = this.scroll.get_vscroll_bar();
+        const adj = bar && bar.get_adjustment();
+        if (adj) adj.value = 0;
     }
 
     // The first rows now, the rest when Cinnamon is idle (FIRST, CHUNK).
@@ -263,8 +325,9 @@ var Launcher = class Launcher {
         this._fitLabels();
         let at = FIRST;
         if (at >= apps.length) return;
+        const body = this.body;
         const more = () => {
-            if (!this.isOpen) {
+            if (this.body !== body) {
                 this._restId = 0;
                 return GLib.SOURCE_REMOVE;
             }
@@ -303,14 +366,14 @@ var Launcher = class Launcher {
         this._select(0);
     }
 
-    _grid(apps) {
+    _grid(apps, parent = this.body) {
         const grid = new St.BoxLayout({style_class: 'caramos-ln-grid', vertical: true});
         for (let r = 0; r * COLS < apps.length; r++) {
             const row = new St.BoxLayout({style_class: 'caramos-ln-row'});
             apps.slice(r * COLS, (r + 1) * COLS).forEach(app => row.add(this._tile(app)));
             grid.add(row);
         }
-        this.body.add(grid, {x_fill: false, x_align: St.Align.START});
+        parent.add(grid, {x_fill: false, x_align: St.Align.START});
     }
 
     _tile(app) {
@@ -502,5 +565,14 @@ var Launcher = class Launcher {
 
     destroy() {
         this.close();
+        if (this._restId) {
+            GLib.source_remove(this._restId);
+            this._restId = 0;
+        }
+        if (this._appsId) Cinnamon.AppSystem.get_default().disconnect(this._appsId);
+        this._appsId = 0;
+        if (this.actor) this.actor.destroy();
+        this.actor = null;
+        this.body = null;
     }
 };
