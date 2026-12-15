@@ -74,8 +74,15 @@ def test_module_json(slot, mid):
             assert (m["dir"] / m[key]).is_file(), f"{key} file missing"
     if "css" in m.get("xfce", {}):
         assert (m["dir"] / m["xfce"]["css"]).is_file(), "xfce css file missing"
-    assert m.get("xfce", {}).get("panel", "bar") in ("bar", "islands", "dock")
-    assert m.get("xfce", {}).get("background", "clear") in ("clear", "theme", "color")
+    for key, default, allowed in (("panel", "bar", ("bar", "islands", "dock")),
+                                  ("background", "clear", ("clear", "theme", "color"))):
+        v = m.get("xfce", {}).get(key, default)
+        if isinstance(v, dict):  # picked by an option: a value for each of its choices
+            by = next(o for o in m["options"] if o["key"] == v["by"])
+            assert set(v) - {"by"} == {c["value"] for c in by["choices"]}, key
+            assert set(v[c["value"]] for c in by["choices"]) <= set(allowed), key
+        else:
+            assert v in allowed, key
     for o in m.get("options", []):
         assert o.get("xfce", False) is False, f"{o['key']}: \"xfce\" may only be false (Xfce has no such thing)"
     if m.get("xfce", {}).get("background") == "color":
@@ -1380,7 +1387,7 @@ def test_a_bar_offers_five_colours_in_its_tone():
                 s = engine.swatches(o, v)
                 assert list(s) == ["green", "caramel", "blue", "rose", "stone"] and own not in s.values()
                 assert all(engine.light_colour(c) == engine.light_colour(own) for c in s.values()), (mid, v)
-    assert seen == 4  # the bar, the dock, the Unity bar and the top bar
+    assert seen == 5  # the bar, the dock, the Unity bar, the top bar and the shelf
     for pale, deep in engine.SWATCHES.values():
         assert engine.light_colour(pale) and not engine.light_colour(deep)
     unity = next(o for o in MODS["taskbar"]["unity"]["options"] if o["key"] == "color")
@@ -2628,3 +2635,112 @@ def test_the_white_and_black_khe_of_older_looks_become_the_one_colour_khe():
         assert engine.clean(opt, old, "dark") == "khe-mono"
     assert engine.clean(opt, "khe-nothing", "dark") == opt["default"]
     assert logo_for("mac-dark", **{"start-button": {"use": "khe", "icon": "khe-white"}}) == ("khe-white", False)
+
+
+# ---------------------------------------------------------------- the new default look: the shelf
+
+def shelf_sel(variant="light", **taskbar):
+    """win-light with the shelf for a taskbar (the new look's preset comes with Task 7)."""
+    modules = json.loads(json.dumps(engine.load_preset("win-light")["modules"]))
+    modules["taskbar"] = {"use": "shelf", **taskbar}
+    modules["windows"] = {"use": "chromeos"}
+    return engine.resolve(MODS, modules, variant)
+
+
+def test_shelf_has_no_show_desktop():
+    """The shelf (design 0, 3): the round khế left, the apps in the middle, then the tray, the date and the status
+    pills and Feedback & Help; no Show desktop corner and no option for one."""
+    m = MODS["taskbar"]["shelf"]
+    assert m["layout"] == {"panel": "bottom", "left": ["start"], "center": ["tasks"],
+                           "right": ["tray", "printers", "notifications", "clock", "control-center", "help"]}
+    assert not any(o["key"] == "show_desktop" for o in m["options"])
+    style = next(o for o in m["options"] if o["key"] == "style")
+    assert style["default"] == "shelf" and [c["value"] for c in style["choices"]] == ["shelf", "islands"]
+    assert [c["label"]["vi"] for c in style["choices"]] == ["Kệ liền", "3 đảo"]
+    icon = next(o for o in m["options"] if o["key"] == "icon")
+    assert (icon["default"], icon["min"], icon["max"]) == (32, 24, 32)
+    for style in ("shelf", "islands"):
+        sel = shelf_sel(style=style)
+        (_, _, _, lay), = engine.bars(MODS, sel)
+        assert "show-desktop" not in lay["right"], style
+        css = engine.compose(MODS, sel, "light", build=False)[0]
+        assert "show-desktop" not in css
+    # The marks: the focused app on a plate with an orange mark under it, a dot under the others that run.
+    for v, pill in (("light", "#d8e3db"), ("dark", "#2b322d")):
+        sel = shelf_sel(v)
+        env = {**sel["taskbar"], "VARIANT": v, **MODS["windows"]["chromeos"]["palette"][v],
+               **MODS["taskbar"]["shelf"]["vars"][v]}
+        focus = engine.render((ROOT / "look/modules/taskbar/shelf/focus.svg.in").read_text(encoding="utf-8"), env, "f")
+        assert f'fill="{pill}"' in focus and 'fill="#f9a825"' in focus and 'width="14" height="4"' in focus
+        run = engine.render((ROOT / "look/modules/taskbar/shelf/run.svg.in").read_text(encoding="utf-8"), env, "r")
+        assert 'width="4" height="4"' in run and MODS["windows"]["chromeos"]["palette"][v]["SUBTEXT"] in run
+        ET.fromstring(focus), ET.fromstring(run)
+
+
+def test_shelf_islands_on_cinnamon_draw_their_own_islands():
+    """"3 đảo" on Cinnamon: the new colours, so the islands are the shelf's own CSS, not Cinnamon-Delight's."""
+    css = engine.compose(MODS, shelf_sel(style="islands"), "light", build=False)[0]
+    assert ".panel-bottom .grouped-window-list-box {" in css and ".panel-bottom .panelRight {" in css
+    assert "rgba(238, 243, 239, 0.9)" in css
+    flat = engine.compose(MODS, shelf_sel(), "light", build=False)[0]
+    assert "#panel.panel-bottom {\n  background-color: rgba(238, 243, 239, 0.9);" in flat
+
+
+def test_shelf_islands_on_xfce_keep_the_round_right_island():
+    """"3 đảo" on Xfce: the right island is panel-islands.css's pieces (Feedback & Help ends it round); the shelf's
+    round patches and pills for the one bar would square it off and leave Feedback & Help outside it."""
+    islands = engine.compose_xfce(MODS, shelf_sel(style="islands"), "light")
+    shelf = engine.compose_xfce(MODS, shelf_sel(), "light")
+    for rule in ("#launcher-6 button image {", "#clock-button:hover label,", "#caramos-cc-indicator image,"):
+        assert rule not in islands and rule in shelf, rule
+    assert "@define-color caramos_island " in islands
+
+
+def test_khe_circle_is_orange_on_a_round_plate():
+    """The round menu button (owner, section 0): CaramOS's orange khế, 22 of 36 px, on a circle in the pill colour of
+    the bar's tone."""
+    opt = next(o for o in MODS["start-button"]["khe"]["options"] if o["key"] == "icon")
+    c = next(c for c in opt["choices"] if c["value"] == "khe-circle")
+    assert (c["light_bar"], c["dark_bar"]) == ("khe-circle-light", "khe-circle-dark")
+    size = next(o for o in MODS["start-button"]["khe"]["options"] if o["key"] == "size")
+    assert size["max"] >= 36
+    for style in ("shelf", "islands"):
+        for v, stem in (("light", "khe-circle-light"), ("dark", "khe-circle-dark")):
+            sel = shelf_sel(v, style=style)
+            sel["start-button"] = {**sel["start-button"], "use": "khe", "icon": "khe-circle"}
+            path, spin = engine.start_logo(MODS, sel, v)
+            assert (path.stem, spin) == (stem, False)
+    for stem, plate in (("khe-circle-light", "#d8e3db"), ("khe-circle-dark", "#2b322d")):
+        svg = (engine.HERE / "start" / f"{stem}.svg").read_text(encoding="utf-8")
+        root = ET.fromstring(svg)
+        assert root.get("width") == root.get("height") == "72"
+        assert f'<circle cx="36" cy="36" r="36" fill="{plate}"/>' in svg
+        assert 'fill="#f9a825"' in svg and 'x="14" y="14" width="44" height="44"' in svg
+
+
+def test_a_changed_drawing_gets_a_new_name(build_dir):
+    """Cinnamon keeps a picture it has shown by its file name, even after the file changed: the shelf kept its marks
+    for "Kệ liền" after "3 đảo" (same for a bar's corners, its light and dark accent mark). A module's drawings go to
+    a folder named after what they hold, so new drawings get a new name; the old folder goes; Xfce uses the same."""
+    def assets(sel, v="light"):
+        css = engine.compose(MODS, sel, v)[0]
+        folder = re.search(r'url\("file://([^"]+)/focus\.svg"\)', css)[1]
+        return pathlib.Path(folder), engine.compose_xfce(MODS, sel, v)
+    one, _ = assets(shelf_sel())
+    two, xcss = assets(shelf_sel(style="islands"))
+    assert one != two and two.is_dir() and not one.exists()
+    assert one.parent == two.parent == build_dir and two.name.startswith("taskbar-shelf-")
+    assert assets(shelf_sel(style="islands"))[0] == two  # the same drawings, the same name
+    assert assets(shelf_sel(style="islands"), "dark")[0] != two
+    bar = engine.resolve(MODS, active_look("win-light")["modules"], "light")
+    css = engine.compose(MODS, bar, "light")[0]
+    xcss = engine.compose_xfce(MODS, bar, "light")
+    folder = re.search(r'url\("file://([^"]+)/pill-accent\.svg"\)', css)[1]
+    assert f"file://{folder}/pill-accent.svg" in xcss or "pill-accent" not in xcss
+    # At login Xfce writes its layer again without drawing (engine.refresh_layer): the folder drawn at apply time.
+    named = engine.resolve(MODS, active_look("win-light", taskbar={"labels": True})["modules"], "light")
+    engine.compose(MODS, named, "light")
+    drawn = engine.ASSETS_NOW[("taskbar", "bar")]
+    engine.ASSETS_NOW.clear()
+    assert f'url("file://{drawn}/pill-grey.svg")' in engine.compose_xfce(MODS, named, "light")
+    assert drawn.is_dir() and engine.ASSETS_NOW[("taskbar", "bar")] == drawn

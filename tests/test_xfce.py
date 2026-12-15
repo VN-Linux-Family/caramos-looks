@@ -682,3 +682,34 @@ def test_windows_move_out_from_under_a_new_top_or_left_bar(xf, monkeypatch):
         look, orig = look_for(preset)
         xfce.apply(look, orig)
         assert xf.cleared == edges, preset  # the Dock hides itself, and the Windows bar is at the bottom
+
+
+def test_shelf_on_xfce_is_one_bar_or_three_islands():
+    """The shelf on Xfce: "Kệ liền" is one panel along the bottom, the theme layer paints it; "3 đảo" is CaramOS's
+    three panels with the islands imported (the shelf's CSS gives them the new colours). docklike marks the focused
+    app with a short orange bar and the others with a dot."""
+    p = engine.load_preset("win-light")
+    for style in ("shelf", "islands"):
+        for v in ("light", "dark"):
+            modules = json.loads(json.dumps(p["modules"]))
+            modules["taskbar"] = {"use": "shelf", "style": style}
+            modules["windows"] = {"use": "chromeos"}
+            sel = engine.resolve(MODS, modules, v)
+            css = engine.compose_xfce(MODS, sel, v)
+            look = engine.xfce_look(MODS, sel, v, {"wallpapers": {}}, css)
+            panels = look["panels"]
+            if style == "shelf":
+                assert [(q["position"], q["length"], q["size"], q["background"]) for q in panels] == [
+                    (12, 100, 48, "theme")]
+                solid = "#eef3ef" if v == "light" else "#161a17"
+                assert look["islands"] is None
+                assert f"#XfcePanelWindow,\n#XfcePanelWindowWrapper {{\n  background-color: {solid};" in css
+            else:
+                assert [(q["position"], q["length"]) for q in panels] == [(8, 1), (10, 1), (4, 1)]
+                assert all(q["fill"][3] == 0 for q in panels)
+                assert look["islands"] == v and "@define-color caramos_island " in css
+            assert 15 not in [i for q in panels for i in q["plugins"]]  # no Show desktop
+            assert (look["dock"]["indicator"], look["dock"]["inactive_indicator"], look["dock"]["color"]) == (
+                "pill", "dot", "#f9a825")
+    rc = xfce.docklike_values({"icon": 32, "indicator": "pill", "inactive_indicator": "dot", "color": "#f9a825"})
+    assert (rc["indicatorStyle"], rc["inactiveIndicatorStyle"], rc["indicatorColor"]) == ("2", "1", "rgb(249,168,37)")

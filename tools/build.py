@@ -86,6 +86,23 @@ def build_start():
         (start / f"square-{i}.svg").write_text(squircle_svg(src / f"mac-light-{i}.png"))
     for i in (1, 2):
         (start / f"square-dark-{i}.svg").write_text(squircle_svg(src / f"mac-dark-{i}.png"))
+    for tone, plate in KHE_CIRCLE.items():
+        (start / f"khe-circle-{tone}.svg").write_text(khe_circle_svg(ASSETS / "logo" / "khe-color.svg", plate))
+
+
+# "Khế tròn": the orange khế, 22 of 36 px, on a round plate in the pill colour of the bar's tone (the new look's
+# menu button; owner 2026-12-15).
+KHE_CIRCLE = {"light": "#d8e3db", "dark": "#2b322d"}
+
+
+def khe_circle_svg(khe, plate):
+    """khe (an SVG 512 x 512) in the middle of a 72 px circle, 44 px wide: nested whole, its namespaces with it."""
+    art = re.sub(r"<\?xml[^>]*\?>\s*", "", khe.read_text(encoding="utf-8"), count=1)
+    art = re.sub(r'(<svg\b[^>]*?)\swidth="512"\s+height="512"', r'\1 x="14" y="14" width="44" height="44"', art, count=1)
+    if 'x="14" y="14" width="44" height="44"' not in art:
+        sys.exit(f"{khe.name}: no width and height of 512 to replace")
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">\n'
+            f'<circle cx="36" cy="36" r="36" fill="{plate}"/>\n{art}</svg>\n')
 
 
 def build_walls():

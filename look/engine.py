@@ -446,6 +446,42 @@ def theme_dir(name):
     return pathlib.Path("/usr/share/themes") / name / "cinnamon"
 
 
+# The folder of each module's drawings, as compose() last named it: compose_xfce() uses the same.
+ASSETS_NOW = {}
+
+
+def build_assets(slot, m, env, build=True):
+    """A module's drawings (its *.in templates, rendered, and its other files) in a folder of BUILD named after what
+    they hold: Cinnamon keeps a picture it has shown by its file name, even after the file changed, so new drawings
+    need a new name. The module's older folders go. -> the folder."""
+    import apply
+    import hashlib
+    files = {}
+    for f in sorted(m["dir"].iterdir()):
+        if f.name in ("module.json", "style.css", "gtk.css", "xfce.css") or not f.is_file():
+            continue
+        if f.suffix == ".in":
+            files[f.stem] = render(f.read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/{f.name}").encode()
+        else:
+            files[f.name] = f.read_bytes()
+    digest = hashlib.sha256(b"".join(n.encode() + b"\0" + b + b"\0" for n, b in files.items())).hexdigest()[:12]
+    assets = BUILD / f"{slot}-{m['id']}-{digest}"
+    ASSETS_NOW[(slot, m["id"])] = assets
+    if build:
+        for old in BUILD.glob(f"{slot}-{m['id']}*") if BUILD.is_dir() else ():
+            if old != assets and old.name in (f"{slot}-{m['id']}", f"{slot}-{m['id']}-{old.name[-12:]}"):
+                apply.remove_tree(old)
+        if not assets.is_dir():
+            tmp = assets.with_name(assets.name + ".tmp")
+            if tmp.exists():
+                apply.remove_tree(tmp)
+            tmp.mkdir(parents=True)
+            for name, data in files.items():
+                (tmp / name).write_bytes(data)
+            tmp.rename(assets)
+    return assets
+
+
 def compose(mods, sel, variant, build=True, labels=None):
     """-> (css, gtk_css, layout pieces and settings) for apply.apply(). labels: 'light' or 'dark' desktop labels
     (dark ones on a light wallpaper); by default those of the variant."""
@@ -458,21 +494,11 @@ def compose(mods, sel, variant, build=True, labels=None):
         m = mods[slot][sel[slot]["use"]]
         if "css" not in m and "gtk" not in m:
             continue
-        assets = BUILD / f"{slot}-{m['id']}"
-        env = {"VARIANT": variant, "ASSETS": str(assets), "THEMEDIR": str(theme_dir(tset["theme"])),
+        env = {"VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])),
                **palette, **by_variant(m.get("vars", {}), variant), **sel[slot]}
         env.pop("use", None)
-        if build:
-            if assets.exists():
-                apply.remove_tree(assets)
-            assets.mkdir(parents=True)
-            for f in m["dir"].iterdir():
-                if f.name in ("module.json", "style.css", "gtk.css", "xfce.css"):
-                    continue
-                if f.suffix == ".in":
-                    (assets / f.stem).write_text(render(f.read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/{f.name}"))
-                elif f.is_file():
-                    apply.copy_in(f, assets / f.name)
+        assets = build_assets(slot, m, env, build)
+        env["ASSETS"] = str(assets)
         if "css" in m:
             css = over_theme(render((m["dir"] / m["css"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}"))
             css_parts.append(f"/* ===== {slot}: {m['id']} ===== */\n{css}")
@@ -502,7 +528,11 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         quick = range(XFCE_QUICK, XFCE_QUICK + XFCE_QUICK_MAX) if XFCE_TASKLIST in held else ()
         has.update(HAS_TASKLIST=XFCE_TASKLIST in held, QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
                    QUICK_HOVER="".join(f"#launcher-{i} button:hover,\n" for i in quick))
-        env = {"VARIANT": variant, "ASSETS": str(BUILD / f"{slot}-{m['id']}"), "THEMEDIR": str(theme_dir(tset["theme"])),
+        # The drawings compose() made; at login (refresh_layer) the folder it made when the look was applied.
+        drawn = ASSETS_NOW.get((slot, m["id"])) or build_assets(slot, m, {
+            "VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])), **palette,
+            **by_variant(m.get("vars", {}), variant), **{k: v for k, v in sel[slot].items() if k != "use"}}, build=False)
+        env = {"VARIANT": variant, "ASSETS": str(drawn), "THEMEDIR": str(theme_dir(tset["theme"])),
                **has, **palette, **by_variant(m.get("vars", {}), variant), **xfce_options(m, sel[slot], variant)}
         env.pop("use", None)
         css = render((m["dir"] / m["xfce"]["css"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/xfce")
@@ -724,6 +754,13 @@ def xfce_options(m, o, variant="light"):
     return {**o, **{x["key"]: clean(x, None, variant) for x in m.get("options", []) if x.get("xfce") is False}}
 
 
+def xfce_part(m, o, key, default):
+    """A module's "xfce" {key}: a value, or one picked by an option ({"by": option, value: ...}: the shelf's "Kiểu
+    kệ" is one bar or CaramOS's islands)."""
+    v = m.get("xfce", {}).get(key, default)
+    return v[str(o.get(v["by"]))] if isinstance(v, dict) and "by" in v else v
+
+
 def xfce_layout(mods, sel, pins=None):
     """The look's Xfce panels, in the order of bars(): [{"slot", "module", "position", "length", "size", "icon",
     "autohide", "vertical", "background", "plugins": [ids]}], and "own": [[id, type, {property: [type, value]}]] on
@@ -754,8 +791,8 @@ def xfce_layout(mods, sel, pins=None):
         base = {"slot": m["slot"], "module": m["id"], "size": panel_expr([m["panel"]["height"]], env)[0],
                 "icon": int(o.get("icon", 16)), "autohide": XFCE_HIDE[str(o.get("autohide", "false"))],
                 "vertical": side == "left", **({"own": own} if own else {})}
-        kind = m.get("xfce", {}).get("panel", "bar")
-        paint = m.get("xfce", {}).get("background", "clear")
+        kind = xfce_part(m, o, "panel", "bar")
+        paint = xfce_part(m, o, "background", "clear")
         if paint == "clear":
             base["fill"] = [0.0, 0.0, 0.0, 0.0]
         else:
@@ -1132,6 +1169,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
     """The look for xfce.apply(): what build_look() is for Cinnamon."""
     import apply
     theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
+    tb = mods["taskbar"][sel["taskbar"]["use"]]
     panels = xfce_layout(mods, sel, pins)
     w, sb = sel["windows"], sel["start-button"]
     pic = wallpaper_path(sel, orig) if sel["wallpaper"]["file"] != "caramos" else None
@@ -1143,7 +1181,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
             "shadow": None if w["shadow"] == "caramos" else w["shadow"], "dark": variant == "dark",
             "own-theme": own_set(variant == "dark")["theme"],
-            "css": css, "islands": variant if sel["taskbar"]["use"] == "islands" else None,
+            "css": css, "islands": variant if xfce_part(tb, sel["taskbar"], "panel", "bar") == "islands" else None,
             "bg": str(pic) if pic else None,
             "logo": str(start_logo(mods, sel, variant)[0]) if sb["use"] == "khe" else None,  # Whisker: never turns
             "view": XFCE_VIEW.get(sel["start-menu"]["use"]),
@@ -1151,9 +1189,11 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "dock": {"icon": int(sel["taskbar"].get("icon", 32)), "indicator": sel["taskbar"].get("indicator", "dot"),
                      "color": mods["windows"][sel["windows"]["use"]]["palette"][variant]["ACCENT"],
                      "inactive": mods["windows"][sel["windows"]["use"]]["palette"][variant]["SUBTEXT"],
-                     "vertical": mods["taskbar"][sel["taskbar"]["use"]]["layout"].get("panel") == "left",
+                     "vertical": tb["layout"].get("panel") == "left",
                      "top": sel["taskbar"].get("position") == "top",
-                     "pins": xfce_pins(pins)}}
+                     "pins": xfce_pins(pins),
+                     # A taskbar's own marks (the shelf: an orange bar under the focused app, a dot under the others).
+                     **tb.get("xfce", {}).get("dock", {})}}
 
 
 def own_variant(dark):
