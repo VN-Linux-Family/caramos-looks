@@ -592,6 +592,45 @@ def test_a_look_sets_the_pointer_size_only_when_one_is_picked():
     assert sel["cursor"]["size"] == "mouse"  # not one of the sizes: the default
 
 
+@pytest.mark.parametrize("installed", [True, False])
+def test_caramos_own_pointer_is_the_smooth_busy_one_where_caramos_has_it(installed, monkeypatch, tmp_path):
+    """"Bibata đen (CaramOS)" and CaramOS's own look set CaramOS's pointer, Bibata-Modern-Classic-CaramOS (its busy
+    pointer turns evenly, H-1269); a CaramOS from before it has only Bibata's own, and keeps that."""
+    import apply
+    folder = tmp_path / "icons" / apply.CARAMOS_CURSOR
+    if installed:
+        folder.mkdir(parents=True)
+    monkeypatch.setattr(apply, "CARAMOS_CURSOR_DIR", folder)
+    want = "Bibata-Modern-Classic-CaramOS" if installed else "Bibata-Modern-Classic"
+    assert MODS["cursor"]["bibata"]["set"] == "Bibata-Modern-Classic-CaramOS"
+    assert MODS["cursor"]["bibata"]["preview_cursor"] == "Bibata-Modern-Classic"  # the busy pointers only: no arrow
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    sel = engine.resolve(MODS, {**engine.load_preset("win-light")["modules"], "cursor": {"use": "bibata"}}, "light")
+    assert engine.build_look(MODS, sel, "light", orig, None)["cursor"] == want
+    assert apply.caramos(orig)["cursor"] == want
+    monkeypatch.setattr(engine, "STYLES", tmp_path / "no-styles")
+    assert engine.own_set(False)["cursor"] == want
+    assert apply.own_cursor("Bibata-Modern-Ice") == "Bibata-Modern-Ice"
+
+
+def test_both_bibata_pointers_are_caramos_own_when_reading_the_desktop(monkeypatch):
+    """CaramOS moves the accounts from Bibata's own pointer to its own (migration 20261215130000): neither is a pointer
+    changed by hand, nor a change of a locked look for every account."""
+    want = {"icons": "caramos-fluent", "cursor": "Bibata-Modern-Classic", "wallpaper": None}
+    for now in ("Bibata-Modern-Classic-CaramOS", "Bibata-Modern-Classic"):
+        monkeypatch.setattr(engine, "live_parts", lambda: {"icons": "caramos-fluent", "cursor": now})
+        assert engine.by_hand({"modules": {}, "set": want}) == {}
+        assert engine.by_hand({"modules": {}, "set": {**want, "cursor": "Bibata-Modern-Classic-CaramOS"}}) == {}
+    monkeypatch.setattr(engine, "live_parts", lambda: {"icons": "caramos-fluent", "cursor": "Bibata-Modern-Ice"})
+    assert engine.by_hand({"modules": {}, "set": want}) == {"cursor": "Bibata-Modern-Ice"}
+    key, xkey = "org.cinnamon.desktop.interface cursor-theme", "xsettings /Gtk/CursorThemeName"
+    assert engine.same_keys({key: "'Bibata-Modern-Classic'", xkey: "Bibata-Modern-Classic", "a": "1"},
+                            {key: "'Bibata-Modern-Classic-CaramOS'", xkey: "Bibata-Modern-Classic-CaramOS", "a": "1"})
+    assert not engine.same_keys({key: "'Bibata-Modern-Classic'"}, {key: "'Bibata-Modern-Ice'"})
+    assert not engine.same_keys({"a": "Bibata-Modern-Classic"}, {"a": "Bibata-Modern-Classic-CaramOS"})
+    assert not engine.same_keys(None, {key: "x"})
+
+
 def test_a_look_keeps_the_users_font():
     """Cài đặt > Phông chữ: someone who made the text bigger (Be Vietnam Pro 12) kept it only until the next look,
     which wrote Be Vietnam Pro 10 again. No look, CaramOS's own included, sets the font; only "Phông chữ" and "Cỡ
