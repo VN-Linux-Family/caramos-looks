@@ -2686,6 +2686,16 @@ def test_shelf_islands_on_cinnamon_draw_their_own_islands():
     assert "#panel.panel-bottom {\n  background-color: rgba(238, 243, 239, 0.9);" in flat
 
 
+def test_shelf_islands_on_xfce_keep_the_round_right_island():
+    """"3 đảo" on Xfce: the right island is panel-islands.css's pieces (Feedback & Help ends it round); the shelf's
+    round patches and pills for the one bar would square it off and leave Feedback & Help outside it."""
+    islands = engine.compose_xfce(MODS, shelf_sel(style="islands"), "light")
+    shelf = engine.compose_xfce(MODS, shelf_sel(), "light")
+    for rule in ("#launcher-6 button image {", "#clock-button:hover label,", "#caramos-cc-indicator image,"):
+        assert rule not in islands and rule in shelf, rule
+    assert "@define-color caramos_island " in islands
+
+
 def test_khe_circle_is_orange_on_a_round_plate():
     """The round menu button (owner, section 0): CaramOS's orange khế, 22 of 36 px, on a circle in the pill colour of
     the bar's tone."""

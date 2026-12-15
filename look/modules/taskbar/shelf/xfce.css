@@ -62,7 +62,9 @@
   background-color: @PILL@;
 }
 
-/* The right side: tray icons and Feedback & Help light a 32 px round patch; the date and the status are pills. */
+/* The right side on the one bar: tray icons and Feedback & Help light a 32 px round patch; the date and the status
+   are pills. "3 đảo" keeps the island pieces of panel-islands.css there (its right island ends round). */
+/*@if style == 'shelf'@*/
 #launcher-6,
 #systray-3 {
   color: @TEXT@;
@@ -122,3 +124,4 @@
   color: @TEXT@;
   font-weight: 500;
 }
+/*@end@*/
