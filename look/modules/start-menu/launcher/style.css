@@ -11,7 +11,7 @@
 .caramos-ln-top {
   min-height: 60px;
   padding: 0 16px;
-  border-bottom: 1px solid @LINE@;
+  border-bottom: 1px solid @MENULINE@;
 }
 StEntry.caramos-ln-search,
 StEntry.caramos-ln-search:hover,
@@ -48,6 +48,7 @@ StEntry.caramos-ln-search StLabel.hint-text { color: @SUBTEXT@; }
 .caramos-ln-tile:hover { background-color: @HOVER@; }
 .caramos-ln-tile:selected,
 .caramos-ln-tile:selected:hover { background-color: @SEL@; }
-.caramos-ln-tile-box { padding-top: 14px; spacing: 8px; }
-.caramos-ln-label { font-size: 9.5pt; color: @TEXT@; text-align: center; }
+.caramos-ln-tile-box { padding-top: 12px; spacing: 6px; }
+.caramos-ln-tile-box StIcon { margin-bottom: 2px; }
+.caramos-ln-label { font-size: 9.5pt; color: @TEXT@; }
 .caramos-ln-empty { padding: 32px 0; color: @SUBTEXT@; }

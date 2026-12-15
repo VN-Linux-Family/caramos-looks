@@ -20,7 +20,8 @@ const GAP = 8;                                  // from the screen edge and from
 const COLS = 5;
 const RECENT = 5;
 const PAD = 12;                                 // the grid's inset from the bubble's sides
-const CELL_W = Math.floor((WIDTH - 2 * PAD) / COLS);
+const BAR = 12;                                 // room for the scroll bar on the right
+const CELL_W = Math.floor((WIDTH - 2 * PAD - BAR) / COLS);
 const CELL_H = 100;
 const ICON = 48;
 // Vietnamese as written, English for a session in any other language (as CaramOS Looks's words.py).
@@ -204,6 +205,7 @@ var Launcher = class Launcher {
     _clear() {
         this.body.destroy_all_children();
         this.rows = [];
+        this._fit = [];
         this.selected = -1;
         const bar = this.scroll.get_vscroll_bar();
         const adj = bar && bar.get_adjustment();
@@ -221,6 +223,7 @@ var Launcher = class Launcher {
             this.body.add(new St.Widget({style_class: 'caramos-ln-line'}), {x_fill: true});
         }
         this._grid(this.pool.filter(e => !e.settings).map(e => e.app));
+        this._fitLabels();
     }
 
     _results(q) {
@@ -237,6 +240,7 @@ var Launcher = class Launcher {
             return;
         }
         this._grid(found.map(e => e.app));
+        this._fitLabels();
         this._select(0);
     }
 
@@ -247,7 +251,7 @@ var Launcher = class Launcher {
             apps.slice(r * COLS, (r + 1) * COLS).forEach(app => row.add(this._tile(app)));
             grid.add(row);
         }
-        this.body.add(grid, {x_fill: false, x_align: St.Align.MIDDLE});
+        this.body.add(grid, {x_fill: false, x_align: St.Align.START});
     }
 
     _tile(app) {
@@ -255,18 +259,60 @@ var Launcher = class Launcher {
                                       width: CELL_W, height: CELL_H});
         const box = new St.BoxLayout({vertical: true, style_class: 'caramos-ln-tile-box'});
         box.add(app.create_icon_texture(ICON), {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});
-        const label = new St.Label({style_class: 'caramos-ln-label', text: app.get_name()});
-        label.clutter_text.line_wrap = true;
-        label.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
-        label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-        label.clutter_text.line_alignment = Pango.Alignment.CENTER;
-        label.set_width(CELL_W - 12);
-        box.add(label, {x_fill: false, x_align: St.Align.MIDDLE});
+        // A name takes two lines at most: a wrapped label would ellipsize its one line, so two labels.
+        const lines = [0, 1].map(() => {
+            const label = new St.Label({style_class: 'caramos-ln-label', text: ''});
+            label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            box.add(label, {x_fill: false, x_align: St.Align.MIDDLE});
+            return label;
+        });
+        this._fit.push({lines, text: app.get_name()});
         button.set_child(box);
         button.connect('clicked', () => this._launch(app));
         button._activate = () => this._launch(app);
         this.rows.push(button);
         return button;
+    }
+
+    // Break a name after the last word that fits the first line, evenly when both lines fit (Vietnamese words are
+    // syllables: "Trung tâm / cập nhật"); the rest ellipsized on the second. Measured once the labels have their
+    // style, where the theme's font applies (as winstart.js).
+    _fitLabels() {
+        const max = CELL_W - 12;
+        for (const {lines, text} of this._fit) {
+            const [first, second] = lines;
+            first.ensure_style();
+            const font = first.get_theme_node().get_font();
+            const width = t => {
+                const layout = first.clutter_text.create_pango_layout(t);
+                layout.set_font_description(font);
+                return layout.get_pixel_size()[0];
+            };
+            const words = text.split(' ');
+            let cut = words.length;
+            if (width(text) > max) {
+                let best = Infinity;
+                cut = 0;
+                for (let i = 1; i < words.length; i++) {
+                    const a = width(words.slice(0, i).join(' ')), b = width(words.slice(i).join(' '));
+                    if (a <= max && b <= max && Math.max(a, b) < best) {
+                        best = Math.max(a, b);
+                        cut = i;
+                    }
+                }
+                if (!cut) {
+                    for (let i = 1; i < words.length && width(words.slice(0, i).join(' ')) <= max; i++) cut = i;
+                }
+            }
+            if (cut === 0) cut = 1;
+            first.text = words.slice(0, cut).join(' ');
+            second.text = words.slice(cut).join(' ');
+            for (const label of lines) {
+                if (width(label.text) > max) label.set_width(max);
+            }
+            second.visible = second.text !== '';
+        }
+        this._fit = [];
     }
 
     _launch(app) {
