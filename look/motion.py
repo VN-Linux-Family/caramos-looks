@@ -68,8 +68,13 @@ XFCE_PANEL = "xfconf xfce4-panel /panels/panel-{}/popdown-speed uint"  # every p
 XFCE_PANEL_VALUES = ("25", {"light": "0", "off": "0"})
 
 
-def run(argv):
-    return subprocess.run(argv, capture_output=True, text=True)
+# How long a notice waits for a button. notify-send with --action waits until the notice is closed, and GNOME, or
+# Cinnamon's tray, keeps a notice that nobody clicks for good: so after this the notice process ends, buttons and all.
+NOTICE_WAIT = 600
+
+
+def run(argv, timeout=None):
+    return subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
 
 
 def desktop():
@@ -270,8 +275,12 @@ def notice(level):
     else:
         body = tr("Máy này chưa chạy driver card đồ hoạ nên CaramOS đã tắt hiệu ứng chuyển động cho đỡ giật.")
         other = "driver=" + tr("Kiểm tra driver") if DRIVER_CHECK.exists() else "keep=" + tr("Để vậy")
-    r = run(["notify-send", "--app-name=" + tr("CaramOS Looks"), "--icon=preferences-desktop-theme",
-             "--action=full=" + tr("Bật lại hiệu ứng"), f"--action={other}", tr("Hiệu ứng chuyển động"), body])
+    try:
+        r = run(["notify-send", "--app-name=" + tr("CaramOS Looks"), "--icon=preferences-desktop-theme",
+                 "--action=full=" + tr("Bật lại hiệu ứng"), f"--action={other}", tr("Hiệu ứng chuyển động"), body],
+                timeout=NOTICE_WAIT)
+    except (OSError, subprocess.TimeoutExpired):  # no notify-send, or nobody answered: the level stays
+        return
     answer = r.stdout.strip()
     if answer == "full":
         choose("full")

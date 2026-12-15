@@ -2162,6 +2162,20 @@ def test_the_notice_asks_before_it_undoes(repairs, monkeypatch):
         assert undone == want
 
 
+def test_the_repair_notice_waits_for_hoan_tac_only_so_long(repairs, monkeypatch):
+    """notify-send --action waits until the notice is closed, and a notice nobody clicks can stay for good: the notice
+    process gives up after engine.NOTICE_WAIT, and the bars stay repaired."""
+    undone, waits = [], []
+    monkeypatch.setattr(engine, "repair_undo", lambda: undone.append(1))
+
+    def nobody(argv, timeout=None, **kw):
+        waits.append(timeout)
+        raise subprocess.TimeoutExpired(argv, timeout)
+    monkeypatch.setattr(engine.subprocess, "run", nobody)
+    engine.repair_notice()
+    assert waits == [engine.NOTICE_WAIT] and 0 < engine.NOTICE_WAIT <= 900 and not undone
+
+
 def test_a_look_being_applied_is_marked_and_turns_repairs_back_on(user_files, monkeypatch, tmp_path):
     apply = user_files
     import download
