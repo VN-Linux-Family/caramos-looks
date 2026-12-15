@@ -2947,8 +2947,8 @@ def test_every_menu_keeps_the_classic_groups(copies):
     """Every Start menu of the looks keeps apps in the classic menu's groups (the XDG menu's folders with their own
     names and translations), CaramOS's own folder first (caramos-ota's caramos.menu), Quản trị and Cài đặt last as in
     Cinnamenu. The launcher shows them as folders under "Mở gần đây" (four icons two by two and the name), opens one
-    in place with a way back (Esc goes back one level), shows a group of one app as that app, and searches every app
-    flat; Launchpad shows them as folders too; the Windows 11 Start lists "Tất cả" by group."""
+    in place with a way back (Esc goes back one level), makes a group of one app a folder too, and searches every
+    app flat; Launchpad shows them as folders too; the Windows 11 Start lists "Tất cả" by group."""
     groups = (LOOK / "menugroups.js").read_text(encoding="utf-8")
     assert "const FIRST_GROUP = 'CARAMOS';" in groups and "const LAST = ['ADMINISTRATION', 'PREFERENCES'];" in groups
     assert "get_root_directory()" in groups and "dir.get_name()" in groups and "get_is_nodisplay()" in groups
@@ -2958,14 +2958,17 @@ def test_every_menu_keeps_the_classic_groups(copies):
         assert "const {menuGroups} = require('./menugroups');" in (LOOK / name).read_text(encoding="utf-8"), name
     ln = (LOOK / "launcher.js").read_text(encoding="utf-8")
     assert "this.groups = menuGroups(shown);" in ln  # with the app list, before the first opening
-    assert "(this.groups || []).map(g => (g.apps.length === 1 ? g.apps[0] : g))" in ln
+    # Every group is a folder, one of one app too: only "Mở gần đây" holds apps at the top (owner, 15/12).
+    assert "this._gridSoon(this.groups || []);" in ln and "apps.length === 1" not in ln
+    # The first opening after login: the bubble is built and styled while Cinnamon is idle (review of #100: 2-2.7 s).
+    assert "this._warmSoon();" in ln and "todo.splice(0, WARM_STEP).forEach(w => w.get_stage() && w.ensure_style());" in ln
     assert "app.apps ? this._folderTile(app) : this._tile(app)" in ln and "this._gridSoon(group.apps);" in ln
     assert "else if (this.view === 'folder') this._home();" in ln
     assert "const FOLDER_ICON = 20;" in ln
     css = (LOOK / "modules/start-menu/launcher/style.css").read_text(encoding="utf-8")
     assert ".caramos-ln-folder {" in css and "width: 48px;" in css and ".caramos-ln-back" in css
     lp = (LOOK / "launchpad.js").read_text(encoding="utf-8")
-    assert "this.root = menuGroups(listed).map(g => (g.apps.length === 1 ? g.apps[0] : g));" in lp
+    assert "this.root = menuGroups(listed);" in lp and "apps.length === 1" not in lp
     assert "else if (this.folder) this._openFolder(null);" in lp and "this.shown = this.folder ? this.folder.apps : this.root;" in lp
     ws = (LOOK / "winstart.js").read_text(encoding="utf-8")
     assert "for (const group of menuGroups(listed))" in ws and "letterOf" not in ws

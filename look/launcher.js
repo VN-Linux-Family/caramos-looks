@@ -26,7 +26,8 @@ const BAR = 12;                                 // room for the scroll bar on th
 const CELL_W = Math.floor((WIDTH - 2 * PAD - BAR) / COLS);
 const CELL_H = 112;
 const ICON = 48;
-const FOLDER_ICON = 20;                         // the four icons on a folder's 48 px plate
+const FOLDER_ICON = 20;
+const WARM_STEP = 24;                           // widgets styled per idle turn before the first opening                         // the four icons on a folder's 48 px plate
 const SHADE = 56;                               // the shadow picture's room around the bubble (shadow.svg)
 // Opening shows the first rows at once and adds the others once it has risen, a few rows at a time while Cinnamon is
 // idle: building every tile before the first frame took 1.7 s on a computer without a graphics driver (perfbench,
@@ -76,7 +77,29 @@ var Launcher = class Launcher {
         this._prepId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
             this._prepId = 0;
             if (!this.isOpen && this._ready() && this.view !== 'home') this._home();
+            this._warmSoon();
             return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    // Style the prebuilt bubble while Cinnamon is idle, a few widgets at a time: the first opening after login
+    // styled every widget and looked up every icon (the folders' small ones too) at once and took 2 s on a computer
+    // without a graphics driver. Icons load when their style is set, mapped or not.
+    _warmSoon() {
+        if (this._warmId || !this.bubble) return;
+        const todo = [];
+        const walk = a => {
+            if (a instanceof St.Widget) todo.push(a);
+            a.get_children().forEach(walk);
+        };
+        walk(this.bubble);
+        this._warmId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
+            if (this.isOpen || !todo.length) {
+                this._warmId = 0;
+                return GLib.SOURCE_REMOVE;
+            }
+            todo.splice(0, WARM_STEP).forEach(w => w.get_stage() && w.ensure_style());
+            return GLib.SOURCE_CONTINUE;
         });
     }
 
@@ -369,8 +392,9 @@ var Launcher = class Launcher {
         this.body.add(this.top, {x_fill: true});
         this._nRecent = 0;
         this._fillRecent(this._recent());
-        // The classic menu's groups as folders, CaramOS's first; a group of one app is that app.
-        this._gridSoon((this.groups || []).map(g => (g.apps.length === 1 ? g.apps[0] : g)));
+        // The classic menu's groups as folders, CaramOS's first, a group of one app too (owner, 15/12: everything
+        // in groups; only "Mở gần đây" holds apps at the top).
+        this._gridSoon(this.groups || []);
     }
 
     // A folder opened in the launcher: its name with a way back, and its apps (built when it opens).
@@ -693,6 +717,10 @@ var Launcher = class Launcher {
         if (this._prepId) {
             GLib.source_remove(this._prepId);
             this._prepId = 0;
+        }
+        if (this._warmId) {
+            GLib.source_remove(this._warmId);
+            this._warmId = 0;
         }
         if (this._restId) {
             GLib.source_remove(this._restId);

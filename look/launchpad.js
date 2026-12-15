@@ -116,10 +116,10 @@ var Launchpad = class Launchpad {
         this.mon = mon;
         this.page = 0;
         this.selected = -1;
-        // The grid holds the classic menu's groups as folders, CaramOS's first (a group of one app is that app);
+        // The grid holds the classic menu's groups as folders, CaramOS's first, a group of one app too;
         // search looks through every app.
         this.allApps = this._apps();
-        this.root = menuGroups(listed).map(g => (g.apps.length === 1 ? g.apps[0] : g));
+        this.root = menuGroups(listed);
         this.folder = null;
         this.shown = this.root;
 
