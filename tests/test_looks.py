@@ -2891,10 +2891,21 @@ def test_launcher_switch_in_the_menu_copy(copies):
 def test_launcher_is_the_new_looks_bubble():
     """The launcher of the CaramOS look: a 624 x 656 bubble 8 px from the screen edge and the shelf, 5 columns, the
     5 most used apps first, no power buttons (they are in quick settings), and the Lotus preedit searched."""
-    # St blurs a shadow on the CPU: 48 px held the first frame 1.2 s without a graphics driver; 12 px at most.
+    # St blurs a box-shadow on the CPU at every opening: 48 px held the first frame 1.2 s without a graphics driver.
+    # The shadow is a picture under the bubble instead.
     css = (ROOT / "look/modules/start-menu/launcher/style.css").read_text(encoding="utf-8")
-    blur = re.search(r"\.caramos-ln \{[^}]*box-shadow: 0 (\d+)px (\d+)px", css)
-    assert blur and int(blur[2]) <= 12
+    bubble = re.search(r"\n\.caramos-ln \{[^}]*\}", css)[0]
+    assert "box-shadow" not in bubble
+    assert 'border-image: url("file://@ASSETS@/shadow.svg") 96 96 96 96;' in css
+    js = (ROOT / "look/launcher.js").read_text(encoding="utf-8")
+    assert "style_class: 'caramos-ln-shade'" in js and "const SHADE = 56;" in js
+    for v in ("light", "dark"):
+        env = MODS["windows"]["chromeos"]["palette"][v]
+        svg = engine.render((ROOT / "look/modules/start-menu/launcher/shadow.svg.in").read_text(encoding="utf-8"),
+                            env, "shadow")
+        root = ET.fromstring(svg)
+        assert root.get("width") == root.get("height") == "208"
+        assert f'fill-opacity="{env["MENUSHADOW"]}"' in svg
     js = (LOOK / "launcher.js").read_text(encoding="utf-8")
     for want in ("const WIDTH = 624;", "const HEIGHT = 656;", "const COLS = 5;", "const RECENT = 5;", "const GAP = 8;",
                  "Cinnamon.AppUsage.get_default()", "'update-preedit-text'", "Main.pushModal(this.actor)",

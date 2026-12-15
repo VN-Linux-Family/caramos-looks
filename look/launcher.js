@@ -24,6 +24,7 @@ const BAR = 12;                                 // room for the scroll bar on th
 const CELL_W = Math.floor((WIDTH - 2 * PAD - BAR) / COLS);
 const CELL_H = 100;
 const ICON = 48;
+const SHADE = 56;                               // the shadow picture's room around the bubble (shadow.svg)
 // Opening shows the first rows at once and adds the others while Cinnamon is idle, a few rows at a time: building
 // every tile before the first frame took 1.7 s on a computer without a graphics driver (perfbench, menu-open).
 const FIRST = COLS * 4;
@@ -134,9 +135,16 @@ var Launcher = class Launcher {
         const barH = this._panelHeight();
         const height = Math.min(HEIGHT, mon.height - barH - 2 * GAP);
         const width = Math.min(WIDTH, mon.width - 2 * GAP);
+        // The bubble over its shadow, which is a picture (the theme's .caramos-ln-shade): neither takes clicks, so
+        // a click in the shadow is a click outside.
+        this.bubble = new St.Widget({width: width + 2 * SHADE, height: height + 2 * SHADE});
+        this.bubble.set_position(GAP - SHADE, (this._atTop() ? barH + GAP : mon.height - barH - GAP - height) - SHADE);
+        this.bubble.add_child(new St.Widget({style_class: 'caramos-ln-shade', width: width + 2 * SHADE,
+                                             height: height + 2 * SHADE}));
         this.panel = new St.BoxLayout({style_class: 'caramos-ln', vertical: true, reactive: true, width, height});
-        this.panel.set_position(GAP, this._atTop() ? barH + GAP : mon.height - barH - GAP - height);
-        this.actor.add_child(this.panel);
+        this.panel.set_position(SHADE, SHADE);
+        this.bubble.add_child(this.panel);
+        this.actor.add_child(this.bubble);
 
         const top = new St.BoxLayout({style_class: 'caramos-ln-top'});
         this.search = new St.Entry({style_class: 'caramos-ln-search', hint_text: HINT, can_focus: true,
@@ -181,9 +189,9 @@ var Launcher = class Launcher {
         global.stage.set_key_focus(this.search);
 
         if (this._animate()) {
-            this.panel.opacity = 0;
-            this.panel.translation_y = this._atTop() ? -24 : 24;
-            this.panel.ease({opacity: 255, translation_y: 0, duration: 200, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+            this.bubble.opacity = 0;
+            this.bubble.translation_y = this._atTop() ? -24 : 24;
+            this.bubble.ease({opacity: 255, translation_y: 0, duration: 200, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
         }
     }
 
@@ -204,7 +212,7 @@ var Launcher = class Launcher {
         this.rows = [];
         this.scroll = null;
         if (this._animate()) {
-            this.panel.ease({opacity: 0, translation_y: this._atTop() ? -16 : 16, duration: 120,
+            this.bubble.ease({opacity: 0, translation_y: this._atTop() ? -16 : 16, duration: 120,
                              mode: Clutter.AnimationMode.EASE_IN_QUAD, onComplete: () => actor.destroy()});
         } else {
             actor.destroy();
