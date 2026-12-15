@@ -24,6 +24,12 @@ const BAR = 12;                                 // room for the scroll bar on th
 const CELL_W = Math.floor((WIDTH - 2 * PAD - BAR) / COLS);
 const CELL_H = 100;
 const ICON = 48;
+// Opening shows the first rows at once and adds the others while Cinnamon is idle, a few rows at a time: building
+// every tile before the first frame took 1.7 s on a computer without a graphics driver (perfbench, menu-open).
+const FIRST = COLS * 4;
+const CHUNK = COLS * 4;
+// How a name breaks over two lines, measured once per name for the session: [first line, second line, too wide].
+const FITS = new Map();
 // Vietnamese as written, English for a session in any other language (as CaramOS Looks's words.py).
 const VI = GLib.get_language_names()[0].startsWith('vi');
 const tr = (vi, en) => (VI ? vi : en);
@@ -183,6 +189,10 @@ var Launcher = class Launcher {
 
     close() {
         if (!this.isOpen) return;
+        if (this._restId) {
+            GLib.source_remove(this._restId);
+            this._restId = 0;
+        }
         const actor = this.actor;
         this.actor = null;
         Main.popModal(actor);
@@ -204,6 +214,10 @@ var Launcher = class Launcher {
     // ----- Views -----
 
     _clear() {
+        if (this._restId) {
+            GLib.source_remove(this._restId);
+            this._restId = 0;
+        }
         this.body.destroy_all_children();
         this.rows = [];
         this._fit = [];
@@ -223,8 +237,27 @@ var Launcher = class Launcher {
             this._grid(recent);
             this.body.add(new St.Widget({style_class: 'caramos-ln-line'}), {x_fill: true});
         }
-        this._grid(this.pool.filter(e => !e.settings).map(e => e.app));
+        this._gridSoon(this.pool.filter(e => !e.settings).map(e => e.app));
+    }
+
+    // The first rows now, the rest when Cinnamon is idle (FIRST, CHUNK).
+    _gridSoon(apps) {
+        this._grid(apps.slice(0, FIRST));
         this._fitLabels();
+        let at = FIRST;
+        if (at >= apps.length) return;
+        this._restId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            if (!this.isOpen) {
+                this._restId = 0;
+                return GLib.SOURCE_REMOVE;
+            }
+            this._grid(apps.slice(at, at + CHUNK));
+            this._fitLabels();
+            at += CHUNK;
+            if (at < apps.length) return GLib.SOURCE_CONTINUE;
+            this._restId = 0;
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _results(q) {
@@ -240,8 +273,7 @@ var Launcher = class Launcher {
                 'No apps found.')}), {x_fill: false, x_align: St.Align.MIDDLE});
             return;
         }
-        this._grid(found.map(e => e.app));
-        this._fitLabels();
+        this._gridSoon(found.map(e => e.app));
         this._select(0);
     }
 
@@ -283,6 +315,14 @@ var Launcher = class Launcher {
         const max = CELL_W - 12;
         for (const {lines, text} of this._fit) {
             const [first, second] = lines;
+            const known = FITS.get(text);
+            if (known) {
+                [first.text, second.text] = known;
+                if (known[2]) first.set_width(max);
+                if (known[3]) second.set_width(max);
+                second.visible = second.text !== '';
+                continue;
+            }
             first.ensure_style();
             const font = first.get_theme_node().get_font();
             const width = t => {
@@ -309,9 +349,9 @@ var Launcher = class Launcher {
             if (cut === 0) cut = 1;
             first.text = words.slice(0, cut).join(' ');
             second.text = words.slice(cut).join(' ');
-            for (const label of lines) {
-                if (width(label.text) > max) label.set_width(max);
-            }
+            const wide = lines.map(label => width(label.text) > max);
+            lines.forEach((label, i) => wide[i] && label.set_width(max));
+            FITS.set(text, [first.text, second.text, ...wide]);
             second.visible = second.text !== '';
         }
         this._fit = [];

@@ -2893,7 +2893,9 @@ def test_launcher_is_the_new_looks_bubble():
     5 most used apps first, no power buttons (they are in quick settings), and the Lotus preedit searched."""
     js = (LOOK / "launcher.js").read_text(encoding="utf-8")
     for want in ("const WIDTH = 624;", "const HEIGHT = 656;", "const COLS = 5;", "const RECENT = 5;", "const GAP = 8;",
-                 "Cinnamon.AppUsage.get_default()", "'update-preedit-text'", "Main.pushModal(this.actor)"):
+                 "Cinnamon.AppUsage.get_default()", "'update-preedit-text'", "Main.pushModal(this.actor)",
+                 # perfbench menu-open: 1.7 s with every tile built before the first frame; the first rows now
+                 "const FIRST = COLS * 4;", "GLib.PRIORITY_DEFAULT_IDLE", "FITS.get(text)"):
         assert want in js, want
     assert "shutdown" not in js and "suspend" not in js and "GLib.timeout_add" not in js
     css = (LOOK / "modules/start-menu/launcher/style.css").read_text(encoding="utf-8")
