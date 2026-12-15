@@ -266,3 +266,61 @@ def test_a_module_run_as_a_script_finds_words_under_isolated_python(name, tmp_pa
     run = subprocess.run([sys.executable, "-I", "-c", probe, str(LOOK / name)], cwd=tmp_path, capture_output=True,
                          text=True, env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8"})
     assert run.returncode == 0, run.stderr
+
+
+# "Máy này" says nothing about what it holds (the owner, 11/12): a label names what is inside ("Mọi tài khoản"), and a
+# sentence names what it is about. Banned in every word a person can see, in both languages.
+BANNED = (re.compile(r"máy\s+này", re.I), re.compile(r"\bthis\s+(computer|machine)\b", re.I))
+
+
+def strings_in(o):
+    if isinstance(o, str):
+        yield o
+    elif isinstance(o, dict):
+        for k, v in o.items():
+            yield from strings_in(k)
+            yield from strings_in(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from strings_in(v)
+
+
+def every_shown_string():
+    """(where, text) for every string that can reach a screen: en.json both ways, every JSON file of the app (module
+    and preset names, applet and extension metadata), every string constant of the Python code but docstrings, and the
+    JavaScript of the applets, the extension and the patches, comments left out."""
+    for vi, en in EN.items():
+        yield "en.json", vi
+        yield "en.json", en
+    for f in sorted([*LOOK.rglob("*.json"), *(ROOT / "applets").rglob("*.json")]):
+        if f.name != "en.json":
+            for s in strings_in(json.loads(f.read_text(encoding="utf-8"))):
+                yield str(f.relative_to(ROOT)), s
+    for f in sorted(LOOK.rglob("*.py")):
+        tree = ast.parse(f.read_text(encoding="utf-8"))
+        docs = {id(n.body[0].value) for n in ast.walk(tree)
+                if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef)) and n.body
+                and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docs:
+                yield f"{f.relative_to(ROOT)}:{node.lineno}", node.value
+    for f in sorted({*JS, *LOOK.rglob("*.js"), *(ROOT / "applets").rglob("*.js")}):
+        for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.lstrip().startswith(("//", "*", "/*")):
+                yield f"{f.relative_to(ROOT)}:{n}", line
+
+
+def test_no_may_nay_anywhere_a_person_sees():
+    import unicodedata
+    seen = list(every_shown_string())
+    assert len(seen) > 1000
+    bad = [(where, text[:80]) for where, text in seen
+           if any(p.search(unicodedata.normalize("NFC", text)) for p in BANNED)]
+    assert bad == []
+
+
+@pytest.mark.parametrize("text", ["Máy này", "MÁY NÀY không có", "trên máy  này", "This computer", "on this machine"])
+def test_the_ban_catches_every_spelling(text):
+    import unicodedata
+    assert any(p.search(unicodedata.normalize("NFC", text)) for p in BANNED)
+    assert any(p.search(unicodedata.normalize("NFC", unicodedata.normalize("NFD", text))) for p in BANNED)
