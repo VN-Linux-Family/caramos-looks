@@ -450,6 +450,18 @@
        "additionalProperties": false,
        "properties": {
         "use": {
+         "const": "launcher"
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
          "const": "launchpad"
         }
        }

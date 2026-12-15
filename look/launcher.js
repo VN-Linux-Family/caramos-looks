@@ -1,0 +1,392 @@
+// CaramOS looks: the launcher of the CaramOS look, opened from the Start button or the Super key when Cinnamenu's
+// `caramos-launcher` switch is on. A bubble in the bottom-left corner, 8 px from the screen edge and the shelf:
+// search across the top, "Mở gần đây" (the five apps opened most), then every app A to Z in five columns. Typing
+// searches apps and settings. No power buttons: they are in the quick settings.
+//
+// Light by design, like launchpad.js and winstart.js: nothing exists while it is closed (built on open, destroyed on
+// close), and the only animation is the rise on open and the drop on close, which follow Cinnamon's "effects on
+// menus" switch.
+
+const Clutter = imports.gi.Clutter;
+const Cinnamon = imports.gi.Cinnamon;
+const GLib = imports.gi.GLib;
+const Pango = imports.gi.Pango;
+const St = imports.gi.St;
+const Main = imports.ui.main;
+
+const WIDTH = 624;
+const HEIGHT = 656;
+const GAP = 8;                                  // from the screen edge and from the shelf
+const COLS = 5;
+const RECENT = 5;
+const PAD = 12;                                 // the grid's inset from the bubble's sides
+const CELL_W = Math.floor((WIDTH - 2 * PAD) / COLS);
+const CELL_H = 100;
+const ICON = 48;
+// Vietnamese as written, English for a session in any other language (as CaramOS Looks's words.py).
+const VI = GLib.get_language_names()[0].startsWith('vi');
+const tr = (vi, en) => (VI ? vi : en);
+const HINT = tr('Tìm ứng dụng, cài đặt…', 'Search for apps and settings…');
+// A new account has opened nothing yet: the apps pinned on the shelf stand in until it has.
+const STARTERS = ['nemo.desktop', 'onlyoffice-desktopeditors.desktop', 'zalo.desktop', 'firefox.desktop',
+    'caramos-app-center.desktop'];
+
+function fold(s) {
+    return (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
+        .toLowerCase();
+}
+
+function shown(app) {
+    if (!app || app.get_nodisplay()) return false;
+    const info = app.get_app_info();
+    return !info || info.should_show();
+}
+
+var Launcher = class Launcher {
+    constructor(applet) {
+        this.applet = applet;
+        this.actor = null;
+    }
+
+    get isOpen() {
+        return this.actor !== null;
+    }
+
+    toggle() {
+        if (this.isOpen) this.close();
+        else this.open();
+    }
+
+    _animate() {
+        return global.settings.get_boolean('desktop-effects-on-menus');
+    }
+
+    _panelHeight() {
+        const panel = this.applet.panel;
+        return panel && panel.actor ? panel.actor.get_height() : 48;
+    }
+
+    _atTop() {
+        return this.applet._orientation === St.Side.TOP;
+    }
+
+    // Every launchable app with its search text; settings panes are searched but not listed A to Z.
+    _pool() {
+        const pool = [];
+        for (const app of Cinnamon.AppSystem.get_default().get_all()) {
+            if (!shown(app)) continue;
+            const info = app.get_app_info();
+            const id = app.get_id() || '';
+            const cats = (info && info.get_categories && info.get_categories()) || '';
+            const settings = id.startsWith('cinnamon-settings-') || cats.includes('X-Cinnamon-Settings-Panel');
+            const gen = info && info.get_generic_name ? info.get_generic_name() || '' : '';
+            const kw = info && info.get_keywords ? (info.get_keywords() || []).join(' ') : '';
+            pool.push({app, name: app.get_name(), settings, hay: fold(`${app.get_name()} ${gen} ${kw} ${id}`)});
+        }
+        pool.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+        return pool;
+    }
+
+    // The apps opened most (Cinnamon counts them), then the starters, five in all.
+    _recent() {
+        let used = [];
+        try {
+            used = Cinnamon.AppUsage.get_default().get_most_used();
+        } catch (e) {
+            try {
+                used = Cinnamon.AppUsage.get_default().get_most_used('');
+            } catch (e2) {
+                used = [];
+            }
+        }
+        const sys = Cinnamon.AppSystem.get_default();
+        const out = [], seen = new Set();
+        const add = app => {
+            if (!shown(app) || out.length >= RECENT) return;
+            const id = app.get_id();
+            if (seen.has(id)) return;
+            seen.add(id);
+            out.push(app);
+        };
+        (used || []).forEach(add);
+        STARTERS.forEach(id => add(sys.lookup_app(id)));
+        return out;
+    }
+
+    open() {
+        if (this.isOpen) return;
+        const mon = Main.layoutManager.primaryMonitor;
+        this.mon = mon;
+        this.pool = this._pool();
+        this.rows = [];
+        this.selected = -1;
+
+        // A see-through layer over the whole screen: a click outside the bubble closes it.
+        this.actor = new St.Widget({style_class: 'caramos-ln-catcher', reactive: true, x: mon.x, y: mon.y,
+                                    width: mon.width, height: mon.height});
+        const barH = this._panelHeight();
+        const height = Math.min(HEIGHT, mon.height - barH - 2 * GAP);
+        const width = Math.min(WIDTH, mon.width - 2 * GAP);
+        this.panel = new St.BoxLayout({style_class: 'caramos-ln', vertical: true, reactive: true, width, height});
+        this.panel.set_position(GAP, this._atTop() ? barH + GAP : mon.height - barH - GAP - height);
+        this.actor.add_child(this.panel);
+
+        const top = new St.BoxLayout({style_class: 'caramos-ln-top'});
+        this.search = new St.Entry({style_class: 'caramos-ln-search', hint_text: HINT, can_focus: true,
+                                    track_hover: true});
+        this.search.set_primary_icon(new St.Icon({icon_name: 'edit-find-symbolic', style_class: 'caramos-ln-search-icon'}));
+        top.add(this.search, {expand: true, x_fill: true, y_fill: false, y_align: St.Align.MIDDLE});
+        this.panel.add(top, {x_fill: true});
+
+        const scroll = new St.ScrollView({style_class: 'caramos-ln-scroll vfade', x_fill: true, y_fill: true});
+        scroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
+        this.body = new St.BoxLayout({style_class: 'caramos-ln-body', vertical: true});
+        scroll.add_actor(this.body);
+        this.scroll = scroll;
+        this.panel.add(scroll, {expand: true, x_fill: true, y_fill: true});
+
+        this.search.clutter_text.connect('text-changed', () => this._queueSearch());
+        this._connectPreedit();
+        this.search.clutter_text.connect('key-press-event', (a, e) => this._onKey(e));
+        this.search.clutter_text.connect('key-release-event', (a, e) => this._onKeyRelease(e));
+        // Only a full click outside counts: the release of the click that opened it lands here too.
+        this.actor.connect('button-press-event', (a, e) => {
+            this._pressed = e.get_source() === this.actor;
+            return Clutter.EVENT_STOP;
+        });
+        this.actor.connect('button-release-event', (a, e) => {
+            if (this._pressed && e.get_source() === this.actor) this.close();
+            this._pressed = false;
+            return Clutter.EVENT_STOP;
+        });
+        this.actor.connect('key-press-event', (a, e) => this._onKey(e));
+        // Super closes it on release: closing on press would hand the release to Cinnamon, which opens it again.
+        this.actor.connect('key-release-event', (a, e) => this._onKeyRelease(e));
+
+        Main.uiGroup.add_child(this.actor);
+        this._home();
+        if (!Main.pushModal(this.actor)) {
+            this.actor.destroy();
+            this.actor = null;
+            return;
+        }
+        global.stage.set_key_focus(this.search);
+
+        if (this._animate()) {
+            this.panel.opacity = 0;
+            this.panel.translation_y = this._atTop() ? -24 : 24;
+            this.panel.ease({opacity: 255, translation_y: 0, duration: 200, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+        }
+    }
+
+    close() {
+        if (!this.isOpen) return;
+        const actor = this.actor;
+        this.actor = null;
+        Main.popModal(actor);
+        this._disconnectPreedit();
+        if (this._searchId) {
+            GLib.source_remove(this._searchId);
+            this._searchId = 0;
+        }
+        this.rows = [];
+        this.scroll = null;
+        if (this._animate()) {
+            this.panel.ease({opacity: 0, translation_y: this._atTop() ? -16 : 16, duration: 120,
+                             mode: Clutter.AnimationMode.EASE_IN_QUAD, onComplete: () => actor.destroy()});
+        } else {
+            actor.destroy();
+        }
+    }
+
+    // ----- Views -----
+
+    _clear() {
+        this.body.destroy_all_children();
+        this.rows = [];
+        this.selected = -1;
+        const bar = this.scroll.get_vscroll_bar();
+        const adj = bar && bar.get_adjustment();
+        if (adj) adj.value = 0;
+    }
+
+    _home() {
+        this.view = 'home';
+        this._clear();
+        const recent = this._recent();
+        if (recent.length) {
+            this.body.add(new St.Label({style_class: 'caramos-ln-title', text: tr('Mở gần đây', 'Recently opened')}),
+                          {x_fill: false, x_align: St.Align.START});
+            this._grid(recent);
+            this.body.add(new St.Widget({style_class: 'caramos-ln-line'}), {x_fill: true});
+        }
+        this._grid(this.pool.filter(e => !e.settings).map(e => e.app));
+    }
+
+    _results(q) {
+        this.view = 'search';
+        this._clear();
+        const words = q.split(/\s+/);
+        const found = this.pool.filter(e => words.every(w => e.hay.includes(w)));
+        // Names that start with the first word first, apps before settings panes.
+        const rank = e => (fold(e.name).startsWith(words[0]) ? 0 : 2) + (e.settings ? 1 : 0);
+        found.sort((a, b) => rank(a) - rank(b));
+        if (!found.length) {
+            this.body.add(new St.Label({style_class: 'caramos-ln-empty', text: tr('Không tìm thấy ứng dụng nào.',
+                'No apps found.')}), {x_fill: false, x_align: St.Align.MIDDLE});
+            return;
+        }
+        this._grid(found.map(e => e.app));
+        this._select(0);
+    }
+
+    _grid(apps) {
+        const grid = new St.BoxLayout({style_class: 'caramos-ln-grid', vertical: true});
+        for (let r = 0; r * COLS < apps.length; r++) {
+            const row = new St.BoxLayout({style_class: 'caramos-ln-row'});
+            apps.slice(r * COLS, (r + 1) * COLS).forEach(app => row.add(this._tile(app)));
+            grid.add(row);
+        }
+        this.body.add(grid, {x_fill: false, x_align: St.Align.MIDDLE});
+    }
+
+    _tile(app) {
+        const button = new St.Button({style_class: 'caramos-ln-tile', reactive: true, track_hover: true,
+                                      width: CELL_W, height: CELL_H});
+        const box = new St.BoxLayout({vertical: true, style_class: 'caramos-ln-tile-box'});
+        box.add(app.create_icon_texture(ICON), {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});
+        const label = new St.Label({style_class: 'caramos-ln-label', text: app.get_name()});
+        label.clutter_text.line_wrap = true;
+        label.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
+        label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        label.clutter_text.line_alignment = Pango.Alignment.CENTER;
+        label.set_width(CELL_W - 12);
+        box.add(label, {x_fill: false, x_align: St.Align.MIDDLE});
+        button.set_child(box);
+        button.connect('clicked', () => this._launch(app));
+        button._activate = () => this._launch(app);
+        this.rows.push(button);
+        return button;
+    }
+
+    _launch(app) {
+        this.close();
+        app.activate();
+    }
+
+    // ----- Search (with Vietnamese typing) -----
+
+    // Lotus holds the word being typed as preedit: drawn in the box but not its text until a space or Enter, so
+    // text-changed alone would search nothing while a word is typed. Its IBus context has the preedit signals.
+    _connectPreedit() {
+        this._preedit = '';
+        const ctx = Main.inputMethod && Main.inputMethod._context;
+        if (!ctx) return;
+        this._imContext = ctx;
+        this._imIds = [
+            ctx.connect('update-preedit-text', (c, text, pos, visible) => this._setPreedit(visible ? text.get_text() : '')),
+            ctx.connect('show-preedit-text', () => this._setPreedit(Main.inputMethod._preeditStr || '')),
+            ctx.connect('hide-preedit-text', () => this._setPreedit('')),
+            ctx.connect('commit-text', () => this._setPreedit('')),
+        ];
+    }
+
+    _disconnectPreedit() {
+        if (this._imContext) this._imIds.forEach(id => this._imContext.disconnect(id));
+        this._imContext = null;
+        this._imIds = [];
+        this._preedit = '';
+    }
+
+    _setPreedit(text) {
+        if (!this.isOpen || text === this._preedit) return;
+        this._preedit = text;
+        this.search.hint_text = text ? '' : HINT;
+        this._queueSearch();
+    }
+
+    _queueSearch() {
+        if (this._searchId) return;
+        this._searchId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this._searchId = 0;
+            if (this.isOpen) this._onSearch();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _onSearch() {
+        const q = fold((this.search.get_text() + (this._preedit || '')).trim());
+        if (q) this._results(q);
+        else if (this.view === 'search') this._home();
+    }
+
+    _clearSearch() {
+        const im = Main.inputMethod;
+        if (this._preedit && im) {
+            if (im._context) im._context.reset();
+            im.set_preedit_text(null, 0);
+            im._preeditStr = '';
+        }
+        this.search.set_text('');
+        this._setPreedit('');
+    }
+
+    // ----- Keyboard -----
+
+    _select(index) {
+        if (this.selected >= 0 && this.rows[this.selected]) this.rows[this.selected].remove_style_pseudo_class('selected');
+        this.selected = index;
+        const item = this.rows[index];
+        if (index < 0 || !item) return;
+        item.add_style_pseudo_class('selected');
+        const bar = this.scroll && this.scroll.get_vscroll_bar();
+        const adj = bar && bar.get_adjustment();
+        if (!adj) return;
+        // The tile's place in the scrolled box: its row's place plus the grid's.
+        const row = item.get_parent(), grid = row && row.get_parent();
+        if (!row || !grid) return;
+        const y1 = grid.get_allocation_box().y1 + row.get_allocation_box().y1;
+        const y2 = y1 + item.get_height();
+        if (y1 < adj.value) adj.value = y1;
+        else if (y2 > adj.value + adj.page_size) adj.value = y2 - adj.page_size;
+    }
+
+    _onKey(event) {
+        const sym = event.get_key_symbol();
+        if (sym === Clutter.KEY_Escape) {
+            if (this.search.get_text() || this._preedit) this._clearSearch();
+            else this.close();
+            return Clutter.EVENT_STOP;
+        }
+        if (sym === Clutter.KEY_Super_L || sym === Clutter.KEY_Super_R) return Clutter.EVENT_STOP;
+        const n = this.rows.length;
+        const move = {[Clutter.KEY_Right]: 1, [Clutter.KEY_Left]: -1, [Clutter.KEY_Down]: COLS, [Clutter.KEY_Up]: -COLS}[sym];
+        // Left and right move the caret while there is text to search; the grid takes them once a tile is chosen.
+        const typing = (sym === Clutter.KEY_Left || sym === Clutter.KEY_Right) && this.selected < 0 &&
+            this.search.get_text() !== '';
+        if (move !== undefined && n && !typing) {
+            // The first key only chooses the first tile; then the keys move through the grid.
+            this._select(this.selected < 0 ? 0 : Math.max(0, Math.min(n - 1, this.selected + move)));
+            return Clutter.EVENT_STOP;
+        }
+        const pick = this.selected >= 0 ? this.selected : this.view === 'search' ? 0 : -1;
+        if ((sym === Clutter.KEY_Return || sym === Clutter.KEY_KP_Enter) && n && pick >= 0) {
+            this.rows[pick]._activate();
+            return Clutter.EVENT_STOP;
+        }
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    _onKeyRelease(event) {
+        const sym = event.get_key_symbol();
+        if (sym === Clutter.KEY_Super_L || sym === Clutter.KEY_Super_R) {
+            this.close();
+            return Clutter.EVENT_STOP;
+        }
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    destroy() {
+        this.close();
+    }
+};
