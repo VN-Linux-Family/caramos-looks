@@ -316,8 +316,33 @@ def set_lotus(value, own=False):
 
 def set_wallpaper(picture):
     found = [p for p in props("xfce4-desktop", "/backdrop") if p.endswith("/last-image")]
+    if not live():
+        found += [p for p in first_backdrops() if p not in found]
     for p in found or ["/backdrop/screen0/monitor0/workspace0/last-image"]:
         put("xfce4-desktop", p, "string", str(picture))
+
+
+def first_backdrops():
+    """Before xfdesktop first starts (engine.first_login): the wallpaper properties it will make for each screen
+    (output name without spaces) and workspace. It makes them from monitor0's image-path, the system's picture, and
+    the look's own would not show (VM, 16/12). Written with the zoom xfdesktop gives them itself."""
+    try:
+        out = subprocess.run(["xrandr", "--query"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    names = [line.split()[0] for line in out.splitlines() if " connected" in line]
+    try:
+        spaces = max(1, int(get("xfwm4", "/general/workspace_count") or 4))
+    except ValueError:
+        spaces = 4
+    paths = []
+    for name in names:
+        for n in range(spaces):
+            at = f"/backdrop/screen0/monitor{name.replace(' ', '')}/workspace{n}"
+            put("xfce4-desktop", f"{at}/color-style", "int", 0)
+            put("xfce4-desktop", f"{at}/image-style", "int", 5)
+            paths.append(f"{at}/last-image")
+    return paths
 
 
 # ---------------------------------------------------------------- apply

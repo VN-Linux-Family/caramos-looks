@@ -2118,6 +2118,17 @@ def test_before_the_desktop_starts_nothing_waits_for_or_starts_a_part_of_it(tmp_
     monkeypatch.setattr(xfce, "props", lambda ch, base="/": asked.append(base) or ["/plugins/plugin-1", "/plugins/plugin-205",
                                                                                    "/plugins/plugin-205/expand"])
     assert xfce.own_plugins() == [205] and asked == ["/plugins"]  # one xfconf-query, not one per id of OWN
+    # The wallpaper also for the screens xfdesktop has not met yet (it would make them from the system's picture).
+    written = {}
+    monkeypatch.setattr(xfce, "props", lambda ch, base="/": [])
+    monkeypatch.setattr(xfce, "put", lambda ch, p, t, v: written.__setitem__(p, v))
+    monkeypatch.setattr(xfce, "get", lambda ch, p: "2" if p == "/general/workspace_count" else None)
+    monkeypatch.setattr(xfce.subprocess, "run", lambda *a, **kw: type("R", (), {"stdout": (
+        "Screen 0: minimum 320 x 200\nVirtual-1 connected primary 1280x800+0+0\nHDMI-1 disconnected\n")})())
+    xfce.set_wallpaper("/usr/share/backgrounds/CaramOS/02-indigo-night-2k.jpg")
+    assert {p for p, v in written.items() if p.endswith("last-image")} == {
+        "/backdrop/screen0/monitorVirtual-1/workspace0/last-image", "/backdrop/screen0/monitorVirtual-1/workspace1/last-image"}
+    assert written["/backdrop/screen0/monitorVirtual-1/workspace1/image-style"] == 5
     xtext = (LOOK / "xfce.py").read_text(encoding="utf-8")
     assert "if restart and running:\n        stop_panel()" in xtext and "if restart and running:\n            start_panel()" in xtext
     # A new account's settings file, made from the applet's schema and its override.
