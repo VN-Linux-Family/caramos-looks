@@ -52,9 +52,16 @@
 }
 
 /* The launcher's button (xfce4-caramos-plugin) as Cinnamon's khế: nothing drawn but a 4 px ring round the plate when
-   pointed at and while the launcher is open (owner, 15/12: no square patch). The button is the bar's height square
-   and the picture fills it, so the ring goes round the picture's own box, kept to the icon's square (the bar is 16 px
-   taller than its icons; xfce4-panel keeps 1 px at the top and bottom), beyond the plate drawn bigger above. */
+   pointed at and while the launcher is open (owner, 15/12: no square patch). The plugin styles its button itself, at
+   the application's priority, above this layer: flat and round, with a patch in its text colour, faint, when pointed
+   at or open. Of the rules above only the margins reach it, and the patch goes with a see-through text colour (the
+   button has no text). Its picture it leaves alone: the button is the bar's height square and the picture fills it,
+   so the ring goes round the picture's own box, kept to the icon's square (the bar is 16 px taller than its icons;
+   xfce4-panel keeps 1 px at the top and bottom), beyond the plate drawn bigger above. */
+#caramos-launcher-1 button {
+  color: transparent;
+}
+
 #caramos-launcher-1 button image {
   margin: 7px 8px;
   padding: 0;

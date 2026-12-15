@@ -941,5 +941,7 @@ def test_the_launcher_s_button_has_cinnamon_s_ring():
             assert f"box-shadow: 0 0 0 6px {hover};" in ring and "#caramos-launcher-1 button:checked image" in ring
             box = css[css.index("#caramos-launcher-1 button image {\n  margin"):].split("}")[0]
             assert "margin: 7px 8px;" in box and "border-radius: 999px;" in box
+            # caramos-launcher's own patch (its text colour, faint) is see-through: the ring is all that shows.
+            assert "#caramos-launcher-1 button {\n  color: transparent;\n}" in css
             calm = css[css.index("#whiskermenu-1 button:hover,"):].split("}")[0]
             assert "#caramos-launcher-1 button:checked" in calm and "background-color: transparent;" in calm
