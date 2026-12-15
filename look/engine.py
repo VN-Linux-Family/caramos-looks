@@ -290,6 +290,12 @@ def by_variant(value, variant):
 # keeps the colour picked (with_variant).
 SWATCHES = {"green": ("#dcebe0", "#1f3a2b"), "caramel": ("#f5e4cf", "#47301d"), "blue": ("#dde7f3", "#1c2a3c"),
             "rose": ("#f3dfe4", "#3c2028"), "stone": ("#e9e7e1", "#2d2c29")}
+# A text colour option ("swatches": "text"): white or near black, besides "auto" (dark or light, whichever reads on
+# the bar's colour).
+TEXT_SWATCHES = {"white": "#ffffff", "black": "#1b1b1b"}
+# The value of a colour option with "auto": the look picks it (from the light or dark half, the bar's colour, the
+# theme). Such an option names its tone (pale or deep) in "tone", as its default does not.
+AUTO = "auto"
 
 
 def light_colour(hexcolour):
@@ -305,7 +311,9 @@ def swatches(o, variant):
     """{name: #rrggbb} a colour option offers in a variant: pale or deep as the look's own colour there."""
     if o.get("type") != "color" or not o.get("swatches"):
         return {}
-    tone = 0 if light_colour(by_variant(o["default"], variant)) else 1
+    if o["swatches"] == "text":
+        return dict(TEXT_SWATCHES)
+    tone = 0 if light_colour(by_variant(o.get("tone", o["default"]), variant)) else 1
     return {name: pair[tone] for name, pair in SWATCHES.items()}
 
 
@@ -327,6 +335,8 @@ def clean(o, value, variant):
                 value = json.dumps(value)  # --set cursor.size=48: the choices are words ("48"), the command line a number
             return value if value in [c["value"] for c in o["choices"]] else default
         if t == "color":
+            if value == AUTO and o.get("auto"):
+                return AUTO
             return value if re.fullmatch(r"#[0-9a-fA-F]{6}", str(value)) else default
         if t == "file":
             v = str(value)
@@ -370,7 +380,9 @@ def resolve(mods, chosen, variant):
 # ---------------------------------------------------------------- templates
 
 class Expr:
-    FUNCS = {"min": min, "max": max, "round": round, "int": int, "light": light_colour}
+    # auto(option, fallback): a colour option's value, or the fallback while it is "auto".
+    FUNCS = {"min": min, "max": max, "round": round, "int": int, "light": light_colour,
+             "auto": lambda value, fallback: fallback if value == AUTO else value}
 
     def __init__(self, env):
         self.env = env
@@ -726,9 +738,9 @@ def start_bar_dark(mods, sel, variant):
         and top.get("start_here", True)
     slot = "topbar" if on_top else "taskbar"
     o = sel[slot]
-    if isinstance(o.get("fg"), str):
+    if isinstance(o.get("fg"), str) and o["fg"] != AUTO:
         return luminance(o["fg"]) > 0.5
-    if isinstance(o.get("color"), str):
+    if isinstance(o.get("color"), str) and o["color"] != AUTO:
         return luminance(o["color"]) < 0.5
     return variant == "dark"
 
@@ -1064,12 +1076,13 @@ def with_variant(mods, look, variant):
     for slot, chosen in parts:
         m = mods.get(slot, {}).get(chosen.get("use"))
         for o in (m or {}).get("options", []):
-            if isinstance(o["default"], dict) and o["key"] in chosen:
-                # One of the five colours: the same one in the other tone. Another colour: the new variant's own.
+            if o["key"] in chosen and (isinstance(o["default"], dict) or o.get("swatches")):
+                # One of the five colours: the same one in the other tone. Another colour: the new variant's own,
+                # where the default differs between light and dark; "auto" and the colour picked stay otherwise.
                 name = next((n for n, v in swatches(o, was).items() if v == str(chosen[o["key"]]).lower()), None)
                 if name:
                     chosen[o["key"]] = swatches(o, variant)[name]
-                else:
+                elif isinstance(o["default"], dict):
                     chosen.pop(o["key"])
     new["variant"] = variant
     return new

@@ -2,17 +2,21 @@
    see-through as on Cinnamon (xfwm4's compositor, on in CaramOS; no blur); "3 đảo" is CaramOS's three panels with
    its panel-islands.css (engine.xfce_look imports it), in the shelf's colours. The plugin ids are CaramOS Xfce's. */
 /*@if style == 'islands'@*/
-@define-color caramos_island @{ rgba(color, SHELF_ALPHA) }@;
-@define-color caramos_island_ring @LINE@;
+@define-color caramos_island @{ rgba(color, 1 - transparency / 100) }@;
+@define-color caramos_island_ring @{ LINE if border == 'hairline' or (border == 'auto' and style == 'islands') else ACCENT if border == 'accent' else border_color if border == 'custom' else 'transparent' }@;
 @define-color caramos_island_hover @HOVER@;
-@define-color caramos_island_fg @TEXT@;
+@define-color caramos_island_fg @{ auto(fg, TEXT) }@;
 /*@else@*/
 #XfcePanelWindow,
 #XfcePanelWindowWrapper {
-  background-color: @{ rgba(color, SHELF_ALPHA) }@;
+  background-color: @{ rgba(color, 1 - transparency / 100) }@;
   background-image: none;
   border: none;
+/*@if border != 'auto' and border != 'none'@*/
+  box-shadow: inset 0 1px 0 0 @{ LINE if border == 'hairline' or (border == 'auto' and style == 'islands') else ACCENT if border == 'accent' else border_color if border == 'custom' else 'transparent' }@;  /* "Viền": a line along the shelf's top edge */
+/*@else@*/
   box-shadow: none;
+/*@end@*/
 }
 /*@end@*/
 
@@ -73,12 +77,12 @@
 /*@if style == 'shelf'@*/
 #launcher-6,
 #systray-3 {
-  color: @TEXT@;
+  color: @{ auto(fg, TEXT) }@;
 }
 
 #launcher-6 button,
 #systray-3 button {
-  color: @TEXT@;
+  color: @{ auto(fg, TEXT) }@;
   margin: @{ (icon + 16 - 32) // 2 }@px 1px;
   min-width: 0;
   min-height: 0;
@@ -114,20 +118,20 @@
   margin: @{ (icon + 16 - 32) // 2 }@px 0;
   padding: 0 12px;
   border-radius: 16px;
-  background-color: @{ rgba(PILL, PILL_ALPHA) }@;
+  background-color: @{ rgba(auto(pill_color, PILL), PILL_ALPHA) }@;
 }
 
 #caramos-cc-indicator:hover > box,
 #caramos-cc-indicator:active > box,
 #clock-button:hover label,
 #clock-button:checked label {
-  background-color: @PILL_HOVER@;
+  background-color: @{ auto(pill_color, PILL_HOVER) }@;
 }
 
 #caramos-cc-indicator image,
 #caramos-cc-indicator label,
 #clock-button label {
-  color: @TEXT@;
+  color: @{ auto(fg, TEXT) }@;
   font-weight: 500;
 }
 /*@end@*/

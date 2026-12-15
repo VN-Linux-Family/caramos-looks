@@ -105,6 +105,108 @@
       "swatches": true
     },
     {
+      "key": "transparency",
+      "type": "int",
+      "label": {
+        "vi": "Độ trong suốt",
+        "en": "Transparency"
+      },
+      "default": {
+        "light": 18,
+        "dark": 22
+      },
+      "min": 0,
+      "max": 90,
+      "unit": "%"
+    },
+    {
+      "key": "pill_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu các viên ngày giờ và trạng thái",
+        "en": "Colour of the date and status pills"
+      },
+      "default": "auto",
+      "auto": true,
+      "swatches": true,
+      "tone": {
+        "light": "#d8e3db",
+        "dark": "#2b322d"
+      }
+    },
+    {
+      "key": "fg",
+      "type": "color",
+      "label": {
+        "vi": "Màu chữ và biểu tượng",
+        "en": "Text and icon colour"
+      },
+      "default": "auto",
+      "auto": true,
+      "swatches": "text",
+      "advanced": true
+    },
+    {
+      "key": "border",
+      "type": "choice",
+      "label": {
+        "vi": "Viền",
+        "en": "Outline"
+      },
+      "default": "auto",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "auto",
+          "label": {
+            "vi": "Như kiểu kệ",
+            "en": "As the shelf style"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không viền",
+            "en": "None"
+          }
+        },
+        {
+          "value": "hairline",
+          "label": {
+            "vi": "Viền mảnh",
+            "en": "Hairline"
+          }
+        },
+        {
+          "value": "accent",
+          "label": {
+            "vi": "Viền màu nhấn",
+            "en": "Accent colour"
+          }
+        },
+        {
+          "value": "custom",
+          "label": {
+            "vi": "Màu viền riêng",
+            "en": "Own colour"
+          }
+        }
+      ]
+    },
+    {
+      "key": "border_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu viền riêng",
+        "en": "Own outline colour"
+      },
+      "default": {
+        "light": "#2b6a44",
+        "dark": "#7fbf95"
+      },
+      "advanced": true
+    },
+    {
       "key": "gap",
       "type": "int",
       "label": {
@@ -155,14 +257,12 @@
   "vars": {
     "light": {
       "PILL": "#d8e3db",
-      "SHELF_ALPHA": "0.82",
       "MARK": "#f9a825",
       "PILL_HOVER": "#cbd8ce",
       "PILL_ALPHA": "0.88"
     },
     "dark": {
       "PILL": "#2b322d",
-      "SHELF_ALPHA": "0.78",
       "MARK": "#f9a825",
       "PILL_HOVER": "#353d37",
       "PILL_ALPHA": "0.82"
