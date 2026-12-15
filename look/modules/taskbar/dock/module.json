@@ -56,6 +56,18 @@
       "unit": "px"
     },
     {
+      "key": "float",
+      "type": "int",
+      "label": {
+        "vi": "Cách mép màn hình",
+        "en": "Gap from the screen edge"
+      },
+      "default": 6,
+      "min": 0,
+      "max": 24,
+      "unit": "px"
+    },
+    {
       "key": "transparency",
       "type": "int",
       "label": {
@@ -227,7 +239,7 @@
     }
   ],
   "panel": {
-    "height": "icon + 24",
+    "height": "icon + 18 + float",
     "zones": [
       "icon",
       "icon",

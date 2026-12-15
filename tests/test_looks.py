@@ -3561,3 +3561,47 @@ def test_docklike_marks_follow_the_shelf_and_the_mark_colour():
     import xfce
     rc = xfce.docklike_values({"icon": 32, "indicator": "none", "inactive_indicator": "none", "color": "#3d8fe0"})
     assert (rc["indicatorStyle"], rc["inactiveIndicatorStyle"], rc["indicatorColor"]) == ("5", "5", "rgb(61,143,224)")
+
+
+def bar_height(slot_choices, preset):
+    """The taskbar panel's height of a preset with some taskbar options changed (Cinnamon's panels-height)."""
+    modules = json.loads(json.dumps(engine.load_preset(preset)["modules"]))
+    modules["taskbar"].update(slot_choices)
+    p = engine.load_preset(preset)
+    layout = engine.layout(MODS, engine.resolve(MODS, modules, p["variant"]))
+    return int(layout["panels-height"][0].split(":")[1])
+
+
+def test_every_bar_takes_its_shape():
+    """Step 1.3 of docs/building-blocks-gap.md: the shelf's strip rounds its corners and floats off the screen edges
+    as the Windows bar does, the dock's gap from the bottom edge is a choice, the islands' space between icons too.
+    At the defaults every look is as it was."""
+    assert bar_height({}, "caramos") == 48 and bar_height({"float": 8}, "caramos") == 64
+    assert bar_height({"style": "islands", "float": 8}, "caramos") == 48  # the islands float as they are
+    css, xcss = bar_css({}, "light")
+    panel = css[css.index("#panel.panel-bottom {"):].split("}")[0]
+    assert "border-radius: 0;" in panel and "strip.svg" not in css and "strip.svg" not in xcss
+    css, xcss = bar_css({"radius": 12}, "light")
+    assert "border-radius: 12px 12px 0 0;" in css[css.index("#panel.panel-bottom {"):].split("}")[0]
+    css, xcss = bar_css({"radius": 12, "float": 8, "border": "accent"}, "light")
+    panel = css[css.index("#panel.panel-bottom {"):].split("}")[0]
+    assert "border: 8px solid transparent;" in panel and "strip.svg\") 20 20 20 20;" in panel
+    assert "background-color: transparent;" in panel
+    # Xfce: neither (engine.xfce_options). The Start button runs in a window of its own at the strip's corner.
+    assert "8px solid transparent" not in xcss and "12px 12px 0 0" not in xcss
+    strip = drawn({"radius": 12, "float": 8, "border": "accent"}, "caramos", "strip")
+    assert 'height="64"' in strip and 'rx="12"' in strip and 'stroke="#2b6a44"' in strip  # the shelf's accent green
+    assert 'stroke="none"' in drawn({"float": 8}, "caramos", "strip")
+    css, _ = bar_css({"style": "islands", "radius": 12, "float": 8}, "light")
+    assert "strip.svg" not in css and "12px 12px 0 0" not in css  # "Kệ liền" only
+    assert all(o["xfce"] is False for o in MODS["taskbar"]["shelf"]["options"] if o["key"] in ("radius", "float"))
+    # The dock: 6 px from the bottom edge as before, or what the person picks; the panel grows with it.
+    assert bar_height({}, "mac-light") == bar_height({"float": 6}, "mac-light") == 84
+    assert bar_height({"float": 16}, "mac-light") == 94
+    css, xcss = bar_css({"float": 16}, "light", "mac-light")
+    assert "margin-bottom: 16px;" in css and "margin: 4px 0 16px;" in xcss
+    # The islands: 16 px between icons as the theme has them; another space only when picked.
+    css, xcss = bar_css({}, "light", "caramos-classic")
+    assert "-caramos-gap" not in css[css.index("taskbar: islands"):] and "#docklike-plugin button {\n  padding" not in xcss
+    css, xcss = bar_css({"gap": 24}, "light", "caramos-classic")
+    assert "-caramos-gap: 24px;" in css and "#docklike-plugin button {\n  padding: 0 10px;" in xcss

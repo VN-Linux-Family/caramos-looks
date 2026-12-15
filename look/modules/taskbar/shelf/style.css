@@ -3,6 +3,17 @@
    under this look's window theme, so they are drawn here). See-through, no blur anywhere: Cinnamon has none, and
    a blur would be drawn on the CPU of a computer without a graphics driver. */
 #panel.panel-bottom {
+/*@if style == 'shelf' and float@*/
+  /* "Kệ liền cách mép màn hình": the strip is a picture (strip.svg: fill, the "Viền" line, a soft shadow), cut in nine
+     so it stretches to any screen width; a see-through border of @float@ px keeps it off the screen edges and the
+     icons inside it (the panel is that much higher, module.json). */
+  background-color: transparent;
+  background-image: none;
+  border: @float@px solid transparent;
+  border-image: url("file://@ASSETS@/strip.svg") @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@;
+  border-radius: 0;
+  box-shadow: none;
+/*@else@*/
 /*@if style == 'shelf'@*/
   background-color: @{ rgba(color, 1 - transparency / 100) }@;
 /*@else@*/
@@ -10,11 +21,16 @@
 /*@end@*/
   background-image: none;
   border: none;
+/*@if style == 'shelf' and radius@*/
+  border-radius: @radius@px @radius@px 0 0;  /* "Bo góc kệ liền": the top corners, the bottom ones meet the screen edge */
+/*@else@*/
   border-radius: 0;
+/*@end@*/
 /*@if style == 'shelf' and border != 'auto' and border != 'none'@*/
   box-shadow: inset 0 1px 0 0 @{ LINE if border == 'hairline' or (border == 'auto' and style == 'islands') else ACCENT if border == 'accent' else border_color if border == 'custom' else 'transparent' }@;  /* "Viền": a line along the shelf's top edge */
 /*@else@*/
   box-shadow: none;
+/*@end@*/
 /*@end@*/
 }
 .panel-bottom .panelLeft,
