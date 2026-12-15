@@ -2910,7 +2910,8 @@ def test_launcher_is_the_new_looks_bubble():
     for want in ("const WIDTH = 624;", "const HEIGHT = 656;", "const COLS = 5;", "const RECENT = 5;", "const GAP = 8;",
                  "Cinnamon.AppUsage.get_default()", "'update-preedit-text'", "Main.pushModal(this.actor)",
                  # perfbench menu-open: 1.7 s with every tile built before the first frame; the first rows now
-                 "const FIRST = COLS * 4;", "GLib.PRIORITY_DEFAULT_IDLE", "FITS.get(text)"):
+                 "const FIRST = COLS * 4;", "GLib.PRIORITY_DEFAULT_IDLE, this._rest", "this._startRest();",
+                 "FITS.get(text)"):
         assert want in js, want
     assert "shutdown" not in js and "suspend" not in js and "GLib.timeout_add" not in js
     css = (LOOK / "modules/start-menu/launcher/style.css").read_text(encoding="utf-8")

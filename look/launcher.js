@@ -25,8 +25,9 @@ const CELL_W = Math.floor((WIDTH - 2 * PAD - BAR) / COLS);
 const CELL_H = 100;
 const ICON = 48;
 const SHADE = 56;                               // the shadow picture's room around the bubble (shadow.svg)
-// Opening shows the first rows at once and adds the others while Cinnamon is idle, a few rows at a time: building
-// every tile before the first frame took 1.7 s on a computer without a graphics driver (perfbench, menu-open).
+// Opening shows the first rows at once and adds the others once it has risen, a few rows at a time while Cinnamon is
+// idle: building every tile before the first frame took 1.7 s on a computer without a graphics driver (perfbench,
+// menu-open), and rows built during the rise slowed it to 6 frames a second.
 const FIRST = COLS * 4;
 const CHUNK = COLS * 4;
 // How a name breaks over two lines, measured once per name for the session: [first line, second line, too wide].
@@ -180,6 +181,7 @@ var Launcher = class Launcher {
         this.actor.connect('key-release-event', (a, e) => this._onKeyRelease(e));
 
         Main.uiGroup.add_child(this.actor);
+        this._rising = this._animate();
         this._home();
         if (!Main.pushModal(this.actor)) {
             this.actor.destroy();
@@ -191,7 +193,11 @@ var Launcher = class Launcher {
         if (this._animate()) {
             this.bubble.opacity = 0;
             this.bubble.translation_y = this._atTop() ? -24 : 24;
-            this.bubble.ease({opacity: 255, translation_y: 0, duration: 200, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+            this.bubble.ease({opacity: 255, translation_y: 0, duration: 200, mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                              onComplete: () => {
+                                  this._rising = false;
+                                  if (this.isOpen) this._startRest();
+                              }});
         }
     }
 
@@ -201,6 +207,8 @@ var Launcher = class Launcher {
             GLib.source_remove(this._restId);
             this._restId = 0;
         }
+        this._rest = null;
+        this._rising = false;
         const actor = this.actor;
         this.actor = null;
         Main.popModal(actor);
@@ -226,6 +234,7 @@ var Launcher = class Launcher {
             GLib.source_remove(this._restId);
             this._restId = 0;
         }
+        this._rest = null;
         this.body.destroy_all_children();
         this.rows = [];
         this._fit = [];
@@ -254,7 +263,7 @@ var Launcher = class Launcher {
         this._fitLabels();
         let at = FIRST;
         if (at >= apps.length) return;
-        this._restId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+        const more = () => {
             if (!this.isOpen) {
                 this._restId = 0;
                 return GLib.SOURCE_REMOVE;
@@ -265,7 +274,16 @@ var Launcher = class Launcher {
             if (at < apps.length) return GLib.SOURCE_CONTINUE;
             this._restId = 0;
             return GLib.SOURCE_REMOVE;
-        });
+        };
+        this._rest = more;
+        if (!this._rising) this._startRest();
+    }
+
+    // The rows _gridSoon keeps for later, once the launcher has risen.
+    _startRest() {
+        if (!this._rest || this._restId) return;
+        this._restId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, this._rest);
+        this._rest = null;
     }
 
     _results(q) {
