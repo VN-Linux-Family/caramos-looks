@@ -801,3 +801,16 @@ def test_no_box_behind_the_control_center_on_a_bar_the_layer_paints():
             # The shapes on "Kệ liền" are its round pills only ("3 đảo": the islands of panel-islands.css).
             pills = css[css.index("#caramos-cc-indicator > box,"):]
             assert "border-radius: 16px;" in pills.split("}")[0]
+
+
+def test_the_khe_is_36_px_on_the_xfce_shelf_as_on_cinnamon():
+    """The owner (15/12): the round khế looked smaller than the apps. Whisker draws its picture at the bar's icon size;
+    the shelf draws it bigger, to 36 px, the start-button size the new look gives Cinnamon's menu button."""
+    p = engine.load_preset("caramos-dark")
+    assert p["modules"]["start-button"]["size"] == 36
+    for icon, scale in ((32, "1.125"), (24, "1.5")):
+        mods = {**p["modules"], "taskbar": {**p["modules"]["taskbar"], "icon": icon}}
+        sel = engine.resolve(MODS, mods, "dark")
+        css = engine.compose_xfce(MODS, sel, "dark")
+        rule = css[css.index("#whiskermenu-1 button image {"):]
+        assert f"-gtk-icon-transform: scale({scale});" in rule.split("}")[0]
