@@ -141,7 +141,7 @@ def xf(tmp_path, monkeypatch):
     fake.own[("xfce4-desktop", "/backdrop/screen0/monitorVirtual-1/workspace0/last-image")] = "/srv/ảnh/nhà.jpg"
     fake.lotus = []  # never the Lotus of the account running the tests
     monkeypatch.setattr(xfce, "lotus_now", lambda: "Auto")
-    monkeypatch.setattr(xfce, "set_lotus", fake.lotus.append)
+    monkeypatch.setattr(xfce, "set_lotus", lambda value, own=False: fake.lotus.append((value, own) if own else value))
     return fake
 
 
@@ -298,7 +298,7 @@ def test_lotus_draws_its_v_for_the_bar_that_holds_the_tray(xf, monkeypatch, pres
     xfce.apply(look, orig)
     orig["lotus-icons"] = "Light"
     xfce.apply(xfce.caramos_look(engine.own_set(False), False), orig)
-    assert xf.lotus == [lotus, "Light"]
+    assert xf.lotus == [lotus, ("Light", True)]  # the own look: no link of Looks stays (apply.set_lotus_icons)
 
 
 def test_the_panel_always_starts_with_caramos_defaults(tmp_path, monkeypatch):

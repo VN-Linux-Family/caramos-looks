@@ -281,11 +281,11 @@ def lotus_now():
     return cinnamon.lotus_icons()
 
 
-def set_lotus(value):
+def set_lotus(value, own=False):
     """Lotus's V in the colour the tray's bar needs (engine.xfce_lotus); fcitx5 starts again to draw it, as on
-    Cinnamon."""
+    Cinnamon. own: the account's own colour again, without Looks's links (apply.set_lotus_icons)."""
     import apply as cinnamon
-    if cinnamon.set_lotus_icons(value):
+    if cinnamon.set_lotus_icons(value, own=own):
         cinnamon.input_method_back_in_tray([], restart=True)
 
 
@@ -400,7 +400,7 @@ def apply(look, orig):
     gset("org.x.apps.portal", "color-scheme", "prefer-dark" if look.get("dark") else "default")
     lotus = look.get("lotus") or orig.get("lotus-icons")  # CaramOS's own look: the account's own colour again
     if lotus:
-        set_lotus(lotus)
+        set_lotus(lotus, own=not look.get("lotus"))
     nemo = look.get("nemo") or {}
     for s, k in NEMO_KEYS:
         value = nemo.get(f"{s} {k}", (orig.get("nemo") or {}).get(f"{s} {k}"))
