@@ -53,7 +53,18 @@ nobody gets the new look unless they pick it in CaramOS Looks.
 13. **Popup gap.** Mockups 05 and 06 leave 8 px between the quick-settings popup and the screen edge. The applet's
     `POPUP_EDGE_MARGIN` is 0.
 
+## Start menus
+
+14. **CaramOS's folder first in the classic menu.** The looks' own menus (launcher, Launchpad, Windows 11 Start) put
+    the "CaramOS" group first (`look/menugroups.js`). The classic menu is the system Cinnamenu, which sorts its
+    groups by name (`_initAppCategories`), so "CaramOS" comes third in Vietnamese. caramos-ota already patches that
+    Cinnamenu (migration `20261203100000_start_menu_search`); a migration and the ISO hook should give the `CaramOS`
+    menu id rank 0 in that sort.
+15. **Whisker (Xfce).** Whisker 2.8.3 sorts its categories by name in every mode (a `<Layout>` in a merged menu and
+    `load-hierarchy` change nothing, tried on a VM), so "CaramOS" stays second after "Accessories". Only a Whisker
+    patch or a newer Whisker can put it first.
+
 ## Docs
 
-14. DESIGN.md tokens for the new look (colours, radii, sizes from the spec's section 3), and README screenshots once
+16. DESIGN.md tokens for the new look (colours, radii, sizes from the spec's section 3), and README screenshots once
     the look is announced (1.6.0).
