@@ -417,7 +417,7 @@ def test_the_sets_for_every_account_update_with_the_daily_check(home, tmp_path, 
     monkeypatch.setattr(download, "URL", url)
     rel.publish()
     download.ensure(["icons/caramos-x-light"], system=True)
-    own = folders["icons"] / "caramos-x" / download.MARK  # an account's own copy, from before Máy này
+    own = folders["icons"] / "caramos-x" / download.MARK  # an account's own copy, from before Mọi tài khoản
     own.parent.mkdir(parents=True)
     own.write_text("old\n")
     (system["icons"] / "Tela-circle-light").mkdir()  # CaramOS's own

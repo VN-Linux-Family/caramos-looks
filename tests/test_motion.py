@@ -162,12 +162,12 @@ def test_tu_dong_picks_the_level_from_the_machine(drivers, memory, threads, leve
 
 
 def test_the_reason_under_tu_dong():
-    assert motion.why("off", "driver", {}) == "Máy này hợp với mức Tắt, vì chưa chạy driver card đồ hoạ"
-    assert motion.why("light", "threads", {"threads": 2}) == "Máy này hợp với mức Nhẹ, vì CPU chỉ có 2 luồng"
-    assert motion.why("light", "memory", {"memory": 3915536}) == "Máy này hợp với mức Nhẹ, vì máy có 4 GB RAM"
-    assert motion.why("light", "memory", {"memory": 1983000}) == "Máy này hợp với mức Nhẹ, vì máy có 2 GB RAM"
-    assert motion.why("full", None, {}) == "Máy này đủ khoẻ để chạy mọi hiệu ứng"
-    assert motion.why("light", "threads", {"threads": 1}) == "Máy này hợp với mức Nhẹ, vì CPU chỉ có một luồng"
+    assert motion.why("off", "driver", {}) == "Chọn mức Tắt, vì máy chưa chạy driver card đồ hoạ"
+    assert motion.why("light", "threads", {"threads": 2}) == "Chọn mức Nhẹ, vì CPU chỉ có 2 luồng"
+    assert motion.why("light", "memory", {"memory": 3915536}) == "Chọn mức Nhẹ, vì máy có 4 GB RAM"
+    assert motion.why("light", "memory", {"memory": 1983000}) == "Chọn mức Nhẹ, vì máy có 2 GB RAM"
+    assert motion.why("full", None, {}) == "Máy đủ khoẻ để chạy mọi hiệu ứng"
+    assert motion.why("light", "threads", {"threads": 1}) == "Chọn mức Nhẹ, vì CPU chỉ có một luồng"
 
 
 def test_the_reason_in_english(monkeypatch):
@@ -175,8 +175,8 @@ def test_the_reason_in_english(monkeypatch):
     import words
     monkeypatch.setattr(words, "LANG", "en")
     monkeypatch.setitem(motion.NAMES, "light", words.tr("Nhẹ"))
-    assert motion.why("light", "threads", {"threads": 1}) == "Reduced for this computer: its CPU has only one thread"
-    assert motion.why("light", "threads", {"threads": 2}) == "Reduced for this computer: its CPU has only 2 threads"
+    assert motion.why("light", "threads", {"threads": 1}) == "Reduced, as the CPU has only one thread"
+    assert motion.why("light", "threads", {"threads": 2}) == "Reduced, as the CPU has only 2 threads"
     assert words.tr("Nhẹ") != words.tr("Sáng")
 
 
@@ -332,7 +332,7 @@ def test_a_notice_nobody_answers_ends_on_its_own(store, monkeypatch, tmp_path, n
 def test_the_light_notice_says_why(store):
     motion.notice("light")
     note = next(c for c in store.calls if c[0] == "notify-send")
-    assert "--action=keep=Để vậy" in note and note[-1].startswith("Máy này hơi yếu nên CaramOS đã bỏ bớt hiệu ứng")
+    assert "--action=keep=Để vậy" in note and note[-1].startswith("Máy hơi yếu nên CaramOS đã bỏ bớt hiệu ứng")
 
 
 def test_a_broken_state_file_counts_as_tu_dong(store, monkeypatch):

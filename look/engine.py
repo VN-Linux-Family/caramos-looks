@@ -86,7 +86,7 @@ SYSTEM_LOCK = SYSTEM_DIR / "lock"
 SYSTEM_DONE = CONF / "system"
 NOT_ROOT = 7  # exit code of system set, clear and boot
 BAD_LOOK = 8  # exit code of system set: the look cannot be used (stderr says why, in Vietnamese)
-# Máy này's "Màn khởi động" (design 7.9): CaramOS's Plymouth themes, "khe" (Khế động, caramos-ota from 1.6.0) and
+# Mọi tài khoản's "Màn khởi động" (design 7.9): CaramOS's Plymouth themes, "khe" (Khế động, caramos-ota from 1.6.0) and
 # "still" (Khế tĩnh, made by the ISO's hook 0900-caramos-plymouth).
 PLYMOUTH = pathlib.Path("/usr/share/plymouth/themes")
 BOOT_SCREENS = {"khe": "caramos-khe/caramos-khe.plymouth", "still": "caramos/caramos.plymouth"}
@@ -1348,7 +1348,7 @@ def system_boot(which):
     goes back to the one before. -> None, or why not in Vietnamese."""
     now, have = boot_screen()
     if which not in have:
-        return tr("Máy này không có màn khởi động đó.")
+        return tr("Chưa cài màn khởi động đó.")
     if now == which:
         return None
     link, name = PLYMOUTH / "default.plymouth", "default.plymouth"
@@ -1973,7 +1973,7 @@ def commands(argv):
 
 
 def system_sets():
-    """Design 7.8: the sets installed for every account (download.SYSTEM_FOLDERS, by Máy này), downloaded again when
+    """Design 7.8: the sets installed for every account (download.SYSTEM_FOLDERS, by Mọi tài khoản), downloaded again when
     the release has a new archive of them. Only caramos-* folders; CaramOS's own sets are never touched. No network
     when there are none. -> the sets updated."""
     import download

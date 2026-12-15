@@ -1895,12 +1895,12 @@ def test_the_admin_who_set_it_from_the_look_in_use_has_nothing_to_apply_at_login
 
 def test_a_locked_look_cannot_be_picked():
     """An account that is not an admin, on a computer whose look an admin locked: the pages show the look, greyed out
-    (picking a part changed the window, and Áp dụng stayed off). Máy này and the motion level stay as they are."""
+    (picking a part changed the window, and Áp dụng stayed off). Mọi tài khoản and the motion level stay as they are."""
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     assert 'if self.locked and row.key != "machine":\n            self._lock_page(page)' in src
     assert "w.set_sensitive(w is self.motion_group)" in src
     assert "self.motion_group = g" in src
-    # "…nên không đổi được ở đây" is not said on Máy này, where an admin's password still changes everything.
+    # "…nên bạn không đổi được ở đây" is not said on Mọi tài khoản, where an admin's password still changes everything.
     assert 'self.lock_banner.set_revealed(self.locked and row.key != "machine")' in src
     assert 'self.lock_banner.set_revealed(self.locked and self.current != "machine")' in src
 
@@ -2198,7 +2198,7 @@ def test_a_look_being_applied_is_marked_and_turns_repairs_back_on(user_files, mo
     assert not engine.APPLYING.exists()  # also when it fails
 
 
-# ---------------------------------------------------------------- Màn khởi động (Máy này, design 7.9)
+# ---------------------------------------------------------------- Màn khởi động (Mọi tài khoản, design 7.9)
 
 @pytest.fixture
 def boot(tmp_path, monkeypatch):
@@ -2254,7 +2254,7 @@ def test_a_boot_screen_that_cannot_be_written_stays_as_it_was(boot, monkeypatch)
     assert engine.boot_screen()[0] == "still"
     (engine.PLYMOUTH / "caramos-khe/caramos-khe.plymouth").unlink()
     assert engine.boot_screen() == ("still", ["still"])
-    assert engine.system_boot("khe") == "Máy này không có màn khởi động đó."
+    assert engine.system_boot("khe") == "Chưa cài màn khởi động đó."
     monkeypatch.setattr(os, "geteuid", lambda: 1000)
     for argv in (["boot", "still"], ["boot", "khe"]):
         with pytest.raises(SystemExit) as e:

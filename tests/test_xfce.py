@@ -420,7 +420,7 @@ def test_the_motion_level_holds_on_a_look_s_new_bars(xf, monkeypatch):
 
 
 def test_the_lock_of_machine_look_sees_a_change_on_xfce(xf, monkeypatch):
-    """Máy này (design 7.18) compares these at each login while locked: on Xfce they are xfconf's, not Cinnamon's."""
+    """Mọi tài khoản (design 7.18) compares these at each login while locked: on Xfce they are xfconf's, not Cinnamon's."""
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "XFCE")
     monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
     xfce.apply(*look_for("win-light"))
