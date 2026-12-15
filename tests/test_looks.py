@@ -2045,6 +2045,115 @@ def test_the_first_login_chooser_asks_once_and_only_new_accounts(tmp_path, monke
     assert not engine.first_run_wanted() and not engine.FIRST_RUN.exists()  # chose a look already
 
 
+def test_a_new_account_gets_the_caramos_look_before_its_desktop_starts(tmp_path, monkeypatch):
+    """The first session of a new account opened on the classic desktop and changed to the CaramOS look 5 to 7 s in
+    (VM, 16/12). CaramOS's Xsession hook now runs `engine.py first-login` before Cinnamon or xfce4-panel start: the
+    look is set with apply.LIVE off (nothing waits for the desktop, asks it anything or starts a part of it), and the
+    chooser still opens once over it, with it picked. Only a new account's mark: an invitation, a look in use or a look
+    for every account leave it."""
+    import apply
+    monkeypatch.setattr(engine, "CONF", tmp_path / "conf")
+    monkeypatch.setattr(engine, "LOCK", tmp_path / "conf/lock")
+    monkeypatch.setattr(engine, "FIRST_RUN", tmp_path / "conf/first-run")
+    monkeypatch.setattr(engine, "FIRST_LOOK", tmp_path / "conf/first-look")
+    monkeypatch.setattr(engine, "ACTIVE", tmp_path / "conf/active.json")
+    monkeypatch.setattr(engine, "SYSTEM_LOOK", tmp_path / "system.json")
+    monkeypatch.setattr(apply, "LIVE", True)
+    runs = []
+
+    def run(chosen, variant, pins, restore, *a, **kw):
+        runs.append((variant, restore, kw["preset_id"], kw["partial"], apply.LIVE))
+        engine.ACTIVE.write_text(json.dumps({"schema": 1, "preset": kw["preset_id"], "restore": restore,
+                                             "variant": variant, "modules": chosen}))
+    monkeypatch.setattr(engine, "run", run)
+    engine.CONF.mkdir()
+    assert not engine.first_login() and not runs  # no mark: an account from before CaramOS Looks
+    engine.FIRST_RUN.write_text(engine.INVITE + "\n")
+    assert not engine.first_login() and not runs  # an update's invitation keeps the look on screen
+    engine.FIRST_RUN.write_text("# a new account\n")
+    engine.SYSTEM_LOOK.write_text("{}")
+    assert not engine.first_login() and not runs  # a look for every account comes from system_login
+    engine.SYSTEM_LOOK.unlink()
+    assert engine.first_login()
+    assert runs == [("dark", False, "caramos-dark", True, False)]
+    assert engine.FIRST_LOOK.read_text() == "caramos-dark"
+    assert engine.first_run_wanted() and engine.FIRST_RUN.exists()  # the chooser still opens once
+    assert not engine.first_login() and len(runs) == 1  # a look in use: once
+    # A look the person picks afterwards is theirs: no more chooser.
+    engine.ACTIVE.write_text(json.dumps({"preset": "win-light", "restore": False, "modules": {}}))
+    assert not engine.first_run_wanted() and not engine.FIRST_RUN.exists() and not engine.FIRST_LOOK.exists()
+    src = (LOOK / "engine.py").read_text(encoding="utf-8")
+    assert 'elif cmd == "first-login":' in src
+    # The chooser shows the half on screen from the look in use, so it changes nothing when it opens.
+    chooser = (LOOK / "firstrun.py").read_text(encoding="utf-8")
+    assert "half = on_screen_half(is_dark())" in chooser and "engine.FIRST_LOOK.unlink(missing_ok=True)" in chooser
+
+
+def test_before_the_desktop_starts_nothing_waits_for_or_starts_a_part_of_it(tmp_path, monkeypatch):
+    """apply.LIVE off: no sleep, no D-Bus call to Cinnamon, no nemo-desktop, no shadows (Muffin's own), and Xfce's
+    panel is written without stopping or starting xfce4-panel. An applet's settings file a new account does not have
+    yet is made from its schema, as Cinnamon makes it."""
+    import apply
+    import xfce
+    monkeypatch.setattr(apply, "LIVE", False)
+    slept, called = [], []
+    monkeypatch.setattr(apply.time, "sleep", lambda s: slept.append(s))
+    monkeypatch.setattr(apply, "cinnamon_call", lambda *a: called.append(a))
+    apply.settle(2)
+    apply.dbus("ReloadXlet", "(ss)", ("x", "APPLET"))
+    assert not slept and not called
+    assert apply.get_shadows() is None and apply.tray_text_colour() is None
+    assert apply.input_method_back_in_tray(["panel1:right:0:systray@cinnamon.org:2"], restart=True) is False
+    text = (LOOK / "apply.py").read_text(encoding="utf-8")
+    body = text[text.index("def apply(look):"):]
+    body = body.split("\ndef ")[0]
+    assert "time.sleep(" not in body.replace("            time.sleep(0.1)", "")  # only the nemo-desktop wait, live
+    assert "    if LIVE:\n        subprocess.run([\"nemo-desktop\", \"--quit\"]" in body
+    assert 'if "shadows" in look and LIVE:' in body
+    assert not xfce.live()
+    stops = []
+    monkeypatch.setattr(xfce, "stop_panel", lambda: stops.append("stop"))
+    monkeypatch.setattr(xfce, "start_panel", lambda: stops.append("start"))
+    asked = []
+    monkeypatch.setattr(xfce, "props", lambda ch, base="/": asked.append(base) or ["/plugins/plugin-1", "/plugins/plugin-205",
+                                                                                   "/plugins/plugin-205/expand"])
+    assert xfce.own_plugins() == [205] and asked == ["/plugins"]  # one xfconf-query, not one per id of OWN
+    # The wallpaper also for the screens xfdesktop has not met yet (it would make them from the system's picture).
+    written = {}
+    monkeypatch.setattr(xfce, "props", lambda ch, base="/": [])
+    monkeypatch.setattr(xfce, "put", lambda ch, p, t, v: written.__setitem__(p, v))
+    monkeypatch.setattr(xfce, "get", lambda ch, p: "2" if p == "/general/workspace_count" else None)
+    monkeypatch.setattr(xfce.subprocess, "run", lambda *a, **kw: type("R", (), {"stdout": (
+        "Screen 0: minimum 320 x 200\nVirtual-1 connected primary 1280x800+0+0\nHDMI-1 disconnected\n")})())
+    xfce.set_wallpaper("/usr/share/backgrounds/CaramOS/02-indigo-night-2k.jpg")
+    assert {p for p, v in written.items() if p.endswith("last-image")} == {
+        "/backdrop/screen0/monitorVirtual-1/workspace0/last-image", "/backdrop/screen0/monitorVirtual-1/workspace1/last-image"}
+    assert written["/backdrop/screen0/monitorVirtual-1/workspace1/image-style"] == 5
+    src = (LOOK / "xfce.py").read_text(encoding="utf-8")  # the account's own picture (CaramOS's look) goes there too
+    assert "own.update({p: first for p in first_backdrops() if p not in own})" in src
+    xtext = (LOOK / "xfce.py").read_text(encoding="utf-8")
+    assert "if restart and running:\n        stop_panel()" in xtext and "if restart and running:\n            start_panel()" in xtext
+    # A new account's settings file, made from the applet's schema and its override.
+    applets = tmp_path / "applets"
+    d = applets / "x@y"
+    (d / "5.8").mkdir(parents=True)
+    (d / "metadata.json").write_text(json.dumps({"uuid": "x@y", "multiversion": True}))
+    (d / "5.8/settings-schema.json").write_text(json.dumps({
+        "head": {"type": "header", "description": "x"},
+        "pins": {"type": "list", "default": ["a.desktop"], "description": "p"},
+        "size": {"type": "spinbutton", "default": 24, "description": "s"}}))
+    (d / "5.8/settings-override.json").write_text(json.dumps({"size": {"override-props": True, "default": 32}}))
+    monkeypatch.setattr(apply, "APPLETS", (tmp_path / "none", applets))
+    monkeypatch.setattr(apply, "SPICES", tmp_path / "spices")
+    monkeypatch.setattr(apply, "cinnamon_version", lambda: (6, 4, 13))
+    assert apply.applet_value("x@y", "3", "size") == 32
+    apply.write_setting(("x@y", "3"), "pins", ["b.desktop"])
+    data = json.loads((tmp_path / "spices/x@y/3.json").read_text())
+    assert data["pins"]["value"] == ["b.desktop"] and data["size"]["value"] == 32 and "value" not in data["head"]
+    assert "__md5__" not in data  # Cinnamon fills it in at load and keeps the values
+    assert not called
+
+
 def test_module_rules_outweigh_the_theme():
     """St takes the stylesheet loaded first on a tie (the theme), so a module rule that named its element as the theme
     did (.dialog, .menu) did nothing: every selector starts with the class the extension puts on Main.uiGroup."""
