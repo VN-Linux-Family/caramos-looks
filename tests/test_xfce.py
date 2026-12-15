@@ -781,3 +781,23 @@ def test_shelf_on_xfce_is_one_bar_or_three_islands():
                 "pill", "dot", "#f9a825")
     rc = xfce.docklike_values({"icon": 32, "indicator": "pill", "inactive_indicator": "dot", "color": "#f9a825"})
     assert (rc["indicatorStyle"], rc["inactiveIndicatorStyle"], rc["indicatorColor"]) == ("2", "1", "rgb(249,168,37)")
+
+
+def test_no_box_behind_the_control_center_on_a_bar_the_layer_paints():
+    """The owner (15/12): a square box behind the clock and the status on the dark shelf. The layer's CSS paints the
+    shelf (and the Windows bar) see-through; a fill of the bar's colour behind the Control Center painted it twice.
+    Only a bar xfce4-panel paints itself (Unity's) gives the Control Center its colour."""
+    for preset, style, fill in (("caramos-dark", None, False), ("caramos", None, False), ("caramos-dark", "islands", False),
+                                ("caramos", "islands", False), ("win-dark", None, False), ("unity-dark", None, True)):
+        p = engine.load_preset(preset)
+        mods = dict(p["modules"])
+        if style:
+            mods["taskbar"] = {**mods["taskbar"], "style": style}
+        variant = p.get("variant", "light")
+        sel = engine.resolve(MODS, mods, variant)
+        css = engine.compose_xfce(MODS, sel, variant)
+        assert ("Control Center: the colour of its panel" in css) is fill, (preset, style)
+        if sel["taskbar"]["use"] == "shelf" and not style:
+            # The shapes on "Kệ liền" are its round pills only ("3 đảo": the islands of panel-islands.css).
+            pills = css[css.index("#caramos-cc-indicator > box,"):]
+            assert "border-radius: 16px;" in pills.split("}")[0]

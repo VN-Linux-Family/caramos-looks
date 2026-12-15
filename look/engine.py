@@ -576,7 +576,10 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     if top and left and left["plugins"][0] in XFCE_WIDGETS:
         parts.append(XFCE_BELOW_TOP.format(XFCE_WIDGETS[left["plugins"][0]], top["size"]))
     holder = next((p for p in panels if XFCE_ITEMS["clock"] in p["plugins"]), None)
-    if holder and holder["fill"][3] > 0:
+    # Only under a bar xfce4-panel paints itself (a colour in its settings): a bar the layer's CSS paints (background
+    # "theme": the shelf, the Windows bar) shows through the Control Center as through every other plugin, and a fill
+    # there painted the bar's colour twice, a square box behind the clock and the status (owner, 15/12).
+    if holder and holder["background"] != "theme" and holder["fill"][3] > 0:
         r, g, b, a = holder["fill"]
         parts.append(XFCE_CC_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
     return "\n".join(parts)
@@ -631,7 +634,8 @@ XFCE_BELOW_TOP = """/* ===== The left bar starts below the top bar ===== */
 """
 
 # The Control Center's clock and button are drawn by the Control Center, in a window that xfce4-panel shows but does
-# not paint under (a socket): they take the colour of the panel that holds them, as a piece of the strip.
+# not paint under (a socket): they take the colour of the panel that holds them, as a piece of the strip. Not on a bar
+# the layer paints (compose_xfce).
 XFCE_CC_FILL = """/* ===== Control Center: the colour of its panel ===== */
 #caramos-cc-indicator,
 #clock-button {{
