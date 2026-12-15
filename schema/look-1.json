@@ -95,6 +95,18 @@
        "additionalProperties": false,
        "properties": {
         "use": {
+         "const": "quick"
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
          "const": "tahoe"
         }
        }
