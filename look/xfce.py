@@ -422,7 +422,11 @@ def apply(look, orig):
     elif look.get("bg"):
         set_wallpaper(look["bg"])
     else:
-        for prop, picture in orig.get("wallpapers", {}).items():
+        own = dict(orig.get("wallpapers", {}))
+        if not live() and own:  # the screens xfdesktop makes at its first start: the account's picture there too
+            first = next((v for v in own.values() if v), None)
+            own.update({p: first for p in first_backdrops() if p not in own})
+        for prop, picture in own.items():
             # CaramOS's own wallpaper in the look's half, as on Cinnamon (engine.own_half_uri): CaramOS cổ điển and
             # every look that keeps the account's wallpaper ("caramos"), the CaramOS look's dark half too.
             if picture:

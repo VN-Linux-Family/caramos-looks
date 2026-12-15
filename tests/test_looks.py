@@ -2129,6 +2129,8 @@ def test_before_the_desktop_starts_nothing_waits_for_or_starts_a_part_of_it(tmp_
     assert {p for p, v in written.items() if p.endswith("last-image")} == {
         "/backdrop/screen0/monitorVirtual-1/workspace0/last-image", "/backdrop/screen0/monitorVirtual-1/workspace1/last-image"}
     assert written["/backdrop/screen0/monitorVirtual-1/workspace1/image-style"] == 5
+    src = (LOOK / "xfce.py").read_text(encoding="utf-8")  # the account's own picture (CaramOS's look) goes there too
+    assert "own.update({p: first for p in first_backdrops() if p not in own})" in src
     xtext = (LOOK / "xfce.py").read_text(encoding="utf-8")
     assert "if restart and running:\n        stop_panel()" in xtext and "if restart and running:\n            start_panel()" in xtext
     # A new account's settings file, made from the applet's schema and its override.
