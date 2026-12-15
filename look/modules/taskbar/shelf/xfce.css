@@ -69,7 +69,7 @@
 
 #docklike-plugin button.active_group,
 #docklike-plugin button.active_group:hover {
-  background-color: @{ rgba(PILL, PILL_ALPHA) }@;
+  background-color: @{ rgba(PILL, PILL_ALPHA) if active_color == 'auto' else active_color }@;
 }
 
 /* The right side on the one bar: tray icons and Feedback & Help light a 32 px round patch; the date and the status

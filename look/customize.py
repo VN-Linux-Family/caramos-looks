@@ -44,6 +44,7 @@ SLOT_INFO = {
 OWN_COLOUR, OTHER_COLOUR = "own", "other"  # a bar's colour: the look's own, or one from the colour picker
 SWATCH_NAMES = {OWN_COLOUR: tr("Theo kiểu"), "green": tr("Xanh lá"), "caramel": tr("Cam"), "blue": tr("Xanh dương"),
                 "rose": tr("Hồng"), "stone": tr("Xám"), "white": tr("Trắng"), "black": tr("Đen"),
+                "orange": tr("Cam"), "leaf": tr("Xanh lá"), "sky": tr("Xanh dương"), "pink": tr("Hồng"),
                 OTHER_COLOUR: tr("Màu khác…")}
 AUTO_NAME = tr("Tự động")  # a colour option's "auto" (engine.AUTO): the look picks it, light or dark
 POINTERS = ("left_ptr", "hand2", "xterm", "watch")  # what a cursor module's card shows; tools/previews.py draws the same

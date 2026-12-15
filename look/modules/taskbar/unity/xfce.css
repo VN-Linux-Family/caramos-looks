@@ -33,7 +33,7 @@
 }
 
 #docklike-plugin button.active_group {
-  background-color: @{ rgba('#ffffff', 0.14 if tile else 0.08) }@;
+  background-color: @{ rgba('#ffffff', 0.14 if tile else 0.08) if active_color == 'auto' else rgba(active_color, 0.5) }@;
 }
 
 #docklike-plugin button.active_group:hover {

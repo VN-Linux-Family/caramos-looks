@@ -9,3 +9,8 @@
 /*@if fg != 'auto'@*/
 @define-color caramos_island_fg @fg@;
 /*@end@*/
+/*@if active_color != 'auto'@*/
+#docklike-plugin button.active_group {
+  background-color: @active_color@;
+}
+/*@end@*/
