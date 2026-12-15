@@ -23,7 +23,7 @@ const RECENT = 5;
 const PAD = 12;                                 // the grid's inset from the bubble's sides
 const BAR = 12;                                 // room for the scroll bar on the right
 const CELL_W = Math.floor((WIDTH - 2 * PAD - BAR) / COLS);
-const CELL_H = 100;
+const CELL_H = 112;
 const ICON = 48;
 const SHADE = 56;                               // the shadow picture's room around the bubble (shadow.svg)
 // Opening shows the first rows at once and adds the others once it has risen, a few rows at a time while Cinnamon is
@@ -63,7 +63,36 @@ var Launcher = class Launcher {
         // Apps installed or removed: the list is built again at the next opening.
         this._appsId = Cinnamon.AppSystem.get_default().connect('installed-changed', () => {
             this.pool = null;
+            this._prepareSoon();
         });
+        this._prepareSoon();
+    }
+
+    // Built while Cinnamon has nothing else to do, so even the first opening only shows it.
+    _prepareSoon() {
+        if (this._prepId) return;
+        this._prepId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
+            this._prepId = 0;
+            if (!this.isOpen && this._ready() && this.view !== 'home') this._home();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    // The bubble for this screen and bar, and the list of apps: false while there is no screen yet.
+    _ready() {
+        const mon = Main.layoutManager.primaryMonitor;
+        if (!mon) return false;
+        const barH = this._panelHeight();
+        const where = `${mon.x},${mon.y},${mon.width}x${mon.height},${barH},${this._atTop()}`;
+        if (!this.actor || this._where !== where) {
+            this._build(mon, barH);
+            this._where = where;
+        }
+        if (!this.pool) {
+            this.pool = this._pool();
+            this.view = null;
+        }
+        return true;
     }
 
     get isOpen() {
@@ -131,7 +160,7 @@ var Launcher = class Launcher {
         return out;
     }
 
-    // The bubble and its catcher, for this screen and bar: built again when they change.
+    // The bubble, for this screen and bar: built again when they change.
     _build(mon, barH) {
         if (this.actor) this.actor.destroy();
         this.mon = mon;
@@ -140,21 +169,20 @@ var Launcher = class Launcher {
         this.view = null;
         this._recentKey = null;
 
-        // A see-through layer over the whole screen: a click outside the bubble closes it.
-        this.actor = new St.Widget({style_class: 'caramos-ln-catcher', reactive: true, x: mon.x, y: mon.y,
-                                    width: mon.width, height: mon.height});
         const height = Math.min(HEIGHT, mon.height - barH - 2 * GAP);
         const width = Math.min(WIDTH, mon.width - 2 * GAP);
-        // The bubble over its shadow, which is a picture (the theme's .caramos-ln-shade): neither takes clicks, so
-        // a click in the shadow is a click outside.
+        // The bubble over its shadow, which is a picture (the theme's .caramos-ln-shade): neither the shadow nor the
+        // holder takes clicks, so a click in the shadow is a click outside (_onCaptured). No layer over the whole
+        // screen: showing one made every opening repaint all of it.
         this.bubble = new St.Widget({width: width + 2 * SHADE, height: height + 2 * SHADE});
-        this.bubble.set_position(GAP - SHADE, (this._atTop() ? barH + GAP : mon.height - barH - GAP - height) - SHADE);
+        this.bubble.set_position(mon.x + GAP - SHADE,
+                                 mon.y + (this._atTop() ? barH + GAP : mon.height - barH - GAP - height) - SHADE);
         this.bubble.add_child(new St.Widget({style_class: 'caramos-ln-shade', width: width + 2 * SHADE,
                                              height: height + 2 * SHADE}));
         this.panel = new St.BoxLayout({style_class: 'caramos-ln', vertical: true, reactive: true, width, height});
         this.panel.set_position(SHADE, SHADE);
         this.bubble.add_child(this.panel);
-        this.actor.add_child(this.bubble);
+        this.actor = this.bubble;
 
         const top = new St.BoxLayout({style_class: 'caramos-ln-top'});
         this.search = new St.Entry({style_class: 'caramos-ln-search', hint_text: HINT, can_focus: true,
@@ -174,16 +202,6 @@ var Launcher = class Launcher {
         this.search.clutter_text.connect('text-changed', () => this._queueSearch());
         this.search.clutter_text.connect('key-press-event', (a, e) => this._onKey(e));
         this.search.clutter_text.connect('key-release-event', (a, e) => this._onKeyRelease(e));
-        // Only a full click outside counts: the release of the click that opened it lands here too.
-        this.actor.connect('button-press-event', (a, e) => {
-            this._pressed = e.get_source() === this.actor;
-            return Clutter.EVENT_STOP;
-        });
-        this.actor.connect('button-release-event', (a, e) => {
-            if (this._pressed && e.get_source() === this.actor) this.close();
-            this._pressed = false;
-            return Clutter.EVENT_STOP;
-        });
         this.actor.connect('key-press-event', (a, e) => this._onKey(e));
         // Super closes it on release: closing on press would hand the release to Cinnamon, which opens it again.
         this.actor.connect('key-release-event', (a, e) => this._onKeyRelease(e));
@@ -193,45 +211,92 @@ var Launcher = class Launcher {
     }
 
     open() {
-        if (this.isOpen) return;
-        const mon = Main.layoutManager.primaryMonitor;
-        const barH = this._panelHeight();
-        const where = `${mon.x},${mon.y},${mon.width}x${mon.height},${barH},${this._atTop()}`;
-        if (!this.actor || this._where !== where) {
-            this._build(mon, barH);
-            this._where = where;
-        }
-        if (!this.pool) {
-            this.pool = this._pool();
-            this.view = null;
-        }
+        if (this.isOpen || !this._ready()) return;
         this._open = true;
         this._pressed = false;
-        this._connectPreedit();
         this._rising = this._animate();
+        // The button answers the click at once (the shelf's ring), as the classic menu's does.
+        if (this.applet.actor) this.applet.actor.add_style_pseudo_class('checked');
         if (this.view !== 'home') this._home();
         else this._freshen();
+        // The rows under the first ones stay hidden until it has risen: laying them all out held the first frame.
+        this._fold(true);
         this.actor.show();
-        if (!Main.pushModal(this.actor)) {
-            this.actor.hide();
-            this._open = false;
-            this._disconnectPreedit();
-            return;
-        }
+        // The search box's focus before the first frame, so the grab after it changes nothing on screen.
+        const before = global.stage.get_key_focus();
+        this._before = before && !this.actor.contains(before) ? before : null;
         global.stage.set_key_focus(this.search);
 
         this.bubble.remove_all_transitions();
         this.bubble.opacity = 255;
         this.bubble.translation_y = 0;
+        const risen = () => {
+            this._rising = false;
+            if (!this.isOpen) return;
+            this._fold(false);
+            this._startRest();
+        };
         if (this._animate()) {
-            this.bubble.opacity = 0;
-            this.bubble.translation_y = this._atTop() ? -24 : 24;
+            // Half seen from the first frame: a rise from nothing showed nothing for a frame more. The fade draws the
+            // bubble once into a picture that the next frames move (a slide alone drew it all again at every frame).
+            this.bubble.opacity = 96;
+            this.bubble.translation_y = this._atTop() ? -16 : 16;
             this.bubble.ease({opacity: 255, translation_y: 0, duration: 200, mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-                              onComplete: () => {
-                                  this._rising = false;
-                                  if (this.isOpen) this._startRest();
-                              }});
+                              onComplete: risen});
         }
+        // The grab takes 40-100 ms without a graphics driver: after the first frame.
+        this._paintId = global.stage.connect('after-paint', () => {
+            global.stage.disconnect(this._paintId);
+            this._paintId = 0;
+            this._grab();
+            if (!this._animate()) risen();
+        });
+        this.actor.queue_redraw();
+    }
+
+    // The modal actor is the text that has the focus already: pushModal gives it the focus, which is then no change.
+    _grab() {
+        if (!this.isOpen || this._modal) return;
+        this._modalActor = global.stage.get_key_focus() || this.search.clutter_text;
+        if (!Main.pushModal(this._modalActor)) {
+            this._open = false;
+            this.actor.hide();
+            this._unfocus();
+            return;
+        }
+        this._modal = true;
+        this._connectPreedit();
+        this._capturedId = global.stage.connect('captured-event', (a, e) => this._onCaptured(e));
+    }
+
+    // The focus back where it was before the launcher opened.
+    _unfocus() {
+        const focus = global.stage.get_key_focus();
+        if (focus && this.actor.contains(focus)) global.stage.set_key_focus(this._before);
+        this._before = null;
+    }
+
+    // A full click outside the bubble closes it: the release of the click that opened it comes here too.
+    _onCaptured(event) {
+        const type = event.type();
+        const press = type === Clutter.EventType.BUTTON_PRESS || type === Clutter.EventType.TOUCH_BEGIN;
+        const release = type === Clutter.EventType.BUTTON_RELEASE || type === Clutter.EventType.TOUCH_END;
+        if (!press && !release && type !== Clutter.EventType.SCROLL) return Clutter.EVENT_PROPAGATE;
+        const source = event.get_source();
+        if (source && this.panel.contains(source)) return Clutter.EVENT_PROPAGATE;
+        if (press) this._pressed = true;
+        else if (release && this._pressed) {
+            this._pressed = false;
+            this.close();
+        }
+        return Clutter.EVENT_STOP;
+    }
+
+    // The grids after the first while it opens (true), all of them once it has risen (false).
+    _fold(folded) {
+        if (!this.body) return;
+        const grids = this.body.get_children().filter(c => c !== this.top);
+        grids.slice(1).forEach(c => (folded ? c.hide() : c.show()));
     }
 
     close() {
@@ -242,8 +307,20 @@ var Launcher = class Launcher {
         }
         this._rising = false;
         this._open = false;
+        if (this.applet.actor) this.applet.actor.remove_style_pseudo_class('checked');
         const actor = this.actor;
-        Main.popModal(actor);
+        if (this._paintId) {
+            global.stage.disconnect(this._paintId);
+            this._paintId = 0;
+        }
+        if (this._capturedId) {
+            global.stage.disconnect(this._capturedId);
+            this._capturedId = 0;
+        }
+        if (this._modal) Main.popModal(this._modalActor);
+        this._modal = false;
+        this._modalActor = null;
+        this._unfocus();
         this._disconnectPreedit();
         if (this._searchId) {
             GLib.source_remove(this._searchId);
@@ -565,6 +642,10 @@ var Launcher = class Launcher {
 
     destroy() {
         this.close();
+        if (this._prepId) {
+            GLib.source_remove(this._prepId);
+            this._prepId = 0;
+        }
         if (this._restId) {
             GLib.source_remove(this._restId);
             this._restId = 0;
