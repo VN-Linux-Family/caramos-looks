@@ -313,8 +313,42 @@ def fluent_gtk(src_root):
     return made
 
 
+def chromeos_gtk(src_root):
+    """CaramOS's own look (caramos-light, caramos-dark): the fork's branch caramos has everything made already (CaramOS
+    colours compiled into the GTK CSS, the Cinnamon shell theme and the window frames under src/caramos, see its
+    src/caramos/recolour.py); this only puts the files where a theme has them, as install.sh would."""
+    src = src_root / "src"
+    made = []
+    for variant, D in (("light", "Light"), ("dark", "Dark")):
+        dst = OUT / "themes" / f"caramos-{variant}"
+        g2 = dst / "gtk-2.0"
+        g2.mkdir(parents=True)
+        for f in ("apps.rc", "hacks.rc", "main.rc"):
+            shutil.copy2(src / "gtk-2.0" / f, g2 / f)
+        merge(src / "gtk-2.0" / ("assets" if variant == "light" else "assets-Dark"), g2 / "assets")
+        shutil.copy2(src / "gtk-2.0" / f"gtkrc-{D}", g2 / "gtkrc")
+        for v in ("3.0", "4.0"):
+            g = dst / f"gtk-{v}"
+            merge(src / "gtk" / "assets", g / "assets")
+            shutil.copy2(src / "gtk" / v / f"gtk-{D}.css", g / "gtk.css")
+            shutil.copy2(src / "gtk" / v / "gtk-Dark.css", g / "gtk-dark.css")
+        own = src / "caramos" / variant
+        for part in ("cinnamon", "metacity-1", "xfwm4"):
+            merge(own / part, dst / part)
+        (dst / "metacity-1" / "metacity-theme-1.xml").symlink_to("metacity-theme-2.xml")
+        (dst / "index.theme").write_text(
+            f"[Desktop Entry]\nType=X-GNOME-Metatheme\nName={D} (CaramOS)\nEncoding=UTF-8\n\n"
+            f"[X-GNOME-Metatheme]\nGtkTheme={dst.name}\nMetacityTheme={dst.name}\n"
+            f"IconTheme={'Tela-circle-dark' if variant == 'dark' else 'Tela-circle-light'}\n"
+            f"CursorTheme=Bibata-Modern-Classic\n")
+        shutil.copy2(src_root / "COPYING", dst / "COPYING")
+        shutil.copy2(own.parent / "CREDITS", dst / "CREDITS-THEME")
+        made.append(dst)
+    return made
+
+
 RECIPES = {"fluent_icons": fluent_icons, "mactahoe_icons": mactahoe_icons, "mactahoe_gtk": mactahoe_gtk,
-           "fluent_gtk": fluent_gtk}
+           "fluent_gtk": fluent_gtk, "chromeos_gtk": chromeos_gtk}
 
 
 # ---------------------------------------------------------------- check
@@ -354,6 +388,8 @@ RECIPE_CHANGES = {
     "mactahoe_icons": "the Settings icon (preferences-desktop and the other names of Settings) is MacTahoe's own "
                       "grey gear at every size, its smaller drawings up to 32 px (links to MacTahoe's files, not "
                       "redrawn)",
+    "chromeos_gtk": "CaramOS's colours (green accent, green-grey surfaces, 12 px windows) compiled in, with the Cinnamon "
+                    "shell theme and window frames of vinceliuice's Fluent theme recoloured the same way (CREDITS-THEME)",
 }
 LICENCE_FILES = ("COPYING", "LICENSE", "LICENSE.md")
 
@@ -366,7 +402,7 @@ def credits(made, entry, src):
             shutil.copy2(licence, d / licence.name)
         kind = "cursors" if d.name.endswith("-cursors") else entry["kind"]
         changes = CHANGES[kind]
-        if kind == "icons" and entry["recipe"] in RECIPE_CHANGES:
+        if kind != "cursors" and entry["recipe"] in RECIPE_CHANGES:
             changes += "; " + RECIPE_CHANGES[entry["recipe"]]
         (d / "CREDITS").write_text(CREDITS.format(
             name=d.name, title=entry["name"], changes=changes, licence_file=licence.name,

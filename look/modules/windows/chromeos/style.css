@@ -1,0 +1,29 @@
+/* CaramOS's own look: menus and popups as rounded bubbles on the surface colour, 12 px, a hairline and a soft shadow;
+   rows 34 px with a round selection in the soft green (accent-soft), never a loud fill. */
+.menu .popup-menu-content,
+.popup-menu .popup-menu-content,
+.popup-combo-menu .popup-menu-content {
+  background-color: @MENUBG@;
+  border: 1px solid @MENULINE@;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, @MENUSHADOW@);
+}
+.popup-menu-item {
+  min-height: 26px;
+  border-radius: 17px;
+}
+.popup-menu-item:active {
+  background-color: @SEL@;
+  color: @ONSEL@;
+}
+#menu-search-entry {
+  border-radius: 18px;
+}
+.menu-application-button,
+.menu-application-button-selected {
+  border-radius: 12px;
+}
+.menu-application-button-selected {
+  background-color: @SEL@;
+  color: @ONSEL@;
+}
