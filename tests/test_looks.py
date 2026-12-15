@@ -2942,6 +2942,7 @@ def test_launcher_switch_in_the_menu_copy(copies):
     assert apply.start_copy(False, False, False, True) is True
     menu = apply.CMENU_USER / "5.8"
     assert (menu / "launcher.js").read_text(encoding="utf-8") == (LOOK / "launcher.js").read_text(encoding="utf-8")
+    assert (menu / "recent.js").read_text(encoding="utf-8") == (LOOK / "recent.js").read_text(encoding="utf-8")
     js = (menu / "applet.js").read_text()
     assert "const {Launcher} = require('./launcher');" in js and "this.launcher = new Launcher(this);" in js
     assert "this.settings.caramosLauncher" in js and "launchpad" not in js.replace("Launchpad", "")
@@ -2963,6 +2964,45 @@ def test_launcher_switch_in_the_menu_copy(copies):
     assert {p: p.read_bytes() for p in sorted(apply.CMENU_SYS.rglob("*")) if p.is_file()} == system
     classic = engine.resolve(MODS, engine.load_preset(engine.CLASSIC)["modules"], "light")
     assert classic["start-menu"]["use"] != "launcher"
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_recently_opened_is_never_empty():
+    """The owner (15/12): "Mở gần đây" is never empty. A new account sees Tệp, App Center, the web browser (the default
+    for http links, Firefox without one) and Cài đặt; apps opened take the places first and the everyday apps fill
+    the rest, five at most, none twice; an app that is not on the computer is left out."""
+    script = """
+const r = require(process.argv[1]);
+const row = (used, browser, have) => r.recentRow(used, r.everyday(browser), 5, id => (have.includes(id) ? id : null))
+    .join(' ');
+const all = ['nemo.desktop', 'caramos-app-center.desktop', 'firefox.desktop', 'cinnamon-settings.desktop',
+             'google-chrome.desktop', 'zalo.desktop', 'vlc.desktop', 'org.gnome.Calculator.desktop'];
+console.log(JSON.stringify([
+    row([], null, all),
+    row([], 'google-chrome.desktop', all),
+    row(['zalo.desktop'], null, all),
+    row(['zalo.desktop', 'nemo.desktop', 'vlc.desktop'], null, all),
+    row(['vlc.desktop', 'zalo.desktop', 'org.gnome.Calculator.desktop', 'google-chrome.desktop', 'nemo.desktop',
+         'firefox.desktop'], null, all),
+    row([], null, ['nemo.desktop', 'cinnamon-settings.desktop']),
+    row([null, 'gone.desktop'], null, all),
+]));
+"""
+    r = subprocess.run(["node", "-e", script, str(LOOK / "recent.js")], capture_output=True, text=True, check=True)
+    assert json.loads(r.stdout) == [
+        "nemo.desktop caramos-app-center.desktop firefox.desktop cinnamon-settings.desktop",
+        "nemo.desktop caramos-app-center.desktop google-chrome.desktop cinnamon-settings.desktop",
+        "zalo.desktop nemo.desktop caramos-app-center.desktop firefox.desktop cinnamon-settings.desktop",
+        "zalo.desktop nemo.desktop vlc.desktop caramos-app-center.desktop firefox.desktop",
+        "vlc.desktop zalo.desktop org.gnome.Calculator.desktop google-chrome.desktop nemo.desktop",
+        "nemo.desktop cinnamon-settings.desktop",
+        "nemo.desktop caramos-app-center.desktop firefox.desktop cinnamon-settings.desktop",
+    ]
+    ln = (LOOK / "launcher.js").read_text(encoding="utf-8")
+    assert "const {everyday, recentRow} = require('./recent');" in ln
+    assert "Gio.AppInfo.get_default_for_uri_scheme('http')" in ln
+    assert "return recentRow(used, fill, RECENT, app => (shown(app) ? app.get_id() : null));" in ln
+    assert "tr('Mở gần đây', 'Recently opened')" in ln and "STARTERS" not in ln
 
 
 def test_launcher_is_the_new_looks_bubble():

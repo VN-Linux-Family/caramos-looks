@@ -481,6 +481,7 @@ def start_copy(start, launchpad, winstart=False, launcher=False):
         add_switch(WS_KEY, "Windows 11 Start menu (pinned, recommended, all apps)")
     if launcher:
         copy_in(HERE / "launcher.js", d / "launcher.js")
+        copy_in(HERE / "recent.js", d / "recent.js")  # its "Mở gần đây" row
         patch("applet.js", LN_APPLET)
         add_switch(LN_KEY, "CaramOS launcher (recently opened, all apps)")
     if launchpad or winstart or launcher:
