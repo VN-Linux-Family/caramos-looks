@@ -3021,7 +3021,9 @@ def test_launcher_switch_in_the_menu_copy(copies):
     orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
     look = engine.build_look(MODS, sel, "light", orig, None)
     assert look["menu"][apply.LN_KEY] is True and not look["menu"][apply.LP_KEY] and not look["menu"][apply.WS_KEY]
-    assert engine.XFCE_VIEW["launcher"] == 0  # Whisker shows its icons in a grid
+    # On Xfce the launcher is caramos-launcher; Whisker standing in for it shows its icons in a grid.
+    import xfce
+    assert "launcher" not in engine.XFCE_VIEW and xfce.LAUNCHER_VIEW == 0
     # Any other look, CaramOS cổ điển first, has the classic Cinnamenu as it was (owner, 15/12): the copy goes, the
     # system's Cinnamenu was never touched.
     system = {p: p.read_bytes() for p in sorted(apply.CMENU_SYS.rglob("*")) if p.is_file()}

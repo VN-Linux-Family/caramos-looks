@@ -4,6 +4,7 @@
    makes the tile. */
 /*@if HAS_START@*/
 #whiskermenu-1 button,
+#caramos-launcher-1 button,
 /*@end@*/
 #docklike-plugin button {
   margin: 0;
@@ -26,7 +27,9 @@
 
 /*@if HAS_START@*/
 #whiskermenu-1 button:hover,
+#caramos-launcher-1 button:hover,
 #whiskermenu-1 button:checked,
+#caramos-launcher-1 button:checked,
 /*@end@*/
 #docklike-plugin button:hover {
   background-color: @{ rgba('#ffffff', 0.18) }@;

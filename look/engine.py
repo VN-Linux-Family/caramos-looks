@@ -655,7 +655,7 @@ XfdesktopIconView:active {{
 
 # CSS selectors of the plugins that may come first on a bar: widgets that take a CSS margin (the plugin itself, an
 # event box, does not), so the bar gives the plugin that much more room.
-XFCE_WIDGETS = {1: "whiskermenu-1 button", 2: "docklike-plugin"}
+XFCE_WIDGETS = {1: "whiskermenu-1 button, #caramos-launcher-1 button", 2: "docklike-plugin"}
 XFCE_BELOW_TOP = """/* ===== The left bar starts below the top bar ===== */
 #{} {{
   margin-top: {}px;
@@ -1187,8 +1187,8 @@ def own_align():
             import xfce
             types = xfce.plugin_types()
             # The tile moved the dock into the menu's panel (panel-1), after the menu.
-            return "left" if {"whiskermenu", "docklike"} <= {types.get(i) for i in xfce.panels_now().get(1, [])} \
-                else None
+            held = {types.get(i) for i in xfce.panels_now().get(1, [])}
+            return "left" if "docklike" in held and held & {"whiskermenu", xfce.LAUNCHER} else None
         import apply
         for entry in re.findall(r"'([^']+)'", apply.run("gsettings", "get", "org.cinnamon", "enabled-applets")):
             p = entry.split(":")
@@ -1217,8 +1217,10 @@ def own_set(dark):
             "cursor": apply.own_cursor(found.get("cursor-theme", apply.CARAMOS_CURSOR))}
 
 
-# Whisker's view (/view-mode: 0 icons, 1 list, 2 tree) for each Start menu; None keeps CaramOS's list.
-XFCE_VIEW = {"launchpad": 0, "win11": 0, "launcher": 0}
+# Whisker's view (/view-mode: 0 icons, 1 list, 2 tree) for each Start menu; None keeps CaramOS's list. The CaramOS
+# look's launcher is xfce4-caramos-plugin's caramos-launcher (xfce.start_button); Whisker only stands in for it where
+# that is not installed, in its icon grid then (xfce.LAUNCHER_VIEW).
+XFCE_VIEW = {"launchpad": 0, "win11": 0}
 # Whisker's /menu-opacity: the CaramOS look's launcher is see-through (xfwm4's compositor); CaramOS's own menus are
 # 99 (round corners need less than 100: the xfce round-menus migration). Whisker fades its whole window, text and
 # icons too, so the windows behind showed through the labels at 88 (VM, 15/12): the launcher keeps 99 and its card
@@ -1299,6 +1301,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "bg": str(pic) if pic else None,
             "logo": str(start_logo(mods, sel, variant)[0]) if sb["use"] == "khe" else None,  # Whisker: never turns
             "view": XFCE_VIEW.get(sel["start-menu"]["use"]),
+            "launcher": sel["start-menu"]["use"] == "launcher",  # the Start button: caramos-launcher, else Whisker
             "opacity": XFCE_OPACITY.get(sel["start-menu"]["use"]),
             "whisker": XFCE_WHISKER.get(sel["start-menu"]["use"]),
             "nemo": files.get("nemo", {}), "panels": panels, "lotus": xfce_lotus(panels, variant),
