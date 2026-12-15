@@ -589,6 +589,55 @@ TODAY_USER = HOME / ".local/share/cinnamon/applets/caramos-today@caramos"
 CAL_JS = pathlib.Path("/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js")
 
 
+CAL_USER = HOME / ".local/share/cinnamon/applets/calendar@cinnamon.org"
+# The date pill of the new look (clock "date-lunar"): CaramOS's lunar calendar, its applet a pill (.caramos-pill, the
+# shelf's CSS) that shows the date and the lunar day after it, lighter; mùng 1 and rằm in orange there and in the
+# month grid. It needs CaramOS's lunar block (calendar.js, CARAMOS_LUNAR_START): without it no copy, the stock clock.
+CAL_APPLET = [
+    ("        this.setAllowedLayout(Applet.AllowedLayout.BOTH);\n",
+     "        this.setAllowedLayout(Applet.AllowedLayout.BOTH);\n"
+     "        this.actor.add_style_class_name('caramos-pill');  // CaramOS Looks: the date pill\n"),
+    ("        this.set_applet_label(label_string);\n",
+     """        this.set_applet_label(label_string);
+        // CaramOS Looks: the date pill, "15/12" and the lunar day after it, lighter ("7/11 âm"), mùng 1 and rằm in
+        // orange.
+        if (typeof Calendar.caramosLunar === 'function') {
+            let now = new Date();
+            let l = Calendar.caramosLunar(now.getDate(), now.getMonth() + 1, now.getFullYear());
+            let vi = String(GLib.get_language_names()[0]).startsWith('vi');
+            let mark = (l.day === 1 || l.day === 15) ? 'foreground="#e8930c"' : 'alpha="62%"';
+            this._applet_label.clutter_text.set_markup(
+                `${GLib.markup_escape_text(label_string, -1)}  <span ${mark}>${l.day}/${l.month}${vi ? ' âm' : ''}</span>`);
+        }
+"""),
+]
+CAL_CALENDAR = [("' color: #d1493f;'", "' color: #e8930c;'")]
+
+
+def cal_copy(on):
+    """The date pill: a patched copy of CaramOS's calendar applet in the user's applet folder (it shadows the system
+    one). Returns True when an applet that was running from there changed."""
+    existed = CAL_USER.exists()
+    if existed:
+        remove_tree(CAL_USER)
+    if not on:
+        return existed
+    src = CAL_JS.parent
+    texts = {name: (src / name).read_text() for name in ("applet.js", "calendar.js")}
+    fits = "// CARAMOS_LUNAR_START" in texts["calendar.js"] and \
+        all(texts["applet.js"].count(a) == 1 for a, _ in CAL_APPLET) and \
+        all(texts["calendar.js"].count(a) == 1 for a, _ in CAL_CALENDAR)
+    if not fits:
+        return existed
+    copy_in(src, CAL_USER)
+    for name, patches in (("applet.js", CAL_APPLET), ("calendar.js", CAL_CALENDAR)):
+        t = texts[name]
+        for a, b in patches:
+            t = t.replace(a, b)
+        (CAL_USER / name).write_text(t)
+    return existed
+
+
 def today_copy(on):
     """"Hôm nay" (Windows taskbar, left end): the look's own applet, with the lunar block of CaramOS's calendar applet
     copied in as lunar.js. Returns True when an applet that was running changed."""
@@ -930,6 +979,12 @@ def refresh_copies():
         again(CC_USER, lambda: cc_copy(True))
     if TODAY_USER.exists():
         again(TODAY_USER, lambda: today_copy(True))
+    if CAL_USER.exists():
+        def calendar():
+            cal_copy(True)
+            if not CAL_USER.exists():
+                raise RuntimeError("the calendar patch no longer fits")
+        again(CAL_USER, calendar)
     xlet_names()  # an update may have renamed them
     try:
         if TRASH.exists() and TRASH.read_text(encoding="utf-8") != TRASH_TEXT:
@@ -1011,6 +1066,8 @@ def apply(look):
     xlet_names()  # before the applets load: Cinnamon reads an applet's catalog once
     if today_copy(any(":caramos-today@caramos:" in a for a in look["enabled-applets"])):
         dbus("ReloadXlet", "(ss)", ("caramos-today@caramos", "APPLET"))
+    if cal_copy(look.get("cal-lunar", False)) or look.get("cal-lunar"):
+        dbus("ReloadXlet", "(ss)", (CAL[0], "APPLET"))
     if cc_copy(look.get("cc-tahoe", False)):
         dbus("ReloadXlet", "(ss)", ("caramos-control-center@caramos", "APPLET"))
         time.sleep(2)
