@@ -9,12 +9,14 @@
 // open and the drop on close, which follow Cinnamon's "effects on menus" switch.
 
 const Clutter = imports.gi.Clutter;
+const Gio = imports.gi.Gio;
 const Cinnamon = imports.gi.Cinnamon;
 const GLib = imports.gi.GLib;
 const Pango = imports.gi.Pango;
 const St = imports.gi.St;
 const Main = imports.ui.main;
 const {menuGroups} = require('./menugroups');
+const {everyday, recentRow} = require('./recent');
 
 const WIDTH = 624;
 const HEIGHT = 656;
@@ -26,8 +28,8 @@ const BAR = 12;                                 // room for the scroll bar on th
 const CELL_W = Math.floor((WIDTH - 2 * PAD - BAR) / COLS);
 const CELL_H = 112;
 const ICON = 48;
-const FOLDER_ICON = 20;
-const WARM_STEP = 24;                           // widgets styled per idle turn before the first opening                         // the four icons on a folder's 48 px plate
+const FOLDER_ICON = 20;                         // the four icons on a folder's 48 px plate
+const WARM_STEP = 24;                           // widgets styled per idle turn before the first opening
 const SHADE = 56;                               // the shadow picture's room around the bubble (shadow.svg)
 // Opening shows the first rows at once and adds the others once it has risen, a few rows at a time while Cinnamon is
 // idle: building every tile before the first frame took 1.7 s on a computer without a graphics driver (perfbench,
@@ -40,9 +42,6 @@ const FITS = new Map();
 const VI = GLib.get_language_names()[0].startsWith('vi');
 const tr = (vi, en) => (VI ? vi : en);
 const HINT = tr('Tìm ứng dụng, cài đặt…', 'Search for apps and settings…');
-// A new account has opened nothing yet: the apps pinned on the shelf stand in until it has.
-const STARTERS = ['nemo.desktop', 'onlyoffice-desktopeditors.desktop', 'zalo.desktop', 'firefox.desktop',
-    'caramos-app-center.desktop'];
 
 function fold(s) {
     return (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
@@ -160,7 +159,8 @@ var Launcher = class Launcher {
         return pool;
     }
 
-    // The apps opened most (Cinnamon counts them), then the starters, five in all.
+    // "Mở gần đây": the apps opened most (Cinnamon counts them), topped up with the everyday apps (recent.js), five
+    // at most.
     _recent() {
         let used = [];
         try {
@@ -173,17 +173,15 @@ var Launcher = class Launcher {
             }
         }
         const sys = Cinnamon.AppSystem.get_default();
-        const out = [], seen = new Set();
-        const add = app => {
-            if (!shown(app) || out.length >= RECENT) return;
-            const id = app.get_id();
-            if (seen.has(id)) return;
-            seen.add(id);
-            out.push(app);
-        };
-        (used || []).forEach(add);
-        STARTERS.forEach(id => add(sys.lookup_app(id)));
-        return out;
+        let browser = null;
+        try {
+            const web = Gio.AppInfo.get_default_for_uri_scheme('http');
+            browser = web ? web.get_id() : null;
+        } catch (e) {
+            browser = null;
+        }
+        const fill = everyday(browser).map(id => sys.lookup_app(id));
+        return recentRow(used, fill, RECENT, app => (shown(app) ? app.get_id() : null));
     }
 
     // The bubble, for this screen and bar: built again when they change.
