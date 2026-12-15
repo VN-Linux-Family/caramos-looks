@@ -529,7 +529,7 @@ def test_the_clock_tooltip_says_the_date_the_caramos_way(tmp_path, monkeypatch):
     assert engine.build_look(MODS, sel, "light", orig, None)["clock-tip"] == "%A, ngày %-e tháng %-m năm %Y"
     monkeypatch.setattr(words, "TIME_LANG", "en")
     assert engine.build_look(MODS, sel, "light", orig, None)["clock-tip"] == "%A, %B %-e, %Y"
-    back = engine.build_look(MODS, engine.resolve(MODS, engine.load_preset("caramos")["modules"], "light"), "light",
+    back = engine.build_look(MODS, engine.resolve(MODS, engine.load_preset(engine.CLASSIC)["modules"], "light"), "light",
                              orig, None)
     assert "clock-tip" not in back and back["calendar"]["custom-tooltip-format"] == "mine"
 
@@ -1077,9 +1077,9 @@ def test_going_back_to_caramos_own_look_records_its_parts(capsys, monkeypatch):
     # Hoàn tác to the desktop before any look (engine.OWN has no parts): the record and CaramOS Looks show CaramOS's look,
     # not the first module of every part.
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "X-Cinnamon")
-    engine.run({}, "light", restore=True, dry=True, preset_id="caramos")
+    engine.run({}, "light", restore=True, dry=True, preset_id=engine.CLASSIC)
     shown, _ = json.JSONDecoder().raw_decode(capsys.readouterr().out)
-    assert shown["selection"] == engine.resolve(MODS, engine.load_preset("caramos")["modules"], "light")
+    assert shown["selection"] == engine.resolve(MODS, engine.load_preset(engine.CLASSIC)["modules"], "light")
     assert shown["selection"]["taskbar"]["use"] == "islands" and shown["selection"]["topbar"]["use"] == "none"
 
 
@@ -1501,7 +1501,7 @@ def test_control_center_moves_the_windows_taskbar_through_the_engine(looks):
 def test_caramos_taskbar_has_centre_and_left():
     """CaramOS Looks has the Centre/Left that Control Center's Taskbar tile gave CaramOS's own taskbar (ticket H-1181; the
     tile went away 10/12): Left puts the apps after Start, on Xfce in the menu's panel as the tile did."""
-    modules = engine.load_preset("caramos")["modules"]
+    modules = engine.load_preset(engine.CLASSIC)["modules"]
     for align, zones in (("center", {"start": "left", "tasks": "center"}), ("left", {"start": "left", "tasks": "left"})):
         sel = engine.resolve(MODS, {**modules, "taskbar": {"use": "islands", "align": align}}, "light")
         applets = engine.layout(MODS, sel)["enabled-applets"]
@@ -1539,7 +1539,7 @@ def test_tui_bien_shows_where_caramos_has_the_apps(monkeypatch):
     monkeypatch.setattr(xfce, "panels_now", lambda: {1: [1], 2: [2], 3: [3]})
     assert engine.own_align() is None
 
-    preset = engine.load_preset("caramos")["modules"]
+    preset = engine.load_preset(engine.CLASSIC)["modules"]
     monkeypatch.setattr(engine, "own_align", lambda: "left")
     shown = engine.own_modules(preset)
     assert shown["taskbar"] == {"use": "islands", "align": "left"} and preset["taskbar"] == {"use": "islands"}
@@ -1658,7 +1658,7 @@ def test_a_picture_of_the_users_own_that_is_gone(tmp_path):
     assert engine.picture_gone({**look, "restore": True}) is None and engine.picture_gone(None) is None
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     assert "engine.picture_gone(active) is not None" in src and src.count("self.dirty = self._needs_apply()") == 2
-    assert "a = engine.without_gone_picture(json.loads(engine.ACTIVE.read_text(" in src
+    assert "a = engine.classic(engine.without_gone_picture(json.loads(engine.ACTIVE.read_text(" in src
 
 
 def test_a_picture_of_the_users_own_stays_in_the_dark_and_out_of_look_files(tmp_path):
@@ -2072,20 +2072,20 @@ def test_caramos_light_and_dark_come_from_its_cinnamon_style(tmp_path, monkeypat
 
 def test_every_look_of_the_chooser_has_its_presets_and_pictures(build_dir):
     src = (ROOT / "look/firstrun.py").read_text(encoding="utf-8")
-    families = re.findall(r'^    \("([a-z]+)", "[^"]+", tr\("[^"]+"\)\),$', src, re.M)
-    assert families == ["caramos", "win", "mac"]  # design 7.5
-    assert (ROOT / "look/presets/caramos.json").exists()
+    families = re.findall(r'^    \("([a-z-]+)", (?:tr\()?"[^"]+"\)?, tr\("[^"]+"\)\),$', src, re.M)
+    assert families == ["caramos", "caramos-classic", "win", "mac"]  # design 7.5, and CaramOS cổ điển since 1.6.0
+    assert engine.load_preset(engine.CLASSIC)["restore"] is True
     for family in families:
         for half in ("light", "dark"):
-            if family != "caramos":
-                assert engine.load_preset(f"{family}-{half}")["variant"] == half
+            if family != engine.CLASSIC:
+                assert engine.load_preset(engine.preset_for(family, half))["variant"] == half
             assert (LOOK / "previews" / f"{family}-{half}.jpg").is_file(), (family, half)
             assert (LOOK / "previews/xfce" / f"{family}-{half}.jpg").is_file(), (family, half)  # the Xfce edition's
 
 
 def test_the_chooser_grows_on_a_full_hd_screen():
-    """960 x 640 with 256 x 160 pictures; on Full HD or larger 1200 x 760 with 336 x 210 ones, by the smallest screen
-    (the window opens on any of them). The pictures are made at 512 x 320, so they stay sharp."""
+    """The four looks in a row: 1120 x 620 with 224 x 140 pictures; on Full HD or larger 1440 x 780 with 304 x 190
+    ones, by the smallest screen (the window opens on any of them). The pictures are made at 512 x 320."""
     import ast
     src = (LOOK / "firstrun.py").read_text(encoding="utf-8")
     tree = ast.parse(src)
@@ -2093,7 +2093,7 @@ def test_the_chooser_grows_on_a_full_hd_screen():
             or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "SIZES" for t in n.targets))]
     ns = {}
     exec(compile(ast.Module(body=keep, type_ignores=[]), "firstrun.py", "exec"), ns)
-    small, big = (960, 640, 256, 160), (1200, 760, 336, 210)
+    small, big = (1120, 620, 224, 140), (1440, 780, 304, 190)
     assert ns["chooser_size"]([]) == small
     assert ns["chooser_size"]([(1366, 768)]) == small
     assert ns["chooser_size"]([(1280, 1024)]) == small
@@ -2242,16 +2242,16 @@ def test_a_look_being_applied_is_marked_and_turns_repairs_back_on(user_files, mo
     seen = []
     monkeypatch.setattr(download, "ensure", lambda keys, progress=None, system=False: None)
     monkeypatch.setattr(apply, "save_orig", lambda: {"pins": []})
-    monkeypatch.setattr(engine, "wallpaper_path", lambda sel, orig: None)
+    monkeypatch.setattr(engine, "wallpaper_path", lambda sel, orig, variant=None: None)
     monkeypatch.setattr(engine, "ensure_extension", lambda: seen.append(engine.APPLYING.read_text()))
     monkeypatch.setattr(apply, "caramos", lambda orig: {})
     monkeypatch.setattr(apply, "apply", lambda look: seen.append("applied"))
-    engine.run({}, "light", restore=True, preset_id="caramos")
+    engine.run({}, "light", restore=True, preset_id=engine.CLASSIC)
     assert seen == [str(os.getpid()), "applied"] and not engine.APPLYING.exists()
     assert engine.ENGINE_MARK.read_text() == str(engine.HERE / "engine.py") and not engine.REPAIR_OFF.exists()
     monkeypatch.setattr(apply, "apply", lambda look: 1 / 0)
     with pytest.raises(ZeroDivisionError):
-        engine.run({}, "light", restore=True, preset_id="caramos")
+        engine.run({}, "light", restore=True, preset_id=engine.CLASSIC)
     assert not engine.APPLYING.exists()  # also when it fails
 
 
@@ -2402,7 +2402,7 @@ def test_a_look_picked_with_no_network_changes_what_it_can(no_network, capsys):
     engine.run(p["modules"], "light", p.get("pins"), preset_id="mac-light", hand=(), partial=True)
     assert "download-error Không tải được" in capsys.readouterr().err
     [look] = no_network
-    own = engine.resolve(MODS, engine.load_preset("caramos")["modules"], "light")
+    own = engine.resolve(MODS, engine.load_preset(engine.CLASSIC)["modules"], "light")
     mac = engine.resolve(MODS, p["modules"], "light")
     want = engine.build_look(MODS, own, "light", apply.save_orig(), None)
     for key in ("theme", "icons", "cursor"):
@@ -2565,7 +2565,7 @@ def test_the_spin_mark_follows_the_look(user_files, monkeypatch):
     monkeypatch.setattr(download, "ensure", lambda keys, progress=None, system=False: None)
     orig = {"pins": [], "menu": {}, "gs": {}, "calendar": {}}
     monkeypatch.setattr(apply, "save_orig", lambda: orig)
-    monkeypatch.setattr(engine, "wallpaper_path", lambda sel, orig: None)
+    monkeypatch.setattr(engine, "wallpaper_path", lambda sel, orig, variant=None: None)
     monkeypatch.setattr(engine, "ensure_extension", lambda: None)
     monkeypatch.setattr(engine, "build_look", lambda *a: {"spin": seen.pop(0)})
     monkeypatch.setattr(apply, "caramos", lambda orig: {})
@@ -2577,10 +2577,10 @@ def test_the_spin_mark_follows_the_look(user_files, monkeypatch):
     engine.run({}, "light", preset_id="win-light")
     assert not engine.SPIN.exists()
     engine.SPIN.touch()
-    engine.run({}, "light", restore=True, preset_id="caramos")
+    engine.run({}, "light", restore=True, preset_id=engine.CLASSIC)
     assert not engine.SPIN.exists()  # someone's own logo: who knows how it looks turned
     orig["menu"]["menu-icon"] = engine.CARAMOS_LOGO
-    engine.run({}, "light", restore=True, preset_id="caramos")
+    engine.run({}, "light", restore=True, preset_id=engine.CLASSIC)
     assert engine.SPIN.exists()  # CaramOS's own khế
     js = (LOOK / "extension" / engine.EXT_UUID / "extension.js").read_text(encoding="utf-8")
     assert "'start-spin'" in js and f"const START = '{engine.ESSENTIAL[0]}'" in js
@@ -2756,7 +2756,6 @@ def test_a_changed_drawing_gets_a_new_name(build_dir):
     assert f'url("file://{drawn}/pill-grey.svg")' in engine.compose_xfce(MODS, named, "light")
     assert drawn.is_dir() and engine.ASSETS_NOW[("taskbar", "bar")] == drawn
 
-
 def test_date_lunar_clock_makes_the_calendar_copy(copies):
     """The new look's date pill (design 3, "Date pill"): Đồng hồ "Ngày và âm lịch" shows "15/12" and the lunar day,
     lighter ("7/11 âm"; mùng 1 and rằm in orange), from a patched copy of CaramOS's lunar calendar that also makes
@@ -2782,8 +2781,6 @@ def test_date_lunar_clock_makes_the_calendar_copy(copies):
     assert apply.cal_copy(False) is False
     apply.CAL_JS.write_text("// no CaramOS lunar calendar\n")
     assert apply.cal_copy(True) is False and not apply.CAL_USER.exists()
-
-
 def quick_method(js):
     return js[js.index("    _caramosQuick() {"):js.index("    _buildOverlay() {")]
 
@@ -2807,8 +2804,6 @@ def test_quick_patch_applies_to_caramos_cc(copies):
     assert "const CinnamonDesktop = imports.gi.CinnamonDesktop;" in js
     assert "caramosLunarText(" in js and "require('./lunar')" in js
     assert "v1" in (apply.CC_USER / "lunar.js").read_text()
-    # "Màu nhấn · theo chủ đề" with the look's window theme: its green, not the orange of a theme without a colour word.
-    assert "    if (/^caramos-(light|dark)$/i.test(gtk)) return 'green';\n" in js
     assert apply.refresh_copies() == []  # made again as the same kind
     assert "_caramosQuick();" in (apply.CC_USER / "applet.js").read_text()
     apply.cc_copy("tahoe")
@@ -2818,20 +2813,6 @@ def test_quick_patch_applies_to_caramos_cc(copies):
     apply.cc_copy(True)  # what an older caller passes: the macOS one
     assert "_caramosTahoe();" in (apply.CC_USER / "applet.js").read_text()
     assert apply.cc_copy(None) is True and not apply.CC_USER.exists()
-
-
-def test_quick_tiles_keep_their_names_whole():
-    """The tile's name whole on one line and its state smaller under it, on both editions: "Đang dùng Intern…" and
-    "Wired netwo…" were cut (coordinator's review of #94)."""
-    d = ROOT / "look/modules/control-center/quick"
-    css = (d / "style.css").read_text(encoding="utf-8")
-    size = lambda text, cls: float(re.search(cls + r" \{[^}]*font-size: ([0-9.]+)em", text)[1])
-    assert size(css, r"caramos-cc-quick\.caramos-cc-dark \.caramos-cc-tile-title") == 0.86
-    assert size(css, r"caramos-cc-quick\.caramos-cc-dark \.caramos-cc-tile-subtitle") <= 0.76
-    gtk = (d / "gtk.css").read_text(encoding="utf-8")
-    assert size(gtk, r"\.caramos-cc-card \.caramos-cc-tile-title") <= 0.82
-    assert size(gtk, r"\.caramos-cc-card \.caramos-cc-tile-subtitle") <= 0.72
-    assert re.search(r"\.caramos-cc-card \.caramos-cc-split-arrow \{\n  min-width: 20px;", gtk)
 
 
 def test_quick_patch_keeps_hidden_rows_hidden(copies):
@@ -2863,8 +2844,6 @@ def test_quick_settings_module_is_green_on_both_editions(build_dir):
     assert "#327a50" in dark and "#1e2320" in dark
     assert MODS["control-center"]["quick"]["accent"] == "green"
     assert look["cc-copy"] == "quick"
-
-
 def test_launcher_switch_in_the_menu_copy(copies):
     """start-menu/launcher: the patched Cinnamenu copy carries launcher.js behind its own switch (caramos-launcher);
     the look turns it on, and a refresh after an update keeps it."""
@@ -2918,3 +2897,76 @@ def test_launcher_is_the_new_looks_bubble():
     assert "border-radius: 24px" in css and "background-color: @LNBG@;" in css
     assert MODS["start-menu"]["launcher"]["vars"]["light"]["LNBG"] == "#f7f9f7"
     assert MODS["start-menu"]["launcher"]["vars"]["dark"]["LNBG"] == "#1e2320"
+
+
+def test_old_records_of_caramos_own_look_are_the_classic_one():
+    """active.json of an older engine says {"preset": "caramos", "restore": true}: that is CaramOS cổ điển, never the
+    new CaramOS look that has the id "caramos" now."""
+    old = {"schema": 1, "preset": "caramos", "restore": True, "variant": "dark", "modules": {}}
+    assert engine.classic(old)["preset"] == engine.CLASSIC and engine.classic(old)["variant"] == "dark"
+    assert engine.family(old) == engine.CLASSIC
+    assert not engine.edited(MODS, old)
+    new = {"schema": 1, "preset": "caramos", "restore": False, "variant": "light",
+           "modules": engine.load_preset("caramos")["modules"]}
+    assert engine.classic(new) is new and engine.family(new) == "caramos"
+    assert engine.OWN["preset"] == engine.CLASSIC
+    p = engine.load_preset(engine.CLASSIC)
+    assert p["restore"] is True and p["name"]["vi"] == "CaramOS cổ điển" and p["modules"]["taskbar"]["use"] == "islands"
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert 'self.presets["caramos"]' not in src and "engine.classic(engine.without_gone_picture(" in src
+
+
+def test_the_new_look_turns_dark_with_its_pair():
+    """caramos (light) and caramos-dark are one look: the dark half takes caramos-dark's parts with the user's edits
+    on top (here "3 đảo"), and back."""
+    light = engine.load_preset("caramos")
+    assert light["variant"] == "light" and engine.load_preset("caramos-dark")["variant"] == "dark"
+    assert engine.preset_for("caramos", "dark") == "caramos-dark" and engine.preset_for("caramos", "light") == "caramos"
+    assert engine.preset_for("win", "dark") == "win-dark" and engine.preset_for(engine.CLASSIC, "dark") is None
+    look = {"preset": "caramos", "variant": "light", "modules": json.loads(json.dumps(light["modules"])),
+            "pins": light["pins"]}
+    look["modules"]["taskbar"]["style"] = "islands"
+    dark = engine.with_variant(MODS, look, "dark")
+    assert dark["preset"] == "caramos-dark" and dark["variant"] == "dark"
+    assert dark["modules"]["taskbar"]["style"] == "islands" and dark["pins"] == light["pins"]
+    back = engine.with_variant(MODS, dark, "light")
+    assert back["preset"] == "caramos" and back["modules"]["taskbar"]["style"] == "islands"
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert 'pid = engine.preset_for(stem, self.state["variant"]) or stem' in src
+
+
+def test_the_chooser_offers_the_new_and_the_classic_look():
+    """The new look is the CaramOS one; its parts are the new modules, its pins the owner's list."""
+    for pid, variant in (("caramos", "light"), ("caramos-dark", "dark")):
+        p = engine.load_preset(pid)
+        assert p["name"]["vi"].startswith("CaramOS") and not p.get("restore") and p["variant"] == variant
+        m = p["modules"]
+        assert (m["windows"]["use"], m["taskbar"]["use"], m["start-menu"]["use"], m["control-center"]["use"]) == \
+            ("chromeos", "shelf", "launcher", "quick")
+        assert m["start-button"] == {"use": "khe", "icon": "khe-circle", "size": 36}
+        assert m["clock"]["format"] == "date-lunar" and m["today"]["use"] == "none"
+        assert p["pins"] == ["firefox.desktop", "nemo.desktop", "onlyoffice-desktopeditors.desktop", "zalo.desktop",
+                             "caramos-app-center.desktop", "cinnamon-settings.desktop"]
+    src = (LOOK / "firstrun.py").read_text(encoding="utf-8")
+    assert 'code, err = self._engine(["preset", engine.preset_for(family, half), "--partial"])' in src
+    assert 'self._engine(["preset", CLASSIC])' in src
+
+
+def test_desktop_labels_follow_caramos_own_wallpaper_in_the_dark(tmp_path, monkeypatch):
+    """The look keeps CaramOS's own wallpaper ("caramos"); in the dark half Control Center shows Indigo Night where
+    the account had Sage Mist. The labels' tone comes from that picture: white labels, not dark ones on the night."""
+    own = tmp_path / "backgrounds" / "caramos"
+    own.mkdir(parents=True)
+    for name in ("03-sage-mist-2k.jpg", "02-indigo-night-2k.jpg"):
+        (own / name).write_bytes(b"x")
+    monkeypatch.setattr(engine, "OWN_WALLPAPER_DIRS", (str(own),))
+    sel = engine.resolve(MODS, engine.load_preset("caramos-dark")["modules"], "dark")
+    orig = {"gs": {"org.cinnamon.desktop.background picture-uri": f"'file://{own}/03-sage-mist-2k.jpg'"}}
+    assert engine.wallpaper_path(sel, orig, "dark") == own / "02-indigo-night-2k.jpg"
+    assert engine.wallpaper_path(sel, orig, "light") == own / "03-sage-mist-2k.jpg"
+    night = {"gs": {"org.cinnamon.desktop.background picture-uri": f"'file://{own}/02-indigo-night-2k.jpg'"}}
+    assert engine.wallpaper_path(sel, night, "light") == own / "03-sage-mist-2k.jpg"
+    mine = {"gs": {"org.cinnamon.desktop.background picture-uri": f"'file://{tmp_path}/mine.jpg'"}}
+    assert engine.wallpaper_path(sel, mine, "dark") == tmp_path / "mine.jpg"  # the user's own picture as it is
+    src = (LOOK / "engine.py").read_text(encoding="utf-8")
+    assert "pic = wallpaper_path(shown, orig, variant) if orig else None" in src

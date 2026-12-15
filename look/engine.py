@@ -108,7 +108,10 @@ SYSTEM_KEYS = (("org.cinnamon", "enabled-applets"), ("org.cinnamon", "panels-ena
                ("org.cinnamon.desktop.background", "picture-uri"))
 STYLES = pathlib.Path("/usr/share/cinnamon/styles.d")  # Cinnamon's styles; CaramOS's own look is "CaramOS"
 # The look of a desktop no look has touched yet: the user's own settings, kept in orig.json (apply.caramos()).
-OWN = {"schema": 1, "preset": "caramos", "restore": True, "variant": "light", "modules": {}}
+# CaramOS's look before 1.6.0, "CaramOS cổ điển": the desktop's own settings (restore). Records of older engines
+# call it "caramos", the id of the new CaramOS look now (classic() reads them right).
+CLASSIC = "caramos-classic"
+OWN = {"schema": 1, "preset": CLASSIC, "restore": True, "variant": "light", "modules": {}}
 LOOK_KEYS = ("preset", "restore", "variant", "modules", "pins")
 CSS_OUT = CONF / "cinnamon.css"
 BUILD = CONF / "build"
@@ -205,9 +208,26 @@ def without_gone_picture(look):
     return look
 
 
-def wallpaper_path(sel, orig):
+# CaramOS's own wallpapers (Cinnamon's folder and the Xfce edition's): Control Center shows Indigo Night in dark mode
+# where the account has Sage Mist, and Sage Mist in light where it has Indigo Night.
+OWN_WALLPAPER_DIRS = ("/usr/share/backgrounds/caramos", "/usr/share/backgrounds/CaramOS")
+OWN_DAY = ("03-sage-mist-2k.jpg", "default.png")
+OWN_NIGHT = "02-indigo-night-2k.jpg"
+
+
+def own_wallpaper_in(path, dark):
+    """CaramOS's own wallpaper in light or dark as Control Center swaps it; any other picture as it is."""
+    if path is None or str(path.parent) not in OWN_WALLPAPER_DIRS:
+        return path
+    other = path.parent / OWN_NIGHT if dark and path.name in OWN_DAY else \
+        path.parent / OWN_DAY[0] if not dark and path.name == OWN_NIGHT else None
+    return other if other and other.exists() else path
+
+
+def wallpaper_path(sel, orig, variant=None):
     """The picture the look puts on the desktop: one of the looks' wallpapers, or the user's own (the one from
-    before the first look, "caramos", or one picked with "Ảnh khác…")."""
+    before the first look, "caramos", or one picked with "Ảnh khác…"). With a variant, CaramOS's own wallpaper is
+    the one of that mode (own_wallpaper_in), for the desktop labels' tone."""
     import apply
     wp = sel["wallpaper"]["file"]
     if wp.startswith("/"):
@@ -216,9 +236,11 @@ def wallpaper_path(sel, orig):
         return apply.wallpapers() / apply.WALLS / wp
     if "gs" not in orig:  # Xfce: the first monitor's picture from before the first look
         own = next((p for p in orig.get("wallpapers", {}).values() if p), None)
-        return pathlib.Path(own) if own else None
+        path = pathlib.Path(own) if own else None
+        return own_wallpaper_in(path, variant == "dark") if variant else path
     uri = orig["gs"]["org.cinnamon.desktop.background picture-uri"].strip("'")
-    return pathlib.Path(uri[len("file://"):]) if uri.startswith("file://") else None
+    path = pathlib.Path(uri[len("file://"):]) if uri.startswith("file://") else None
+    return own_wallpaper_in(path, variant == "dark") if variant else path
 
 
 # ---------------------------------------------------------------- modules and presets
@@ -947,17 +969,36 @@ BIG = (("taskbar", "use"), ("topbar", "use"), ("taskbar", "align"), ("taskbar", 
        ("topbar", "start_here"), ("topbar", "tray_here"))
 
 
+def classic(look):
+    """A look record with CaramOS's look before 1.6.0 under its name of now: an older engine wrote
+    {"preset": "caramos", "restore": true}, and "caramos" is the new CaramOS look now."""
+    if isinstance(look, dict) and look.get("restore") and look.get("preset") != CLASSIC:
+        return {**look, "preset": CLASSIC}
+    return look
+
+
+def preset_for(fam, variant):
+    """The preset of a look's family in light or dark: mac -> mac-light, mac-dark; caramos -> caramos (light) and
+    caramos-dark. None when the family has no such half."""
+    if (PRESETS / f"{fam}-{variant}.json").exists():
+        return f"{fam}-{variant}"
+    try:
+        return fam if load_preset(fam).get("variant") == variant else None
+    except (OSError, ValueError):
+        return None
+
+
 def family(look):
     """The look's preset without its light or dark: mac-light and mac-dark are one look, with the same bars (an edited
     mac-light stays mac-light when it turns dark)."""
-    p = look.get("preset") or ""
+    p = classic(look).get("preset") or ""
     return next((p[:-len(end)] for end in ("-light", "-dark") if p.endswith(end)), p)
 
 
 def edited(mods, look):
     """Whether the look's parts differ from its preset's own (CaramOS Looks's "(đã chỉnh)")."""
     try:
-        p = load_preset(look.get("preset") or "")
+        p = load_preset(classic(look).get("preset") or "")
     except (OSError, ValueError):
         return False
     v = look.get("variant", "light")
@@ -971,12 +1012,12 @@ def with_variant(mods, look, variant):
     user picked another one. The options whose default differs between light and dark (colours) go back to the new
     default, but for one of a bar's five colours, which keeps its colour in the other tone."""
     new = json.loads(json.dumps({k: look[k] for k in LOOK_KEYS if k in look}))
-    pair = f"{family(look)}-{variant}"
+    pair = preset_for(family(look), variant)
     try:
-        own = load_preset(look.get("preset") or "")
+        own = load_preset(classic(look).get("preset") or "")
     except (OSError, ValueError):
         own = None
-    if pair != look.get("preset") and (PRESETS / f"{pair}.json").exists() and own and not own.get("restore"):
+    if pair and pair != look.get("preset") and own and not own.get("restore"):
         v = look.get("variant", "light")
         mine, base = resolve(mods, look.get("modules") or {}, v), resolve(mods, own["modules"], v)
         modules = json.loads(json.dumps(load_preset(pair)["modules"]))
@@ -1300,7 +1341,7 @@ def read_look_json(raw, mods):
     variant = data.get("variant") if data.get("variant") in VARIANTS else "light"
     preset = data.get("preset") if isinstance(data.get("preset"), str) and \
         re.fullmatch(r"[a-z0-9-]+", data["preset"]) and (PRESETS / f"{data['preset']}.json").exists() else None
-    base = json.loads(json.dumps(load_preset(preset or "caramos")["modules"]))
+    base = json.loads(json.dumps(load_preset(preset or CLASSIC)["modules"]))
     dropped = []
     unknown = [str(k)[:40] for k in data if k not in LOOK_FILE_FIELDS]
     given = data.get("modules") if isinstance(data.get("modules"), dict) else {}
@@ -1314,7 +1355,7 @@ def read_look_json(raw, mods):
     if unknown:
         print(f"look-file: left out {', '.join(unknown[:20])}", file=sys.stderr)
     sel = resolve(mods, base, variant)
-    own = resolve(mods, load_preset(preset or "caramos")["modules"], variant)
+    own = resolve(mods, load_preset(preset or CLASSIC)["modules"], variant)
     for slot, chosen in sel.items():  # a picture not among the looks' (one of the sender's own) is not in the file
         for o in mods[slot][chosen["use"]].get("options", []):
             v = chosen[o["key"]]
@@ -1785,7 +1826,7 @@ def without_missing_sets(mods, sel, variant):
     """sel, with CaramOS's own module in each part whose sets are not on the computer (a look picked with no network,
     design 7.5), and the wallpaper from before for a missing set of wallpapers -> (sel, [those parts])."""
     import download
-    own = resolve(mods, load_preset("caramos")["modules"], variant)
+    own = resolve(mods, load_preset(CLASSIC)["modules"], variant)
     out = json.loads(json.dumps(sel))
     parts = [slot for slot, keys in download.wanted_by_part(mods, sel).items()
              if not all(download.here(k) for k in keys)]
@@ -1825,7 +1866,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     if restore:
         # CaramOS's own look, whatever came back to it: Hoàn tác to the desktop before any look (OWN) has no parts,
         # and resolve() would fill each with its first module (Dải liền, Thanh trên, Sóng sáng) for CaramOS Looks to show.
-        chosen = load_preset("caramos")["modules"]
+        chosen = load_preset(CLASSIC)["modules"]
     sel = resolve(mods, chosen, variant)
     shown, missing = sel, []
     if not dry and not restore:
@@ -1844,7 +1885,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         import xfce
     orig = (xfce.save_orig() if xf else apply.save_orig()) if not dry else None
     kept = {} if restore or dry else {p: v for p, v in by_hand().items() if p in hand}
-    pic = wallpaper_path(shown, orig) if orig else None
+    pic = wallpaper_path(shown, orig, variant) if orig else None
     if "wallpaper" in kept:
         pic = hand_picture(kept["wallpaper"])
     labels = wallpaper_tone(pic) if pic else None

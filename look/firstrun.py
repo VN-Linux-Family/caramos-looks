@@ -29,12 +29,15 @@ from words import listing, megabytes, tr  # noqa: E402
 OPEN_MARK = engine.OPEN_MARK  # $XDG_RUNTIME_DIR/caramos-look-first-run
 # FAMILY-light.jpg and FAMILY-dark.jpg (tools/build.py), in xfce/ as the Xfce edition shows them.
 PREVIEWS = HERE / "previews" / ("xfce" if engine.desktop() == "xfce" else "")
-# The three looks of the chooser (design 7.5): the family of their presets (caramos is CaramOS's own), name, line.
+# The four looks of the chooser (design 7.5): the family of their presets, name, line. caramos is CaramOS's look
+# since 1.6.0; caramos-classic (engine.CLASSIC) the one before, the desktop's own settings.
 LOOKS = (
-    ("caramos", "CaramOS", tr("Giao diện riêng của CaramOS")),
+    ("caramos", "CaramOS", tr("Kệ ở đáy, cài đặt nhanh, ngày âm lịch")),
+    ("caramos-classic", tr("CaramOS cổ điển"), tr("Ba đảo ở đáy, như CaramOS trước đây")),
     ("win", "Windows", tr("Thanh liền ở dưới, Start ở giữa")),
     ("mac", "macOS", tr("Thanh trên, Dock ở dưới")),
 )
+CLASSIC = engine.CLASSIC
 CSS = b"""
 .first-card { padding: 8px; border-radius: 14px; border: 2px solid transparent; background: none; }
 .first-card:hover { background: alpha(currentColor, 0.05); }
@@ -42,11 +45,11 @@ CSS = b"""
 .pick-mark { background: @accent_bg_color; color: @accent_fg_color; border-radius: 999px; padding: 3px; }
 .first-card picture { border-radius: 8px; }
 """
-# The window and the looks' pictures, (window width, height, picture width, height): bigger on a Full HD screen or
-# larger, where the 960 x 640 window left the three looks as 256 px stamps. The pictures are 512 x 320 (build.py).
+# The window and the looks' pictures, (window width, height, picture width, height): the four looks in one row,
+# bigger on a Full HD screen or larger. The pictures are 512 x 320 (build.py).
 SIZES = (
-    ((1600, 1000), (1200, 760, 336, 210)),
-    ((0, 0), (960, 640, 256, 160)),
+    ((1600, 1000), (1440, 780, 304, 190)),
+    ((0, 0), (1120, 620, 224, 140)),
 )
 
 
@@ -67,6 +70,17 @@ def screens():
     return [(g.width, g.height) for g in geometry]
 
 
+def shown_family():
+    """The look of this chooser on screen at the first login: the one in active.json when it is one of them (a new
+    account of a CaramOS whose own look is the new one has it there), else CaramOS cổ điển, the desktop's own."""
+    try:
+        a = engine.classic(json.loads(engine.ACTIVE.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return CLASSIC
+    fam = engine.family(a) if isinstance(a, dict) else CLASSIC
+    return fam if any(fam == f for f, _n, _l in LOOKS) else CLASSIC
+
+
 def is_dark():
     try:
         out = subprocess.run(["gsettings", "get", "org.x.apps.portal", "color-scheme"], capture_output=True,
@@ -81,7 +95,7 @@ class Chooser(Adw.ApplicationWindow):
         width, height, pic_width, pic_height = chooser_size(screens())
         super().__init__(application=app, title=tr("CaramOS Looks"), default_width=width, default_height=height)
         OPEN_MARK.write_text(str(os.getpid()), encoding="utf-8")
-        self.on_screen = ("caramos", "dark" if is_dark() else "light")
+        self.on_screen = (shown_family(), "dark" if is_dark() else "light")
         self.want = self.on_screen
         self.busy = False
         self.closing = False
@@ -156,7 +170,7 @@ class Chooser(Adw.ApplicationWindow):
                                  [card.label + tr(" (đang chọn)") if f == family else card.label])
             pic = PREVIEWS / f"{f}-{half}.jpg"
             card.picture.set_filename(str(pic) if pic.is_file() else None)
-        self.later.set_visible(self.want == ("caramos", self.on_screen[1]) and self.on_screen[0] == "caramos")
+        self.later.set_visible(self.want == self.on_screen)
 
     def _on_half(self, button):
         self._choose(half="light" if button.get_active() else "dark")
@@ -179,20 +193,20 @@ class Chooser(Adw.ApplicationWindow):
         name = next(n for f, n, _l in LOOKS if f == family)
         self.busy = True
         self.spinner.start()
-        self.busy_status = (tr("Đang đổi sang CaramOS…") if family == "caramos" else
+        self.busy_status = (tr("Đang đổi sang {name}…").format(name=name) if family.startswith("caramos") else
                             tr("Đang đổi sang kiểu {name}…").format(name=name))
         self.status.set_label(self.busy_status)
 
         def work():
             code, err = 0, ""
-            if family != "caramos":
-                code, err = self._engine(["preset", f"{family}-{half}", "--partial"])
+            if family != CLASSIC:
+                code, err = self._engine(["preset", engine.preset_for(family, half), "--partial"])
             elif engine.desktop() == "xfce":  # Xfce's settings are not Cinnamon's keys: CaramOS's look in that half
-                code, err = self._engine(["apply"], json.dumps({"schema": 1, "preset": "caramos", "restore": True,
+                code, err = self._engine(["apply"], json.dumps({"schema": 1, "preset": CLASSIC, "restore": True,
                                                                 "variant": half}))
             else:
-                if self.on_screen[0] != "caramos":  # a look of this chooser is on screen: the user's own settings back
-                    code, err = self._engine(["preset", "caramos"])
+                if self.on_screen[0] != CLASSIC:  # a look of this chooser is on screen: the user's own settings back
+                    code, err = self._engine(["preset", CLASSIC])
                 if code == 0:
                     for schema, key, value in engine.own_variant(half == "dark"):
                         subprocess.run(["gsettings", "set", schema, key, value], check=False)
@@ -227,7 +241,7 @@ class Chooser(Adw.ApplicationWindow):
             self.on_screen = want
             # No network (design 7.5): the bars, the Start menu and the window buttons changed; the icons, theme and
             # wallpaper come when CaramOS Looks applies the look again. The window waits for Xong to say so.
-            missing = engine.missing_names(engine.missing_parts()) if want[0] != "caramos" else []
+            missing = engine.missing_names(engine.missing_parts()) if want[0] != CLASSIC else []
             partial = bool(missing)
             if partial:
                 text, listed = tr("Đã đổi thanh tác vụ, menu Start và nút cửa sổ. {listed} của kiểu này cần mạng để "
