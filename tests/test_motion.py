@@ -180,7 +180,7 @@ def test_tu_dong_leaves_what_the_user_changed(store, monkeypatch):
 
 def test_the_users_choice_sets_every_key_and_stays(store, monkeypatch):
     store.values[SWITCH] = "false"  # the user's own, from before
-    motion.choose("full", "cinnamon")  # picked in Tùy biến: every key as Đầy đủ has it
+    motion.choose("full", "cinnamon")  # picked in CaramOS Looks: every key as Đầy đủ has it
     assert store.changed() == {}
     on(monkeypatch, drivers=[])
     motion.login("m", "cinnamon")  # a level the user picked wins over the machine
@@ -255,7 +255,7 @@ def test_the_notice_buttons(store, monkeypatch, answer):
     motion.notice("off")
     note = next(c for c in store.calls if c[0] == "notify-send")
     assert "--action=full=Bật lại hiệu ứng" in note and "--action=driver=Kiểm tra driver" in note
-    if answer == "full":  # Bật lại hiệu ứng: Đầy đủ, as if picked in Tùy biến
+    if answer == "full":  # Bật lại hiệu ứng: Đầy đủ, as if picked in CaramOS Looks
         assert store.changed() == {} and motion.load()["choice"] == "full"
     else:
         assert store.changed() == {STARTUP: "false", SWITCH: "false", GTK: "false"}

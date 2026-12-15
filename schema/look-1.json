@@ -2,7 +2,7 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://raw.githubusercontent.com/VN-Linux-Family/caramos-looks/main/schema/look-1.json",
  "title": "CaramOS look file, version 1",
- "description": "look.json, the only file in a .caramos-look zip (Tùy biến, caramos-looks). Made by tools/schema.py from the modules; do not edit by hand.",
+ "description": "look.json, the only file in a .caramos-look zip (CaramOS Looks, caramos-looks). Made by tools/schema.py from the modules; do not edit by hand.",
  "type": "object",
  "required": [
   "schema",

@@ -872,7 +872,7 @@ def test_refresh_makes_no_copy_a_look_did_not_make(copies):
 
 
 def test_refresh_gives_the_docks_trash_its_english_name(copies):
-    """A Dock look applied before Tùy biến spoke English wrote a Trash with only "Thùng rác"."""
+    """A Dock look applied before CaramOS Looks spoke English wrote a Trash with only "Thùng rác"."""
     apply = copies
     apply.TRASH.parent.mkdir(parents=True)
     apply.TRASH.write_text("[Desktop Entry]\nType=Application\nName=Thùng rác\nExec=nemo trash:///\n", encoding="utf-8")
@@ -1017,7 +1017,7 @@ def test_undo_goes_back_one_look_at_a_time(looks):
 
 
 def test_going_back_to_caramos_own_look_records_its_parts(capsys, monkeypatch):
-    # Hoàn tác to the desktop before any look (engine.OWN has no parts): the record and Tùy biến show CaramOS's look,
+    # Hoàn tác to the desktop before any look (engine.OWN has no parts): the record and CaramOS Looks show CaramOS's look,
     # not the first module of every part.
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "X-Cinnamon")
     engine.run({}, "light", restore=True, dry=True, preset_id="caramos")
@@ -1036,7 +1036,7 @@ def test_a_change_never_kept_goes_back_once(looks, monkeypatch):
     engine.PENDING.write_text(json.dumps({"engine": "/x/engine.py", "since": time.time() - 600}))
     engine.undo(pending=True)
     assert ran[-1]["preset"] == "p1" and not engine.PENDING.exists() and said
-    engine.undo(pending=True)  # a second login, or Tùy biến opened after the extension went back
+    engine.undo(pending=True)  # a second login, or CaramOS Looks opened after the extension went back
     assert ran[-1]["preset"] == "p1"
 
 
@@ -1055,7 +1055,7 @@ def test_a_failed_going_back_is_not_tried_at_every_login(looks, monkeypatch):
 
 
 def test_going_back_waits_for_the_question(looks, monkeypatch):
-    """Cinnamon restarted while Tùy biến still asks: the extension's undo waits, and Tùy biến's "Giữ" wins."""
+    """Cinnamon restarted while CaramOS Looks still asks: the extension's undo waits, and CaramOS Looks's "Giữ" wins."""
     ran, _ = looks
     engine.run(look(1)["modules"], "light", preset_id="p1")
     engine.run(look(2)["modules"], "light", preset_id="p2")
@@ -1082,7 +1082,7 @@ def test_the_window_applies_through_stdin(looks, monkeypatch):
 
 
 def test_a_run_under_way_is_seen(monkeypatch, tmp_path):
-    """Tùy biến's window waits for a run() of another process before it reads the parts changed by hand: active.json
+    """CaramOS Looks's window waits for a run() of another process before it reads the parts changed by hand: active.json
     comes before the settings, and the icons, pointer and wallpaper not set yet read as changed by hand."""
     import subprocess
     import sys
@@ -1101,7 +1101,7 @@ def test_a_run_under_way_is_seen(monkeypatch, tmp_path):
 
 
 def test_parts_changed_by_hand(monkeypatch, tmp_path):
-    """Design 7.16: what a person changed outside Tùy biến (icons, pointer, wallpaper) is found by comparing with
+    """Design 7.16: what a person changed outside CaramOS Looks (icons, pointer, wallpaper) is found by comparing with
     what the look set, and a look applied over it leaves those parts as they are."""
     import apply
     monkeypatch.setattr(engine, "desktop", lambda: "cinnamon")
@@ -1114,7 +1114,7 @@ def test_parts_changed_by_hand(monkeypatch, tmp_path):
     monkeypatch.setattr(engine, "live_parts", lambda: dict(now))
     assert engine.by_hand({"modules": {}, "set": want}) == {"wallpaper": now["wallpaper"]}
     assert engine.by_hand({"modules": {}, "set": want, "restore": True}) == {}  # CaramOS's own look
-    assert engine.by_hand({"modules": {}}) == {}  # applied before Tùy biến kept track
+    assert engine.by_hand({"modules": {}}) == {}  # applied before CaramOS Looks kept track
     assert engine.by_hand({"modules": {}, "set": {**want, "wallpaper": None}}) == {}  # the look left it
     assert engine.hand_picture(now["wallpaper"]) == pathlib.Path("/srv/Ảnh/con mèo.jpg")
     kept = engine.keep_by_hand(dict(look), {"wallpaper": now["wallpaper"], "icons": "Papirus"})
@@ -1147,7 +1147,7 @@ def test_big_changes_ask_to_be_kept(change, big):
     ("mac-light", "win-light", True), ("caramos", "mac-dark", True), ("unity-dark", "caramos", True),
 ])
 def test_light_or_dark_of_a_look_is_a_small_change(a, b, big):
-    """As Tùy biến compares them: every part resolved, with all its options."""
+    """As CaramOS Looks compares them: every part resolved, with all its options."""
     mods = engine.load_modules()
 
     def chosen(pid):
@@ -1278,7 +1278,7 @@ def test_the_top_bar_comes_back_with_the_bar_at_the_bottom(tmp_path):
     up = {**look, "modules": engine.resolve(mods, {**look["modules"], "taskbar": {**look["modules"]["taskbar"],
                                                                                "position": "top"}}, "light")}
     assert up["modules"]["topbar"]["use"] == "none"
-    saved = json.loads(json.dumps(up))  # active.json, then read again (engine.py set, Tùy biến)
+    saved = json.loads(json.dumps(up))  # active.json, then read again (engine.py set, CaramOS Looks)
     again = engine.resolve(mods, saved["modules"], "light")
     assert again == up["modules"] and again["topbar"]["under"]["appname"] is False
     dark = engine.with_variant(mods, saved, "dark")
@@ -1442,7 +1442,7 @@ def test_control_center_moves_the_windows_taskbar_through_the_engine(looks):
 
 
 def test_caramos_taskbar_has_centre_and_left():
-    """Tùy biến has the Centre/Left that Control Center's Taskbar tile gave CaramOS's own taskbar (ticket H-1181; the
+    """CaramOS Looks has the Centre/Left that Control Center's Taskbar tile gave CaramOS's own taskbar (ticket H-1181; the
     tile went away 10/12): Left puts the apps after Start, on Xfce in the menu's panel as the tile did."""
     modules = engine.load_preset("caramos")["modules"]
     for align, zones in (("center", {"start": "left", "tasks": "center"}), ("left", {"start": "left", "tasks": "left"})):
@@ -1458,7 +1458,7 @@ def test_caramos_taskbar_has_centre_and_left():
 
 
 def test_tui_bien_shows_where_caramos_has_the_apps(monkeypatch):
-    """Before any look Tùy biến shows CaramOS's parts: "align" says where the apps are now, or the next change of a
+    """Before any look CaramOS Looks shows CaramOS's parts: "align" says where the apps are now, or the next change of a
     part moved them back to the middle."""
     import apply
     import xfce
@@ -1505,7 +1505,7 @@ def test_set_leaves_looks_without_the_option_alone(looks):
 
 
 def test_a_look_on_screen_is_the_same_however_it_is_written():
-    """Tùy biến follows active.json when Control Center changes the look: its own record of a look and the engine's
+    """CaramOS Looks follows active.json when Control Center changes the look: its own record of a look and the engine's
     must compare equal, or the window would reload over the user's work after every apply."""
     mods = engine.load_modules()
     p = engine.load_preset("win-light")
@@ -1582,7 +1582,7 @@ def test_a_picture_of_the_users_own_is_the_wallpaper(tmp_path):
 
 
 def test_a_picture_of_the_users_own_that_is_gone(tmp_path):
-    """Deleted, moved, or on a USB drive that is out: Tùy biến shows the look's wallpaper, and Áp dụng is on."""
+    """Deleted, moved, or on a USB drive that is out: CaramOS Looks shows the look's wallpaper, and Áp dụng is on."""
     mods = engine.load_modules()
     pic = own_jpg(tmp_path)
     look = active_look("win-light", wallpaper={"file": str(pic)})
@@ -1650,7 +1650,7 @@ def test_a_look_file_round_trip(tmp_path):
 
 
 def test_a_look_file_of_the_look_in_use_has_nothing_to_apply(tmp_path):
-    """Saved, then opened again: Tùy biến says the look is in use, and Áp dụng stays off."""
+    """Saved, then opened again: CaramOS Looks says the look is in use, and Áp dụng stays off."""
     mods = engine.load_modules()
     look = {**active_look("win-light"), "pins": ["firefox.desktop", "nemo.desktop"]}
     path = tmp_path / "Kiểu Windows.caramos-look"
@@ -1751,7 +1751,7 @@ def test_every_look_file_tuy_bien_saves_fits_the_schema(tmp_path):
 
 def test_customize_opens_at_a_page():
     """caramos-customize --page KEY (design 7.3), for Control Center and other apps: a page of the sidebar; through an
-    action, so a Tùy biến already open turns to it."""
+    action, so a CaramOS Looks already open turns to it."""
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     assert 'self.add_main_option("page"' in src and 'self.activate_action("page", GLib.Variant("s", page))' in src
     assert "win.show_page(self.page)" in src and "self.split.set_show_content(True)" in src
@@ -1925,7 +1925,7 @@ def test_the_first_login_chooser_asks_once_and_only_new_accounts(tmp_path, monke
     monkeypatch.setattr(engine, "FIRST_RUN", tmp_path / "first-run")
     monkeypatch.setattr(engine, "ACTIVE", tmp_path / "active.json")
     monkeypatch.setattr(engine, "SYSTEM_LOOK", tmp_path / "system.json")
-    assert not engine.first_run_wanted()  # no mark: an account from before Tùy biến
+    assert not engine.first_run_wanted()  # no mark: an account from before CaramOS Looks
     engine.FIRST_RUN.touch()
     assert engine.first_run_wanted()
     engine.ACTIVE.write_text(json.dumps(engine.OWN))
@@ -2321,11 +2321,11 @@ def no_network(tmp_path, monkeypatch):
 
 def test_a_look_picked_with_no_network_changes_what_it_can(no_network, capsys):
     """The first login with no network (design 7.5): Kiểu macOS still moves the bars, the window buttons and the
-    Start logo; the icons, window theme, cursor and wallpaper stay CaramOS's own until Tùy biến can download their
+    Start logo; the icons, window theme, cursor and wallpaper stay CaramOS's own until CaramOS Looks can download their
     sets."""
     import apply
     p = engine.load_preset("mac-light")
-    with pytest.raises(download_error()):  # Tùy biến's Áp dụng: all of it or nothing
+    with pytest.raises(download_error()):  # CaramOS Looks's Áp dụng: all of it or nothing
         engine.run(p["modules"], "light", p.get("pins"), preset_id="mac-light", hand=())
     assert not no_network and not engine.ACTIVE.exists()
     engine.run(p["modules"], "light", p.get("pins"), preset_id="mac-light", hand=(), partial=True)
@@ -2339,7 +2339,7 @@ def test_a_look_picked_with_no_network_changes_what_it_can(no_network, capsys):
     assert look["enabled-applets"] == engine.build_look(MODS, mac, "light", apply.save_orig(), p.get("pins"))[
         "enabled-applets"]  # the macOS bars
     a = json.loads(engine.ACTIVE.read_text(encoding="utf-8"))
-    assert a["modules"] == mac and a["preset"] == "mac-light"  # Tùy biến shows the look picked
+    assert a["modules"] == mac and a["preset"] == "mac-light"  # CaramOS Looks shows the look picked
     assert a["missing"] == ["windows", "icons", "cursor", "wallpaper"] == engine.missing_parts()
     assert look["bg"] is None  # the user's own picture from before, as in CaramOS's look
 
@@ -2551,7 +2551,7 @@ def test_a_picked_picture_becomes_a_small_png(tmp_path):
 
 def test_xfce_gets_the_logo_the_bar_needs_and_never_a_turning_one():
     """Whisker draws a still picture: the turning khế is the coloured one there, and the one-colour khế follows the
-    bar as on Cinnamon. Tùy biến leaves the turning choice out on Xfce and shows the coloured one picked."""
+    bar as on Cinnamon. CaramOS Looks leaves the turning choice out on Xfce and shows the coloured one picked."""
     mods = engine.load_modules()
     for pid, icon, want in (("win-light", "khe-spin", "khe-color"), ("win-dark", "khe-mono", "khe-white"),
                             ("win-light", "khe-mono", "khe-dark"), ("unity-light", None, "khe-white")):

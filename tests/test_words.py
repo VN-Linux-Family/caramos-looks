@@ -1,4 +1,4 @@
-"""Tùy biến in English (look/words.py): CaramOS Xfce installs in English, so every word a person sees has an English
+"""CaramOS Looks in English (look/words.py): CaramOS Xfce installs in English, so every word a person sees has an English
 counterpart, and a session's language picks between them."""
 
 import ast

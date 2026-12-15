@@ -116,7 +116,7 @@ def test_every_pack_credits_its_fork():
 
 
 def test_every_downloaded_set_has_pictures_for_the_pick_lists():
-    """Tùy biến draws a caramos-* set from tools/previews.py's pictures until the set is downloaded."""
+    """CaramOS Looks draws a caramos-* set from tools/previews.py's pictures until the set is downloaded."""
     previews = __import__("previews")
     for mdir in sorted((ROOT / "look/modules/icons").iterdir()):
         m = json.loads((mdir / "module.json").read_text(encoding="utf-8"))

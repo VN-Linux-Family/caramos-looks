@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing a vX.Y.Z tag publishes the packs (icon sets, window themes, cursors) to CaramOS machines. Tùy biến
+# Pushing a vX.Y.Z tag publishes the packs (icon sets, window themes, cursors) to CaramOS machines. CaramOS Looks
 # downloads manifest.json and manifest.json.sig from the newest release, checks the signature against the CaramOS
 # Looks release key it ships (keys/caramos-looks-release.asc), then fetches only the sets a look needs, each checked
 # against its SHA-256 in manifest.json.

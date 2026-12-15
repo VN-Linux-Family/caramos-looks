@@ -7,7 +7,7 @@ fading. Tắt turns off every animation of Cinnamon (its own switch, as in its s
 programs. Tự động, the default, picks the level from the machine: Tắt when no graphics card runs a real driver (the
 desktop is drawn by the CPU), Nhẹ with 2 CPU threads or fewer or 4 GiB of memory or less, Đầy đủ otherwise.
 
-A level the user picks in Tùy biến wins, and so does a key the user changed: Tự động leaves alone every key that is
+A level the user picks in CaramOS Looks wins, and so does a key the user changed: Tự động leaves alone every key that is
 no longer the value it set, or that the user had changed before. ~/.config/caramos/look/motion.json keeps the choice,
 the level and the keys set with their values. The level belongs to the machine, not to the look: it is not in
 look.json, and a .caramos-look file does not carry it.
@@ -16,7 +16,7 @@ Usage:
   motion.py login MARK          at login, when the machine's mark (graphics drivers, CPU threads, memory) is not the
                                 one in ~/.config/caramos/look/motion-machine (CaramOS's caramos-look-login): Tự động
                                 again, and, on Cinnamon, one notice to an account older than this when the level drops
-  motion.py set auto|full|light|off   the user's choice (Tùy biến): every key as that level has it, now
+  motion.py set auto|full|light|off   the user's choice (CaramOS Looks): every key as that level has it, now
   motion.py show                the choice, the level Tự động picks and why, as JSON
 """
 import json
@@ -153,7 +153,7 @@ def auto_level(m):
 
 
 def why(level, reason, m):
-    """The line under Tự động in Tùy biến (also when another level is picked)."""
+    """The line under Tự động in CaramOS Looks (also when another level is picked)."""
     if reason == "driver":
         return tr("Máy này hợp với mức {level}, vì chưa chạy driver card đồ hoạ").format(level=NAMES[level])
     if reason == "threads":
@@ -270,7 +270,7 @@ def notice(level):
     else:
         body = tr("Máy này chưa chạy driver card đồ hoạ nên CaramOS đã tắt hiệu ứng chuyển động cho đỡ giật.")
         other = "driver=" + tr("Kiểm tra driver") if DRIVER_CHECK.exists() else "keep=" + tr("Để vậy")
-    r = run(["notify-send", "--app-name=" + tr("Tùy biến"), "--icon=preferences-desktop-theme",
+    r = run(["notify-send", "--app-name=" + tr("CaramOS Looks"), "--icon=preferences-desktop-theme",
              "--action=full=" + tr("Bật lại hiệu ứng"), f"--action={other}", tr("Hiệu ứng chuyển động"), body])
     answer = r.stdout.strip()
     if answer == "full":

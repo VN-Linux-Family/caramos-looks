@@ -6,7 +6,7 @@ modules and presets in look/.
     tools/schema.py --check    exit 1 when schema/look-1.json is not what the modules make (the tests run this)
 
 The schema says what a good file holds: every part (slot) with a module this repo has, every option with a value its
-module allows. Tùy biến reads files more loosely (engine.read_look_json): a part it lacks falls back to the look's
+module allows. CaramOS Looks reads files more loosely (engine.read_look_json): a part it lacks falls back to the look's
 own and is named to the person, an unknown field is left out and logged, a number out of range is brought into it.
 Version 1 stays as it is once released; a field that changes meaning takes schema 2, which the engine must read
 next to 1. VNLF's contest checks entries against this file (design 7.17).
@@ -51,7 +51,7 @@ def schema():
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$id": "https://raw.githubusercontent.com/VN-Linux-Family/caramos-looks/main/schema/look-1.json",
         "title": "CaramOS look file, version 1",
-        "description": "look.json, the only file in a .caramos-look zip (Tùy biến, caramos-looks). Made by "
+        "description": "look.json, the only file in a .caramos-look zip (CaramOS Looks, caramos-looks). Made by "
                        "tools/schema.py from the modules; do not edit by hand.",
         "type": "object",
         "required": ["schema", "kind"],

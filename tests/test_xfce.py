@@ -1,4 +1,4 @@
-"""Tùy biến on Xfce (look/xfce.py, design 7.12): the theme layer, and the settings a look writes through
+"""CaramOS Looks on Xfce (look/xfce.py, design 7.12): the theme layer, and the settings a look writes through
 xfconf-query, against a fake xfconf with CaramOS Xfce's defaults."""
 import json
 import os
@@ -156,7 +156,7 @@ def test_a_look_goes_to_the_layer_not_in_use(xf):
     assert "include" in (xf.themes / b / "gtk-2.0" / "gtkrc").read_text()
     # The theme's Name and Comment in English, Vietnamese for vi (for the tools that show them).
     index = (xf.themes / b / "index.theme").read_text(encoding="utf-8")
-    assert "\nName=CaramOS Customize\n" in index and "\nName[vi]=Tùy biến CaramOS\n" in index
+    assert "\nName=CaramOS Looks\n" in index and "\nName[vi]=CaramOS Looks\n" in index
     assert "\nComment=" in index and "\nComment[vi]=" in index
 
 
@@ -248,7 +248,7 @@ def test_the_panel_always_starts_with_caramos_defaults(tmp_path, monkeypatch):
 
 
 def test_windows_leave_the_room_of_new_bars_with_what_shows():
-    """xfwm4 frames: the frame's top at the work area's edge. A window drawing its own frame (Tùy biến's, 55 px of
+    """xfwm4 frames: the frame's top at the work area's edge. A window drawing its own frame (CaramOS Looks's, 55 px of
     invisible shadow above it) lands with its visible top there, not 55 px lower and its bottom off the screen."""
     none, csd = (0, 0, 0, 0), (61, 61, 55, 67)
     assert xfce.out_of_bars((200, 0), (0, 26), none, {"top"}) == (200, 26)
