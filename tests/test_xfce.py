@@ -262,7 +262,8 @@ def test_the_caramos_launcher_on_xfce_is_whisker_set_out_like_cinnamon_s(xf, mon
     sel = engine.resolve(MODS, engine.load_preset("caramos-dark")["modules"], "dark")
     css = engine.compose_xfce(MODS, sel, "dark")
     card = css[css.index("/* ===== start-menu: launcher ===== */"):]
-    assert "#whiskermenu-window {\n  border-radius: 24px;\n  background-color: rgba(30, 35, 32, 0.94);" in card
+    # 0.98 on Xfce (owner, 15/12): at Cinnamon's 0.94 the desktop's labels read through xfwm4's card.
+    assert "#whiskermenu-window {\n  border-radius: 24px;\n  background-color: rgba(30, 35, 32, 0.98);" in card
 
 
 

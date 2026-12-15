@@ -101,9 +101,22 @@ panel); the Python popup is gone, so the Xfce items below point at the C files.
     "Settings").* **Clearer group names (coordinator, 15/12).** Mint's Vietnamese names read oddly next to the mockups: "Bổ trợ"
     becomes "Phụ kiện", "Tùy thích" "Cài đặt", "Quản lý" "Quản trị", in every Start menu at once. caramos.menu can
     give those groups a `<Directory>` of caramos-ota's own (a merged `<Menu>` with the same `<Name>` takes the last
-    `<Directory>`), so no file of another package is replaced.
+    `<Directory>`), so no file of another package is replaced. Also done there (15/12): every group of the Xfce menu
+    in Vietnamese (Xfce's .directory files have none: Ubuntu moves it to language packs), and Mint's "Âm thanh và
+    Ảnh động" is "Âm thanh và video" on both editions.
+
+19. **Xfce apps still in English in a Vietnamese session (15/12).** About 38 menu entries have no Vietnamese name
+    anywhere: no `Name[vi]` and no gettext domain that GLib could read. They include xfce4-settings' Display,
+    Keyboard, Mouse and Touchpad, Appearance, Desktop, Accessibility, Color Profiles, Default Applications, Settings
+    Editor and Settings Manager, and also Application Finder, Xfce Terminal, pavucontrol, blueman, Printers, Disks,
+    Disk Usage Analyzer, Fonts, Passwords and Keys, Timeshift, Menu Editor, Removable Drives and Media, Advanced
+    Network Configuration and About Me. Copies of whole .desktop files under a CaramOS data dir would drift from
+    their packages (Exec, Actions). The low-drift way is for caramos-launcher (and the Xfce Control Center) to read a
+    small CaramOS table, desktop id to Vietnamese name, for these ids: for example "xfce-display-settings.desktop":
+    "Màn hình". It is the C plugin's work: not started. CaramOS Xfce installs in English, so only accounts switched
+    to Vietnamese see this.
 
 ## Docs
 
-19. DESIGN.md tokens for the new look (colours, radii, sizes from the spec's section 3), and README screenshots once
+20. DESIGN.md tokens for the new look (colours, radii, sizes from the spec's section 3), and README screenshots once
     the look is announced (1.6.0).
