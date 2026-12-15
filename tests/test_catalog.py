@@ -113,6 +113,8 @@ def test_every_pack_credits_its_fork():
             text = (folder / "CREDITS").read_text(encoding="utf-8")
             assert entry["fork"] in text and entry["commit"] in text and entry["license"] in text, name
             assert any((folder / n).is_file() for n in packs.LICENCE_FILES), f"{name}: no licence text"
+            if entry["recipe"] == "mactahoe_icons" and not name.endswith("-cursors"):
+                assert packs.RECIPE_CHANGES["mactahoe_icons"] in text, f"{name}: the redrawn Settings icon"
 
 
 def test_every_downloaded_set_has_pictures_for_the_pick_lists():
@@ -145,3 +147,79 @@ def test_icon_lookup_distance_is_the_spec_one(args, want):
     typ, lo, hi, th = args
     size = lo if typ != "Scalable" else 32
     assert previews.distance(size, typ, lo, hi, th, 40) == want
+
+
+# ---------------------------------------------------------------- MacTahoe's Settings icon at 16-32 px
+
+def fake_mactahoe(tmp_path):
+    """The folders and names of MacTahoe's Settings icons as tools/packs.py has them before settings_icons()."""
+    base = tmp_path / "caramos-mactahoe"
+    base.mkdir()
+    (base / "index.theme").write_text(
+        "[Icon Theme]\nName=MacTahoe (CaramOS)\nDirectories=actions/16,actions/24,apps/16,apps/22,apps/32,"
+        "apps/scalable,apps/symbolic,categories/symbolic,emblems/16,emblems/symbolic,preferences/32\n\n"
+        "[apps/22]\nSize=22\nType=Fixed\n\n[apps/32]\nSize=32\nType=Fixed\n")
+    for f in ("apps/16/preferences-desktop.svg", "apps/22/preferences-desktop.svg",
+              "apps/scalable/preferences-system.svg", "preferences/32/preferences-desktop.svg",
+              "actions/16/configure.svg", "categories/symbolic/preferences-system-symbolic.svg",
+              "apps/symbolic/preferences-system-symbolic.svg", "emblems/symbolic/emblem-system-symbolic.svg",
+              "emblems/16/run-build.svg"):
+        (base / f).parent.mkdir(parents=True, exist_ok=True)
+        (base / f).write_text("<svg/>")
+    (base / "apps/32").mkdir()
+    (base / "actions/24").mkdir()
+    for link, to in (("apps/scalable/preferences-desktop.svg", "preferences-system.svg"),
+                     ("actions/16/org.xfce.settings.manager.svg", "configure.svg"),
+                     ("actions/24/org.xfce.settings.manager.svg", "../16/configure.svg"),
+                     ("preferences/32/org.xfce.settings.manager.svg", "preferences-desktop.svg"),
+                     ("emblems/16/emblem-system-symbolic.svg", "run-build.svg")):
+        (base / link).symlink_to(to)
+    return base
+
+
+def test_the_mactahoe_settings_icon_is_one_tile_at_every_size(tmp_path):
+    base = fake_mactahoe(tmp_path)
+    packs.settings_icons(base)
+    packs.settings_icons(base)  # twice changes nothing more
+    index = (base / "index.theme").read_text()
+    assert "apps/22,apps/24,apps/32" in index and index.count("[apps/24]") == 1
+    tile = base / "preferences/32/preferences-desktop.svg"
+    assert tile.read_text() == "<svg/>" and not tile.is_symlink(), "MacTahoe's own tile from 33 px up"
+    for name in packs.SETTINGS_NAMES:
+        for px in packs.SETTINGS_SIZES:
+            f = base / "apps" / str(px) / f"{name}.svg"
+            assert f.resolve().read_text() == packs.settings_tile(px), (name, px)
+        assert (base / "apps/scalable" / f"{name}.svg").resolve() == tile.resolve()
+        assert not any((base / d / f"{name}.svg").is_symlink() for d in ("actions/16", "actions/22", "actions/24"))
+    gear = (base / packs.SETTINGS_GEAR).resolve()
+    for sym in packs.SETTINGS_SYMBOLS:
+        assert (base / f"{sym}.svg").resolve() == gear, sym
+    assert packs.check(tmp_path) == []
+
+
+@pytest.mark.parametrize("px", sorted(packs.SETTINGS_SIZES))
+def test_the_small_settings_tile_sits_on_whole_pixels(px):
+    import xml.etree.ElementTree as ET
+    svg = ET.fromstring(packs.settings_tile(px))
+    assert svg.get("width") == svg.get("height") == str(px)
+    thick, _ = packs.SETTINGS_SIZES[px]
+    lines = [p for p in svg.iter("{http://www.w3.org/2000/svg}path")]
+    assert len(lines) == 3, "three sliders, as MacTahoe draws it"
+    for p in lines:
+        y = float(re.match(r"M[\d.]+ ([\d.]+)H", p.get("d")).group(1))
+        assert (y - thick / 2) == int(y - thick / 2), (px, y)  # the edges of each line on pixel edges
+
+
+@built
+def test_the_settings_icons_gtk_finds(monkeypatch):
+    """What the icon theme spec's lookup (tools/previews.py, as GTK) gives for Settings in each MacTahoe pack."""
+    previews = __import__("previews")
+    monkeypatch.setattr(previews, "PACKS", PACKS)
+    for theme in ("caramos-mactahoe", "caramos-mactahoe-light", "caramos-mactahoe-dark"):
+        for name in ("preferences-desktop", "org.xfce.settings.manager"):
+            for px in (16, 22, 24, 32):
+                assert previews.lookup(name, theme, px).resolve().read_text() == packs.settings_tile(px), (theme, px)
+            assert previews.lookup(name, theme, 48).resolve().name == "preferences-desktop.svg"
+        for name in ("preferences-system-symbolic", "emblem-system-symbolic"):
+            for px in (16, 22, 24):
+                assert previews.lookup(name, theme, px).resolve().name == "preferences-system-symbolic.svg"
