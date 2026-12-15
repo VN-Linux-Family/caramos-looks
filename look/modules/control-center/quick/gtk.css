@@ -1,13 +1,15 @@
 /* Quick settings of the CaramOS look on Xfce: CaramOS's Control Center (caramos_xfce_cc) loads its style at
    application priority; this file is the user's gtk.css, a higher priority, so these rules win. Only the Control
-   Center has these classes. The date and the lunar date at the end are Cinnamon's only (apply.CC_QUICK). */
+   Center has these classes. The date and the lunar date at the end are Cinnamon's only (apply.CC_QUICK). Its card
+   keeps the Xfce Control Center's height (it does not scroll): tiles 48 px and sliders 24 px here, 56 and 28 on
+   Cinnamon. */
 .caramos-cc-card,
 .dark .caramos-cc-card {
   background-color: @QSURFACE@;
   color: @QTEXT@;
   border: 1px solid @QLINE@;
   border-radius: 24px;
-  padding: 16px;
+  padding: 12px 14px;
 }
 .caramos-cc-card .caramos-cc-battery-pill,
 .caramos-cc-card .caramos-cc-round-button {
@@ -35,19 +37,19 @@
 .caramos-cc-card .caramos-cc-simple-tile,
 .caramos-cc-card .caramos-cc-split-main,
 .caramos-cc-card .caramos-cc-split-arrow {
-  min-height: 56px;
+  min-height: 48px;
 }
 .caramos-cc-card .caramos-cc-split-tile,
 .caramos-cc-card .caramos-cc-simple-tile {
   border: none;
-  border-radius: 28px;
+  border-radius: 24px;
   background-color: @QSURFACE2@;
 }
 .caramos-cc-card .caramos-cc-split-main {
-  border-radius: 28px 0 0 28px;
+  border-radius: 24px 0 0 24px;
 }
 .caramos-cc-card .caramos-cc-split-arrow {
-  border-radius: 0 28px 28px 0;
+  border-radius: 0 24px 24px 0;
 }
 .caramos-cc-card .caramos-cc-simple-tile:hover,
 .caramos-cc-card .caramos-cc-split-main:hover,
@@ -80,13 +82,13 @@
   color: @QONACCENT@;
 }
 .caramos-cc-card scale trough {
-  min-height: 28px;
-  border-radius: 14px;
+  min-height: 24px;
+  border-radius: 12px;
   background-color: @QTRACK@;
 }
 .caramos-cc-card scale highlight {
-  min-height: 28px;
-  border-radius: 14px;
+  min-height: 24px;
+  border-radius: 12px;
   background-color: @QACCENT@;
 }
 .caramos-cc-card scale slider {
