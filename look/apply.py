@@ -1399,7 +1399,9 @@ def apply(look):
         lotus = save_orig().get("lotus-icons", "Auto")
     else:
         colour = tray_text_colour()
-        lotus = lotus_icons_for(colour, look["scheme"]) if colour else lotus_icons()
+        # Before the desktop starts there is no bar to ask: the V of the mode (CaramOS's look, engine.first_login,
+        # has the mode's text on its bar).
+        lotus = lotus_icons_for(colour, look["scheme"]) if colour else lotus_icons() if LIVE else "Auto"
     redraw = drawn_with != [run("gsettings", "get", *k.split(" ")) for k in LOTUS_DRAWN_WITH]
     input_method_back_in_tray(look["enabled-applets"], restart=set_lotus_icons(lotus, own="gs" in look) or redraw)
 
