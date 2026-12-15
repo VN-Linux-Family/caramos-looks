@@ -75,6 +75,17 @@ PENDING_WAIT = 20  # seconds: the 15 s question, and a little more, before anyth
 LOCK = CONF / "lock"
 # A new account's first login: "Bạn quen dùng máy nào?" (firstrun.py). CaramOS puts it in /etc/skel.
 FIRST_RUN = CONF / "first-run"
+# The mark from CaramOS's update for accounts made before 1.6.0, still on the old look: the chooser invites them to the
+# new CaramOS look and keeps the look they have on the screen until they pick one (firstrun.first_pick).
+INVITE = "invite"
+
+
+def invited():
+    """Whether the first-run mark is an update's invitation (INVITE), not a new account's."""
+    try:
+        return FIRST_RUN.read_text(encoding="utf-8").strip() == INVITE
+    except OSError:
+        return False
 # While a look is set at the first login (firstrun.py, or system_login), its process id is in there: the first-login
 # windows of the App Center and Driver Check wait, so there is one window at a time.
 OPEN_MARK = pathlib.Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "caramos-look-first-run"
@@ -1163,6 +1174,18 @@ def own_set(dark):
 
 # Whisker's view (/view-mode: 0 icons, 1 list, 2 tree) for each Start menu; None keeps CaramOS's list.
 XFCE_VIEW = {"launchpad": 0, "win11": 0, "launcher": 0}
+# Whisker's /menu-opacity: the CaramOS look's launcher is see-through (xfwm4's compositor); CaramOS's own menus are
+# 99 (round corners need less than 100: the xfce round-menus migration). Whisker fades its whole window, text and
+# icons too, so the windows behind showed through the labels at 88 (VM, 15/12): the launcher keeps 99 and its card
+# is see-through in its own CSS (start-menu/launcher/xfce.css), so only the card's colour lets the wallpaper through.
+XFCE_OPACITY = {}
+# Whisker set out like the CaramOS look's launcher on Cinnamon (owner, 15/12: Whisker in its icon grid, with the
+# groups): search on top, no name or buttons above it (power is in quick settings), "Recently Used" first, 48 px icons
+# in a 624 x 656 window, and the groups in the menu's own order (CaramOS first: xfce.MENU_ORDER) instead of by name.
+XFCE_WHISKER = {"launcher": {"position-search-alternate": False, "show-command-settings": False,
+                             "show-command-lockscreen": False, "show-command-logout": False, "profile-shape": 2,
+                             "default-category": 1, "launcher-icon-size": 4, "menu-width": 624, "menu-height": 656,
+                             "sort-categories": False}}
 # Pins of the looks that are Cinnamon's own programs, and Xfce's for them; other pins stay if Xfce has them.
 XFCE_PINS = {"cinnamon-settings.desktop": "xfce-settings-manager.desktop",
              "org.gnome.Terminal.desktop": "xfce4-terminal.desktop"}
@@ -1231,6 +1254,8 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "bg": str(pic) if pic else None,
             "logo": str(start_logo(mods, sel, variant)[0]) if sb["use"] == "khe" else None,  # Whisker: never turns
             "view": XFCE_VIEW.get(sel["start-menu"]["use"]),
+            "opacity": XFCE_OPACITY.get(sel["start-menu"]["use"]),
+            "whisker": XFCE_WHISKER.get(sel["start-menu"]["use"]),
             "nemo": files.get("nemo", {}), "panels": panels, "lotus": xfce_lotus(panels, variant),
             "dock": {"icon": int(sel["taskbar"].get("icon", 32)), "indicator": sel["taskbar"].get("indicator", "dot"),
                      "color": mods["windows"][sel["windows"]["use"]]["palette"][variant]["ACCENT"],

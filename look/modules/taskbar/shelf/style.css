@@ -1,6 +1,7 @@
 /* Taskbar "Kệ CaramOS" (the new default look, design 3): a shelf along the bottom, 48 px with 32 px icons. "Kệ liền"
    is one strip; "3 đảo" keeps CaramOS's three islands in the shelf's colours (Cinnamon-Delight's islands are not
-   under this look's window theme, so they are drawn here). No blur anywhere. */
+   under this look's window theme, so they are drawn here). See-through, no blur anywhere: Cinnamon has none, and
+   a blur would be drawn on the CPU of a computer without a graphics driver. */
 #panel.panel-bottom {
 /*@if style == 'shelf'@*/
   background-color: @{ rgba(color, SHELF_ALPHA) }@;
@@ -75,7 +76,7 @@
   border-radius: 16px;
 }
 .panel-bottom .panelRight .applet-box.caramos-pill {
-  background-color: @PILL@;
+  background-color: @{ rgba(PILL, PILL_ALPHA) }@;
   padding: 0 12px;
 }
 .panel-bottom .panelRight .applet-box:hover,

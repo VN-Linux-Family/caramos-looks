@@ -103,6 +103,8 @@ def xf(tmp_path, monkeypatch):
     monkeypatch.setattr(xfce, "THEME_DIRS", (themes, system))
     monkeypatch.setattr(xfce, "ORIG", tmp_path / "orig-xfce.json")
     monkeypatch.setattr(xfce, "PANELS_MARK", tmp_path / "xfce-panels")
+    monkeypatch.setattr(xfce, "MENU_ORDER", tmp_path / "menus" / "applications-merged" / "caramos-looks-order.menu")
+    monkeypatch.setattr(xfce, "WHISKER_BEFORE", tmp_path / "whisker-before.json")
     monkeypatch.setattr(apply, "FONT_MARK", tmp_path / "font.json")
     monkeypatch.setattr(motion, "CONF", tmp_path / "look")  # never the motion level of the account running the tests
     monkeypatch.setattr(motion, "STATE", tmp_path / "look" / "motion.json")
@@ -172,12 +174,14 @@ def test_the_layer_over_caramos_theme_leaves_the_islands_out_unless_asked(xf):
     assert css.count("panel-islands") == 1 and "panel-islands-dark.css" in css
 
 
-def look_for(preset, variant=None):
+def look_for(preset, variant=None, css=False):
+    """(the look xfce.apply() gets, orig); css: the modules' own CSS (engine.compose_xfce) in place of a stand-in."""
     p = engine.load_preset(preset)
     variant = variant or p.get("variant", "light")
     sel = engine.resolve(MODS, p["modules"], variant)
     orig = {"wallpapers": {"/backdrop/screen0/monitorVirtual-1/workspace0/last-image": "/srv/ảnh/nhà.jpg"}}
-    return engine.xfce_look(MODS, sel, variant, orig, "/* modules */\n", p.get("pins")), orig
+    own = engine.compose_xfce(MODS, sel, variant) if css else "/* modules */\n"
+    return engine.xfce_look(MODS, sel, variant, orig, own, p.get("pins")), orig
 
 
 def test_a_windows_look_on_xfce(xf, monkeypatch):
@@ -194,6 +198,69 @@ def test_a_windows_look_on_xfce(xf, monkeypatch):
     assert xf.value("xfce4-desktop", "/backdrop/screen0/monitorVirtual-1/workspace0/last-image").endswith(
         "Hoa khế sáng.jpg")
     assert xf.value("xfce4-panel", "/plugins/plugin-1/button-icon").endswith("/start/glass-1.png")
+
+
+def test_the_caramos_launcher_on_xfce_is_whisker_set_out_like_cinnamon_s(xf, monkeypatch, tmp_path):
+    """The CaramOS look's launcher on Xfce is Whisker (owner, 15/12), in its icon grid with the groups: search on top,
+    no name or buttons above it, "Recently Used" first, 48 px icons, 624 x 656, the groups in the menu's order with
+    CaramOS first and Settings last (a merged menu of the account's own), and a see-through card in its CSS with the
+    menu opacity at 99 (Whisker's opacity fades text too: at 88 the windows behind showed through its labels). Until
+    the C launcher comes this is only the CaramOS look's (owner, 15/12): every other look, CaramOS cổ điển first, has
+    Whisker exactly as before, its settings put back value for value and its CSS without the launcher's."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    for name in ("caramos-light", "caramos-dark"):  # the new look's theme, in the package since 1.6.0
+        (tmp_path / "usr-themes" / name / "gtk-3.0").mkdir(parents=True)
+        (tmp_path / "usr-themes" / name / "gtk-3.0" / "gtk.css").write_text("button {}\n")
+    w = "/plugins/plugin-1"
+    keys = [("xfce4-panel", f"{w}/{k}") for k in xfce.WHISKER_SAVED]
+    look, orig = look_for(engine.CLASSIC, css=True)
+    xfce.apply(look, orig)
+    # The account's own Whisker of today: CaramOS's round menus (99), a width of its own, a key it never set (the
+    # view: CaramOS cổ điển, as before, leaves CaramOS's list, from the system's settings).
+    xf.own.update({("xfce4-panel", f"{w}/menu-opacity"): "99", ("xfce4-panel", f"{w}/menu-width"): "450",
+                   ("xfce4-panel", f"{w}/show-command-logout"): "true"})
+    start = {k: xf.value(*k) for k in keys}
+    def styles():  # the GTK 3 CSS of the layer in use ("" for a look whose theme these tests do not have)
+        css = xf.themes / xf.value("xsettings", "/Net/ThemeName") / "gtk-3.0" / "gtk.css"
+        return css.read_text(encoding="utf-8") if css.is_file() else ""
+
+    classic_css = styles()
+    assert "#whiskermenu-window" not in classic_css
+    for preset in ("caramos-dark", "caramos", "win-light", engine.CLASSIC, "caramos-dark", "mac-light", "unity-dark",
+                   engine.CLASSIC):
+        look, orig = look_for(preset, css=True)
+        xfce.apply(look, orig)
+        ours = preset.startswith("caramos") and preset != engine.CLASSIC
+        if ours:
+            assert xf.value("xfce4-panel", f"{w}/menu-opacity") == "99"
+            assert xf.value("xfce4-panel", f"{w}/view-mode") == "0"
+            assert xf.value("xfce4-panel", f"{w}/position-search-alternate") == "false"
+            assert xf.value("xfce4-panel", f"{w}/sort-categories") == "false"
+            assert xf.value("xfce4-panel", f"{w}/default-category") == "1"
+            assert xf.value("xfce4-panel", f"{w}/launcher-icon-size") == "4"
+            assert (xf.value("xfce4-panel", f"{w}/menu-width"), xf.value("xfce4-panel", f"{w}/menu-height")) == (
+                "624", "656")
+            assert xf.value("xfce4-panel", f"{w}/show-command-logout") == "false"
+            order = xfce.MENU_ORDER.read_text(encoding="utf-8")
+            assert order.index("<Menuname>CaramOS</Menuname>") < order.index('<Merge type="menus"/>') < order.index(
+                "<Menuname>Settings</Menuname>")
+            assert "#whiskermenu-window" in styles()
+        else:
+            now = {k: xf.value(*k) for k in keys}
+            # The views the Windows, macOS and Unity menus always had; everything else as at the start.
+            if preset != engine.CLASSIC:
+                now.pop(("xfce4-panel", f"{w}/view-mode"))
+            assert now == {k: v for k, v in start.items() if k in now}, preset
+            assert not xfce.WHISKER_BEFORE.exists() and not xfce.MENU_ORDER.exists(), preset
+            assert "#whiskermenu-window" not in styles(), preset
+            if preset == engine.CLASSIC:
+                assert styles() == classic_css
+    assert {k: xf.value(*k) for k in keys} == start
+    assert set(engine.XFCE_WHISKER["launcher"]) == set(xfce.WHISKER_KEYS)
+    sel = engine.resolve(MODS, engine.load_preset("caramos-dark")["modules"], "dark")
+    css = engine.compose_xfce(MODS, sel, "dark")
+    card = css[css.index("/* ===== start-menu: launcher ===== */"):]
+    assert "#whiskermenu-window {\n  border-radius: 24px;\n  background-color: rgba(30, 35, 32, 0.94);" in card
 
 
 def test_caramos_look_on_xfce_gives_everything_back(xf, monkeypatch):
@@ -701,9 +768,10 @@ def test_shelf_on_xfce_is_one_bar_or_three_islands():
             if style == "shelf":
                 assert [(q["position"], q["length"], q["size"], q["background"]) for q in panels] == [
                     (12, 100, 48, "theme")]
-                solid = "#eef3ef" if v == "light" else "#161a17"
+                # See-through as on Cinnamon (owner, 15/12): xfwm4's compositor is on by default in CaramOS.
+                glass = "rgba(238, 243, 239, 0.82)" if v == "light" else "rgba(22, 26, 23, 0.78)"
                 assert look["islands"] is None
-                assert f"#XfcePanelWindow,\n#XfcePanelWindowWrapper {{\n  background-color: {solid};" in css
+                assert f"#XfcePanelWindow,\n#XfcePanelWindowWrapper {{\n  background-color: {glass};" in css
             else:
                 assert [(q["position"], q["length"]) for q in panels] == [(8, 1), (10, 1), (4, 1)]
                 assert all(q["fill"][3] == 0 for q in panels)

@@ -387,6 +387,8 @@ def test_a_set_with_a_new_release_is_downloaded_again(home):
     assert download.outdated(sets) == [] and seen[-1][0] == seen[-1][1] == sets["icons/caramos-x"]["size"]
     (folders["icons"] / "caramos-x-light" / download.MARK).unlink()  # from before the mark: always "Có bản mới"
     assert download.outdated(sets) == ["icons/caramos-x-light"]
+    (folders["icons"] / "caramos-x-light" / download.MARK).write_text(download.PACKAGED + "\n")  # a package's copy
+    assert download.outdated(sets) == []
     assert not leftovers(folders) and tmp_packs.is_dir()
 
 
