@@ -25,6 +25,8 @@
     {
      "enum": [
       "caramos",
+      "caramos-classic",
+      "caramos-dark",
       "mac-dark",
       "mac-light",
       "unity-dark",

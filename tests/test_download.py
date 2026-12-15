@@ -265,7 +265,9 @@ def test_the_looks_want_their_own_sets_in_both_variants():
     assert want("mac-light") == want("mac-dark") == [
         "icons/caramos-mactahoe-cursors", "icons/caramos-mactahoe-dark", "icons/caramos-mactahoe-light",
         "themes/caramos-mactahoe-dark", "themes/caramos-mactahoe-light", "wallpapers/caramos-wallpapers"]
-    assert want("caramos") == []
+    assert want(engine.CLASSIC) == []
+    # The new CaramOS look wants its window theme until caramos-ota ships it (docs/caramos-side-todo.md).
+    assert want("caramos") == want("caramos-dark") == ["themes/caramos-dark", "themes/caramos-light"]
     built = {f"{'themes' if e['kind'] == 'themes' else 'icons'}/{n}" for e in release.catalog() for n in e["provides"]}
     built.add(f"wallpapers/{release.WALLPAPERS}")
     for p in sorted((ROOT / "look/presets").glob("*.json")):
