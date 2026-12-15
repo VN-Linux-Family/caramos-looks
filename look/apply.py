@@ -1241,6 +1241,8 @@ def apply(look):
             pass
         elif look.get("bg"):
             gset("org.cinnamon.desktop.background", "picture-uri", (wallpapers() / look["bg"]).as_uri())
+        elif look.get("own-bg"):  # CaramOS's own wallpaper in the look's half (engine.own_half_uri)
+            gset("org.cinnamon.desktop.background", "picture-uri", look["own-bg"])
         else:  # the user's own wallpaper
             subprocess.run(["gsettings", "set", "org.cinnamon.desktop.background", "picture-uri",
                             save_orig()["gs"]["org.cinnamon.desktop.background picture-uri"]], check=False)
