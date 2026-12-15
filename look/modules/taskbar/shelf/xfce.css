@@ -1,5 +1,5 @@
-/* Taskbar "Kệ CaramOS" on Xfce (design 7): "Kệ liền" is one panel along the bottom that the layer paints, solid
-   (xfce4-panel has no blur, and the shelf's see-through needs the compositor); "3 đảo" is CaramOS's three panels with
+/* Taskbar "Kệ CaramOS" on Xfce (design 7): "Kệ liền" is one panel along the bottom that the layer paints,
+   see-through as on Cinnamon (xfwm4's compositor, on in CaramOS; no blur); "3 đảo" is CaramOS's three panels with
    its panel-islands.css (engine.xfce_look imports it), in the shelf's colours. The plugin ids are CaramOS Xfce's. */
 /*@if style == 'islands'@*/
 @define-color caramos_island @{ rgba(color, SHELF_ALPHA) }@;
@@ -9,7 +9,7 @@
 /*@else@*/
 #XfcePanelWindow,
 #XfcePanelWindowWrapper {
-  background-color: @color@;
+  background-color: @{ rgba(color, SHELF_ALPHA) }@;
   background-image: none;
   border: none;
   box-shadow: none;
@@ -59,7 +59,7 @@
 
 #docklike-plugin button.active_group,
 #docklike-plugin button.active_group:hover {
-  background-color: @PILL@;
+  background-color: @{ rgba(PILL, PILL_ALPHA) }@;
 }
 
 /* The right side on the one bar: tray icons and Feedback & Help light a 32 px round patch; the date and the status
@@ -108,7 +108,7 @@
   margin: @{ (icon + 16 - 32) // 2 }@px 0;
   padding: 0 12px;
   border-radius: 16px;
-  background-color: @PILL@;
+  background-color: @{ rgba(PILL, PILL_ALPHA) }@;
 }
 
 #caramos-cc-indicator:hover > box,

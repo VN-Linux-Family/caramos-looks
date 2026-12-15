@@ -1,4 +1,5 @@
-/* CaramOS's own look: menus and popups as rounded bubbles on the surface colour, 12 px, a hairline and a soft shadow;
+/* CaramOS's own look: menus and popups as rounded see-through bubbles on the surface colour, 12 px, a hairline, no
+   shadow (St blurs a shadow on the CPU at every opening, and it would show through the bubble);
    rows 34 px with a round selection in the soft green (accent-soft), never a loud fill. */
 .menu .popup-menu-content,
 .popup-menu .popup-menu-content,
@@ -6,7 +7,7 @@
   background-color: @MENUBG@;
   border: 1px solid @MENULINE@;
   border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, @MENUSHADOW@);
+  box-shadow: none;
 }
 .popup-menu-item {
   min-height: 26px;

@@ -2031,10 +2031,64 @@ def test_mac_dialogs_are_opaque_with_light_text():
 
 def test_menus_are_opaque():
     """Menus and the Windows Start menu fill with MENUBG: at 98 % the wallpaper showed through the Start menu once
-    the module's rules began to win over the theme's (VM, 10/12)."""
+    the module's rules began to win over the theme's (VM, 10/12). The CaramOS look is see-through on purpose, as
+    ChromeOS (owner, 15/12), with its text checked in test_see_through_surfaces_keep_text_readable."""
     for f in sorted((LOOK / "modules/windows").glob("*/module.json")):
         for variant, values in json.loads(f.read_text(encoding="utf-8"))["palette"].items():
+            if f.parent.name == "chromeos":
+                assert re.fullmatch(r"rgba\(\d+, \d+, \d+, 0\.\d+\)", values["MENUBG"]), variant
+                continue
             assert re.fullmatch(r"rgb\(\d+, \d+, \d+\)", values["MENUBG"]), (f.parent.name, variant)
+
+
+def _rgba(value):
+    value = value.strip()
+    if value.startswith("#"):
+        return tuple(int(value[i:i + 2], 16) for i in (1, 3, 5)), 1.0
+    n = [float(x) for x in re.findall(r"[\d.]+", value)]
+    return tuple(n[:3]), (n[3] if len(n) > 3 else 1.0)
+
+
+def _over(colour, alpha, under):
+    return tuple(alpha * c + (1 - alpha) * u for c, u in zip(colour, under))
+
+
+def _contrast(a, b):
+    def lum(c):
+        lin = [v / 255 / 12.92 if v / 255 <= 0.03928 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in c]
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_see_through_surfaces_keep_text_readable():
+    """The CaramOS look's bar, launcher, quick settings and menus are see-through, as ChromeOS (owner, 15/12), with no
+    blur: blur would be drawn on the CPU at every frame without a graphics driver. Their text and grey text keep a
+    contrast of 4.5:1 over the brightest and the darkest thing behind them (a white window, a black wallpaper). The
+    popups stay at 0.94: at 0.86 the desktop's icons and the text of windows behind read
+    through the launcher (review, 15/12); only the bar is lighter."""
+    pal = MODS["windows"]["chromeos"]["palette"]
+    for v in ("light", "dark"):
+        text, sub = _rgba(pal[v]["TEXT"])[0], _rgba(pal[v]["SUBTEXT"])[0]
+        surfaces = {"launcher": MODS["start-menu"]["launcher"]["vars"][v]["LNBG"],
+                    "quick": MODS["control-center"]["quick"]["vars"][v]["QSURFACE"], "menus": pal[v]["MENUBG"]}
+        shelf = MODS["taskbar"]["shelf"]["vars"][v]
+        bar = "#eef3ef" if v == "light" else "#161a17"
+        for under in ((255, 255, 255), (0, 0, 0)):
+            for name, value in surfaces.items():
+                colour, alpha = _rgba(value)
+                assert 0.92 <= alpha < 1, (v, name)
+                behind = _over(colour, alpha, under)
+                assert _contrast(text, behind) >= 4.5 and _contrast(sub, behind) >= 4.5, (v, name, under)
+            behind = _over(_rgba(bar)[0], float(shelf["SHELF_ALPHA"]), under)
+            pill = _over(_rgba(shelf["PILL"])[0], float(shelf["PILL_ALPHA"]), behind)
+            assert _contrast(text, pill) >= 4.5 and _contrast(sub, pill) >= 4.5, (v, "pill", under)
+    # No blur, and no blurred shadow under the see-through popups (St blurs a shadow on the CPU at every opening).
+    for f in ("control-center/quick/style.css", "windows/chromeos/style.css", "start-menu/launcher/style.css",
+              "taskbar/shelf/style.css"):
+        css = (LOOK / "modules" / f).read_text(encoding="utf-8")
+        for shadow in re.findall(r"box-shadow:([^;]*);", css):
+            assert shadow.strip() == "none" or re.match(r"\s*(inset )?0 0 0 \d+px ", shadow), (f, shadow)
 
 
 def test_windows_control_center_tiles_react_to_hover():
@@ -2097,16 +2151,26 @@ def test_the_chooser_picks_caramos_for_a_new_account(tmp_path, monkeypatch):
           "LOOKS": [("caramos", "", ""), (engine.CLASSIC, "", ""), ("win", "", ""), ("mac", "", "")]}
     exec(compile(ast.Module(body=keep, type_ignores=[]), "firstrun.py", "exec"), ns)
     monkeypatch.setattr(engine, "ACTIVE", active)
-    assert ns["first_pick"]() == (engine.CLASSIC, "caramos")
+    # A new account gets the new look dark, as ChromeOS (owner, 15/12); the others keep the half they have.
+    assert ns["first_pick"]() == (engine.CLASSIC, "caramos", "dark")
     active.write_text(json.dumps({"schema": 1, "preset": "caramos", "restore": True, "variant": "light"}))
-    assert ns["first_pick"]() == (engine.CLASSIC, engine.CLASSIC)
+    assert ns["first_pick"]() == (engine.CLASSIC, engine.CLASSIC, None)
     active.write_text(json.dumps({"schema": 1, "preset": engine.CLASSIC, "restore": True, "variant": "dark"}))
-    assert ns["first_pick"]() == (engine.CLASSIC, engine.CLASSIC)
+    assert ns["first_pick"]() == (engine.CLASSIC, engine.CLASSIC, None)
     active.write_text(json.dumps({"schema": 1, "preset": "caramos-dark", "variant": "dark", "modules": {}}))
-    assert ns["first_pick"]() == ("caramos", "caramos")
+    assert ns["first_pick"]() == ("caramos", "caramos", None)
     active.write_text("{")
-    assert ns["first_pick"]() == (engine.CLASSIC, engine.CLASSIC)
-    assert "self.on_screen = (on, half)" in src and "self.want = (pick, half)" in src
+    assert ns["first_pick"]() == (engine.CLASSIC, engine.CLASSIC, None)
+    # An account from before 1.6.0 that CaramOS's update invites (first-run mark "invite") keeps its look on the
+    # screen: nothing changes until it picks a card.
+    active.unlink()
+    monkeypatch.setattr(engine, "FIRST_RUN", tmp_path / "first-run")
+    engine.FIRST_RUN.write_text("# a new account\n")
+    assert not engine.invited() and ns["first_pick"]() == (engine.CLASSIC, "caramos", "dark")
+    engine.FIRST_RUN.write_text(engine.INVITE + "\n")
+    assert engine.invited() and ns["first_pick"]() == (engine.CLASSIC, engine.CLASSIC, None)
+    assert 'tr("CaramOS có giao diện mới") if invite else' in src
+    assert "self.on_screen = (on, half)" in src and "self.want = (pick, picked_half or half)" in src
     assert "GLib.idle_add(self._first)" in src
 
 
@@ -2719,9 +2783,9 @@ def test_shelf_islands_on_cinnamon_draw_their_own_islands():
     """"3 đảo" on Cinnamon: the new colours, so the islands are the shelf's own CSS, not Cinnamon-Delight's."""
     css = engine.compose(MODS, shelf_sel(style="islands"), "light", build=False)[0]
     assert ".panel-bottom .grouped-window-list-box {" in css and ".panel-bottom .panelRight {" in css
-    assert "rgba(238, 243, 239, 0.9)" in css
+    assert "rgba(238, 243, 239, 0.82)" in css
     flat = engine.compose(MODS, shelf_sel(), "light", build=False)[0]
-    assert "#panel.panel-bottom {\n  background-color: rgba(238, 243, 239, 0.9);" in flat
+    assert "#panel.panel-bottom {\n  background-color: rgba(238, 243, 239, 0.82);" in flat
 
 
 def test_shelf_islands_on_xfce_keep_the_round_right_island():
@@ -2892,6 +2956,13 @@ def test_launcher_switch_in_the_menu_copy(copies):
     look = engine.build_look(MODS, sel, "light", orig, None)
     assert look["menu"][apply.LN_KEY] is True and not look["menu"][apply.LP_KEY] and not look["menu"][apply.WS_KEY]
     assert engine.XFCE_VIEW["launcher"] == 0  # Whisker shows its icons in a grid
+    # Any other look, CaramOS cổ điển first, has the classic Cinnamenu as it was (owner, 15/12): the copy goes, the
+    # system's Cinnamenu was never touched.
+    system = {p: p.read_bytes() for p in sorted(apply.CMENU_SYS.rglob("*")) if p.is_file()}
+    assert apply.start_copy(False, False, False, False) is True and not apply.CMENU_USER.exists()
+    assert {p: p.read_bytes() for p in sorted(apply.CMENU_SYS.rglob("*")) if p.is_file()} == system
+    classic = engine.resolve(MODS, engine.load_preset(engine.CLASSIC)["modules"], "light")
+    assert classic["start-menu"]["use"] != "launcher"
 
 
 def test_launcher_is_the_new_looks_bubble():
@@ -2939,8 +3010,8 @@ def test_launcher_is_the_new_looks_bubble():
     assert ".caramos-ln-tile-box { padding-top: 10px; spacing: 0; }" in css
     assert ".caramos-ln-tile-box StIcon { margin-bottom: 8px; }" in css
     assert "border-radius: 24px" in css and "background-color: @LNBG@;" in css
-    assert MODS["start-menu"]["launcher"]["vars"]["light"]["LNBG"] == "#f7f9f7"
-    assert MODS["start-menu"]["launcher"]["vars"]["dark"]["LNBG"] == "#1e2320"
+    assert MODS["start-menu"]["launcher"]["vars"]["light"]["LNBG"] == "rgba(247, 249, 247, 0.94)"
+    assert MODS["start-menu"]["launcher"]["vars"]["dark"]["LNBG"] == "rgba(30, 35, 32, 0.94)"
 
 
 def test_every_menu_keeps_the_classic_groups(copies):

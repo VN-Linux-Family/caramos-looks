@@ -155,15 +155,17 @@
   "vars": {
     "light": {
       "PILL": "#d8e3db",
-      "SHELF_ALPHA": "0.9",
+      "SHELF_ALPHA": "0.82",
       "MARK": "#f9a825",
-      "PILL_HOVER": "#cbd8ce"
+      "PILL_HOVER": "#cbd8ce",
+      "PILL_ALPHA": "0.88"
     },
     "dark": {
       "PILL": "#2b322d",
-      "SHELF_ALPHA": "0.88",
+      "SHELF_ALPHA": "0.78",
       "MARK": "#f9a825",
-      "PILL_HOVER": "#353d37"
+      "PILL_HOVER": "#353d37",
+      "PILL_ALPHA": "0.82"
     }
   },
   "panel": {

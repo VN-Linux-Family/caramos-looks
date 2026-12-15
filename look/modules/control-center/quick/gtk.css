@@ -11,6 +11,12 @@
   border-radius: 24px;
   padding: 12px 14px;
 }
+/* See-through needs xfwm4's compositor: without it the Control Center marks its window .caramos-cc-solid. */
+.caramos-cc-solid .caramos-cc-card,
+.caramos-cc-solid.dark .caramos-cc-card,
+.dark .caramos-cc-solid .caramos-cc-card {
+  background-color: @QSOLID@;
+}
 .caramos-cc-card .caramos-cc-battery-pill,
 .caramos-cc-card .caramos-cc-round-button {
   min-height: 36px;

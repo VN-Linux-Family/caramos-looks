@@ -7,7 +7,8 @@ nobody gets the new look unless they pick it in CaramOS Looks.
 
 ## Shipping the look
 
-1. **Ship the packs.** The new look needs `themes/caramos-light` and `themes/caramos-dark` (the ChromeOS-theme fork's
+1. **Ship the packs.** *Done on #131's branch: `tools/sync-customize.sh` builds them into `/usr/share/themes`,
+   marked `packaged` (`download.PACKAGED`), so CaramOS Looks never downloads them again.* The new look needs `themes/caramos-light` and `themes/caramos-dark` (the ChromeOS-theme fork's
    pack, `tools/packs.py` recipe `chromeos_gtk`). caramos-ota must carry them, as it carries the other default packs,
    so the look applies offline on a fresh install.
 2. **Sync CaramOS Looks into caramos-ota** (PR #131 holds the synced copy). The ids changed:
@@ -16,15 +17,19 @@ nobody gets the new look unless they pick it in CaramOS Looks.
    - The Xfce Control Center's `look()`, the custom-look guard and their tests read `{"preset": "caramos", "restore":
      true}` as "CaramOS's own look". Records written before this change still say that, and `engine.classic()` maps
      them to `caramos-classic`. New records say `caramos-classic`, so these checks must accept both ids.
-3. **"Về mặc định CaramOS" restores the classic look** (the `restore` preset) for now. That stays right until the ISO
+3. *Done on #131's branch: `caramos-restore-look` calls `preset caramos-classic`, or the account's own new look
+   again.* **"Về mặc định CaramOS" restores the classic look** (the `restore` preset) for now. That stays right until the ISO
    default changes (item 4). After that, it should restore whatever the ISO default is.
-4. **ISO default.** New installs get the new look: a gschema override (Cinnamon) and caramos-xfce xfconf (Xfce)
-   equal to what `engine.py preset caramos` writes, plus a build check that both stay equal (spec section 8,
+4. **ISO default.** New installs get the new look in its dark half, as ChromeOS (owner, 15/12): a gschema
+   override (Cinnamon) and caramos-xfce xfconf (Xfce) equal to what `engine.py preset caramos-dark` writes, plus a build check that both stay equal (spec section 8,
    item 10).
 5. **First login.** `first_run_wanted` returns False when the active record is not a `restore` one. After
    `engine.py adopt` writes the new default as the active look, the chooser must still show once. It offers
-   CaramOS, CaramOS cổ điển, Windows and macOS.
-6. **Invite only classic users.** The migration that invites old machines to the new look offers it only to accounts
+   CaramOS, CaramOS cổ điển, Windows and macOS, with CaramOS and "Tối" picked for a new account (light stays one
+   click away).
+6. *Done on #131's branch: migration `20261216100000_invite_to_new_look` leaves the first-run mark `invite`
+   (`engine.INVITE`), and the chooser opens once as "CaramOS có giao diện mới" with the look in use kept.*
+   **Invite only classic users.** The migration that invites old machines to the new look offers it only to accounts
    still on the old CaramOS look (`caramos-classic` or an old `caramos` restore record). It does not offer it to
    accounts that picked Windows, macOS or their own look. Add a notification and a line in the Update Center.
 7. **Migration audit.** Every migration that writes panel, theme or applet settings must skip accounts on a
@@ -33,38 +38,60 @@ nobody gets the new look unless they pick it in CaramOS Looks.
 
 ## Control Center (caramos-ota)
 
+The Xfce Control Center is C since CaramOS PR #192 (`packages/xfce4-caramos-plugin`, plugin 2.0.0, inside the
+panel); the Python popup is gone, so the Xfce items below point at the C files.
+
 8. **Accent "theo chủ đề" for the new theme.**
    - Cinnamon: the applet maps a GTK theme without a colour word to orange. CaramOS Looks' quick copy now returns
      green for `caramos-light/dark`; the applet itself needs the same rule.
-   - Xfce: `backends/appearance.accent_for_theme` gets the theme name from `/Net/ThemeName`. On Xfce that name is the
-     Looks layer (`caramos-look-a` or `caramos-look-b`), so the accent tile says "Orange · from the theme".
-     The Control Center should read the layer's real theme (the layer's `index.theme`, or the Looks active record).
-9. **Xfce "Dark mode" tile.** `theme_is_dark` looks for "-dark" in `/Net/ThemeName`. The layer name never has it, so
-   the tile says "Disabled" under a dark look. It needs the same fix as item 8.
-10. **Xfce quick-settings layout.** The popup (`popup.py`) packs the sliders above the tiles and has no date line.
-    The new look (mockups 09, 10) has the tiles first, then the sliders, then the date and the lunar date. A GTK
-    stylesheet cannot reorder widgets or add a label, so caramos-ota needs a layout switch: a class or setting that
-    CaramOS Looks turns on, as `control-center/quick` does on Cinnamon with its patched copy.
+   - Xfce: `cc_accent_for_theme()` (`src/control-center/cc-text.c`) gets the theme name that `cc-appearance.c` reads
+     from `/Net/ThemeName`. On Xfce that name is the Looks layer (`caramos-look-a` or `caramos-look-b`), so the accent
+     tile says "Orange · from the theme". It should read the layer's real theme (the layer's `index.theme`, or the
+     Looks active record), and give green for `caramos-light/dark`.
+9. **Xfce "Dark mode" tile.** `theme_is_dark()` in `cc-appearance.c` looks for "-dark" in `/Net/ThemeName`. The layer
+   name never has it, so the tile says "Disabled" under a dark look. It needs the same fix as item 8.
+10. **Xfce quick-settings layout.** The popup (`cc-popup.c`) packs the sliders above the tiles and has no date line.
+    The new look (mockups 09, 10) has the tiles first, then the sliders, then the date and the lunar date
+    (`cc_lunar_text()` in `cc-lunar.c` already makes the words). A GTK stylesheet cannot reorder widgets or add a
+    label, so the plugin needs a layout switch: an xfconf setting that CaramOS Looks turns on, as
+    `control-center/quick` does on Cinnamon with its patched copy.
 11. **Native Cinnamon applets.** Today the status pill's time, the date pill with the lunar date (`clock` value
     `date-lunar`) and the quick-settings layout live in patched copies that CaramOS Looks makes. They should become
     options of CaramOS's own Control Center and calendar applets, so updates of those applets keep working.
-12. **Xfce date pill with the lunar date.** The Xfce clock is the Control Center's. It needs the `date-lunar` format
-    ("15/12 7/11 âm") and the lunar block at the bottom of its calendar (mùng 1 and rằm in orange).
-13. **Popup gap.** Mockups 05 and 06 leave 8 px between the quick-settings popup and the screen edge. The applet's
-    `POPUP_EDGE_MARGIN` is 0.
+12. **Xfce date pill with the lunar date.** The Xfce clock is the plugin's (`cc-panelclock.c`; its tooltip in
+    `cc-clock.c` already has the lunar line). The pill needs the `date-lunar` format ("15/12 7/11 âm"), and its
+    calendar (`cc-calendar.c`, which already marks mùng 1 and rằm) the lunar block at the bottom.
+13. **See-through quick settings on Xfce.** CaramOS Looks draws the popup's card see-through (`QSURFACE`, as on
+    Cinnamon). That needs xfwm4's compositor: `cc-popupbase.c` takes the RGBA visual, and without a compositor the
+    corners and the card come out over black. The popup window should get the class `caramos-cc-solid` when
+    `gdk_screen_is_composited()` is false (and again on `composited-changed`); Looks' gtk.css then fills the card with
+    the solid colour (`QSOLID`).
+14. **Popup gap.** Mockups 05 and 06 leave 8 px between the quick-settings popup and the screen edge. Cinnamon's
+    applet has `POPUP_EDGE_MARGIN` 0; the Xfce plugin's `CC_POPUP_EDGE` (`cc-popupbase.h`) is 4.
 
 ## Start menus
 
-14. **CaramOS's folder first in the classic menu.** The looks' own menus (launcher, Launchpad, Windows 11 Start) put
+15. **CaramOS's folder first in the classic menu.** The looks' own menus (launcher, Launchpad, Windows 11 Start) put
     the "CaramOS" group first (`look/menugroups.js`). The classic menu is the system Cinnamenu, which sorts its
     groups by name (`_initAppCategories`), so "CaramOS" comes third in Vietnamese. caramos-ota already patches that
     Cinnamenu (migration `20261203100000_start_menu_search`); a migration and the ISO hook should give the `CaramOS`
     menu id rank 0 in that sort.
-15. **Whisker (Xfce).** Whisker 2.8.3 sorts its categories by name in every mode (a `<Layout>` in a merged menu and
-    `load-hierarchy` change nothing, tried on a VM), so "CaramOS" stays second after "Accessories". Only a Whisker
-    patch or a newer Whisker can put it first.
+16. **Whisker (Xfce).** Whisker 2.8.3 sorts its groups by name unless its `/sort-categories` is off; then they
+    follow the menu's `<Layout>`. The CaramOS look turns it off and writes a merged menu of the account's own
+    (`xfce.MENU_ORDER`: CaramOS first, Settings last). CaramOS's own Whisker (the classic look) still sorts by name,
+    "CaramOS" second after "Accessories"; the same two lines in caramos-xfce's `whiskermenu-1.rc` and
+    `caramos.menu` would put it first there too.
+17. *Done on #131's branch.* **Phòng máy in Giáo dục (owner, 15/12).** `caramos.menu` names `caramos-lab.desktop`, so Phòng máy sits in the
+    CaramOS folder as well as in Giáo dục (its own `Categories=Education;`). It should be in Giáo dục only: drop the
+    line, and let `test_start_menu_caramos_folder` know that app stays out.
+
+18. *Done on #131's branch: none of the three names is taken (System is "Công cụ hệ thống", Xfce's Settings is
+    "Settings").* **Clearer group names (coordinator, 15/12).** Mint's Vietnamese names read oddly next to the mockups: "Bổ trợ"
+    becomes "Phụ kiện", "Tùy thích" "Cài đặt", "Quản lý" "Quản trị", in every Start menu at once. caramos.menu can
+    give those groups a `<Directory>` of caramos-ota's own (a merged `<Menu>` with the same `<Name>` takes the last
+    `<Directory>`), so no file of another package is replaced.
 
 ## Docs
 
-16. DESIGN.md tokens for the new look (colours, radii, sizes from the spec's section 3), and README screenshots once
+19. DESIGN.md tokens for the new look (colours, radii, sizes from the spec's section 3), and README screenshots once
     the look is announced (1.6.0).

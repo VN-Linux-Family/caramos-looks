@@ -71,18 +71,19 @@ def screens():
 
 
 def first_pick():
-    """(the look on screen, the card picked) when the chooser opens. A new account (no active.json) has the desktop's
-    own settings on screen and gets the new CaramOS look, put on the screen at once: it is CaramOS's look since 1.6.0.
-    An account on the old look (a restore record) keeps CaramOS cổ điển; one on a look of this chooser keeps it."""
+    """(the look on screen, the card picked, the half picked or None for the one on screen) when the chooser opens. A
+    new account (no active.json) has the desktop's own settings on screen and gets the new CaramOS look in dark, put on
+    the screen at once: it is CaramOS's look since 1.6.0. An account on the old look (a restore record) keeps CaramOS
+    cổ điển; one on a look of this chooser keeps it, in the half on screen."""
     try:
         a = engine.classic(json.loads(engine.ACTIVE.read_text(encoding="utf-8")))
-    except FileNotFoundError:
-        return CLASSIC, "caramos"
+    except FileNotFoundError:  # an account from before 1.6.0 invited by an update keeps its look until it picks one
+        return (CLASSIC, CLASSIC, None) if engine.invited() else (CLASSIC, "caramos", "dark")
     except (OSError, ValueError):
-        return CLASSIC, CLASSIC
+        return CLASSIC, CLASSIC, None
     fam = engine.family(a) if isinstance(a, dict) else CLASSIC
     fam = fam if any(fam == f for f, _n, _l in LOOKS) else CLASSIC
-    return fam, fam
+    return fam, fam, None
 
 
 def is_dark():
@@ -99,18 +100,22 @@ class Chooser(Adw.ApplicationWindow):
         width, height, pic_width, pic_height = chooser_size(screens())
         super().__init__(application=app, title=tr("CaramOS Looks"), default_width=width, default_height=height)
         OPEN_MARK.write_text(str(os.getpid()), encoding="utf-8")
-        on, pick = first_pick()
+        on, pick, picked_half = first_pick()
         half = "dark" if is_dark() else "light"
         self.on_screen = (on, half)
-        self.want = (pick, half)
+        self.want = (pick, picked_half or half)
         self.busy = False
         self.closing = False
 
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, valign=Gtk.Align.CENTER,
                        margin_start=32, margin_end=32, margin_bottom=24)
         page.append(Gtk.Image(file=str(HERE / "start" / "khe-color.svg"), pixel_size=56))
-        page.append(Gtk.Label(label=tr("Bạn quen dùng máy nào?"), css_classes=["title-1"], margin_top=8))
-        page.append(Gtk.Label(label=tr("Chọn một kiểu, máy đổi ngay. Lúc nào cũng đổi lại được trong CaramOS Looks."),
+        invite = engine.invited()  # an update's invitation to the new look: the look on screen stays until a pick
+        page.append(Gtk.Label(label=tr("CaramOS có giao diện mới") if invite else tr("Bạn quen dùng máy nào?"),
+                              css_classes=["title-1"], margin_top=8))
+        page.append(Gtk.Label(label=tr("Bấm CaramOS để thử, hoặc giữ kiểu đang dùng. Lúc nào cũng đổi lại được trong "
+                                       "CaramOS Looks.") if invite else
+                              tr("Chọn một kiểu, máy đổi ngay. Lúc nào cũng đổi lại được trong CaramOS Looks."),
                               css_classes=["dim-label"], wrap=True, justify=Gtk.Justification.CENTER))
         row = Gtk.Box(spacing=16, homogeneous=True, halign=Gtk.Align.CENTER, margin_top=20)
         self.cards = {}
@@ -138,7 +143,7 @@ class Chooser(Adw.ApplicationWindow):
         halves = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.CENTER, margin_top=14)
         self.light = Gtk.ToggleButton(label=tr("Sáng"), width_request=96)
         self.dark = Gtk.ToggleButton(label=tr("Tối"), width_request=96, group=self.light)
-        (self.dark if self.on_screen[1] == "dark" else self.light).set_active(True)
+        (self.dark if self.want[1] == "dark" else self.light).set_active(True)
         self.light.connect("toggled", self._on_half)
         halves.append(self.light)
         halves.append(self.dark)
