@@ -2799,7 +2799,7 @@ def test_shelf_islands_on_xfce_keep_the_round_right_island():
 
 
 def test_khe_circle_is_orange_on_a_round_plate():
-    """The round menu button (owner, section 0): CaramOS's orange khế, 22 of 36 px, on a circle in the pill colour of
+    """The round menu button (owner, section 0): CaramOS's orange khế, 32 of 36 px, on a circle in the pill colour of
     the bar's tone."""
     opt = next(o for o in MODS["start-button"]["khe"]["options"] if o["key"] == "icon")
     c = next(c for c in opt["choices"] if c["value"] == "khe-circle")
@@ -2817,7 +2817,7 @@ def test_khe_circle_is_orange_on_a_round_plate():
         root = ET.fromstring(svg)
         assert root.get("width") == root.get("height") == "72"
         assert f'<circle cx="36" cy="36" r="36" fill="{plate}"/>' in svg
-        assert 'fill="#f9a825"' in svg and 'x="14" y="14" width="44" height="44"' in svg
+        assert 'fill="#f9a825"' in svg and 'x="4" y="4" width="64" height="64"' in svg
 
 
 def test_a_changed_drawing_gets_a_new_name(build_dir):

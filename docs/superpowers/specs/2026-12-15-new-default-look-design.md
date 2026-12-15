@@ -76,7 +76,7 @@ Sizes:
 | Part | Size |
 |---|---|
 | Shelf | 48 px, full width, bottom, 8 px side padding |
-| Menu button | 36 px circle in the pill colour, the orange khế 22 px (owner, section 0) |
+| Menu button | 36 px circle in the pill colour, the orange khế 32 px (owner, section 0; 22 px looked smaller than the apps) |
 | Shelf apps | 32 px icons in 40 × 40 buttons, radius 12, 8 px apart; running = 4 × 4 subtext dot, focused = pill plate + 14 × 4 orange mark, 3 px under the icon |
 | Pills | 32 px high, radius 16, padding 0 12, 4 px apart; status icons 16 px; text 13 px weight 500 |
 | Date pill | `15/12` + subtext `7/11 âm`; tooltip "Thứ ba, 15 tháng 12 năm 2026. Âm lịch: mùng 7 tháng 11 năm Bính Ngọ"; mùng 1 and rằm in orange |
