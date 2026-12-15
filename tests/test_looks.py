@@ -2706,3 +2706,31 @@ def test_khe_circle_is_orange_on_a_round_plate():
         assert root.get("width") == root.get("height") == "72"
         assert f'<circle cx="36" cy="36" r="36" fill="{plate}"/>' in svg
         assert 'fill="#f9a825"' in svg and 'x="14" y="14" width="44" height="44"' in svg
+
+
+def test_a_changed_drawing_gets_a_new_name(build_dir):
+    """Cinnamon keeps a picture it has shown by its file name, even after the file changed: the shelf kept its marks
+    for "Kệ liền" after "3 đảo" (same for a bar's corners, its light and dark accent mark). A module's drawings go to
+    a folder named after what they hold, so new drawings get a new name; the old folder goes; Xfce uses the same."""
+    def assets(sel, v="light"):
+        css = engine.compose(MODS, sel, v)[0]
+        folder = re.search(r'url\("file://([^"]+)/focus\.svg"\)', css)[1]
+        return pathlib.Path(folder), engine.compose_xfce(MODS, sel, v)
+    one, _ = assets(shelf_sel())
+    two, xcss = assets(shelf_sel(style="islands"))
+    assert one != two and two.is_dir() and not one.exists()
+    assert one.parent == two.parent == build_dir and two.name.startswith("taskbar-shelf-")
+    assert assets(shelf_sel(style="islands"))[0] == two  # the same drawings, the same name
+    assert assets(shelf_sel(style="islands"), "dark")[0] != two
+    bar = engine.resolve(MODS, active_look("win-light")["modules"], "light")
+    css = engine.compose(MODS, bar, "light")[0]
+    xcss = engine.compose_xfce(MODS, bar, "light")
+    folder = re.search(r'url\("file://([^"]+)/pill-accent\.svg"\)', css)[1]
+    assert f"file://{folder}/pill-accent.svg" in xcss or "pill-accent" not in xcss
+    # At login Xfce writes its layer again without drawing (engine.refresh_layer): the folder drawn at apply time.
+    named = engine.resolve(MODS, active_look("win-light", taskbar={"labels": True})["modules"], "light")
+    engine.compose(MODS, named, "light")
+    drawn = engine.ASSETS_NOW[("taskbar", "bar")]
+    engine.ASSETS_NOW.clear()
+    assert f'url("file://{drawn}/pill-grey.svg")' in engine.compose_xfce(MODS, named, "light")
+    assert drawn.is_dir() and engine.ASSETS_NOW[("taskbar", "bar")] == drawn

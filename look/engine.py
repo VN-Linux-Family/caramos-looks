@@ -446,6 +446,42 @@ def theme_dir(name):
     return pathlib.Path("/usr/share/themes") / name / "cinnamon"
 
 
+# The folder of each module's drawings, as compose() last named it: compose_xfce() uses the same.
+ASSETS_NOW = {}
+
+
+def build_assets(slot, m, env, build=True):
+    """A module's drawings (its *.in templates, rendered, and its other files) in a folder of BUILD named after what
+    they hold: Cinnamon keeps a picture it has shown by its file name, even after the file changed, so new drawings
+    need a new name. The module's older folders go. -> the folder."""
+    import apply
+    import hashlib
+    files = {}
+    for f in sorted(m["dir"].iterdir()):
+        if f.name in ("module.json", "style.css", "gtk.css", "xfce.css") or not f.is_file():
+            continue
+        if f.suffix == ".in":
+            files[f.stem] = render(f.read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/{f.name}").encode()
+        else:
+            files[f.name] = f.read_bytes()
+    digest = hashlib.sha256(b"".join(n.encode() + b"\0" + b + b"\0" for n, b in files.items())).hexdigest()[:12]
+    assets = BUILD / f"{slot}-{m['id']}-{digest}"
+    ASSETS_NOW[(slot, m["id"])] = assets
+    if build:
+        for old in BUILD.glob(f"{slot}-{m['id']}*") if BUILD.is_dir() else ():
+            if old != assets and old.name in (f"{slot}-{m['id']}", f"{slot}-{m['id']}-{old.name[-12:]}"):
+                apply.remove_tree(old)
+        if not assets.is_dir():
+            tmp = assets.with_name(assets.name + ".tmp")
+            if tmp.exists():
+                apply.remove_tree(tmp)
+            tmp.mkdir(parents=True)
+            for name, data in files.items():
+                (tmp / name).write_bytes(data)
+            tmp.rename(assets)
+    return assets
+
+
 def compose(mods, sel, variant, build=True, labels=None):
     """-> (css, gtk_css, layout pieces and settings) for apply.apply(). labels: 'light' or 'dark' desktop labels
     (dark ones on a light wallpaper); by default those of the variant."""
@@ -458,21 +494,11 @@ def compose(mods, sel, variant, build=True, labels=None):
         m = mods[slot][sel[slot]["use"]]
         if "css" not in m and "gtk" not in m:
             continue
-        assets = BUILD / f"{slot}-{m['id']}"
-        env = {"VARIANT": variant, "ASSETS": str(assets), "THEMEDIR": str(theme_dir(tset["theme"])),
+        env = {"VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])),
                **palette, **by_variant(m.get("vars", {}), variant), **sel[slot]}
         env.pop("use", None)
-        if build:
-            if assets.exists():
-                apply.remove_tree(assets)
-            assets.mkdir(parents=True)
-            for f in m["dir"].iterdir():
-                if f.name in ("module.json", "style.css", "gtk.css", "xfce.css"):
-                    continue
-                if f.suffix == ".in":
-                    (assets / f.stem).write_text(render(f.read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/{f.name}"))
-                elif f.is_file():
-                    apply.copy_in(f, assets / f.name)
+        assets = build_assets(slot, m, env, build)
+        env["ASSETS"] = str(assets)
         if "css" in m:
             css = over_theme(render((m["dir"] / m["css"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}"))
             css_parts.append(f"/* ===== {slot}: {m['id']} ===== */\n{css}")
@@ -502,7 +528,11 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         quick = range(XFCE_QUICK, XFCE_QUICK + XFCE_QUICK_MAX) if XFCE_TASKLIST in held else ()
         has.update(HAS_TASKLIST=XFCE_TASKLIST in held, QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
                    QUICK_HOVER="".join(f"#launcher-{i} button:hover,\n" for i in quick))
-        env = {"VARIANT": variant, "ASSETS": str(BUILD / f"{slot}-{m['id']}"), "THEMEDIR": str(theme_dir(tset["theme"])),
+        # The drawings compose() made; at login (refresh_layer) the folder it made when the look was applied.
+        drawn = ASSETS_NOW.get((slot, m["id"])) or build_assets(slot, m, {
+            "VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])), **palette,
+            **by_variant(m.get("vars", {}), variant), **{k: v for k, v in sel[slot].items() if k != "use"}}, build=False)
+        env = {"VARIANT": variant, "ASSETS": str(drawn), "THEMEDIR": str(theme_dir(tset["theme"])),
                **has, **palette, **by_variant(m.get("vars", {}), variant), **xfce_options(m, sel[slot], variant)}
         env.pop("use", None)
         css = render((m["dir"] / m["xfce"]["css"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/xfce")
