@@ -2914,13 +2914,30 @@ def test_launcher_is_the_new_looks_bubble():
         assert f'fill-opacity="{env["MENUSHADOW"]}"' in svg
     js = (LOOK / "launcher.js").read_text(encoding="utf-8")
     for want in ("const WIDTH = 624;", "const HEIGHT = 656;", "const COLS = 5;", "const RECENT = 5;", "const GAP = 8;",
-                 "Cinnamon.AppUsage.get_default()", "'update-preedit-text'", "Main.pushModal(this.actor)",
+                 "Cinnamon.AppUsage.get_default()", "'update-preedit-text'", "Main.pushModal(this._modalActor)",
                  # perfbench menu-open: 1.7 s with every tile built before the first frame; the first rows now
                  "const FIRST = COLS * 4;", "GLib.PRIORITY_DEFAULT_IDLE, this._rest", "this._startRest();",
                  "FITS.get(text)"):
         assert want in js, want
     assert "shutdown" not in js and "suspend" not in js and "GLib.timeout_add" not in js
+    # perfbench menu-open, first visible change 301 ms against 49 for the classic menu (review of #96): a see-through
+    # layer over the whole screen made every opening repaint all of it; the grab and the search box's focus held the
+    # first frame back; every row of the kept list was laid out again. Now clicks outside are caught on the stage,
+    # the grab waits for the first frame, the rows under the first ones wait for the rise.
+    assert "caramos-ln-catcher" not in js and "global.stage.connect('captured-event'" in js
+    assert "global.stage.connect('after-paint'" in js and "_grab()" in js
+    assert "this._fold(true);" in js and "this._fold(false);" in js
+    assert "this._prepId = GLib.idle_add(GLib.PRIORITY_LOW," in js  # built before the first opening
+    assert "this.applet.actor.add_style_pseudo_class('checked');" in js
+    shelf = (LOOK / "modules/taskbar/shelf/style.css").read_text(encoding="utf-8")
+    ring = re.search(r"\.panel-bottom \.panelLeft \.applet-box:hover,\n\.panel-bottom \.panelLeft \.applet-box:checked \{[^}]*\}",
+                     shelf.split("while the launcher is open")[1])[0]
+    assert "box-shadow: 0 0 0 4px" in ring  # no blur
+    # Two-line names kept clear of the next row's icons (review of #96): 112 px cells, the two lines close together.
+    assert "const CELL_H = 112;" in js
     css = (LOOK / "modules/start-menu/launcher/style.css").read_text(encoding="utf-8")
+    assert ".caramos-ln-tile-box { padding-top: 10px; spacing: 0; }" in css
+    assert ".caramos-ln-tile-box StIcon { margin-bottom: 8px; }" in css
     assert "border-radius: 24px" in css and "background-color: @LNBG@;" in css
     assert MODS["start-menu"]["launcher"]["vars"]["light"]["LNBG"] == "#f7f9f7"
     assert MODS["start-menu"]["launcher"]["vars"]["dark"]["LNBG"] == "#1e2320"

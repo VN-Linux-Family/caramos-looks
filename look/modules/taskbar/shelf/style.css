@@ -59,6 +59,13 @@
 .panel-bottom .panelLeft .applet-box:checked {
   background-color: transparent;
 }
+/* Pointed at, and while the launcher is open (launcher.js): a ring round the plate, as the other shelf buttons get a
+   patch; the button answers before the launcher's first frame. No blur: a blurred shadow is drawn on the CPU. */
+.panel-bottom .panelLeft .applet-box:hover,
+.panel-bottom .panelLeft .applet-box:checked {
+  border-radius: 999px;
+  box-shadow: 0 0 0 4px @PILL_HOVER@;
+}
 
 /* The right side: tray icons, the date and the status pills (their applets add .caramos-pill), Feedback & Help; a
    32 px round patch when pointed at. */
