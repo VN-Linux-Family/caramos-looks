@@ -329,6 +329,7 @@ def test_lotus_icon_colour_is_written_and_given_back(tmp_path, monkeypatch):
     conf = tmp_path / "lotus.conf"
     lib = tmp_path / "liblotus.so"
     monkeypatch.setattr(apply, "LOTUS_CONF", conf)
+    monkeypatch.setattr(apply, "SYSTEM_ICONS", tmp_path / "no-icons")  # no Tela-circle: no links
     monkeypatch.setattr(apply, "LOTUS_LIB", str(tmp_path / "nothing.so"))
     assert apply.set_lotus_icons("Dark") is False and not conf.exists()  # no Lotus: nothing written
     monkeypatch.setattr(apply, "LOTUS_LIB", str(lib))
@@ -342,6 +343,44 @@ def test_lotus_icon_colour_is_written_and_given_back(tmp_path, monkeypatch):
     assert apply.set_lotus_icons("Auto") is True
     assert conf.read_text().count("IconTheme") == 1 and apply.lotus_icons() == "Auto"
     assert 'InputMethod="Telex"' in conf.read_text()
+
+
+def test_lotus_v_takes_the_bars_colour_in_caramos_icon_themes(tmp_path, monkeypatch):
+    """CaramOS's Tela-circle-light draws the black V under both of Lotus's names, Tela-circle-dark the white V (caramos-ota
+    migration 20261124170000): "Icon Color" alone kept the black V on a deep bar in the light look. The account's own
+    links give both names the V the bar needs, and go again at Auto; a picture of the person's own stays."""
+    import apply
+    system, user, pictures = tmp_path / "system", tmp_path / "user", tmp_path / "hicolor"
+    for theme in apply.LOTUS_THEMES:
+        (system / theme).mkdir(parents=True)
+        (system / theme / "index.theme").write_text("[Icon Theme]\n")
+    pictures.mkdir()
+    for base in apply.LOTUS_BASES:
+        for name in (f"{base}-default", f"{base}-default-black"):
+            (pictures / f"{name}.svg").write_text("<svg/>")
+    lib = tmp_path / "liblotus.so"
+    lib.touch()
+    for name, value in (("SYSTEM_ICONS", system), ("USER_ICONS", user), ("LOTUS_PICTURES", pictures),
+                        ("LOTUS_CONF", tmp_path / "lotus.conf"), ("LOTUS_LIB", str(lib))):
+        monkeypatch.setattr(apply, name, value)
+    folder = user / "Tela-circle-light" / apply.LOTUS_FOLDER
+    assert apply.set_lotus_icons("Dark") is True
+    assert (folder / "fcitx-lotus-default.svg").readlink() == pictures / "fcitx-lotus-default.svg"
+    assert (folder / "fcitx-lotus-default-black.svg").readlink() == pictures / "fcitx-lotus-default.svg"
+    dark = user / "Tela-circle-dark" / apply.LOTUS_FOLDER
+    assert (dark / "fcitx-lotus-off-default-black.svg").readlink() == pictures / "fcitx-lotus-off-default.svg"
+    assert len(list(folder.iterdir())) == 6
+    assert apply.set_lotus_icons("Dark") is False  # nothing to do again
+    assert apply.set_lotus_icons("Dark", own=True) is True  # CaramOS's own look again: no link stays
+    assert not list(folder.iterdir()) and apply.lotus_icons() == "Dark"
+    assert apply.set_lotus_icons("Dark") is True
+    assert apply.set_lotus_icons("Light") is True  # a light bar in the dark look: the black V
+    assert (dark / "fcitx-lotus-default.svg").readlink() == pictures / "fcitx-lotus-default-black.svg"
+    (folder / "mine.svg").write_text("<svg/>")
+    assert apply.set_lotus_icons("Auto") is True
+    assert not list(dark.iterdir())  # every link gone; the folder stays (a running panel keeps it)
+    assert [f.name for f in folder.iterdir()] == ["mine.svg"]  # the person's own stays
+    assert apply.set_lotus_icons("Auto") is False
 
 
 def test_desktop_labels_follow_the_wallpaper():

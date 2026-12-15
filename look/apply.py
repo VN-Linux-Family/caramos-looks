@@ -916,11 +916,71 @@ def lotus_icons():
     return m.group(0).split("=", 1)[1].strip('"') if m else "Auto"
 
 
-def set_lotus_icons(value):
-    """Writes Lotus's "Icon Color"; whether it changed. Nothing without Lotus."""
+# CaramOS's two icon themes draw Lotus's V in their own colour whatever name Lotus asks for (caramos-ota migration
+# 20261124170000, ticket H-1211): Tela-circle-light has the black V under fcitx-lotus-default too, Tela-circle-dark the
+# white V under fcitx-lotus-default-black. "Icon Color" alone then changed nothing there: a deep bar in the light look
+# kept the black V. Links of the account's own, in the same folder of the same theme under ~/.local/share/icons (looked
+# at before /usr/share/icons), give both names the V the bar needs.
+LOTUS_THEMES = ("Tela-circle-light", "Tela-circle-dark")
+LOTUS_FOLDER = "symbolic/status"
+LOTUS_BASES = ("fcitx-lotus", "fcitx-lotus-off", "fcitx-lotus-emoji")
+LOTUS_PICTURES = pathlib.Path("/usr/share/icons/hicolor/scalable/status")
+SYSTEM_ICONS = pathlib.Path("/usr/share/icons")
+USER_ICONS = HOME / ".local/share/icons"
+
+
+def lotus_links_for(value):
+    """{link: picture} of the account's links for Lotus's V: Light the black V, Dark the white V, none for Auto."""
+    if value not in ("Light", "Dark"):
+        return {}
+    links = {}
+    for theme in LOTUS_THEMES:
+        if not (SYSTEM_ICONS / theme / "index.theme").is_file():
+            continue
+        for base in LOTUS_BASES:
+            picture = LOTUS_PICTURES / f"{base}-default{'-black' if value == 'Light' else ''}.svg"
+            if picture.is_file():
+                for name in (f"{base}-default", f"{base}-default-black"):
+                    links[USER_ICONS / theme / LOTUS_FOLDER / f"{name}.svg"] = picture
+    return links
+
+
+def set_lotus_links(value):
+    """Makes the account's links for Lotus's V what value needs, and takes away the ones it no longer needs (only
+    links to Lotus's pictures: anything else there is the person's own). Whether a link changed. The folders stay,
+    empty: a theme folder that went away under a running xfce4-panel left its icons blank (GTK 3 keeps the folders
+    it found), until the panel started again. An empty folder without index.theme changes nothing: GTK reads the
+    theme's index in /usr/share/icons and finds every other icon there."""
+    want = lotus_links_for(value)
+    changed = False
+    for theme in LOTUS_THEMES:
+        folder = USER_ICONS / theme / LOTUS_FOLDER
+        for link in folder.glob("fcitx-lotus*.svg") if folder.is_dir() else []:
+            if link.is_symlink() and pathlib.Path(link.readlink()).parent == LOTUS_PICTURES and link not in want:
+                link.unlink()
+                changed = True
+    for link, picture in want.items():
+        if link.is_symlink() and pathlib.Path(link.readlink()) == picture:
+            continue
+        if link.exists() and not link.is_symlink():
+            continue  # the person's own picture
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.unlink(missing_ok=True)
+        link.symlink_to(picture)
+        changed = True
+    return changed
+
+
+def set_lotus_icons(value, own=False):
+    """Writes Lotus's "Icon Color", and the links that make CaramOS's icon themes draw it; whether either changed.
+    own: the account's own colour again (CaramOS's own look): no link stays, the icon themes draw the V as without
+    Looks (a light bar, the black V: H-1211). Nothing without Lotus."""
     import glob
-    if not glob.glob(LOTUS_LIB) or lotus_icons() == value:
+    if not glob.glob(LOTUS_LIB):
         return False
+    linked = set_lotus_links("Auto" if own else value)
+    if lotus_icons() == value:
+        return linked
     text = LOTUS_CONF.read_text(encoding="utf-8") if LOTUS_CONF.exists() else ""
     line = f"IconTheme={value}"
     if LOTUS_ICONS.search(text):
@@ -1265,6 +1325,6 @@ def apply(look):
         colour = tray_text_colour()
         lotus = lotus_icons_for(colour, look["scheme"]) if colour else lotus_icons()
     redraw = drawn_with != [run("gsettings", "get", *k.split(" ")) for k in LOTUS_DRAWN_WITH]
-    input_method_back_in_tray(look["enabled-applets"], restart=set_lotus_icons(lotus) or redraw)
+    input_method_back_in_tray(look["enabled-applets"], restart=set_lotus_icons(lotus, own="gs" in look) or redraw)
 
 
