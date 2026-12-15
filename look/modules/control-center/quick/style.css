@@ -107,15 +107,25 @@
   icon-size: 20px;
   color: @QTEXT@;
 }
+/* The name on one line, whole; the state under it smaller, cut with "…" only when it is long ("Đang dùng Internet"
+   fits). */
 .caramos-cc-popup.caramos-cc-quick .caramos-cc-tile-title,
 .caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-tile-title {
   font-weight: 600;
+  font-size: 0.86em;
   color: @QTEXT@;
 }
 .caramos-cc-popup.caramos-cc-quick .caramos-cc-tile-subtitle,
 .caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-tile-subtitle {
-  font-size: 0.9em;
+  font-size: 0.76em;
   color: @QSUBTEXT@;
+}
+.caramos-cc-popup.caramos-cc-quick .caramos-cc-grid-row .caramos-cc-split-main {
+  padding: 0 4px 0 12px;
+}
+.caramos-cc-popup.caramos-cc-quick .caramos-cc-grid-row .caramos-cc-split-arrow {
+  min-width: 22px;
+  padding: 0 6px 0 2px;
 }
 .caramos-cc-popup.caramos-cc-quick .caramos-cc-arrow-icon,
 .caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-arrow-icon {
