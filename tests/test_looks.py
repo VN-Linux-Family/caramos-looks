@@ -2919,6 +2919,18 @@ def test_quick_patch_keeps_hidden_rows_hidden(copies):
         assert row not in q  # the tile rows stay where they are, first
 
 
+def test_quick_settings_stop_8_px_from_the_edge_and_the_bar(copies):
+    """Mockups 05 and 06: the CaramOS look's quick settings end 8 px before the screen's edge and 8 px above the bar.
+    The Control Center's own popup (CaramOS cổ điển, the other looks) stays at the edge, on the bar."""
+    apply = copies
+    apply.cc_copy("quick")
+    js = (apply.CC_USER / "applet.js").read_text()
+    assert "const POPUP_EDGE_MARGIN = 8;\n" in js and "const POPUP_EDGE_MARGIN = 0;" not in js
+    assert "Math.min(sourceY - menuHeight, y2 - menuHeight) - POPUP_EDGE_MARGIN);" in js
+    apply.cc_copy("tahoe")
+    assert "const POPUP_EDGE_MARGIN = 0;\n" in (apply.CC_USER / "applet.js").read_text()
+
+
 def test_quick_settings_module_is_green_on_both_editions(build_dir):
     """control-center/quick: green tiles and sliders (the owner: tiles that are on stay green), round 56 px tiles; on
     Cinnamon from the patched copy (cc-copy "quick"), on Xfce from the user's gtk.css, which outranks the Control
