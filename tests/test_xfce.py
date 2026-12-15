@@ -3,6 +3,7 @@ xfconf-query, against a fake xfconf with CaramOS Xfce's defaults."""
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -201,7 +202,8 @@ def test_a_windows_look_on_xfce(xf, monkeypatch):
 
 
 def test_the_caramos_launcher_on_xfce_is_whisker_set_out_like_cinnamon_s(xf, monkeypatch, tmp_path):
-    """The CaramOS look's launcher on Xfce is Whisker (owner, 15/12), in its icon grid with the groups: search on top,
+    """Where xfce4-caramos-plugin has no caramos-launcher (the fixture's plugins), Whisker stands in for the CaramOS
+    look's launcher on Xfce (owner, 15/12), in its icon grid with the groups: search on top,
     no name or buttons above it, "Recently Used" first, 48 px icons, 624 x 656, the groups in the menu's order with
     CaramOS first and Settings last (a merged menu of the account's own), and a see-through card in its CSS with the
     menu opacity at 99 (Whisker's opacity fades text too: at 88 the windows behind showed through its labels). Until
@@ -260,8 +262,71 @@ def test_the_caramos_launcher_on_xfce_is_whisker_set_out_like_cinnamon_s(xf, mon
     sel = engine.resolve(MODS, engine.load_preset("caramos-dark")["modules"], "dark")
     css = engine.compose_xfce(MODS, sel, "dark")
     card = css[css.index("/* ===== start-menu: launcher ===== */"):]
-    assert "#whiskermenu-window {\n  border-radius: 24px;\n  background-color: rgba(30, 35, 32, 0.94);" in card
+    # 0.98 on Xfce (owner, 15/12): at Cinnamon's 0.94 the desktop's labels read through xfwm4's card.
+    assert "#whiskermenu-window {\n  border-radius: 24px;\n  background-color: rgba(30, 35, 32, 0.98);" in card
 
+
+
+def test_the_caramos_look_s_start_button_on_xfce_is_caramos_launcher(xf, monkeypatch, tmp_path):
+    """With xfce4-caramos-plugin's launcher installed, the CaramOS look's Start button is caramos-launcher (owner,
+    15/12), as on Cinnamon: the Start plugin's type is switched while the panel is stopped for the look's bars, and
+    caramos-launcher --use points Alt+F1 at it. Whisker keeps its own settings untouched; every other look, CaramOS cổ
+    điển first, switches back to Whisker exactly as it was. The menu's order (CaramOS first, Settings last) is the
+    launcher's too."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    (xfce.PLUGINS / "caramos-launcher.desktop").write_text("")
+    monkeypatch.setattr(xfce.shutil, "which", lambda name: f"/usr/bin/{name}" if name == xfce.LAUNCHER else None)
+    used = []
+    monkeypatch.setattr(xfce, "use_start_button", used.append)
+    w = "/plugins/plugin-1"
+    keys = [("xfce4-panel", f"{w}/{k}") for k in xfce.WHISKER_SAVED]
+    look, orig = look_for(engine.CLASSIC)
+    xfce.apply(look, orig)
+    assert used == ["whiskermenu"] and xf.value("xfce4-panel", w) == "whiskermenu"
+    xf.own.update({("xfce4-panel", f"{w}/menu-opacity"): "99", ("xfce4-panel", f"{w}/menu-width"): "450"})
+    start = {k: xf.value(*k) for k in keys}
+    for preset in ("caramos-dark", "caramos", engine.CLASSIC, "caramos-dark", "win-light"):
+        used.clear()
+        xf.restarts.clear()
+        look, orig = look_for(preset)
+        assert look["launcher"] is (preset in ("caramos", "caramos-dark"))
+        xfce.apply(look, orig)
+        want = xfce.LAUNCHER if look["launcher"] else "whiskermenu"
+        assert used == [want], preset
+        if xf.restarts:  # written while the panel was stopped: caramos-launcher --use has nothing left to restart
+            assert xf.value("xfce4-panel", w) == want, preset
+        now = {k: xf.value(*k) for k in keys}
+        if preset == "win-light":  # the Windows menu's own view, as always
+            now.pop(("xfce4-panel", f"{w}/view-mode"))
+        assert now == {k: v for k, v in start.items() if k in now}, preset
+        assert not xfce.WHISKER_BEFORE.exists(), preset
+        assert xfce.MENU_ORDER.exists() is look["launcher"], preset
+    # The khế stays the launcher's picture: it reads Whisker's button-icon.
+    look, orig = look_for("caramos-dark")
+    xfce.apply(look, orig)
+    assert xf.value("xfce4-panel", f"{w}/button-icon").endswith("khe-circle-dark.svg")
+    assert xfce.STARTS >= {"whiskermenu", xfce.LAUNCHER}
+
+
+def test_caramos_launcher_use_is_run_only_where_it_is(monkeypatch):
+    ran = []
+    monkeypatch.setattr(xfce.subprocess, "run", lambda args, **kw: ran.append(args))
+    xfce.use_start_button(None)
+    xfce.use_start_button(xfce.LAUNCHER)
+    xfce.use_start_button("whiskermenu")
+    assert ran == [["caramos-launcher", "--use", "launcher"], ["caramos-launcher", "--use", "whisker"]]
+
+
+def test_the_launcher_s_button_has_the_whisker_button_s_style():
+    """The C launcher's agent (15/12): its khế button had a square highlight, the bars' CSS did not know its widget.
+    Every rule of the bars for Whisker's button names caramos-launcher's button too."""
+    for slot, mid in (("taskbar", "bar"), ("taskbar", "shelf"), ("taskbar", "unity"), ("topbar", "menubar")):
+        css = (MODS[slot][mid]["dir"] / "xfce.css").read_text(encoding="utf-8")
+        whisker = re.findall(r"#whiskermenu-1 button[^,{]*", css)
+        assert whisker, mid
+        for sel in whisker:
+            assert sel.replace("#whiskermenu-1", "#caramos-launcher-1") in css, (mid, sel)
+    assert "#caramos-launcher-1 button" in engine.XFCE_WIDGETS[1]
 
 def test_caramos_look_on_xfce_gives_everything_back(xf, monkeypatch):
     monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
@@ -556,7 +621,7 @@ def test_xfce_css_puts_a_left_bar_below_the_top_bar_and_paints_the_clock():
     p = engine.load_preset("unity-light")
     sel = engine.resolve(MODS, p["modules"], "light")
     css = engine.compose_xfce(MODS, sel, "light")
-    assert "#whiskermenu-1 button {\n  margin-top: 26px;" in css
+    assert "#whiskermenu-1 button, #caramos-launcher-1 button {\n  margin-top: 26px;" in css
     # The Unity top bar is opaque: the Control Center's clock takes its colour (#3c3b37).
     assert "background-color: rgba(60, 59, 55, 1);" in css
     p = engine.load_preset("mac-light")
@@ -836,7 +901,7 @@ def test_the_khe_is_36_px_on_the_xfce_shelf_as_on_cinnamon():
         mods = {**p["modules"], "taskbar": {**p["modules"]["taskbar"], "icon": icon}}
         sel = engine.resolve(MODS, mods, "dark")
         css = engine.compose_xfce(MODS, sel, "dark")
-        rule = css[css.index("#whiskermenu-1 button image {"):]
+        rule = css[css.index("#caramos-launcher-1 button image {"):]
         assert f"-gtk-icon-transform: scale({scale});" in rule.split("}")[0]
 
 
@@ -860,3 +925,23 @@ def test_the_python_control_center_takes_the_shelfs_colour():
             assert "Control Center: the colour of its panel" not in css
         else:
             assert "window.caramos-cc-plug" not in css, (preset, style)
+
+
+def test_the_launcher_s_button_has_cinnamon_s_ring():
+    """The owner (15/12): a square patch, up to the screen's edge, on the khế while the launcher was open. On the shelf
+    (Kệ liền and 3 đảo) the launcher's button draws nothing but a 4 px ring in PILL_HOVER round the 36 px plate when
+    pointed at and open, as Cinnamon's khế: round the picture's 32 px box (icon 32), so 6 px beyond it."""
+    for style in ("shelf", "islands"):
+        for variant, hover in (("dark", "#353d37"), ("light", "#cbd8ce")):
+            p = engine.load_preset("caramos-dark")
+            mods = {**p["modules"], "taskbar": {**p["modules"]["taskbar"], "style": style}}
+            sel = engine.resolve(MODS, mods, variant)
+            css = engine.compose_xfce(MODS, sel, variant)
+            ring = css[css.index("#caramos-launcher-1 button:hover image,"):].split("}")[0]
+            assert f"box-shadow: 0 0 0 6px {hover};" in ring and "#caramos-launcher-1 button:checked image" in ring
+            box = css[css.index("#caramos-launcher-1 button image {\n  margin"):].split("}")[0]
+            assert "margin: 7px 8px;" in box and "border-radius: 999px;" in box
+            # caramos-launcher's own patch (its text colour, faint) is see-through: the ring is all that shows.
+            assert "#caramos-launcher-1 button {\n  color: transparent;\n}" in css
+            calm = css[css.index("#whiskermenu-1 button:hover,"):].split("}")[0]
+            assert "#caramos-launcher-1 button:checked" in calm and "background-color: transparent;" in calm
