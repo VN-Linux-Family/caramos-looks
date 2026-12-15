@@ -816,6 +816,14 @@ def start_logo(mods, sel, variant):
 # The Control Center's plugin holds the clock. Separators a look adds get ids from XFCE_SEPARATORS up.
 # The clock's tooltip once a look has its own clock format. Cinnamon then reads "custom-tooltip-format", whose default
 # "%A, %B %e, %H:%M" has no translation: "Thứ năm, Tháng 12 10, 17:30". The date as CaramOS writes it instead.
+def clock_time(fmt, hours, seconds):
+    """A clock format with "Kiểu giờ" and "Hiện giây": 12 hours is "9:41 AM" (%p; CaramOS's dates say AM and PM)."""
+    time = "%H:%M:%S" if seconds else "%H:%M"
+    if hours == "12":
+        time = time.replace("%H", "%-I") + " %p"
+    return fmt.replace("%H:%M", time)
+
+
 CLOCK_TIP = {"vi": "%A, ngày %-e tháng %-m năm %Y", "en": "%A, %B %-e, %Y"}
 XFCE_ITEMS = {"start": 1, "tasks": 2, "tray": 3, "control-center": 5, "clock": 5, "help": 6, "show-desktop": 15}
 XFCE_SEPARATORS = 100
@@ -953,10 +961,15 @@ def build_look(mods, sel, variant, orig, pins):
     look["cal-lunar"] = fmt_ == "date-lunar"  # the date pill: the date here, the lunar day from apply.cal_copy
     if fmt_ == "date-lunar":
         fmt_ = "%d/%m"
+    hours, seconds = sel["clock"].get("hours", "24"), sel["clock"].get("seconds", False)
     if fmt_ == "caramos":
         look["calendar"] = orig["calendar"]
+        if hours != "24" or seconds:  # Cinnamon's own clock: the desktop's settings (apply.CLOCK_GS)
+            look["clock-use-24h"] = "true" if hours == "24" else "false"
+            look["clock-show-seconds"] = "true" if seconds else "false"
     else:
         # "thg" (tháng) is Vietnamese: English dates show the month's short name, "Thu 10 Dec  09:41".
+        fmt_ = clock_time(fmt_, hours, seconds)
         look["clock"] = fmt_ if words.TIME_LANG == "vi" else fmt_.replace(" thg %m", " %b")
         look["clock-tip"] = CLOCK_TIP[words.TIME_LANG]
     w = sel["windows"]

@@ -3605,3 +3605,45 @@ def test_every_bar_takes_its_shape():
     assert "-caramos-gap" not in css[css.index("taskbar: islands"):] and "#docklike-plugin button {\n  padding" not in xcss
     css, xcss = bar_css({"gap": 24}, "light", "caramos-classic")
     assert "-caramos-gap: 24px;" in css and "#docklike-plugin button {\n  padding: 0 10px;" in xcss
+
+
+def test_the_clock_has_12_hours_and_seconds(tmp_path, monkeypatch):
+    """Khối 5 of docs/building-blocks-gap.md: "Kiểu giờ" (24 or 12) and "Hiện giây". A look's own clock format takes
+    them in its time; "Như CaramOS" is Cinnamon's own clock, which reads the desktop's settings, so the look writes
+    those, and gives back the account's own once a look no longer changes them. Untouched, nothing changes."""
+    import apply
+    assert engine.clock_time("%a %e thg %m  %H:%M", "24", False) == "%a %e thg %m  %H:%M"
+    assert engine.clock_time("%H:%M", "12", False) == "%-I:%M %p"
+    assert engine.clock_time("%H:%M", "24", True) == "%H:%M:%S"
+    assert engine.clock_time("%a %e thg %m  %H:%M", "12", True) == "%a %e thg %m  %-I:%M:%S %p"
+    assert engine.clock_time("%d/%m", "12", True) == "%d/%m"  # the date pill has no time
+    orig = {"menu": {}, "pins": [], "calendar": {"use-custom-format": False}, "shadows": {},
+            "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+
+    def look(pid, **clock):
+        modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
+        modules.setdefault("clock", {}).update(clock)
+        return engine.build_look(MODS, engine.resolve(MODS, modules, "light"), "light", orig, None)
+    assert look("mac-light", hours="12")["clock"] == "%a %e thg %m  %-I:%M %p"
+    assert look("mac-light", seconds=True)["clock"] == "%a %e thg %m  %H:%M:%S"
+    plain = look("caramos-classic")
+    assert not any(k in plain for k in apply.CLOCK_GS)
+    own = look("caramos-classic", hours="12", seconds=True)
+    assert own["clock-use-24h"] == "false" and own["clock-show-seconds"] == "true" and "clock" not in own
+    # Writing them: only while a look changes them; then the account's own once.
+    monkeypatch.setattr(apply, "CLOCK_SET", tmp_path / "clock-set")
+    monkeypatch.setattr(apply, "save_orig", lambda: {"gs": {
+        "org.cinnamon.desktop.interface clock-use-24h": "true",
+        "org.cinnamon.desktop.interface clock-show-seconds": "false"}})
+    wrote = []
+    monkeypatch.setattr(apply, "gset", lambda s, k, v: wrote.append((k, v)))
+    apply.set_clock_gs(plain)
+    assert wrote == []
+    apply.set_clock_gs(own)
+    assert wrote == [("clock-use-24h", "false"), ("clock-show-seconds", "true")] and apply.CLOCK_SET.exists()
+    wrote.clear()
+    apply.set_clock_gs(plain)
+    assert wrote == [("clock-use-24h", "true"), ("clock-show-seconds", "false")] and not apply.CLOCK_SET.exists()
+    wrote.clear()
+    apply.set_clock_gs(plain)
+    assert wrote == []  # what the person sets in Cinnamon's settings afterwards stays
