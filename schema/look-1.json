@@ -394,6 +394,7 @@
           "khe-color",
           "khe-mono",
           "khe-outline",
+          "khe-circle",
           "glass-1",
           "glass-2",
           "glass-3",
@@ -408,7 +409,7 @@
         "size": {
          "type": "integer",
          "minimum": 14,
-         "maximum": 32
+         "maximum": 40
         }
        }
       }
@@ -623,6 +624,51 @@
         },
         "show_desktop": {
          "type": "boolean"
+        },
+        "autohide": {
+         "enum": [
+          "false",
+          "intel",
+          "true"
+         ]
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "shelf"
+        },
+        "style": {
+         "enum": [
+          "shelf",
+          "islands"
+         ]
+        },
+        "icon": {
+         "type": "integer",
+         "minimum": 24,
+         "maximum": 32
+        },
+        "align": {
+         "enum": [
+          "center",
+          "left"
+         ]
+        },
+        "color": {
+         "type": "string",
+         "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "gap": {
+         "type": "integer",
+         "minimum": 8,
+         "maximum": 32
         },
         "autohide": {
          "enum": [

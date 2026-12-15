@@ -466,7 +466,8 @@ def docklike_values(dock):
     new = dict(mine)
     new.update(iconSize=str(dock["icon"]), forceIconSize="true")
     style = INDICATORS.get(dock.get("indicator"), 1)
-    new.update(indicatorStyle=str(style), inactiveIndicatorStyle=str(style),
+    inactive = INDICATORS.get(dock.get("inactive_indicator"), style)  # the apps not in front, when they differ
+    new.update(indicatorStyle=str(style), inactiveIndicatorStyle=str(inactive),
                indicatorColorFromTheme="false",
                # docklike's 1 bottom, 3 top, 4 left: the screen's side of the button
                indicatorOrientation="4" if dock.get("vertical") else "3" if dock.get("top") else "1")

@@ -724,6 +724,13 @@ def xfce_options(m, o, variant="light"):
     return {**o, **{x["key"]: clean(x, None, variant) for x in m.get("options", []) if x.get("xfce") is False}}
 
 
+def xfce_part(m, o, key, default):
+    """A module's "xfce" {key}: a value, or one picked by an option ({"by": option, value: ...}: the shelf's "Kiểu
+    kệ" is one bar or CaramOS's islands)."""
+    v = m.get("xfce", {}).get(key, default)
+    return v[str(o.get(v["by"]))] if isinstance(v, dict) and "by" in v else v
+
+
 def xfce_layout(mods, sel, pins=None):
     """The look's Xfce panels, in the order of bars(): [{"slot", "module", "position", "length", "size", "icon",
     "autohide", "vertical", "background", "plugins": [ids]}], and "own": [[id, type, {property: [type, value]}]] on
@@ -754,8 +761,8 @@ def xfce_layout(mods, sel, pins=None):
         base = {"slot": m["slot"], "module": m["id"], "size": panel_expr([m["panel"]["height"]], env)[0],
                 "icon": int(o.get("icon", 16)), "autohide": XFCE_HIDE[str(o.get("autohide", "false"))],
                 "vertical": side == "left", **({"own": own} if own else {})}
-        kind = m.get("xfce", {}).get("panel", "bar")
-        paint = m.get("xfce", {}).get("background", "clear")
+        kind = xfce_part(m, o, "panel", "bar")
+        paint = xfce_part(m, o, "background", "clear")
         if paint == "clear":
             base["fill"] = [0.0, 0.0, 0.0, 0.0]
         else:
@@ -1132,6 +1139,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
     """The look for xfce.apply(): what build_look() is for Cinnamon."""
     import apply
     theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
+    tb = mods["taskbar"][sel["taskbar"]["use"]]
     panels = xfce_layout(mods, sel, pins)
     w, sb = sel["windows"], sel["start-button"]
     pic = wallpaper_path(sel, orig) if sel["wallpaper"]["file"] != "caramos" else None
@@ -1143,7 +1151,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
             "shadow": None if w["shadow"] == "caramos" else w["shadow"], "dark": variant == "dark",
             "own-theme": own_set(variant == "dark")["theme"],
-            "css": css, "islands": variant if sel["taskbar"]["use"] == "islands" else None,
+            "css": css, "islands": variant if xfce_part(tb, sel["taskbar"], "panel", "bar") == "islands" else None,
             "bg": str(pic) if pic else None,
             "logo": str(start_logo(mods, sel, variant)[0]) if sb["use"] == "khe" else None,  # Whisker: never turns
             "view": XFCE_VIEW.get(sel["start-menu"]["use"]),
@@ -1151,9 +1159,11 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "dock": {"icon": int(sel["taskbar"].get("icon", 32)), "indicator": sel["taskbar"].get("indicator", "dot"),
                      "color": mods["windows"][sel["windows"]["use"]]["palette"][variant]["ACCENT"],
                      "inactive": mods["windows"][sel["windows"]["use"]]["palette"][variant]["SUBTEXT"],
-                     "vertical": mods["taskbar"][sel["taskbar"]["use"]]["layout"].get("panel") == "left",
+                     "vertical": tb["layout"].get("panel") == "left",
                      "top": sel["taskbar"].get("position") == "top",
-                     "pins": xfce_pins(pins)}}
+                     "pins": xfce_pins(pins),
+                     # A taskbar's own marks (the shelf: an orange bar under the focused app, a dot under the others).
+                     **tb.get("xfce", {}).get("dock", {})}}
 
 
 def own_variant(dark):
