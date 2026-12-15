@@ -18,6 +18,9 @@ Usage:
                                          CaramOS's own look is in use
   engine.py set SLOT.KEY=VALUE           one option of the look in use (Control Center's taskbar Centre/Left); exit 5
                                          for CaramOS's own look, 6 when the part in use has no such option or value
+  engine.py first-login                  before the desktop starts (CaramOS's Xsession hook): a new account's first
+                                         login gets CaramOS's look in dark at once, offline; "Bạn quen dùng máy nào?"
+                                         still opens once with it picked
   engine.py refresh                      make the applet copies and stylesheets again after an update (no setting
                                          changes; CaramOS runs it at login, before Cinnamon starts)
   engine.py css ID                       print the stylesheet a preset makes
@@ -78,6 +81,12 @@ FIRST_RUN = CONF / "first-run"
 # The mark from CaramOS's update for accounts made before 1.6.0, still on the old look: the chooser invites them to the
 # new CaramOS look and keeps the look they have on the screen until they pick one (firstrun.first_pick).
 INVITE = "invite"
+
+
+# The look first_login() put on a new account before its desktop started (its preset id): "Bạn quen dùng máy nào?" opens
+# once over it, with it picked, instead of taking it for a look the person chose.
+FIRST_LOOK = CONF / "first-look"
+FIRST_LOOK_PRESET = "caramos-dark"  # CaramOS's look since 1.6.0, in dark as ChromeOS (owner, 15/12)
 
 
 def invited():
@@ -956,7 +965,7 @@ def build_look(mods, sel, variant, orig, pins):
         look["wm-font"] = w["title"]
     if w["shadow"] != "caramos":
         look["shadows"] = apply.shadow_table(*SHADOWS[w["shadow"]])
-    else:
+    elif "shadows" in orig:  # none before the desktop starts (apply.LIVE): Muffin's own then
         look["shadows"] = orig["shadows"]
     files = mods["files"][sel["files"]["use"]]
     if "nemo" in files:
@@ -1169,11 +1178,38 @@ def first_run_wanted():
         FIRST_RUN.unlink(missing_ok=True)
         return False
     try:
-        if not json.loads(ACTIVE.read_text(encoding="utf-8")).get("restore"):
+        a = json.loads(ACTIVE.read_text(encoding="utf-8"))
+        if not a.get("restore") and not first_look_on(a):
             FIRST_RUN.unlink(missing_ok=True)
+            FIRST_LOOK.unlink(missing_ok=True)
             return False
     except (OSError, ValueError, AttributeError):
         pass
+    return True
+
+
+def first_look_on(a):
+    """Whether the look in use (active record a) is still the one first_login() put there."""
+    try:
+        return FIRST_LOOK.read_text(encoding="utf-8").strip() == a.get("preset")
+    except OSError:
+        return False
+
+
+def first_login():
+    """Before the desktop starts (CaramOS's Xsession hook, after its classic settings are in place): a new account
+    gets CaramOS's look in dark, so its first session opens in it instead of changing a few seconds in. Offline: the
+    sets are CaramOS's own (packaged). Nothing waits for, asks or starts a part of the desktop (apply.LIVE). Only for
+    the first-run mark of a new account (not an update's invitation), with no look in use and no look for every
+    account. -> whether it applied."""
+    if not FIRST_RUN.exists() or invited() or ACTIVE.exists() or SYSTEM_LOOK.exists():
+        return False
+    import apply
+    apply.LIVE = False
+    p = load_preset(FIRST_LOOK_PRESET)
+    locked(run)(json.loads(json.dumps(p["modules"])), p["variant"], p.get("pins"), False, preset_id=p["id"],
+                hand=(), partial=True)
+    FIRST_LOOK.write_text(p["id"], encoding="utf-8")
     return True
 
 
@@ -2126,6 +2162,8 @@ def commands(argv):
         restore = p.get("restore", False) and not any(a in ("--use", "--set") for a in changes)
         locked(run)(chosen, p["variant"], p.get("pins"), restore, "--dry" in changes, p["id"], hand=(),
                     partial="--partial" in changes)
+    elif cmd == "first-login":
+        first_login()
     elif cmd == "refresh":
         refresh()
     elif cmd == "export":

@@ -598,6 +598,13 @@ def docklike_values(dock):
     return new
 
 
+def live():
+    """False while a look is set before the desktop starts (apply.LIVE, engine.first_login): xfce4-panel is not up
+    yet and reads its settings when the session starts it."""
+    import apply as cinnamon
+    return cinnamon.LIVE
+
+
 def write_panels(panels, dock, start=None):
     """The look's panels (engine.xfce_layout()), numbered from 1 in that order, and docklike's settings. Panels are
     written with xfce4-panel stopped and started again (it reads which plugins a panel holds only when it starts),
@@ -606,8 +613,9 @@ def write_panels(panels, dock, start=None):
     want = {n: p["plugins"] for n, p in enumerate(panels, start=1)}
     rc = docklike_values(dock)
     restart = want != panels_now() or rc != read_rc(DOCKLIKE)
+    running = live()  # before the desktop starts: written as for a restart, no panel to stop or start
     speeds = motion.bars_written(list(want))  # Hiệu ứng chuyển động Nhẹ or Tắt: autohidden bars show at once
-    if restart:
+    if restart and running:
         stop_panel()
     try:
         for n, p in enumerate(panels, start=1):
@@ -645,10 +653,10 @@ def write_panels(panels, dock, start=None):
         PANELS_MARK.parent.mkdir(parents=True, exist_ok=True)
         PANELS_MARK.touch()
     finally:
-        if restart:
+        if restart and running:
             start_panel()
     edges = {side for side, pos in EDGES.items() for p in panels if p["position"] == pos and not p["autohide"]}
-    if edges:
+    if edges and running:
         clear_of_bars(edges)
     return restart
 
