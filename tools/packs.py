@@ -148,81 +148,43 @@ def fluent_icons(src):
     return made + cursors(src, "caramos-fluent-cursors", "Fluent Cursors (CaramOS)")
 
 
-# The Settings app (Cinnamon's preferences-desktop, Xfce's org.xfce.settings.manager): MacTahoe draws it as a blue
-# tile with three sliders from 32 px up (preferences/32), but below that its lookup lands on other drawings: a bare
-# slider glyph at 16 px, the grey macOS gear tile at 24 px (its 60 fine teeth blur into a grey blot), and on Xfce the
-# thin outline gear of "configure" at 16 and 24 px. The bar and the menu show it at 16-32 px. So the same blue tile,
-# drawn again for each small size on whole pixels: thicker sliders, solid knobs, MacTahoe's own gradient and corners.
+# The Settings app (Cinnamon's preferences-desktop, Xfce's org.xfce.settings.manager) as MacTahoe's own icons draw
+# it: its grey gear. MacTahoe links preferences-desktop to the detailed gear (apps/scalable/preferences-system) and has
+# its own simpler gears for small sizes (apps/22/preferences.svg, preferences/32/preferences.svg, which its
+# preferences-system uses there); but its lookup gave Settings other drawings below 33 px: a bare slider glyph at
+# 16 px, a blue slider tile at 22 and 32 px, the detailed gear blurred into a grey blot at 24 px, and on Xfce the thin
+# outline gear of "configure". So every Settings name gets MacTahoe's small gears up to 32 px (files unchanged, as
+# links) and its detailed gear from 33 px up.
 SETTINGS_NAMES = ("preferences-desktop", "org.xfce.settings.manager", "xfce4-settings-manager", "cinnamon-settings")
-SETTINGS_SIZES = {16: (1, 1.5), 22: (1, 2.0), 24: (2, 2.25), 32: (2, 3.0)}  # px: (slider thickness, knob radius)
-# The gear symbols of Settings (Control Center buttons, Xfce's menus): MacTahoe's own clear six-tooth gear
-# (categories/symbolic) instead of the thin many-tooth one, which is a grey ring at 16 px, and of a switch or a gear
-# with a play sign.
-SETTINGS_SYMBOLS = ("apps/symbolic/preferences-system-symbolic", "apps/22/preferences-system-symbolic",
-                    "emblems/symbolic/emblem-system-symbolic", "emblems/16/emblem-system-symbolic")
-SETTINGS_GEAR = "categories/symbolic/preferences-system-symbolic.svg"
-
-
-def settings_tile(px):
-    """MacTahoe's blue Settings tile, drawn for px px."""
-    t, r = SETTINGS_SIZES[px]
-    pad = px / 16  # MacTahoe's own margin: a 28 px tile in 32
-    side = px - 2 * pad
-
-    def snap(v):  # the centre of a line t px thick on whole pixels
-        return round(v) if t % 2 == 0 else int(v) + 0.5
-
-    rows = [snap(pad + side * f) for f in (0.29, 0.5, 0.71)]
-    x0, x1 = pad + side * 0.24, pad + side * 0.76
-    knobs = (x0 + (x1 - x0) * 0.72, x0 + (x1 - x0) * 0.28, x0 + (x1 - x0) * 0.72)  # as MacTahoe: right, left, right
-    parts = [f'<rect x="{pad:g}" y="{pad:g}" width="{side:g}" height="{side:g}" rx="{side / 4:g}" fill="url(#a)"/>']
-    for y, kx in zip(rows, knobs):
-        parts.append(f'<path d="M{x0:g} {y:g}H{x1:g}" stroke="#fff" stroke-width="{t}" stroke-linecap="round"/>')
-        parts.append(f'<circle cx="{kx:.2f}" cy="{y:g}" r="{r:g}" fill="#fff"/>')
-        if r >= 3:  # big enough for MacTahoe's hollow knob
-            parts.append(f'<circle cx="{kx:.2f}" cy="{y:g}" r="{r / 2.5:.2f}" fill="#4287f4"/>')
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{px}" height="{px}" viewBox="0 0 {px} {px}">'
-            '<defs><linearGradient id="a" x1="0" x2="0" y1="1" y2="0"><stop offset="0" stop-color="#3377f4"/>'
-            '<stop offset="1" stop-color="#5194f5"/></linearGradient></defs>' + "".join(parts) + "</svg>\n")
+SETTINGS_SMALL = {"apps/16": "apps/22/preferences.svg", "apps/22": "apps/22/preferences.svg",
+                  "apps/24": "apps/22/preferences.svg", "apps/32": "preferences/32/preferences.svg"}
+SETTINGS_BIG = "apps/scalable/preferences-system.svg"
 
 
 def settings_icons(base):
     """The Settings icons of the MacTahoe pack, before its light and dark variants are made from it."""
     index = base / "index.theme"
     text = index.read_text(encoding="utf-8")
-    if "[apps/24]" not in text:  # MacTahoe has no 24 px app folder: the grey gear tile came from apps/scalable
+    if "[apps/24]" not in text:  # MacTahoe has no 24 px app folder: the detailed gear came from apps/scalable
         text = re.sub(r"(?m)^(Directories=.*?)apps/22,", r"\1apps/22,apps/24,", text, count=1)
         text = text.replace("[apps/32]", "[apps/24]\nSize=24\nContext=Applications\nType=Fixed\n\n[apps/32]", 1)
         index.write_text(text, encoding="utf-8")
-    for px in SETTINGS_SIZES:
-        d = base / "apps" / str(px)
-        d.mkdir(exist_ok=True)
-        own = d / f"{SETTINGS_NAMES[0]}.svg"
-        if own.is_symlink() or own.exists():
-            own.unlink()
-        own.write_text(settings_tile(px), encoding="utf-8")
-        for name in SETTINGS_NAMES[1:]:
-            link = d / f"{name}.svg"
-            if link.is_symlink() or link.exists():
-                link.unlink()
-            link.symlink_to(own.name)
-    for d in ("actions/16", "actions/22", "actions/24"):  # Xfce's name as "configure": the same size, found first
-        for name in SETTINGS_NAMES:
-            (base / d / f"{name}.svg").unlink(missing_ok=True)
-    for name in SETTINGS_NAMES:  # from 33 px up: MacTahoe's own tile, which apps/scalable gave as the grey gear
-        for d in ("apps/scalable", "preferences/32"):
-            if d == "preferences/32" and name == SETTINGS_NAMES[0]:
-                continue  # the tile itself
+
+    def link(f, target):
+        f.parent.mkdir(parents=True, exist_ok=True)
+        if f.is_symlink() or f.exists():
+            f.unlink()
+        f.symlink_to(os.path.relpath(base / target, f.parent))
+    for name in SETTINGS_NAMES:
+        for d, target in SETTINGS_SMALL.items():
+            link(base / d / f"{name}.svg", target)
+        link(base / "apps/scalable" / f"{name}.svg", SETTINGS_BIG)
+        # Found before or as well as the folders above: "configure" (actions), and the blue tile, which
+        # preferences/32 (32 to 256 px) would also give from 33 px up.
+        for d in ("actions/16", "actions/22", "actions/24", "preferences/32"):
             f = base / d / f"{name}.svg"
             if f.is_symlink() or f.exists():
                 f.unlink()
-            f.symlink_to(os.path.relpath(base / "preferences/32/preferences-desktop.svg", f.parent)
-                         if d == "apps/scalable" else "preferences-desktop.svg")
-    for sym in SETTINGS_SYMBOLS:
-        f = base / f"{sym}.svg"
-        if f.is_symlink() or f.exists():
-            f.unlink()
-        f.symlink_to(os.path.relpath(base / SETTINGS_GEAR, f.parent))
 
 
 def mactahoe_icons(src):
@@ -389,8 +351,9 @@ CHANGES = {
 }
 # What one recipe changed besides: said in the CREDITS of that pack's icon sets.
 RECIPE_CHANGES = {
-    "mactahoe_icons": "the Settings icon is drawn again for 16 to 32 px after MacTahoe's own blue tile "
-                      "(preferences-desktop), and the gear symbols of Settings are MacTahoe's own six-tooth gear",
+    "mactahoe_icons": "the Settings icon (preferences-desktop and the other names of Settings) is MacTahoe's own "
+                      "grey gear at every size, its smaller drawings up to 32 px (links to MacTahoe's files, not "
+                      "redrawn)",
 }
 LICENCE_FILES = ("COPYING", "LICENSE", "LICENSE.md")
 
