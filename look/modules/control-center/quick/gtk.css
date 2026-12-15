@@ -1,0 +1,96 @@
+/* Quick settings of the CaramOS look on Xfce: CaramOS's Control Center (caramos_xfce_cc) loads its style at
+   application priority; this file is the user's gtk.css, a higher priority, so these rules win. Only the Control
+   Center has these classes. The date and the lunar date at the end are Cinnamon's only (apply.CC_QUICK). */
+.caramos-cc-card,
+.dark .caramos-cc-card {
+  background-color: @QSURFACE@;
+  color: @QTEXT@;
+  border: 1px solid @QLINE@;
+  border-radius: 24px;
+  padding: 16px;
+}
+.caramos-cc-card .caramos-cc-battery-pill,
+.caramos-cc-card .caramos-cc-round-button {
+  min-height: 36px;
+  border-radius: 18px;
+  background-color: @QSURFACE2@;
+  color: @QTEXT@;
+}
+.caramos-cc-card .caramos-cc-round-button {
+  min-width: 36px;
+  padding: 0;
+}
+.caramos-cc-card .caramos-cc-battery-pill:hover,
+.caramos-cc-card .caramos-cc-round-button:hover {
+  background-color: @QSURFACE2HOVER@;
+}
+.caramos-cc-card .caramos-cc-pill-icon,
+.caramos-cc-card .caramos-cc-round-icon,
+.caramos-cc-card .caramos-cc-tile-icon,
+.caramos-cc-card .caramos-cc-row-lead-icon,
+.caramos-cc-card .caramos-cc-row-trail-icon {
+  color: @QTEXT@;
+}
+.caramos-cc-card .caramos-cc-split-tile,
+.caramos-cc-card .caramos-cc-simple-tile,
+.caramos-cc-card .caramos-cc-split-main,
+.caramos-cc-card .caramos-cc-split-arrow {
+  min-height: 56px;
+}
+.caramos-cc-card .caramos-cc-split-tile,
+.caramos-cc-card .caramos-cc-simple-tile {
+  border: none;
+  border-radius: 28px;
+  background-color: @QSURFACE2@;
+}
+.caramos-cc-card .caramos-cc-split-main {
+  border-radius: 28px 0 0 28px;
+}
+.caramos-cc-card .caramos-cc-split-arrow {
+  border-radius: 0 28px 28px 0;
+}
+.caramos-cc-card .caramos-cc-simple-tile:hover,
+.caramos-cc-card .caramos-cc-split-main:hover,
+.caramos-cc-card .caramos-cc-split-arrow:hover {
+  background-color: @QSURFACE2HOVER@;
+}
+.caramos-cc-card .caramos-cc-tile-active.caramos-cc-simple-tile,
+.caramos-cc-card .caramos-cc-tile-active.caramos-cc-split-tile {
+  background-color: @QACCENT@;
+}
+.caramos-cc-card .caramos-cc-tile-active.caramos-cc-simple-tile:hover,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-split-main:hover,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-split-arrow:hover {
+  background-color: @QACCENTHOVER@;
+}
+.caramos-cc-card .caramos-cc-tile-title {
+  font-weight: 600;
+}
+.caramos-cc-card .caramos-cc-tile-subtitle,
+.caramos-cc-card .caramos-cc-slider-icon,
+.caramos-cc-card .caramos-cc-slider-value,
+.caramos-cc-card .caramos-cc-arrow-icon {
+  color: @QSUBTEXT@;
+}
+.caramos-cc-card .caramos-cc-tile-active,
+.caramos-cc-card .caramos-cc-tile-active label,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-tile-subtitle,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-tile-icon,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-arrow-icon {
+  color: @QONACCENT@;
+}
+.caramos-cc-card scale trough {
+  min-height: 12px;
+  background-color: @QTRACK@;
+}
+.caramos-cc-card scale highlight {
+  min-height: 12px;
+  background-color: @QACCENT@;
+}
+.caramos-cc-card scale slider {
+  min-width: 18px;
+  min-height: 18px;
+  margin: -3px 0;
+  background-color: @QACCENT@;
+  border: 2px solid @QSURFACE@;
+}

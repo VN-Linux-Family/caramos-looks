@@ -791,7 +791,8 @@ def fake_system(root, mark):
                                      f"{apply.GWL_WIDTH}\n// {mark}\n")
     cc = root / "caramos-control-center@caramos"
     cc.mkdir()
-    (cc / "applet.js").write_text("\n".join(a for a, _ in apply.CC_APPLET) + f"\n// {mark}\n")
+    anchors = dict.fromkeys(a for a, _ in apply.CC_APPLET + getattr(apply, "CC_QUICK", []))  # each once
+    (cc / "applet.js").write_text("\n".join(anchors) + f"\n// {mark}\n")
     (cc / "stylesheet.css").write_text(f"/* {mark} */\n")
     cal = root / "calendar@cinnamon.org"
     cal.mkdir()
@@ -2781,3 +2782,68 @@ def test_date_lunar_clock_makes_the_calendar_copy(copies):
     assert apply.cal_copy(False) is False
     apply.CAL_JS.write_text("// no CaramOS lunar calendar\n")
     assert apply.cal_copy(True) is False and not apply.CAL_USER.exists()
+
+
+def quick_method(js):
+    return js[js.index("    _caramosQuick() {"):js.index("    _buildOverlay() {")]
+
+
+def test_quick_patch_applies_to_caramos_cc(copies):
+    """Quick settings of the new look (design 3): a patched copy of CaramOS's Control Center, as the macOS one. The
+    status pill shows the time before its icons; the popup has the tiles first, the sliders after them and today's
+    date with the lunar date at the end (lunar.js: the lunar block of CaramOS's calendar, as "Hôm nay" has it)."""
+    apply = copies
+    for cc, kind in (("quick", "quick"), ("tahoe", "tahoe"), ("caramos", None), ("win11", None)):
+        sel = engine.resolve(MODS, active_look("win-light", **{"control-center": {"use": cc}})["modules"], "light")
+        look = engine.build_look(MODS, sel, "light", {"menu": {}, "pins": [], "calendar": {}, "gs": {}}, None)
+        assert look["cc-copy"] == kind, cc
+    assert MODS["control-center"]["quick"]["accent"] == "green"
+    assert apply.cc_copy("quick") is True
+    js = (apply.CC_USER / "applet.js").read_text()
+    assert "        this._container = container;\n        this._caramosQuick();\n" in js
+    assert "_caramosTahoe" not in js and "add_style_class_name('caramos-cc-quick')" in js
+    assert "this.actor.add_style_class_name('caramos-pill');" in js
+    assert "new CinnamonDesktop.WallClock()" in js and "get_clock_for_format('%H:%M')" in js
+    assert "const CinnamonDesktop = imports.gi.CinnamonDesktop;" in js
+    assert "caramosLunarText(" in js and "require('./lunar')" in js
+    assert "v1" in (apply.CC_USER / "lunar.js").read_text()
+    assert apply.refresh_copies() == []  # made again as the same kind
+    assert "_caramosQuick();" in (apply.CC_USER / "applet.js").read_text()
+    apply.cc_copy("tahoe")
+    js = (apply.CC_USER / "applet.js").read_text()
+    assert "_caramosTahoe();" in js and "_caramosQuick" not in js
+    assert apply.refresh_copies() == [] and "_caramosTahoe();" in (apply.CC_USER / "applet.js").read_text()
+    apply.cc_copy(True)  # what an older caller passes: the macOS one
+    assert "_caramosTahoe();" in (apply.CC_USER / "applet.js").read_text()
+    assert apply.cc_copy(None) is True and not apply.CC_USER.exists()
+
+
+def test_quick_patch_keeps_hidden_rows_hidden(copies):
+    """The quick layout only moves the Control Center's own rows: a row that hides itself (no backlight: no
+    brightness; no DDC monitor) stays hidden, and the rows the inline panels open under stay the ones they know."""
+    apply = copies
+    apply.cc_copy("quick")
+    q = quick_method((apply.CC_USER / "applet.js").read_text())
+    assert ".show()" not in q and "visible = true" not in q and "destroy" not in q
+    for row in ("this._audioOutputGroup", "this._audioInputGroup", "this._brightnessRow.actor", "this._ddcGroup"):
+        assert row in q
+    for row in ("_networkRow", "_connectionsRow", "_displayRow", "_powerRow", "_notificationsRow"):
+        assert row not in q  # the tile rows stay where they are, first
+
+
+def test_quick_settings_module_is_green_on_both_editions(build_dir):
+    """control-center/quick: green tiles and sliders (the owner: tiles that are on stay green), round 56 px tiles; on
+    Cinnamon from the patched copy (cc-copy "quick"), on Xfce from the user's gtk.css, which outranks the Control
+    Center's own style."""
+    import apply
+    sel = engine.resolve(MODS, active_look("win-light", **{"control-center": {"use": "quick"}})["modules"], "light")
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    look = engine.build_look(MODS, sel, "light", orig, None)
+    css, gtk = engine.compose(MODS, sel, "light")
+    assert ".caramos-cc-quick" in css and "#2b6a44" in css and "border-radius: 28px" in css
+    assert ".caramos-cc-card scale highlight" in gtk and "#2b6a44" in gtk
+    dark = engine.compose(MODS, engine.resolve(MODS, active_look(
+        "win-light", **{"control-center": {"use": "quick"}})["modules"], "dark"), "dark")[1]
+    assert "#327a50" in dark and "#1e2320" in dark
+    assert MODS["control-center"]["quick"]["accent"] == "green"
+    assert look["cc-copy"] == "quick"

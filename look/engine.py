@@ -854,7 +854,8 @@ def build_look(mods, sel, variant, orig, pins):
     menu.update({apply.START_KEY: False, apply.LP_KEY: sm == "launchpad", apply.WS_KEY: sm == "win11"})
     look["menu"] = menu
     cc = mods["control-center"][sel["control-center"]["use"]]
-    look["cc-tahoe"] = "cc-tahoe" in cc.get("hooks", [])
+    hooks = cc.get("hooks", [])
+    look["cc-copy"] = "tahoe" if "cc-tahoe" in hooks else "quick" if "cc-quick" in hooks else None
     # No accent: the person's own stays, also one picked while a look is in use. On "auto" (the default) Control
     # Center takes the look's (cc["accent"]) itself. CaramOS's own look gives back the one from before (apply.GS).
     fmt_ = sel["clock"]["format"]
