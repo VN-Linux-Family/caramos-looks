@@ -65,8 +65,24 @@
 .caramos-cc-card .caramos-cc-tile-active .caramos-cc-split-arrow:hover {
   background-color: @QACCENTHOVER@;
 }
+/* The name whole on one line, the state under it smaller (GTK cuts it with "…" when it is long): the Control
+   Center's tile leaves about 100 px for them. */
 .caramos-cc-card .caramos-cc-tile-title {
   font-weight: 600;
+  font-size: 0.82em;
+}
+.caramos-cc-card .caramos-cc-tile-subtitle {
+  font-size: 0.72em;
+}
+.caramos-cc-card .caramos-cc-split-main {
+  padding: 0 2px 0 10px;
+}
+.caramos-cc-card .caramos-cc-simple-tile {
+  padding: 0 8px 0 10px;
+}
+.caramos-cc-card .caramos-cc-split-arrow {
+  min-width: 20px;
+  padding: 0 6px 0 2px;
 }
 .caramos-cc-card .caramos-cc-tile-subtitle,
 .caramos-cc-card .caramos-cc-slider-icon,

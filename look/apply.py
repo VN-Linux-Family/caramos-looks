@@ -566,6 +566,12 @@ function createSimpleTile("""),
 # rows move: one that hides itself (no backlight, no DDC monitor) stays hidden, and the inline panels still open
 # under the rows they know.
 CC_QUICK = [
+    # The colour "theo chủ đề" of the CaramOS look's window theme (caramos-light/dark) is its green, not the orange
+    # the Control Center gives a theme without a colour in its name: the tile says so ("Xanh lá · theo chủ đề").
+    ("    if ((active && active.style.name === 'CaramOS') || /^cinnamon-delight/i.test(gtk)) return 'orange';\n",
+     "    // CaramOS Looks: the CaramOS look's window theme is green.\n"
+     "    if (/^caramos-(light|dark)$/i.test(gtk)) return 'green';\n"
+     "    if ((active && active.style.name === 'CaramOS') || /^cinnamon-delight/i.test(gtk)) return 'orange';\n"),
     ("const Pango = imports.gi.Pango;\n",
      "const Pango = imports.gi.Pango;\nconst CinnamonDesktop = imports.gi.CinnamonDesktop;\n"
      "// CaramOS Looks: the lunar date at the end of the quick settings.\n"

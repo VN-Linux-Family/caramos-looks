@@ -2807,6 +2807,8 @@ def test_quick_patch_applies_to_caramos_cc(copies):
     assert "const CinnamonDesktop = imports.gi.CinnamonDesktop;" in js
     assert "caramosLunarText(" in js and "require('./lunar')" in js
     assert "v1" in (apply.CC_USER / "lunar.js").read_text()
+    # "Màu nhấn · theo chủ đề" with the look's window theme: its green, not the orange of a theme without a colour word.
+    assert "    if (/^caramos-(light|dark)$/i.test(gtk)) return 'green';\n" in js
     assert apply.refresh_copies() == []  # made again as the same kind
     assert "_caramosQuick();" in (apply.CC_USER / "applet.js").read_text()
     apply.cc_copy("tahoe")
@@ -2816,6 +2818,20 @@ def test_quick_patch_applies_to_caramos_cc(copies):
     apply.cc_copy(True)  # what an older caller passes: the macOS one
     assert "_caramosTahoe();" in (apply.CC_USER / "applet.js").read_text()
     assert apply.cc_copy(None) is True and not apply.CC_USER.exists()
+
+
+def test_quick_tiles_keep_their_names_whole():
+    """The tile's name whole on one line and its state smaller under it, on both editions: "Đang dùng Intern…" and
+    "Wired netwo…" were cut (coordinator's review of #94)."""
+    d = ROOT / "look/modules/control-center/quick"
+    css = (d / "style.css").read_text(encoding="utf-8")
+    size = lambda text, cls: float(re.search(cls + r" \{[^}]*font-size: ([0-9.]+)em", text)[1])
+    assert size(css, r"caramos-cc-quick\.caramos-cc-dark \.caramos-cc-tile-title") == 0.86
+    assert size(css, r"caramos-cc-quick\.caramos-cc-dark \.caramos-cc-tile-subtitle") <= 0.76
+    gtk = (d / "gtk.css").read_text(encoding="utf-8")
+    assert size(gtk, r"\.caramos-cc-card \.caramos-cc-tile-title") <= 0.82
+    assert size(gtk, r"\.caramos-cc-card \.caramos-cc-tile-subtitle") <= 0.72
+    assert re.search(r"\.caramos-cc-card \.caramos-cc-split-arrow \{\n  min-width: 20px;", gtk)
 
 
 def test_quick_patch_keeps_hidden_rows_hidden(copies):
