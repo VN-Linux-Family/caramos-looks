@@ -80,17 +80,20 @@
   color: @QONACCENT@;
 }
 .caramos-cc-card scale trough {
-  min-height: 12px;
+  min-height: 28px;
+  border-radius: 14px;
   background-color: @QTRACK@;
 }
 .caramos-cc-card scale highlight {
-  min-height: 12px;
+  min-height: 28px;
+  border-radius: 14px;
   background-color: @QACCENT@;
 }
 .caramos-cc-card scale slider {
-  min-width: 18px;
-  min-height: 18px;
-  margin: -3px 0;
-  background-color: @QACCENT@;
-  border: 2px solid @QSURFACE@;
+  min-width: 4px;
+  min-height: 16px;
+  margin: 0 -2px;
+  border-radius: 2px;
+  background-color: @QONACCENT@;
+  border: none;
 }

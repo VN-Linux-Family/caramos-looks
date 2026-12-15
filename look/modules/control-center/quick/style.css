@@ -141,8 +141,13 @@
   -slider-background-color: @QTRACK@;
   -slider-border-color: transparent;
   -slider-active-border-color: transparent;
-  -slider-height: 12px;
-  -slider-handle-radius: 9px;
+  -slider-height: 28px;
+  -slider-handle-radius: 0;
+}
+/* The thick bar fills the drawing area's height, as the mockup's 36 px sliders. */
+.caramos-cc-popup.caramos-cc-quick .caramos-cc-slider-item .popup-slider-menu-item {
+  min-height: 28px;
+  height: 28px;
 }
 .caramos-cc-popup.caramos-cc-quick .caramos-cc-slider-row {
   padding: 2px 0;
