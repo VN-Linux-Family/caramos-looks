@@ -3157,6 +3157,31 @@ def test_the_chooser_offers_the_new_and_the_classic_look():
     assert 'self._engine(["preset", CLASSIC])' in src
 
 
+def test_the_dark_look_applied_again_keeps_indigo_night(tmp_path, monkeypatch):
+    """Applying the dark CaramOS look again (Áp dụng once more, the first login's chooser, a repair) put back the
+    wallpaper from before, Sage Mist: Control Center swaps in Indigo Night only when the colour scheme changes, and it
+    was dark already. The look now sets CaramOS's own wallpaper of its half itself; a picture of the user's own stays
+    the one from before."""
+    own = tmp_path / "backgrounds" / "caramos"
+    own.mkdir(parents=True)
+    for name in ("default.png", "03-sage-mist-2k.jpg", "02-indigo-night-2k.jpg"):
+        (own / name).write_bytes(b"x")
+    monkeypatch.setattr(engine, "OWN_WALLPAPER_DIRS", (str(own),))
+    sel = engine.resolve(MODS, engine.load_preset("caramos-dark")["modules"], "dark")
+    day = {"gs": {"org.cinnamon.desktop.background picture-uri": f"'file://{own}/default.png'"}}
+    pic = engine.wallpaper_path(sel, day, "dark")
+    assert engine.own_half_uri(sel, day, pic) == (own / "02-indigo-night-2k.jpg").as_uri()
+    light = engine.resolve(MODS, engine.load_preset("caramos")["modules"], "light")
+    assert engine.own_half_uri(light, day, engine.wallpaper_path(light, day, "light")) is None  # as before
+    mine = {"gs": {"org.cinnamon.desktop.background picture-uri": f"'file://{tmp_path}/my%20photo.jpg'"}}
+    assert engine.own_half_uri(sel, mine, engine.wallpaper_path(sel, mine, "dark")) is None
+    src = (LOOK / "engine.py").read_text(encoding="utf-8")
+    assert 'own_bg = own_half_uri(shown, orig, pic) if "wallpaper" not in kept else None' in src
+    text = (LOOK / "apply.py").read_text(encoding="utf-8")
+    # A wallpaper changed by hand still comes first, then a look's own picture, then CaramOS's in the look's half.
+    assert text.index('look.get("keep-bg")') < text.index('elif look.get("bg")') < text.index('look.get("own-bg")')
+
+
 def test_desktop_labels_follow_caramos_own_wallpaper_in_the_dark(tmp_path, monkeypatch):
     """The look keeps CaramOS's own wallpaper ("caramos"); in the dark half Control Center shows Indigo Night where
     the account had Sage Mist. The labels' tone comes from that picture: white labels, not dark ones on the night."""
