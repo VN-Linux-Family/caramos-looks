@@ -605,6 +605,12 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     if holder and holder["background"] != "theme" and holder["background"][3] > 0:
         r, g, b, a = holder["background"]
         parts.append(XFCE_CC_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
+    elif holder and holder["background"] == "theme" and holder["fill"][3] > 0:
+        # The Python Control Center (xfce4-caramos-plugin 1.x, CaramOS up to 1.5.4.x) draws in a window of its own,
+        # see-through: under the shelf it was a hole where the wallpaper showed. Only what that window holds takes the
+        # bar's colour, as see-through as the bar; the C Control Center (2.0) has no such window and gets nothing.
+        r, g, b, a = holder["fill"]
+        parts.append(XFCE_CC_PLUG_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
     return "\n".join(parts)
 
 
@@ -662,6 +668,15 @@ XFCE_BELOW_TOP = """/* ===== The left bar starts below the top bar ===== */
 XFCE_CC_FILL = """/* ===== Control Center: the colour of its panel ===== */
 #caramos-cc-indicator,
 #clock-button {{
+  background-color: rgba({}, {}, {}, {});
+  background-image: none;
+}}
+"""
+
+# The Python Control Center's window is see-through by its own rule, above the theme's (PLUG_CSS in caramos-ota's
+# caramos_xfce_cc/app.py): the box it holds, as big as the window, takes the colour.
+XFCE_CC_PLUG_FILL = """/* ===== Control Center (Python): its window takes the bar's colour ===== */
+window.caramos-cc-plug > box {{
   background-color: rgba({}, {}, {}, {});
   background-image: none;
 }}

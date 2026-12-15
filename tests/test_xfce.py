@@ -838,3 +838,25 @@ def test_the_khe_is_36_px_on_the_xfce_shelf_as_on_cinnamon():
         css = engine.compose_xfce(MODS, sel, "dark")
         rule = css[css.index("#whiskermenu-1 button image {"):]
         assert f"-gtk-icon-transform: scale({scale});" in rule.split("}")[0]
+
+
+def test_the_python_control_center_takes_the_shelfs_colour():
+    """CaramOS up to 1.5.4.x runs the Python Control Center in a see-through window of its own (window.caramos-cc-plug):
+    under the shelf, which the layer paints, it was a hole from the date to the status. That window takes the bar's
+    colour, as see-through as the bar; the Control Center's own widgets get nothing (the C Control Center of
+    xfce4-caramos-plugin 2.0 sits in the panel's wrapper, which the layer paints already)."""
+    for preset, style, plug in (("caramos-dark", None, "rgba(22, 26, 23, 0.78)"), ("caramos", None, "rgba(238, 243, 239, 0.82)"),
+                                ("win-dark", None, "rgba(32, 32, 32, 0.94)"), ("caramos", "islands", None), ("unity-dark", None, None)):
+        p = engine.load_preset(preset)
+        mods = dict(p["modules"])
+        if style:
+            mods["taskbar"] = {**mods["taskbar"], "style": style}
+        variant = p.get("variant", "light")
+        sel = engine.resolve(MODS, mods, variant)
+        css = engine.compose_xfce(MODS, sel, variant)
+        if plug:
+            rule = css[css.index("window.caramos-cc-plug > box {"):]
+            assert f"background-color: {plug};" in rule.split("}")[0], (preset, style)
+            assert "Control Center: the colour of its panel" not in css
+        else:
+            assert "window.caramos-cc-plug" not in css, (preset, style)
