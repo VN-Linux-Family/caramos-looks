@@ -138,6 +138,7 @@ var Launcher = class Launcher {
         this.search.set_primary_icon(new St.Icon({icon_name: 'edit-find-symbolic', style_class: 'caramos-ln-search-icon'}));
         top.add(this.search, {expand: true, x_fill: true, y_fill: false, y_align: St.Align.MIDDLE});
         this.panel.add(top, {x_fill: true});
+        this.panel.add(new St.Widget({style_class: 'caramos-ln-line caramos-ln-top-line'}), {x_fill: true});
 
         const scroll = new St.ScrollView({style_class: 'caramos-ln-scroll vfade', x_fill: true, y_fill: true});
         scroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
@@ -255,8 +256,9 @@ var Launcher = class Launcher {
     }
 
     _tile(app) {
+        // The box fills the tile from the top: icons stay on one line whether a name takes one line or two.
         const button = new St.Button({style_class: 'caramos-ln-tile', reactive: true, track_hover: true,
-                                      width: CELL_W, height: CELL_H});
+                                      width: CELL_W, height: CELL_H, x_fill: true, y_fill: true});
         const box = new St.BoxLayout({vertical: true, style_class: 'caramos-ln-tile-box'});
         box.add(app.create_icon_texture(ICON), {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});
         // A name takes two lines at most: a wrapped label would ellipsize its one line, so two labels.

@@ -11,7 +11,6 @@
 .caramos-ln-top {
   min-height: 60px;
   padding: 0 16px;
-  border-bottom: 1px solid @MENULINE@;
 }
 StEntry.caramos-ln-search,
 StEntry.caramos-ln-search:hover,
@@ -44,6 +43,7 @@ StEntry.caramos-ln-search StLabel.hint-text { color: @SUBTEXT@; }
   margin: 8px 8px;
   background-color: @LINE@;
 }
+.caramos-ln-top-line { margin: 0; }
 .caramos-ln-tile { border-radius: 16px; padding: 0; }
 .caramos-ln-tile:hover { background-color: @HOVER@; }
 .caramos-ln-tile:selected,
