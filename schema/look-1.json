@@ -65,7 +65,8 @@
          "enum": [
           "caramos",
           "%H:%M",
-          "%a %e thg %m  %H:%M"
+          "%a %e thg %m  %H:%M",
+          "date-lunar"
          ]
         }
        }

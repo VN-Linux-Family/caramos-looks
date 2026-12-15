@@ -858,6 +858,9 @@ def build_look(mods, sel, variant, orig, pins):
     # No accent: the person's own stays, also one picked while a look is in use. On "auto" (the default) Control
     # Center takes the look's (cc["accent"]) itself. CaramOS's own look gives back the one from before (apply.GS).
     fmt_ = sel["clock"]["format"]
+    look["cal-lunar"] = fmt_ == "date-lunar"  # the date pill: the date here, the lunar day from apply.cal_copy
+    if fmt_ == "date-lunar":
+        fmt_ = "%d/%m"
     if fmt_ == "caramos":
         look["calendar"] = orig["calendar"]
     else:

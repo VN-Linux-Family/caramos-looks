@@ -795,7 +795,9 @@ def fake_system(root, mark):
     (cc / "stylesheet.css").write_text(f"/* {mark} */\n")
     cal = root / "calendar@cinnamon.org"
     cal.mkdir()
-    (cal / "calendar.js").write_text(f"x\n// CARAMOS_LUNAR_START\nvar lunar = '{mark}';\n// CARAMOS_LUNAR_END\n")
+    (cal / "calendar.js").write_text(f"x\n// CARAMOS_LUNAR_START\nvar lunar = '{mark}';\n// CARAMOS_LUNAR_END\n"
+                                     + "\n".join(a for a, _ in getattr(apply, "CAL_CALENDAR", [])) + "\n")
+    (cal / "applet.js").write_text("\n".join(a for a, _ in getattr(apply, "CAL_APPLET", [])) + f"\n// {mark}\n")
     menu = root / "Cinnamenu@json" / "5.8"
     menu.mkdir(parents=True)
     (menu / "display.js").write_text("\n".join(a for a, _ in apply.START_DISPLAY) + f"\n// {mark}\n")
@@ -812,7 +814,8 @@ def copies(tmp_path, monkeypatch):
     user = tmp_path / "home" / "applets"
     for name, value in (("GWL_SYS", gwl), ("CC_SYS", cc), ("CAL_JS", cal), ("CMENU_SYS", menu),
                         ("GWL_USER", user / gwl.name), ("CC_USER", user / cc.name), ("CMENU_USER", user / menu.name),
-                        ("TODAY_USER", user / "caramos-today@caramos"), ("STATE", tmp_path / "home" / "state"),
+                        ("TODAY_USER", user / "caramos-today@caramos"), ("CAL_USER", user / cal.parent.name),
+                        ("STATE", tmp_path / "home" / "state"),
                         ("TRASH", tmp_path / "home" / "applications" / "caramos-trash.desktop"),
                         ("LOCALE", tmp_path / "home" / "locale")):
         monkeypatch.setattr(apply, name, value)
@@ -884,7 +887,8 @@ def test_refresh_makes_the_copies_again_from_the_updated_applets(copies):
     apply.start_copy(False, True)  # the Launchpad menu
     apply.cc_copy(True)
     apply.today_copy(True)
-    for f in (apply.GWL_SYS / "appGroup.js", apply.CC_SYS / "applet.js", apply.CAL_JS,
+    apply.cal_copy(True)
+    for f in (apply.GWL_SYS / "appGroup.js", apply.CC_SYS / "applet.js", apply.CAL_JS, apply.CAL_JS.parent / "applet.js",
               apply.CMENU_SYS / "5.8" / "applet.js"):
         f.write_text(f.read_text().replace("v1", "v2"))
     assert apply.refresh_copies() == []
@@ -893,6 +897,7 @@ def test_refresh_makes_the_copies_again_from_the_updated_applets(copies):
     assert apply.GWL_GAP in (apply.GWL_USER / "appGroup.js").read_text()  # "Khoảng cách giữa icon"
     assert "v2" in (apply.CC_USER / "applet.js").read_text()
     assert "v2" in (apply.TODAY_USER / "lunar.js").read_text()
+    assert "v2" in (apply.CAL_USER / "applet.js").read_text() and "caramos-pill" in (apply.CAL_USER / "applet.js").read_text()
     menu = apply.CMENU_USER / "5.8"
     assert "v2" in (menu / "applet.js").read_text() and (menu / "launchpad.js").exists()
     keys = json.loads((menu / "settings-schema.json").read_text())
@@ -908,6 +913,11 @@ def test_refresh_drops_a_copy_whose_patch_no_longer_fits(copies):
     assert apply.refresh_copies() == ["caramos-control-center@caramos"]
     assert not apply.CC_USER.exists()
     assert (apply.GWL_USER / "appGroup.js").exists()
+    # The calendar of the date pill too: the stock calendar (no lunar date on the bar) runs.
+    apply.cal_copy(True)
+    (apply.CAL_JS.parent / "applet.js").write_text("// rewritten\n")
+    assert apply.refresh_copies() == ["calendar@cinnamon.org"]
+    assert not apply.CAL_USER.exists()
 
 
 def test_refresh_makes_no_copy_a_look_did_not_make(copies):
@@ -2744,3 +2754,30 @@ def test_a_changed_drawing_gets_a_new_name(build_dir):
     engine.ASSETS_NOW.clear()
     assert f'url("file://{drawn}/pill-grey.svg")' in engine.compose_xfce(MODS, named, "light")
     assert drawn.is_dir() and engine.ASSETS_NOW[("taskbar", "bar")] == drawn
+
+
+def test_date_lunar_clock_makes_the_calendar_copy(copies):
+    """The new look's date pill (design 3, "Date pill"): Đồng hồ "Ngày và âm lịch" shows "15/12" and the lunar day,
+    lighter ("7/11 âm"; mùng 1 and rằm in orange), from a patched copy of CaramOS's lunar calendar that also makes
+    the applet a pill (.caramos-pill, the shelf's CSS). The month grid marks mùng 1 and rằm in orange too. A
+    calendar without CaramOS's lunar block gets no copy: the stock clock shows the date."""
+    apply = copies
+    opt = next(o for o in MODS["clock"]["clock"]["options"] if o["key"] == "format")
+    c = next(c for c in opt["choices"] if c["value"] == "date-lunar")
+    assert c["label"]["vi"] == "Ngày và âm lịch"
+    orig = {"menu": {}, "pins": [], "calendar": {"use-custom-format": False}, "gs": {}}
+    for fmt, lunar in (("date-lunar", True), ("%H:%M", False)):
+        sel = engine.resolve(MODS, active_look("win-light", clock={"format": fmt})["modules"], "light")
+        look = engine.build_look(MODS, sel, "light", orig, None)
+        assert look["clock"] == ("%d/%m" if lunar else "%H:%M") and look["cal-lunar"] is lunar
+    assert apply.cal_copy(True) is False  # nothing was running from the user's folder before
+    js = (apply.CAL_USER / "applet.js").read_text()
+    assert "this.actor.add_style_class_name('caramos-pill');" in js
+    assert "Calendar.caramosLunar(" in js and "clutter_text.set_markup(" in js and "typeof Calendar.caramosLunar" in js
+    cal = (apply.CAL_USER / "calendar.js").read_text()
+    assert "#d1493f" not in cal and "' color: #e8930c;'" in cal
+    assert apply.cal_copy(True) is True  # made again: the running copy changed
+    assert apply.cal_copy(False) is True and not apply.CAL_USER.exists()
+    assert apply.cal_copy(False) is False
+    apply.CAL_JS.write_text("// no CaramOS lunar calendar\n")
+    assert apply.cal_copy(True) is False and not apply.CAL_USER.exists()
