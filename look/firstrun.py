@@ -70,15 +70,19 @@ def screens():
     return [(g.width, g.height) for g in geometry]
 
 
-def shown_family():
-    """The look of this chooser on screen at the first login: the one in active.json when it is one of them (a new
-    account of a CaramOS whose own look is the new one has it there), else CaramOS cổ điển, the desktop's own."""
+def first_pick():
+    """(the look on screen, the card picked) when the chooser opens. A new account (no active.json) has the desktop's
+    own settings on screen and gets the new CaramOS look, put on the screen at once: it is CaramOS's look since 1.6.0.
+    An account on the old look (a restore record) keeps CaramOS cổ điển; one on a look of this chooser keeps it."""
     try:
         a = engine.classic(json.loads(engine.ACTIVE.read_text(encoding="utf-8")))
+    except FileNotFoundError:
+        return CLASSIC, "caramos"
     except (OSError, ValueError):
-        return CLASSIC
+        return CLASSIC, CLASSIC
     fam = engine.family(a) if isinstance(a, dict) else CLASSIC
-    return fam if any(fam == f for f, _n, _l in LOOKS) else CLASSIC
+    fam = fam if any(fam == f for f, _n, _l in LOOKS) else CLASSIC
+    return fam, fam
 
 
 def is_dark():
@@ -95,8 +99,10 @@ class Chooser(Adw.ApplicationWindow):
         width, height, pic_width, pic_height = chooser_size(screens())
         super().__init__(application=app, title=tr("CaramOS Looks"), default_width=width, default_height=height)
         OPEN_MARK.write_text(str(os.getpid()), encoding="utf-8")
-        self.on_screen = (shown_family(), "dark" if is_dark() else "light")
-        self.want = self.on_screen
+        on, pick = first_pick()
+        half = "dark" if is_dark() else "light"
+        self.on_screen = (on, half)
+        self.want = (pick, half)
         self.busy = False
         self.closing = False
 
@@ -160,6 +166,14 @@ class Chooser(Adw.ApplicationWindow):
         self.set_content(view)
         self.connect("close-request", self._on_close)
         self._show()
+        if self.want != self.on_screen:
+            GLib.idle_add(self._first)
+
+    def _first(self):
+        """A new account: the picked CaramOS look on the screen once the window is up."""
+        if not self.busy and not self.closing:
+            self._run()
+        return GLib.SOURCE_REMOVE
 
     def _show(self):
         family, half = self.want

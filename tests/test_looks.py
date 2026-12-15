@@ -2083,6 +2083,33 @@ def test_every_look_of_the_chooser_has_its_presets_and_pictures(build_dir):
             assert (LOOK / "previews/xfce" / f"{family}-{half}.jpg").is_file(), (family, half)  # the Xfce edition's
 
 
+def test_the_chooser_picks_caramos_for_a_new_account(tmp_path, monkeypatch):
+    """The card picked when "Bạn quen dùng máy nào?" opens, (on screen, picked): a new account (no active.json) gets
+    the new CaramOS look, put on the screen at once; an account on the old look (the {"preset": "caramos",
+    "restore": true} of older engines, or caramos-classic) keeps CaramOS cổ điển; another look of the chooser itself."""
+    import ast
+    src = (LOOK / "firstrun.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "first_pick"]
+    assert keep, "first_pick"
+    active = tmp_path / "active.json"
+    ns = {"engine": engine, "json": json, "CLASSIC": engine.CLASSIC,
+          "LOOKS": [("caramos", "", ""), (engine.CLASSIC, "", ""), ("win", "", ""), ("mac", "", "")]}
+    exec(compile(ast.Module(body=keep, type_ignores=[]), "firstrun.py", "exec"), ns)
+    monkeypatch.setattr(engine, "ACTIVE", active)
+    assert ns["first_pick"]() == (engine.CLASSIC, "caramos")
+    active.write_text(json.dumps({"schema": 1, "preset": "caramos", "restore": True, "variant": "light"}))
+    assert ns["first_pick"]() == (engine.CLASSIC, engine.CLASSIC)
+    active.write_text(json.dumps({"schema": 1, "preset": engine.CLASSIC, "restore": True, "variant": "dark"}))
+    assert ns["first_pick"]() == (engine.CLASSIC, engine.CLASSIC)
+    active.write_text(json.dumps({"schema": 1, "preset": "caramos-dark", "variant": "dark", "modules": {}}))
+    assert ns["first_pick"]() == ("caramos", "caramos")
+    active.write_text("{")
+    assert ns["first_pick"]() == (engine.CLASSIC, engine.CLASSIC)
+    assert "self.on_screen = (on, half)" in src and "self.want = (pick, half)" in src
+    assert "GLib.idle_add(self._first)" in src
+
+
 def test_the_chooser_grows_on_a_full_hd_screen():
     """The four looks in a row: 1120 x 620 with 224 x 140 pictures; on Full HD or larger 1440 x 780 with 304 x 190
     ones, by the smallest screen (the window opens on any of them). The pictures are made at 512 x 320."""
