@@ -1,0 +1,551 @@
+# CaramOS Looks còn thiếu gì: chỉnh từng phần, đến từng chi tiết
+
+Ngày 16/12 chủ dự án gửi hai ảnh một màn hình Hyprland và dặn: "mình không làm màu, mình thêm những thứ chưa có trong
+customize, mình thiếu gì thì thêm vào". Chủ dự án muốn chỉnh được sâu, từng phần một. Ví dụ: chuyển các đảo lên trên
+thì thanh trên cũng phải là đảo được. Hôm nay chưa làm được.
+
+Tài liệu này không làm một kiểu chọn nhanh giống ảnh. Nó làm ba việc:
+- đi qua từng thứ thấy trong ảnh;
+- đi qua mọi module của CaramOS Looks;
+- đi qua mọi chỗ cùng một ý mà mỗi module làm một kiểu.
+
+Mỗi dòng ghi:
+- hôm nay làm được gì;
+- còn thiếu gì;
+- lựa chọn đề xuất: khoá trong `module.json`, các giá trị, giá trị mặc định;
+- Xfce làm được không, và bằng cách nào.
+
+Đối chiếu với:
+- `main` của caramos-looks ở aa69075 (16/12);
+- `main` của CaramOS ở 1d065c1;
+- máy ảo CaramOS 1.5.4 Cinnamon (Cinnamon 6.6.4).
+
+## Quy tắc chung
+
+- **Giá trị mặc định giữ nguyên mọi kiểu chọn nhanh hôm nay, từng điểm ảnh.**
+  - Không lựa chọn mới nào có trong preset.
+  - `make test` có thêm một test: mọi preset dựng ra đúng CSS, bố cục panel và thiết lập như trước. So với bản chụp
+    lấy từ aa69075.
+- **Tên khoá dùng chung.** Cùng một ý thì cùng một khoá, ở mọi module (phần 2). Khoá cũ giữ nguyên, để tệp
+  `.caramos-look` cũ còn đọc được. Ví dụ: giữ `transparency` (độ trong suốt) chứ không đổi thành độ đục.
+- **Nâng cao.** Lựa chọn ít dùng nằm ở "Nâng cao" (`"advanced": true`), như "Tự ẩn" hôm nay.
+- **Xfce.** Phần nào Xfce không làm được thì đánh dấu `"xfce": false`: trên Xfce lựa chọn đó không hiện và giữ mặc định.
+- **Plugin C của Xfce.** Việc cần sửa xfce4-caramos-plugin (Control Center C, bảng ứng dụng C của CaramOS PR #199) thì
+  không sửa trong repo này. Mỗi việc như vậy có một bản đặc tả `docs/xfce-plugin-spec-*.md`, gửi cho điều phối.
+- **Mỗi khối là một PR nhỏ.** Làm Cinnamon trước, Xfce khi làm được.
+- **Lời tiếng Việt.** Viết tiếng Việt trước, kiểu nói thường. Không viết "máy này".
+
+Ký hiệu cột Xfce:
+- **CSS**: lớp CSS theme của CaramOS Looks làm được;
+- **XML**: `xfce4-panel` (xfconf) hoặc plugin có sẵn của Xfce làm được;
+- **C**: cần plugin C, có đặc tả;
+- **Không**: Xfce không có cách;
+- **Thử**: chắc làm được, nhưng phải thử trên máy ảo trước khi hứa.
+
+---
+
+## 1. Ảnh có gì, và khối nào lo
+
+| # | Thấy trong ảnh | Khối lo việc này |
+|---|---|---|
+| 1 | Thanh dưới không liền: mấy cụm nổi tách nhau, cách mép màn hình vài điểm ảnh | 2 (kiểu đảo, `float`), 3 |
+| 2 | Cụm trái: 6 chấm không gian làm việc, chấm đang dùng dài và sáng hơn | 3.3 |
+| 3 | Cụm giữa: chỉ có đồng hồ "Sat 16 21:28" | 3.1, 5 |
+| 4 | Bên phải tách bốn viên: (âm lượng, Bluetooth, mạng, VPN), (pin 80%), (bàn phím), (thông báo) | 3.2, 4 |
+| 5 | Pin hiện số phần trăm | 4.2 |
+| 6 | Viên "11 new notifications (11 total)" nổi trên thanh, góc phải | 4.4 |
+| 7 | Bảng mở ứng dụng ở giữa: ô tìm có viền, danh sách chữ hai cột, không biểu tượng, mục chọn có viền | 7 |
+| 8 | Mọi chữ một phông monospace: thanh, bảng ứng dụng, cửa sổ | 9.2 |
+| 9 | Cửa sổ vuông góc, viền mảnh một màu, không thanh tiêu đề | 9.1 |
+| 10 | Thanh tối, hơi trong, chữ và biểu tượng sáng | 2 |
+| 11 | Màn hình nền không có biểu tượng | 10 |
+| 12 | Hình nền mờ | 10 |
+
+---
+
+## 2. Một bộ lựa chọn chung cho mọi thanh (làm trước)
+
+Đây là khối mở đường cho mọi khối sau: đảo lên trên, màu thanh, thanh trên kiểu đảo.
+
+### 2.1 Hôm nay mỗi thanh một kiểu
+
+| Lựa chọn | `bar` (Windows) | `dock` (macOS) | `unity` | `shelf` (CaramOS) | `islands` (cổ điển) | `topbar/menubar` |
+|---|---|---|---|---|---|---|
+| Vị trí | dưới, trên | chỉ dưới | chỉ trái | chỉ dưới | chỉ dưới | chỉ trên |
+| Kiểu (liền / đảo / nổi) | liền, nổi bằng `float` | một khối giữa | liền dọc | `style`: liền, 3 đảo | 3 đảo | liền |
+| Màu nền | `color` | `color` | `color` | `color` | không có (theme vẽ) | `color` |
+| Độ trong | `transparency` 0–60, mặc định 6 | 0–90, 64 sáng / 52 tối | 0–60, 18 | không có (cố định 18 % sáng, 22 % tối) | không có | 0–100, 100 |
+| Màu chữ, biểu tượng | tự tính | theo theme | theo theme | tự tính | theo theme | `fg` |
+| Bo góc | `radius` 0–24, 0 | `radius` 0–32, 24 | không | không (viên 16 px cố định) | không (theme) | không |
+| Cách mép màn hình | `float` 0–16, 0 (Xfce không) | cố định | không | không | không | không |
+| Chiều cao | `height` 36–64, 48 | theo `icon` + 24 | theo `icon` + 16 | theo `icon` + 16 | theo `icon` + 16 | `height` 22–36, 26 |
+| Cỡ biểu tượng | `icon` 16–32 | `icon` 40–80 | `icon` 32–64 | `icon` 24–32 | `icon` 24–40 | không |
+| Khoảng cách biểu tượng | `gap` 4–32 | `gap` 4–32 | `gap` 6–32 | `gap` 8–32 | không | không |
+| Dấu ứng dụng đang mở | `indicator` pill, dot, none | dot, none | arrow, none | cố định (vạch cam, chấm) | không | |
+| Viền | không | không | không | cố định 1 px ở viên phải | theme | không |
+| Kính mờ | `glass` (Xfce không) | `glass` | `glass` | không | không | không |
+| Tự ẩn | `autohide` | `autohide` | `autohide` | `autohide` | `autohide` | không |
+
+Chọn màu hôm nay có:
+- ô "Màu của kiểu", đổi theo sáng/tối;
+- năm màu;
+- "Màu khác…".
+
+Màu khác bị bỏ khi đổi sáng/tối (`engine.with_variant`), thanh quay về màu của kiểu. Như vậy "tự động theo sáng/tối"
+đã có nhưng không nói thành lời, và không có cách giữ một màu riêng cho cả hai.
+
+### 2.2 Bộ lựa chọn chung đề xuất
+
+Mọi thanh (`bar`, `dock`, `unity`, `shelf`, `islands`, và thanh trên `menubar`) có đủ các khoá dưới đây, trừ khi thật sự
+không làm được (ghi ở cột "Không có ở"). Giá trị mặc định của từng module là giá trị nó vẽ hôm nay.
+
+| Khoá | Kiểu | Giá trị | Mặc định | Không có ở | Xfce |
+|---|---|---|---|---|---|
+| `position` | choice | `bottom`, `top`, `left`, `right` | vị trí hôm nay | `islands`, `shelf`: không có `left`/`right` (đảo nằm ngang); `menubar`: chỉ `top` | XML (mã vị trí `p=` của xfce4-panel; đảo trên dùng ba mã góc trên: Thử) |
+| `style` | choice | `strip`: liền một dải; `islands`: ba đảo (trái, giữa, phải); `floating`: một dải nổi, bo góc, cách mép | `bar`: `strip`; `shelf`: giữ khoá `style` cũ (`shelf` = `strip`); `islands`: `islands`; `menubar`: `strip`; `dock`: `floating` | `unity` (dọc) | XML + CSS: đảo là ba panel, như CaramOS cổ điển |
+| `color` | color | "Tự động (theo sáng/tối)" thay chữ "Màu của kiểu", năm màu, Màu khác | màu hôm nay; `islands`: `theme` (không ghi CSS) | | CSS (bar, shelf, islands qua `@define-color caramos_island`), XML (`dock`, `unity`, `menubar`: xfce4-panel tô) |
+| `color_both` | switch | Màu khác giữ nguyên cho cả sáng và tối | tắt | | như `color` |
+| `transparency` | int 0–90 % | | giá trị hôm nay; `shelf`: 18 sáng / 22 tối; `islands`: `theme` | | CSS/XML; cần compositor của xfwm4 (bật sẵn). Không có compositor: nền đục |
+| `fg` | color | Tự động (đủ tương phản với nền), Sáng, Tối, Màu khác | Tự động; `menubar` giữ mặc định hôm nay | | CSS. Chỉ đổi chữ và biểu tượng symbolic; biểu tượng màu của khay giữ nguyên |
+| `radius` | int 0–32 px | bo góc của dải hoặc của mỗi đảo | `bar` 0, `dock` 24, `shelf` 0 (dải) / theo chiều cao (đảo), `islands` theo theme, `unity` 0, `menubar` 0 | | CSS |
+| `float` | int 0–16 px | cách mép màn hình | 0; `dock` giữ khoảng hôm nay | | CSS khi `style` = `islands` (mỗi đảo là panel riêng). Dải liền: Thử (nền panel trong suốt, vẽ khung bên trong bằng `margin`) |
+| `height` | int 24–64 px | chiều cao dải hoặc đảo | công thức hôm nay (`icon + 16`...) | | XML (`size`) |
+| `icon` | int | cỡ biểu tượng ứng dụng | hôm nay | `menubar` | XML |
+| `gap` | int 0–32 px | khoảng cách giữa biểu tượng ứng dụng | hôm nay; `islands` 16 (mới) | `menubar` | CSS |
+| `indicator` | choice | `pill`: tấm nền; `dot`: chấm dưới; `line`: vạch dưới; `arrow`: mũi tên cạnh (Unity); `none` | hôm nay; `shelf`: `line` (vạch cam như hôm nay); `islands`: theo theme | `arrow` chỉ ở `unity`; `pill` không ở `dock` | CSS + thiết lập của docklike (`indicatorStyle`) |
+| `active_color` | color | Tự động, màu nhấn của hệ thống, năm màu, Màu khác | Tự động | `menubar` | CSS (`button.active_group`) |
+| `mark_color` | color | Tự động, cam CaramOS, màu nhấn, Màu khác | Tự động | `menubar` | XML (`indicatorColor` của docklike, shelf đã ghi) |
+| `border` | choice | `none`, `hairline` (1 px, 8 % màu chữ), `accent` (1 px màu nhấn), `custom` | `none`; `shelf` giữ viền 1 px hôm nay ở viên phải khi đảo | | CSS (`box-shadow: inset`) |
+| `border_color` | color | | theo chữ | Nâng cao, chỉ khi `border` = `custom` | CSS |
+| `glass` | choice | none, soft, strong | hôm nay; `shelf`, `islands`, `menubar` mới: `none` | | Không (xfwm4 không làm mờ). Giữ `"xfce": false` |
+| `autohide` | choice | như hôm nay | hôm nay; `menubar` mới: `false` | | XML |
+
+Tương phản: `fg` = Tự động chọn `#1b1b1b` hay `#ffffff` theo nền (đã có `light()` trong engine). Với Màu khác mà tỉ lệ
+tương phản dưới 4.5:1, cửa sổ hiện một dòng chữ phụ "Chữ khó đọc trên nền này" và vẫn cho chọn.
+
+### 2.3 Thanh trên kiểu đảo
+
+Hôm nay thanh trên chỉ có `menubar` (một dải như macOS) hoặc không có. Với bộ chung ở 2.2, `menubar` có thêm `style` =
+`islands` / `floating`, `radius`, `float`. "Đảo ở dưới, đảo ở trên" khi đó là: thanh tác vụ `style` = `islands`, thanh
+trên `style` = `islands`.
+
+Kèm theo:
+- Taskbar `position` = `top` khi có thanh trên: engine đã xử lý (thanh trên lùi lại, `under`). Giữ nguyên.
+- Thanh trên có đồng hồ ở giữa (`clock_place`, khối 3) và chấm không gian làm việc (khối 3.3).
+
+**Cinnamon:** mọi CSS của thanh hôm nay viết `.panel-bottom`. Đổi thành `.panel-@SIDE@`, với `SIDE` lấy từ `position`. Đảo
+trên Cinnamon là panel trong suốt, ba vùng tô nền riêng: dùng được ở mọi cạnh ngang.
+
+**Xfce:** đảo là ba panel. Đảo dưới dùng mã vị trí 8, 10, 4; đảo trên dùng ba mã góc trên tương ứng (Thử).
+
+---
+
+## 3. Mục trên thanh: mục nào, ở vùng nào, theo thứ tự nào
+
+Hôm nay mỗi module có một `layout` cố định (trái, giữa, phải). Chỉ bật tắt được vài mục: `show_desktop`, `trash`,
+`appname`, `start_here`, `tray_here`, và "Hôm nay".
+
+### 3.1 Đổi chỗ từng mục
+
+| Khoá | Kiểu | Giá trị | Mặc định | Xfce |
+|---|---|---|---|---|
+| `clock_place` | choice | `right`; `center`: đảo hoặc vùng giữa riêng; ứng dụng dời sang trái cạnh nút Start | `right` | XML: đặt plugin clock của Xfce vào panel giữa. Plugin C tự ẩn đồng hồ của nó khi thanh có plugin clock (`cc-panelclock.c`, có sẵn) |
+| `workspaces_place` | choice | `none`, `left` (sau nút Start), `right` | `none` | XML (plugin `pager`) |
+| `tray_place` | choice | `right`, `left` | `right` | XML |
+| `right_order` | choice | `caramos`: khay, máy in, thông báo, đồng hồ, Control Center, Góp ý (như hôm nay); `status_first`: trạng thái, pin, khay, thông báo, đồng hồ, Góp ý (như ảnh); `clock_last`: đồng hồ ở cuối, như Windows | `caramos` | XML |
+
+Một trình sửa đầy đủ (kéo thả từng mục giữa ba vùng) cần một kiểu lựa chọn mới (`items`) và một màn mới trong
+customize.py. Đề xuất làm sau, khi bốn khoá trên chạy ổn: chúng đủ cho mọi bố cục chủ dự án nêu. Engine đã có sẵn
+`moves` và `have` để bỏ hoặc dời mục.
+
+Thanh nào cũng giữ nút Start. Danh sách ứng dụng tắt được bằng `tasks` ở "Nâng cao", mặc định bật (phần 13). Muốn
+thanh gọn như ảnh mà vẫn giữ danh sách ứng dụng thì chọn `clock_place` = `center` và `align` = `left`.
+
+### 3.2 Bên phải tách thành viên
+
+Hôm nay bên phải trên Cinnamon gồm các applet: khay (`systray`, có biểu tượng bàn phím của Lotus), máy in, thông báo,
+đồng hồ, Control Center, Góp ý & hỗ trợ.
+
+Control Center là **một nút**. Nó chứa mọi biểu tượng trạng thái: không làm phiền, mạng, VPN, mic, âm lượng, pin và số
+%. Trên thanh không có biểu tượng Bluetooth.
+
+Cách vẽ hôm nay:
+- shelf "3 đảo" và islands cổ điển: cả bên phải là một đảo;
+- bar: từng applet, không nền.
+
+| Khoá | Kiểu | Giá trị | Mặc định |
+|---|---|---|---|
+| `right_split` | choice | `one`: một đảo như hôm nay; `groups`: mỗi nhóm một viên (khay, trạng thái, pin, thông báo, đồng hồ, Góp ý); `each`: mỗi biểu tượng một viên | `one` |
+| `pill_radius` | choice | `round`, `soft` (8 px), `square` | `round` |
+| `pill_height` | int 24–40 px | | 32 |
+| `pill_gap` | int 0–16 px | | 4 |
+| `pill_color` | color | Tự động, năm màu, Màu khác | Tự động (`PILL` của shelf hôm nay) |
+| `pill_pad` | int 4–16 px | lề trong viên | 12 (Nâng cao) |
+
+Các khoá này có ở `shelf`, `islands`, `bar`, `menubar`. `dock` và `unity` không có.
+
+**Cinnamon:** CaramOS Looks đã chép và vá applet Control Center (`apply.cc_copy`, bản "quick" và "tahoe"). Thêm một bộ
+vá dùng chung cho mọi bản:
+- gói mạng, VPN, mic, âm lượng và không làm phiền vào hộp `caramos-cc-chunk-status`;
+- để pin trong `caramos-cc-panel-battery-box` (đã có) và gắn lớp `caramos-cc-chunk`;
+- `applet-box` của Control Center thành trong suốt, mỗi hộp con là một viên;
+- bấm vào viên nào cũng mở cùng bảng Control Center.
+
+Khi `control-center` = `caramos` hay `win11` (hôm nay không chép) mà `right_split` khác `one`, CaramOS Looks chép một bản
+chỉ có bộ vá này. Các applet khác đã là `applet-box` riêng, nên CSS tô từng cái được.
+
+**Xfce:** khay, Góp ý và đồng hồ Xfce (3.1) là plugin riêng: CSS tô từng cái. Trạng thái và pin nằm chung một `GtkButton`
+của plugin Control Center C (`cc-indicator.c`), nên cần C. Đặc tả `docs/xfce-plugin-spec-status.md`:
+- tên CSS cho từng hộp con;
+- thuộc tính `/plugins/plugin-5/chunks` (`one`, `groups`, `each`), plugin đọc và theo dõi;
+- khi khác `one`, nút không vẽ nền; mỗi hộp con là một viên, vẫn mở cùng bảng.
+
+### 3.3 Không gian làm việc
+
+Hôm nay không có trên thanh nào. CaramOS có 4 không gian (`num-workspaces` = 4).
+
+| Khoá | Kiểu | Giá trị | Mặc định |
+|---|---|---|---|
+| `workspaces` | choice | `dots`: chấm, chấm đang dùng dài hơn; `numbers`: số trong viên; `names`: tên không gian | `dots` (chỉ có tác dụng khi `workspaces_place` khác `none`) |
+| `workspace_count` | choice | `system` (để như cài đặt), 1–10 | `system` (Nâng cao) |
+| `workspace_empty` | switch | làm mờ không gian chưa có cửa sổ | bật |
+
+**Cinnamon:** applet có sẵn `workspace-switcher@cinnamon.org`, `display-type` = `buttons`. CSS của module vẽ chấm: lớp
+`.workspace-button`, chữ trong suốt, cỡ cố định; chấm đang dùng là `:outlined`. Thêm mục `workspaces` vào `ITEMS`, id
+riêng.
+
+**Xfce:** plugin `pager`: `miniature-view` = false, `rows` = 1. CSS `#pager-N button` vẽ chấm. Chấm đang dùng
+(`:checked`): Thử.
+
+---
+
+## 4. Khay và trạng thái: một phần mới (`status`)
+
+Hôm nay không có phần nào cho khay và các biểu tượng trạng thái. Đề xuất thêm một phần (slot) mới, **"Khay và trạng
+thái"** (`status`), với một module `caramos`. Phần này có trên mọi kiểu và mọi thanh.
+
+### 4.1 Biểu tượng nào hiện
+
+| Khoá | Kiểu | Giá trị | Mặc định | Xfce |
+|---|---|---|---|---|
+| `show_network` | switch | | bật | C |
+| `show_volume` | switch | | bật | C |
+| `show_bluetooth` | choice | `never`; `on`: khi Bluetooth bật; `connected`: khi có thiết bị nối | `never` | C |
+| `show_vpn` | choice | `active`: khi VPN đang nối; `never` | `active` | C |
+| `show_mic` | choice | `active`: khi có ứng dụng ghi âm; `never` | `active` | C |
+| `volume_percent` | switch | số % cạnh biểu tượng âm lượng | tắt | C |
+| `tray_gap` | int 0–16 px | khoảng cách biểu tượng khay | hôm nay của từng thanh | CSS |
+| `tray_icon` | int 16–24 px | cỡ biểu tượng khay | 16 (Nâng cao) | XML (`icon-size` của systray) |
+
+Thứ tự và cách gộp: `right_order`, `right_split` ở 3.1 và 3.2.
+
+### 4.2 Pin
+
+Hôm nay: biểu tượng pin theo mức, kèm số "80%" luôn hiện. Đang sạc thì biểu tượng `battery-*-charging-symbolic`. Không
+chỉnh được gì.
+
+| Khoá | Kiểu | Giá trị | Mặc định |
+|---|---|---|---|
+| `battery_percent` | choice | `always`: luôn hiện số; `low`: chỉ khi pin yếu hoặc đang sạc; `never`: chỉ biểu tượng; `only`: chỉ số, không biểu tượng | `always` |
+| `battery_charging` | choice | `icon`: biểu tượng có tia sét, như hôm nay; `green`: biểu tượng và số màu xanh khi sạc; `bolt`: tia sét nhỏ cạnh số, như macOS; `green_bolt`: cả hai | `icon` |
+| `battery_low` | choice | `none`; `orange`: cam khi pin yếu; `red`: cam khi yếu, đỏ khi còn dưới một nửa mức yếu | `none` |
+| `battery_low_at` | int 10–40 % | mức gọi là "yếu" | 20 (Nâng cao) |
+
+Màu:
+- xanh: `@success_color` của theme, đủ tương phản trên nền sáng và tối;
+- cam: cam CaramOS `#e8930c`;
+- đỏ: `@error_color`.
+
+Máy không có pin thì các lựa chọn vẫn hiện, kèm chữ phụ "Chỉ có tác dụng trên laptop".
+
+**Cinnamon:** bộ vá của bản chép Control Center (`_refresh`, `_panelBatteryLabel`, `_panelBatteryIcon`). Test trên máy ảo
+bằng pin giả: thay `_readBatteryStatus` qua `org.Cinnamon.Eval`.
+
+**Xfce:** C (`cc-indicator.c`: `battery_box`, `battery_label`). Đặc tả `docs/xfce-plugin-spec-status.md`:
+- thuộc tính `battery-percent`, `battery-charging`, `battery-low`, `battery-low-at`, cùng giá trị như trên;
+- tên CSS `.caramos-cc-battery-charging`, `.caramos-cc-battery-low`, `.caramos-cc-battery-critical`.
+
+### 4.3 Khay của ứng dụng
+
+Lotus (bàn phím) và các ứng dụng chạy nền có biểu tượng trong khay. `right_split` = `each` cho mỗi biểu tượng một viên.
+
+- Cinnamon: CSS `.systray .applet-box`.
+- Xfce: CSS trên plugin systray. Mỗi biểu tượng thành một viên riêng: Thử.
+
+### 4.4 Thông báo
+
+Hôm nay Cinnamon có applet thông báo: nó hiện khi có thông báo, kèm số (`showNotificationCount`). Thông báo hiện ở góc
+trên phải.
+
+| Khoá | Kiểu | Giá trị | Mặc định | Xfce |
+|---|---|---|---|---|
+| `notify_place` | choice | `top`; `bottom`: góc dưới phải, ngay trên thanh | `top` | XML (`xfce4-notifyd /notify-location`) |
+| `notify_count` | choice | `number`: chuông có số, như hôm nay; `pill`: viên "3 thông báo mới"; `bell`: chỉ chuông | `number` | C (`cc-notifications.c`), trong đặc tả status |
+| `notify_summary` | switch | viên nổi "11 thông báo mới" ngay trên thanh, như ảnh | tắt | C (đặc tả status) |
+
+**Cinnamon:**
+- `notify_place`: `org.cinnamon.desktop.notifications bottom-notifications`;
+- `notify_count`: bản vá nhỏ của applet thông báo (nhãn đã có, chỉ đổi chữ);
+- `notify_summary`: mã mới trong extension của CaramOS Looks (chủ dự án đã chọn làm, phần 13).
+
+---
+
+## 5. Đồng hồ
+
+Hôm nay `clock.format` có bốn giá trị: như CaramOS, `%H:%M`, `%a %e thg %m  %H:%M`, ngày âm. Kiểu CaramOS mới còn hiện giờ
+trong viên trạng thái (control-center `quick`). Trên Xfce cả phần Đồng hồ bị ẩn.
+
+| Khoá | Kiểu | Giá trị | Mặc định |
+|---|---|---|---|
+| `format` | choice | giữ bốn giá trị cũ, thêm `custom` | `caramos` |
+| `hours` | choice | `24`, `12` | `24` |
+| `seconds` | switch | | tắt |
+| `date` | choice | `none`, `weekday` ("T7"), `day` ("T7 16"), `short` ("16/12"), `long` ("T7 16 thg 12") | theo `format` |
+| `lunar` | switch | ngày âm sau ngày dương | theo `format` |
+| `custom` | text | chuỗi strftime, xem trước ngay dưới ô | `%a %d %H:%M` (Nâng cao) |
+| `font` | choice | `system`, các phông của khối 9.2 | `system` |
+| `bold` | switch | | tắt |
+| `status_time` | switch | giờ trong viên trạng thái (chỉ khi Control Center là `quick`) | bật |
+
+`hours`, `seconds`, `date`, `lunar` dựng ra chuỗi định dạng. Chọn một trong bốn giá trị cũ thì các khoá đó lấy theo giá
+trị ấy, nên preset không đổi. `custom` cần một kiểu lựa chọn mới, `text`: tối đa 40 ký tự, chỉ ký tự in được, kiểm
+bằng `GLib.DateTime.format` trước khi lưu.
+
+Vị trí đồng hồ: `clock_place` ở 3.1.
+
+**Xfce:** dùng plugin clock của Xfce (XML), id riêng từ 202 như `XFCE_TASKLIST`:
+- `digital-layout` = 3;
+- `digital-time-format` dựng từ các khoá trên;
+- phông qua `digital-time-font`.
+
+Plugin C tự ẩn đồng hồ của nó khi thanh có plugin clock. Ngày âm thì plugin clock của Xfce không có. Với `lunar` bật,
+đồng hồ vẫn là của plugin C; cần thêm thuộc tính định dạng cho nó (đặc tả `docs/xfce-plugin-spec-clock.md`).
+
+---
+
+## 6. Nút Start
+
+Hôm nay chỉ module `khe` có lựa chọn: hình (14 kiểu và ảnh riêng) và cỡ. Trên Xfce không chỉnh được cỡ.
+
+| Khoá | Kiểu | Giá trị | Mặc định | Xfce |
+|---|---|---|---|---|
+| `label` | choice | `none`; `start` ("Bắt đầu"); `apps` ("Ứng dụng"); `custom` | `none` | XML (Whisker `button-title`, `show-button-title`) |
+| `label_text` | text | tối đa 16 ký tự | "Ứng dụng" (Nâng cao) | XML |
+| `size` | int | đã có | đã có | CSS (`-gtk-icon-transform`, như shelf đang làm): bỏ `"xfce": false` |
+| `plate` | choice | `none`, `circle`, `square` | `none` | CSS |
+
+`caramos` (nút Start của CaramOS cổ điển) nhận `label` như trên.
+
+Cinnamon: thiết lập `menu-label` của Cinnamenu.
+
+---
+
+## 7. Menu Start
+
+Hôm nay `cinnamenu`, `launcher`, `launchpad` và `win11` không có lựa chọn nào.
+
+| Khoá | Kiểu | Giá trị | Mặc định | Có ở | Xfce |
+|---|---|---|---|---|---|
+| `view` | choice | `grid`: lưới biểu tượng; `list`: danh sách chữ | kiểu hôm nay của từng module | cả bốn | Whisker: XML (`view-mode`); bảng ứng dụng C: C |
+| `columns` | int 1–8 | số cột | hôm nay (`launcher` 5, `launchpad` 7...) | cả bốn | như trên |
+| `icon_size` | choice | `none` (chỉ chữ, khi `view` = `list`), 16, 24, 32, 48, 64 | hôm nay | cả bốn | như trên |
+| `place` | choice | `corner`: góc cạnh nút Start; `center`: giữa màn hình | hôm nay | `launcher`, `win11`, `cinnamenu` | Whisker: Không (luôn mở ở nút); C: C |
+| `size` | choice | `small`, `normal`, `large` | `normal` | cả bốn | Whisker: XML (`menu-width`, `menu-height`); C: C |
+| `recent` | switch | hàng "Mở gần đây" | hôm nay | `launcher`, `win11`, `cinnamenu` | Whisker: XML (`recent-items-max` 0); C: C |
+| `groups` | choice | `folders`: thư mục theo nhóm (hôm nay); `sidebar`: cột nhóm bên trái; `flat`: không nhóm | hôm nay | cả bốn | Whisker: XML; C: C |
+| `select` | choice | `fill`: tô nền; `outline`: viền 1 px màu nhấn | `fill` | cả bốn | CSS / C |
+| `border` | choice | `none`, `hairline`, `accent` | hôm nay | cả bốn | CSS / C |
+| `transparency` | int 0–40 % | | hôm nay | cả bốn | Whisker: XML (`menu-opacity`, cần compositor); C: C |
+| `font` | choice | `system`, phông của khối 9.2 | `system` | cả bốn | CSS / C |
+
+Chủ dự án (15/12) muốn mọi menu giữ ứng dụng theo nhóm. Vì vậy `groups` = `flat` chỉ có ở "Nâng cao", kèm chữ phụ. Ở
+`view` = `list`, mỗi nhóm là một dòng tiêu đề, ứng dụng của nhóm chảy theo cột bên dưới. Tìm kiếm vẫn là danh sách phẳng.
+
+**Cinnamon:**
+- `cinnamenu`: thiết lập có sẵn của Cinnamenu (bố cục, cột, cỡ biểu tượng, nhóm);
+- `launcher`, `launchpad`, `win11`: mã JS của CaramOS Looks, đọc lựa chọn từ một tệp JSON mà engine ghi cạnh `cinnamon.css`.
+
+**Xfce:**
+- Whisker (kiểu cổ điển và các kiểu khác): XML;
+- bảng ứng dụng C (PR #199): đặc tả `docs/xfce-plugin-spec-launcher.md`.
+
+---
+
+## 8. Control Center
+
+Hôm nay `quick`, `tahoe`, `win11` và `caramos` không có lựa chọn nào. Trên Xfce cả phần Control Center bị ẩn.
+
+| Khoá | Kiểu | Giá trị | Mặc định | Xfce |
+|---|---|---|---|---|
+| `tiles` | choice nhiều giá trị (`set`) | Wi-Fi, Bluetooth, VPN, Không làm phiền, Chế độ tối, Ánh sáng đêm, Chế độ nguồn, Chụp màn hình, Bàn phím ảo... | như hôm nay | C |
+| `tile_order` | choice | `caramos`; `network_first`; `display_first` | `caramos` | C |
+| `sliders` | choice | `top`, `bottom` | hôm nay (`quick`: dưới; còn lại: trên) | C |
+| `transparency` | int 0–40 % | | hôm nay | CSS (cần compositor). Nếu popup GTK 3 không có visual RGBA: C |
+| `radius` | int 0–24 px | | hôm nay | CSS |
+| `date_footer` | switch | ngày và ngày âm ở cuối bảng | `quick`: bật | C |
+
+`tiles` cần một kiểu lựa chọn mới, `set`: danh sách công tắc, lưu dạng mảng.
+
+**Cinnamon:** bộ vá của bản chép Control Center, như 3.2.
+
+**Xfce:**
+- màu, bo góc, độ trong: CSS;
+- ô nào, thứ tự, thanh trượt: C (đặc tả `docs/xfce-plugin-spec-control-center.md`);
+- bốn module `quick`, `tahoe`, `win11`, `caramos` trên Xfce: chỉ khác màu và bo góc là làm được bằng CSS ngay.
+
+---
+
+## 9. Cửa sổ
+
+### 9.1 Khung cửa sổ
+
+Hôm nay viền, bo góc và thanh tiêu đề theo bộ theme. Các lựa chọn có: vị trí nút, phông tiêu đề (3 giá trị), bóng, phông
+giao diện, cỡ chữ.
+
+| Khoá | Kiểu | Giá trị | Mặc định | Xfce |
+|---|---|---|---|---|
+| `frame` | choice | `theme`; `line`: viền đặc | `theme` | Thử |
+| `frame_width` | int 1–4 px | | 1 | Thử |
+| `frame_color` | color | Tự động (màu nhấn khi cửa sổ đang dùng, xám khi không), Màu khác | Tự động | Thử |
+| `corner` | choice | `theme`, `square`, `round` (8 px), `rounder` (12 px) | `theme` | Thử |
+| `titlebar` | choice | `on`; `thin` (thấp); `off` (không thanh tiêu đề: kéo bằng Alt + chuột, đóng bằng Alt + F4) | `on`; `off` ở Nâng cao, kèm dòng nhắc | Thử |
+| `title_buttons` | choice | `all`: thu nhỏ, phóng to, đóng; `close`: chỉ nút đóng; `min_close` | `all` | XML (`button_layout` của xfwm4) |
+| `title` | choice | thêm `Be Vietnam Pro Medium 10`, `Noto Sans Bold 10`, `Ubuntu Sans Medium 10`, và các phông monospace của 9.2 | `caramos` | XML |
+
+**Cinnamon:** Muffin vẽ khung theo `metacity-1/metacity-theme-3.xml` của theme cửa sổ, đặt riêng ở
+`org.cinnamon.desktop.wm.preferences theme`. CaramOS Looks dựng một theme khung trong `~/.themes/caramos-look-frame` từ
+theme đang dùng:
+- đổi `frame_geometry`: `left_width`, `right_width`, `bottom_width`, `title_vertical_pad`, `rounded_*`;
+- với `titlebar` = `off`: `has_title="false"` cho kiểu `normal`.
+
+Ứng dụng GTK 4/libadwaita tự vẽ khung (CSD) nên không theo. Viền của chúng có thể đổi qua `~/.config/gtk-4.0/gtk.css`:
+Thử.
+
+`title_buttons` trên Cinnamon: `org.cinnamon.desktop.wm.preferences button-layout`.
+
+**Xfce:** xfwm4 dùng theme ảnh (`themerc` và các tệp xpm). CaramOS Looks dựng một theme xfwm4 đơn sắc bằng Pillow:
+- viền đặc N px;
+- thanh tiêu đề thường, thấp, hoặc chỉ cao bằng viền.
+
+Làm được, nhưng đây là khối lớn nhất. Phải thử trên máy ảo trước khi hứa.
+
+### 9.2 Phông chữ
+
+Hôm nay `windows.font` (phông giao diện) có: như trong cài đặt, Be Vietnam Pro, Noto Sans, Ubuntu Sans, Ubuntu, DejaVu Sans,
+Liberation Sans. Không có phông monospace.
+
+CaramOS 1.5.4 có sẵn các phông monospace có dấu tiếng Việt:
+- **Ubuntu Sans Mono**;
+- **Noto Sans Mono**;
+- **DejaVu Sans Mono**;
+- Ubuntu Mono;
+- Liberation Mono.
+
+Kho Ubuntu 24.04 có thêm, chưa cài:
+- `fonts-jetbrains-mono` 2.304;
+- `fonts-firacode` 6.2;
+- `fonts-ibm-plex` 6.1.1;
+- `fonts-cascadia-code` 2102.03.
+
+Phông nào cũng phải kiểm đủ dấu tiếng Việt bằng `fc-query` trước khi thêm.
+
+| Khoá | Giá trị | Mặc định | Xfce |
+|---|---|---|---|
+| `windows.font` | thêm `Ubuntu Sans Mono`, `Noto Sans Mono`, `DejaVu Sans Mono` | `system` | XML (`/Gtk/FontName`) |
+| `windows.mono_font` | phông monospace của hệ thống (Terminal, mã nguồn): các phông trên | `system` | XML (`/Gtk/MonospaceFontName`) |
+| thanh `font` | `system` (theo phông giao diện), cùng danh sách | `system` | CSS |
+| menu Start `font` | như trên | `system` | Whisker: CSS; C: C |
+| đồng hồ `font` | như trên | `system` | XML |
+
+JetBrains Mono, Fira Code, IBM Plex Mono: tải về khi người dùng chọn, qua bộ tải về của CaramOS Looks (`catalog/`, giấy
+phép OFL), như chủ dự án đã quyết (phần 13).
+
+---
+
+## 10. Hình nền và màn hình nền
+
+Hôm nay chỉ có một lựa chọn: tệp ảnh (của CaramOS hoặc ảnh riêng).
+
+| Khoá | Kiểu | Giá trị | Mặc định | Xfce |
+|---|---|---|---|---|
+| `fit` | choice | `zoom` (phủ kín), `scaled` (vừa khung), `centered`, `stretched`, `spanned` (trải nhiều màn hình) | `zoom` | XML (`image-style`) |
+| `blur` | choice | `none`, `soft`, `strong` | `none` | CSS không cần: ảnh mờ dựng bằng Pillow, cả hai bản |
+| `dim` | int 0–60 % | làm tối ảnh | 0 | như `blur` |
+| `dark_file` | file | ảnh riêng cho chế độ tối | theo kiểu | XML |
+| `slideshow` | choice | `off`; `folder`: đổi ảnh trong một thư mục | `off` | XML (`backdrop-cycle-enable`) |
+| `slideshow_every` | choice | 5 phút, 15 phút, 1 giờ, mỗi ngày | 15 phút | XML |
+| `icons` | switch | biểu tượng trên màn hình nền | bật | XML (`xfce4-desktop /desktop-icons/style`) |
+| `icon_size` | choice | `small`, `normal`, `large` | `normal` | XML |
+
+`blur` và `dim`: engine dựng ảnh một lần vào `~/.local/share/caramos/look/wall-<mã>.jpg` (Pillow, đã có trong CaramOS), mỗi
+lần đổi thì xoá ảnh cũ. Ảnh 4K làm mờ mất khoảng 1–2 giây; làm trong luồng phụ.
+
+Tắt `icons` thì Thùng rác và App Center trên màn hình nền cũng ẩn. Chữ phụ nói rõ điều này.
+
+**Cinnamon:**
+- `fit`: `org.cinnamon.desktop.background picture-options`;
+- trình chiếu: `org.cinnamon.desktop.background.slideshow`;
+- `icons`: `org.nemo.desktop show-desktop-icons`.
+
+---
+
+## 11. Biểu tượng, con trỏ, Tệp, Hôm nay
+
+| Phần | Hôm nay | Đề xuất | Mặc định | Xfce |
+|---|---|---|---|---|
+| Biểu tượng | chỉ chọn bộ | `folder_color`: màu thư mục (bộ nào có biến thể màu: Papirus, Fluent, CaramOS/Tela) | theo bộ | XML |
+| Con trỏ | `size` | `accessibility_size`: thêm 64, 96 cho người nhìn kém | `mouse` | XML |
+| Tệp | không có | `view`: biểu tượng, danh sách, gọn; `icon_size`: nhỏ, vừa, lớn; `sidebar`: hiện, ẩn; `path`: nút, ô gõ | theo module (`finder`, `explorer` đặt sẵn một số) | XML (Nemo dùng chung trên Xfce) |
+| Hôm nay | không có | `lunar`: hiện, ẩn ngày âm; `weekday`: đầy đủ, ngắn | hiện, đầy đủ | C (Xfce không có applet "Hôm nay"; plugin C có sẵn `cc-lunar.c`; đặc tả `docs/xfce-plugin-spec-today.md`) |
+
+---
+
+## 12. Xfce: những gì hôm nay bị tắt
+
+| Bị tắt hôm nay | Làm được bằng | Ghi chú |
+|---|---|---|
+| Phần Đồng hồ | XML (plugin clock của Xfce) | ngày âm cần C (khối 5) |
+| Phần Hôm nay | C | đặc tả riêng (khối 11) |
+| Phần Control Center | CSS cho màu, bo góc, độ trong; C cho ô và thứ tự | khối 8 |
+| Cỡ nút Start (`start-button.size`) | CSS (`-gtk-icon-transform`, shelf đã dùng) | bỏ `"xfce": false` |
+| `bar.float` | Thử: nền panel trong suốt, khung vẽ bên trong bằng `margin` | |
+| `glass` (kính mờ) | Không: xfwm4 không làm mờ | giữ tắt |
+| `dock.trash`, `unity.trash` | XML: thêm plugin launcher trỏ `caramos-trash.desktop`, id riêng | biểu tượng đầy, rỗng không tự đổi |
+| `menubar.appname` | C (chủ dự án chọn, phần 13) | đặc tả `docs/xfce-plugin-spec-appname.md` |
+| `menubar.bold` | CSS, khi đã có `appname` | |
+
+## 13. Chủ dự án đã quyết (16/12)
+
+1. **Thanh không có danh sách ứng dụng: được tắt.**
+   - Lựa chọn `tasks` (switch) ở "Nâng cao" của mọi thanh, mặc định bật. Mọi kiểu chọn nhanh giữ danh sách ứng dụng.
+   - Khi tắt, màn chọn nói rõ: "Bấm phím Super để mở ứng dụng, Alt + Tab để đổi cửa sổ."
+   - `ESSENTIAL` của engine đổi thành: thanh phải có nút Start; danh sách ứng dụng chỉ bắt buộc khi `tasks` bật.
+2. **Phông monospace: tải về khi cần, qua bộ tải về của CaramOS Looks.**
+   - Không cài sẵn trong caramos-ota.
+   - Ưu tiên phông Ubuntu đóng gói (`fonts-jetbrains-mono`, `fonts-firacode`, `fonts-ibm-plex`): lấy tệp phông từ gói,
+     đưa vào bộ phát hành của CaramOS Looks như các bộ icon và theme (`catalog/`), cài vào `~/.local/share/fonts`, không
+     cần sudo.
+   - Phông có sẵn trong CaramOS (Ubuntu Sans Mono, Noto Sans Mono, DejaVu Sans Mono) dùng ngay, không tải.
+3. **Tên ứng dụng đang dùng trên thanh trên của Xfce (`menubar.appname`): viết trong plugin C**, không dùng
+   `xfce4-windowck-plugin`. Đặc tả `docs/xfce-plugin-spec-appname.md`.
+4. **Viên "N thông báo mới": làm.** Lựa chọn `notify_summary` trong phần "Khay và trạng thái", mặc định tắt.
+
+## 14. Thứ tự làm
+
+Mỗi khối một PR nhỏ. Mỗi PR có test, CI xanh, ảnh trước và sau ở 1366x768 và 1920x1080 từ máy ảo.
+
+1. **Bộ lựa chọn chung cho mọi thanh (khối 2)**, chia nhỏ:
+   1. màu, độ trong, màu chữ, viền cho `shelf` và `islands` (điều phối dặn làm trước);
+   2. `active_color`, `mark_color`, `indicator` chung;
+   3. `radius`, `float`, `height`, `gap` cho mọi thanh;
+   4. `position` cho mọi thanh và `style` = `islands` cho thanh trên (đảo trên, đảo dưới).
+2. **Mục trên thanh (khối 3):** `clock_place`, `workspaces_place` và chấm không gian làm việc, `right_order`.
+3. **Khay và trạng thái (khối 4):** tách viên bên phải, pin, âm lượng %, thông báo. Kèm đặc tả plugin C.
+4. **Đồng hồ (khối 5)**, cả hai bản.
+5. **Menu Start (khối 7)**, Cinnamon trước; Whisker; đặc tả bảng ứng dụng C.
+6. **Cửa sổ (khối 9):** phông monospace có sẵn, nút tiêu đề, rồi khung cửa sổ.
+7. **Hình nền (khối 10).**
+8. **Nút Start, Control Center, biểu tượng, Tệp, Hôm nay (khối 6, 8, 11).**
+
+Sửa vào `engine.py` (bố cục, `bars()`) và `xfce.py` ở bước 1.4 và 2 dễ đụng việc của agent "giao diện mới". Trước khi
+làm hai bước đó sẽ báo điều phối.
