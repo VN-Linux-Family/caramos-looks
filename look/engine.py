@@ -95,6 +95,7 @@ ENGINE_MARK = CONF / "engine"  # where this engine is, for the extension (it rep
 APPLYING = CONF / "applying"  # the pid of a run() under way: the extension leaves the bars alone meanwhile
 REPAIRED = CONF / "repaired.json"  # the bars before the last repair, for its Hoàn tác
 REPAIR_OFF = CONF / "repair-off"  # no repair until the next look: Hoàn tác of one, or a repair that did not help
+NOTICE_WAIT = 600  # seconds the repair notice waits for Hoàn tác (motion.NOTICE_WAIT: a notice kept for good)
 SPIN = CONF / "start-spin"  # the Start logo turns on hover (the extension reads it)
 CARAMOS_LOGO = "/usr/share/pixmaps/caramos-logo.png"  # CaramOS's own Start logo: a khế too, it turns as well
 OWN_LOGO = HOME / ".local/share/caramos/look"  # logo-custom-<hash>.png: the person's own Start logo (Ảnh của bạn)
@@ -1514,10 +1515,13 @@ def repair_notice():
     """The notice of a repair, in its own process; Hoàn tác puts the bars from before back."""
     # Xfce's notices go after 10 s, and the button with them: this one stays 30 s there.
     longer = ["--expire-time=30000"] if desktop() == "xfce" else []
-    r = subprocess.run(["notify-send", "--app-name=" + tr("CaramOS Looks"), "--icon=preferences-desktop-theme", *longer,
-                        "--action=undo=" + tr("Hoàn tác"), tr("Đã dựng lại thanh tác vụ"),
-                        tr("Thanh tác vụ bị hỏng nên CaramOS đã dựng lại theo kiểu bạn chọn.")],
-                       capture_output=True, text=True, check=False)
+    try:
+        r = subprocess.run(["notify-send", "--app-name=" + tr("CaramOS Looks"), "--icon=preferences-desktop-theme",
+                            *longer, "--action=undo=" + tr("Hoàn tác"), tr("Đã dựng lại thanh tác vụ"),
+                            tr("Thanh tác vụ bị hỏng nên CaramOS đã dựng lại theo kiểu bạn chọn.")],
+                           capture_output=True, text=True, check=False, timeout=NOTICE_WAIT)
+    except (OSError, subprocess.TimeoutExpired):  # nobody answered (motion.NOTICE_WAIT): the bars stay repaired
+        return
     if r.stdout.strip() == "undo":
         locked(repair_undo)()
 

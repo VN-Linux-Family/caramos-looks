@@ -16,6 +16,8 @@ if not (LOOK / "motion.py").exists():
 sys.path.insert(0, str(LOOK))
 import motion  # noqa: E402
 
+REAL_ASK = motion.ask  # the tests put a fake in its place (fixture home)
+
 GIB = 1024 * 1024  # KiB
 EFFECTS = "gsettings org.cinnamon desktop-effects"
 STARTUP = "gsettings org.cinnamon startup-animation"
@@ -31,9 +33,12 @@ class Store:
         self.panels = panels
         self.defaults = defaults if defaults is not None else {k: d for k, (d, _) in motion.CINNAMON.items()}
         self.calls = []
+        self.waits = []  # the timeout of each notify-send
 
-    def __call__(self, argv):
+    def __call__(self, argv, timeout=None):
         self.calls.append(argv)
+        if argv[0] == "notify-send":
+            self.waits.append(timeout)
         out, code = "", 0
         if argv[0] == "gsettings":
             key = f"gsettings {argv[2]} {argv[3]}"
@@ -70,8 +75,31 @@ class Store:
         return {k: v for k, v in self.values.items()}
 
 
+def notices_running():
+    """The `motion.py notice` processes of this checkout still running (the notice runs in its own session)."""
+    out = []
+    for proc in pathlib.Path("/proc").iterdir():
+        try:
+            argv = (proc / "cmdline").read_bytes().split(b"\0")
+        except OSError:
+            continue
+        if str(LOOK / "motion.py").encode() in argv and b"notice" in argv:
+            out.append(int(proc.name))
+    return out
+
+
+@pytest.fixture(scope="module", autouse=True)
+def no_notice_left():
+    """A test that reaches ask() for real started a notice that waited for good when nobody answered: on 11/12 about
+    80 of them were left from `make test`, ~910 MB. ask() is a fake below; this checks that none got through."""
+    before = set(notices_running())
+    yield
+    assert set(notices_running()) <= before
+
+
 @pytest.fixture(autouse=True)
 def home(tmp_path, monkeypatch):
+    monkeypatch.setattr(motion, "ask", lambda level: None)  # never a real notice from a test: see no_notice_left
     conf = tmp_path / "conf"
     monkeypatch.setattr(motion, "CONF", conf)
     monkeypatch.setattr(motion, "STATE", conf / "motion.json")
@@ -260,6 +288,45 @@ def test_the_notice_buttons(store, monkeypatch, answer):
     else:
         assert store.changed() == {STARTUP: "false", SWITCH: "false", GTK: "false"}
     assert started == ([[str(motion.DRIVER_CHECK)]] if answer == "driver" else [])
+
+
+def test_the_notice_runs_in_its_own_process(monkeypatch):
+    started = []
+    monkeypatch.setattr(motion.subprocess, "Popen", lambda argv, **kw: started.append((argv, kw)))
+    REAL_ASK("off")
+    argv, kw = started[0]
+    assert argv[2:] == [str(motion.HERE / "motion.py"), "notice", "off"] and kw["start_new_session"]
+
+
+def test_the_notice_waits_for_a_button_only_so_long(store):
+    store.answer = "full"
+    motion.notice("off")
+    assert store.waits == [motion.NOTICE_WAIT] and 0 < motion.NOTICE_WAIT <= 900
+
+
+@pytest.mark.parametrize("notify_send", ["sleeps", "missing"])
+def test_a_notice_nobody_answers_ends_on_its_own(store, monkeypatch, tmp_path, notify_send):
+    """The leak of 11/12: with nobody to answer (no notification daemon, or a notice kept for good), notify-send
+    --action waits for ever, and the notice with it. Now the notice gives up, stops notify-send, and changes nothing."""
+    import time
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    pid_file = tmp_path / "notify-send.pid"
+    if notify_send == "sleeps":
+        fake = bin_dir / "notify-send"
+        fake.write_text(f"#!/bin/sh\necho $$ > '{pid_file}'\nexec sleep 60\n")
+        fake.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_dir))
+    monkeypatch.setattr(motion, "run", lambda argv, timeout=None: subprocess.run(argv, capture_output=True, text=True,
+                                                                                  timeout=timeout))
+    monkeypatch.setattr(motion, "NOTICE_WAIT", 1)
+    motion.save({"choice": "auto", "level": "off", "keys": {}})
+    t = time.monotonic()
+    motion.notice("off")
+    assert time.monotonic() - t < 10
+    assert motion.load()["choice"] == "auto" and store.calls == []
+    if notify_send == "sleeps":
+        assert not pathlib.Path("/proc", pid_file.read_text().strip()).exists()
 
 
 def test_the_light_notice_says_why(store):
