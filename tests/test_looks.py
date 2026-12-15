@@ -3355,3 +3355,20 @@ def test_a_pill_colour_turns_with_the_look():
     auto = engine.with_variant(mods, {**light, "modules": {**light["modules"], "taskbar": {
         **light["modules"]["taskbar"], "pill_color": "auto"}}}, "dark")
     assert engine.resolve(mods, auto["modules"], "dark")["taskbar"]["pill_color"] == "auto"
+
+
+def test_text_on_a_deep_shelf_reads_on_xfce_too():
+    """A deep shelf in the light look (or a pale one in the dark look): Xfce's tray, Feedback & Help and the text of
+    the date and status pills turn white (or near black) as on Cinnamon. The tray draws Lotus's V in that colour
+    there too. As the look has it, nothing changes."""
+    _, xcss = bar_css({"color": "#1f3a2b"}, "light")
+    tray = xcss[xcss.index("#launcher-6,\n#systray-3 {"):]
+    assert "color: #ffffff;" in tray.split("}")[0]
+    clock = xcss[xcss.index("#clock-button label {", xcss.index("#caramos-cc-indicator image,")):]
+    assert "color: #ffffff;" in clock.split("}")[0]
+    _, xcss = bar_css({"color": "#dcebe0"}, "dark")
+    assert "color: #1b1b1b;" in xcss[xcss.index("#launcher-6,\n#systray-3 {"):].split("}")[0]
+    _, xcss = bar_css({}, "light")
+    assert "color: #ffffff;" not in xcss[xcss.index("#launcher-6,\n#systray-3 {"):].split("}")[0]
+    _, xcss = bar_css({"style": "islands", "color": "#1f3a2b"}, "light")
+    assert "@define-color caramos_island_fg #ffffff;" in xcss

@@ -5,7 +5,7 @@
 @define-color caramos_island @{ rgba(color, 1 - transparency / 100) }@;
 @define-color caramos_island_ring @{ LINE if border == 'hairline' or (border == 'auto' and style == 'islands') else ACCENT if border == 'accent' else border_color if border == 'custom' else 'transparent' }@;
 @define-color caramos_island_hover @HOVER@;
-@define-color caramos_island_fg @{ auto(fg, TEXT) }@;
+@define-color caramos_island_fg @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
 /*@else@*/
 #XfcePanelWindow,
 #XfcePanelWindowWrapper {
@@ -77,12 +77,12 @@
 /*@if style == 'shelf'@*/
 #launcher-6,
 #systray-3 {
-  color: @{ auto(fg, TEXT) }@;
+  color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
 }
 
 #launcher-6 button,
 #systray-3 button {
-  color: @{ auto(fg, TEXT) }@;
+  color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
   margin: @{ (icon + 16 - 32) // 2 }@px 1px;
   min-width: 0;
   min-height: 0;
@@ -131,7 +131,7 @@
 #caramos-cc-indicator image,
 #caramos-cc-indicator label,
 #clock-button label {
-  color: @{ auto(fg, TEXT if pill_color == 'auto' else ('#1b1b1b' if light(pill_color) else '#ffffff')) }@;
+  color: @{ auto(fg, (TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) if pill_color == 'auto' else ('#1b1b1b' if light(pill_color) else '#ffffff')) }@;
   font-weight: 500;
 }
 /*@end@*/
