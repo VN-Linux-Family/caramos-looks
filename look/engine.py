@@ -1985,6 +1985,51 @@ def switch_variant(variant):
     return True
 
 
+def apply_look(a, hand):
+    """engine.py apply: the look CaramOS Looks sends. Its "auto" (Sáng hay tối: Tự động, autodark.py) is turned on or
+    off with it, and then the look comes in the variant the hour wants; a record without "auto" leaves it as it is."""
+    import autodark
+    variant = a.get("variant", "light")
+    picked = autodark.clean(a.get("auto")) if not a.get("restore") else None
+    if picked and autodark.now_and_next(picked)[0] != variant:  # the hour turned while CaramOS Looks was open
+        a = {**a, **with_variant(load_modules(), a, autodark.now_and_next(picked)[0])}
+        variant = a["variant"]
+    run(a.get("modules", {}), variant, a.get("pins"), a.get("restore", False), preset_id=a.get("preset"), hand=hand)
+    if picked:
+        autodark.on(CONF, picked)
+    elif "auto" in a or a.get("restore"):
+        autodark.off(CONF)
+
+
+def auto_dark_now():
+    """engine.py auto-dark (auto-dark.sh, once a switch is due): the look in the variant the hour wants, then the time
+    of the next switch. Never while another look change runs: the next check, 5 minutes later, tries again."""
+    import autodark
+    import fcntl
+    import time
+    picked = autodark.settings(CONF)
+    if picked is None or not ACTIVE.exists():
+        autodark.off(CONF)
+        return
+    CONF.mkdir(parents=True, exist_ok=True)
+    with open(LOCK, "w") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        if not autodark.due(CONF):  # done meanwhile (the login check and the timer at once)
+            return
+        want, when = autodark.now_and_next(picked)
+        try:
+            if not switch_variant(want):  # CaramOS's own look: it has its own light and dark
+                autodark.off(CONF)
+                return
+        except Exception:
+            autodark.write_next(CONF, time.time() + autodark.RETRY)
+            raise
+        autodark.write_next(CONF, when)
+
+
 def set_option(slot, key, value):
     """engine.py set: one option of the look in use, as CaramOS Looks would change it. False for CaramOS's own look;
     None when the part in use has no such option or it cannot take that value."""
@@ -2979,6 +3024,9 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
            **({"missing": missing} if missing else {})}
     if not restore:
         keep_by_hand(look, kept)
+    else:
+        import autodark
+        autodark.off(CONF)  # CaramOS's own look keeps its own light and dark: no "Tự động"
     if keep:
         remember(new)
     ACTIVE.write_text(json.dumps(new, ensure_ascii=False, indent=1))
@@ -3128,8 +3176,9 @@ def commands(argv):
     elif cmd == "apply":
         a = json.loads(sys.stdin.read())
         follow = a.get("follow", HAND)  # the parts picked in CaramOS Looks: the look sets them even if changed by hand
-        locked(run)(a.get("modules", {}), a.get("variant", "light"), a.get("pins"), a.get("restore", False),
-                    preset_id=a.get("preset"), hand=tuple(p for p in HAND if p not in follow))
+        locked(apply_look)(a, hand=tuple(p for p in HAND if p not in follow))
+    elif cmd == "auto-dark":
+        auto_dark_now()
     elif cmd == "undo":
         undo(pending="--pending" in argv, quiet="--quiet" in argv)
     elif cmd == "variant":

@@ -36,3 +36,14 @@ def launcher_options_file(tmp_path, monkeypatch):
     monkeypatch.setattr(apply, "LP_OPTIONS", tmp_path / "launchpad.json")
     monkeypatch.setattr(apply, "WS_OPTIONS", tmp_path / "winstart.json")
     monkeypatch.setattr(apply, "TODAY_OPTIONS", tmp_path / "today.json")  # "Hôm nay"'s, as well
+
+
+@pytest.fixture(autouse=True)
+def auto_dark_units(tmp_path, monkeypatch):
+    """autodark.py's timer in a folder of the test's, never the account's ~/.config/systemd/user; its systemctl calls
+    are only recorded (the list returned)."""
+    import autodark
+    calls = []
+    monkeypatch.setattr(autodark, "UNITS", tmp_path / "systemd-user")
+    monkeypatch.setattr(autodark, "systemctl", lambda *a: calls.append(a))
+    return calls

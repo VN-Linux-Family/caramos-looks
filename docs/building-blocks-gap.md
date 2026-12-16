@@ -844,7 +844,7 @@ Ghi chú sau khi làm (16/12):
 | # | Bản | Phần | Lựa chọn | Vì sao chưa làm | Tốn |
 |---|---|---|---|---|---|
 | 1 | Cả hai | Biểu tượng | `folder_color` (khối 11): màu thư mục cho Papirus, Tela tròn | Biến thể màu là bộ icon riêng, phải thêm vào bộ tải về | nhiều |
-| 2 | Cả hai | Sáng hay tối | `auto`: tự tối khi trời tối, theo giờ | macOS, KDE có. Cần một timer chạy nền đổi lớp sáng tối | vừa |
+| 2 | Cả hai | Sáng hay tối | `auto`: tự tối khi trời tối, theo giờ | macOS, KDE có. Cần một timer chạy nền đổi lớp sáng tối | xong (`autodark.py`) |
 | 3 | Cinnamon | Cửa sổ | góc nóng (hot corner): rê chuột vào góc thì mở Launchpad hay xem mọi cửa sổ | macOS, GNOME có; Cinnamon có sẵn (`org.cinnamon hotcorner-layout`). Xfce không có cách sẵn | ít trên Cinnamon, Xfce `"xfce": false` |
 | 4 | Cả hai | Màn hình khoá | ảnh riêng cho màn hình khoá và màn hình đăng nhập | Windows 11, macOS có. cinnamon-screensaver dùng hình nền; ảnh màn hình đăng nhập cần quyền root | nhiều |
 | 5 | Xfce | Control Center | đổi thứ tự ô | macOS, Windows 11 có. Plugin xếp ô theo thứ tự cố định | nhiều (C) |
@@ -853,6 +853,21 @@ Ghi chú sau khi làm (16/12):
 Ghi chú (16/12): mục 6 xong, "Hình trăng" có ở cả hai bản (Xfce cần plugin có `today-2`). Mục 2 (tự tối theo giờ),
 mục 3 (góc nóng, chỉ Cinnamon) và một phần mục 4 (màn hình khoá: dạng giờ, hiện tên, ảnh nền theo hình nền) đã được
 chọn làm. Mục 1 (màu thư mục) và mục 5 (thứ tự ô) không làm.
+
+Mục 2 làm xong (16/12), ở `look/autodark.py`:
+
+- Nhóm "Sáng hay tối" có thêm "Tự động", kèm hai lựa chọn: "Tối từ" (khi mặt trời lặn, hoặc 17:00–22:00) và "Sáng
+  từ" (khi mặt trời mọc, hoặc 05:00–09:00).
+- Giờ mặt trời lấy theo toạ độ của múi giờ trong `zone1970.tab`, nên không cần biết máy ở đâu. Không có toạ độ, hay ở
+  vùng cực có ngày không lặn, thì dùng 18:00 và 06:00.
+- Áp dụng thì CaramOS Looks ghi lựa chọn vào `auto-dark.json` và giờ đổi kế tiếp vào `auto-dark.next`. Nó cũng ghi
+  một timer systemd của tài khoản: `OnCalendar=*:0/5`, `AccuracySec=1min`, `Persistent=true`.
+- Timer chạy `auto-dark.sh`. Script này chỉ so `date +%s` với `auto-dark.next`, nên Python chỉ chạy khi tới giờ đổi.
+- Lúc đăng nhập, extension Cinnamon và `session.py` của Xfce cũng chạy `auto-dark.sh` một lần.
+- Lúc đổi, engine giữ khoá của CaramOS Looks mà không chờ (`LOCK_NB`). Đang áp dụng kiểu khác thì lần kiểm sau mới
+  đổi.
+- Tự đổi bằng ô Tối của Control Center thì giữ tới mốc kế tiếp.
+- Chọn Sáng hay Tối, hoặc dùng CaramOS cổ điển, thì xoá timer, file unit và file trạng thái.
 
 ### 15.4 "Không thanh tiêu đề" (`titlebar` = `off`)
 

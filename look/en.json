@@ -253,5 +253,11 @@
  "Ứng dụng": "Apps",
  "Như CaramOS": "As in CaramOS",
  "{on}/{all} ô": "{on} of {all} tiles",
-  "%d thông báo mới": "%d new notifications"
+ "%d thông báo mới": "%d new notifications",
+ "Không dùng với CaramOS cổ điển": "Not with CaramOS classic",
+ "Tối từ": "Dark from",
+ "Sáng từ": "Light from",
+ "Khi mặt trời lặn": "At sunset",
+ "Khi mặt trời mọc": "At sunrise",
+ "Hôm nay sáng từ {light}, tối từ {dark}": "Today light from {light}, dark from {dark}"
 }

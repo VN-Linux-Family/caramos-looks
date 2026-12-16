@@ -37,6 +37,7 @@ const ESSENTIAL = ['Cinnamenu@json', 'grouped-window-list@cinnamon.org'];  // en
 const SCOPE = 'caramos-look';  // engine.SCOPE: every selector of the look's stylesheet starts with it, to outweigh the theme
 const CHECK_AFTER = 4;  // seconds after enable: Cinnamon has settled, and a look being applied has written its mark
 const SPIN = GLib.build_filenamev([DIR, 'start-spin']);
+const AUTO_DARK_NEXT = GLib.build_filenamev([DIR, 'auto-dark.next']);  // autodark.NEXT
 const NO_TASKS = GLib.build_filenamev([DIR, 'no-tasks']);  // engine.NO_TASKS: the look has no window list
 const ACTIVE = GLib.build_filenamev([DIR, 'active.json']);
 const CARAMOS_LOGO = '/usr/share/pixmaps/caramos-logo.png';  // engine.CARAMOS_LOGO
@@ -53,6 +54,7 @@ let loaded = null;      // {theme, path}
 let serial = 0;
 let timer = 0;
 let checkTimer = 0;
+let autoDarkTimer = 0;
 let hooks = [];         // [actor, [signal ids]] on the Start buttons
 let hookTimer = 0;
 let hookTries = 0;
@@ -121,6 +123,20 @@ function goBackIfNeverKept() {
         return;
     try {
         GLib.spawn_async(null, ['python3', '-I', engine, 'undo', '--pending'], null, GLib.SpawnFlags.SEARCH_PATH, null);
+    } catch (e) {
+        global.logError('caramos-look: ' + e);
+    }
+}
+
+function autoDark() {
+    // Sáng hay tối: "Tự động" (autodark.py): the right one at login, when a sunset or sunrise passed while logged out.
+    // auto-dark.sh only reads a number; it starts the engine only when a switch is due.
+    const engine = readText(ENGINE);
+    if (!engine || !engine.endsWith('/engine.py') || !GLib.file_test(AUTO_DARK_NEXT, GLib.FileTest.EXISTS)) return;
+    const script = GLib.build_filenamev([GLib.path_get_dirname(engine), 'auto-dark.sh']);
+    if (!GLib.file_test(script, GLib.FileTest.EXISTS)) return;
+    try {
+        GLib.spawn_async(null, ['/bin/sh', script], null, GLib.SpawnFlags.DEFAULT, null);
     } catch (e) {
         global.logError('caramos-look: ' + e);
     }
@@ -409,6 +425,12 @@ function enable() {
     Main.uiGroup.add_style_class_name(SCOPE);
     load();
     goBackIfNeverKept();
+    // After Cinnamon has settled, like the bars' check: a switch is a look change.
+    autoDarkTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, CHECK_AFTER, () => {
+        autoDarkTimer = 0;
+        autoDark();
+        return GLib.SOURCE_REMOVE;
+    });
     checkTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, CHECK_AFTER, repairIfBroken);
     appletsId = global.settings.connect('changed::enabled-applets', () => { hookTries = 0; hookLater(); });
     hookStart();
@@ -426,6 +448,8 @@ function disable() {
     timer = 0;
     if (checkTimer) GLib.source_remove(checkTimer);
     checkTimer = 0;
+    if (autoDarkTimer) GLib.source_remove(autoDarkTimer);
+    autoDarkTimer = 0;
     if (hookTimer) GLib.source_remove(hookTimer);
     hookTimer = 0;
     if (appletsId) global.settings.disconnect(appletsId);
