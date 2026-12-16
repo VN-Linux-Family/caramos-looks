@@ -297,7 +297,7 @@ trên phải.
 ## 5. Đồng hồ
 
 Hôm nay `clock.format` có bốn giá trị: như CaramOS, `%H:%M`, `%a %e thg %m  %H:%M`, ngày âm. Kiểu CaramOS mới còn hiện giờ
-trong viên trạng thái (control-center `quick`). Trên Xfce cả phần Đồng hồ bị ẩn.
+trong viên trạng thái (control-center `quick`). Trên Xfce, phần Đồng hồ hiện khi xfce4-caramos-plugin có `clock-1` (2.4.0); với plugin cũ nó vẫn ẩn.
 
 | Khoá | Kiểu | Giá trị | Mặc định |
 |---|---|---|---|
@@ -317,13 +317,10 @@ bằng `GLib.DateTime.format` trước khi lưu.
 
 Vị trí đồng hồ: `clock_place` ở 3.1.
 
-**Xfce:** dùng plugin clock của Xfce (XML), id riêng từ 202 như `XFCE_TASKLIST`:
-- `digital-layout` = 3;
-- `digital-time-format` dựng từ các khoá trên;
-- phông qua `digital-time-font`.
-
-Plugin C tự ẩn đồng hồ của nó khi thanh có plugin clock. Ngày âm thì plugin clock của Xfce không có. Với `lunar` bật,
-đồng hồ vẫn là của plugin C; cần thêm thuộc tính định dạng cho nó (đặc tả `docs/xfce-plugin-spec-clock.md`).
+**Xfce:** đồng hồ là của plugin C (Control Center, id 5). Từ `clock-1` (2.4.0), plugin nhận `clock-format`,
+`clock-lunar`, `clock-seconds` (đặc tả `docs/xfce-plugin-spec-clock.md`); CaramOS Looks ghi chúng từ các khoá trên
+(`engine.xfce_clock`, `xfce.write_clock`). Không cần plugin clock của Xfce nữa. Phông và đậm: CSS trên
+`#clock-button label`.
 
 ---
 
@@ -534,7 +531,7 @@ diện không đụng tới cài đặt của tài khoản cho tới khi ngườ
 
 | Bị tắt hôm nay | Làm được bằng | Ghi chú |
 |---|---|---|
-| Phần Đồng hồ | XML (plugin clock của Xfce) | ngày âm cần C (khối 5) |
+| Phần Đồng hồ | Đã làm (16/12) khi plugin có `clock-1` (xfce4-caramos-plugin 2.4.0): đồng hồ của plugin C nhận `clock-format`, `clock-seconds` (`engine.xfce_clock`) | Như CaramOS và Ngày và âm lịch: plugin tự vẽ như hôm nay (viên ngày và âm lịch đọc từ `active.json`). Máy còn plugin 1.x: phần này vẫn ẩn. Các khoá mới của khối 5 (`date`, `lunar`, `custom`...) làm cùng lúc trên hai bản. |
 | Phần Hôm nay | C | đặc tả riêng (khối 11) |
 | Phần Control Center | CSS cho màu, bo góc, độ trong; C cho ô và thứ tự | khối 8 |
 | Cỡ nút Start (`start-button.size`) | Đã làm (16/12): CSS (`-gtk-icon-transform` theo cỡ icon của panel giữ nút Start) | Preset Xfce đổi theo Cinnamon: mac 16 → 18 px, unity 48 → 32 px; win và caramos không đổi |

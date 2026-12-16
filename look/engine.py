@@ -620,7 +620,8 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
                **has, **palette, **by_variant(m.get("vars", {}), variant), **xfce_options(m, sel[slot], variant)}
         env.pop("use", None)
         css = render((m["dir"] / m["xfce"]["css"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/xfce")
-        parts.append(f"/* ===== {slot}: {m['id']} ===== */\n{css}")
+        if css.strip():  # nothing for the options picked (the clock without seconds): no heading either
+            parts.append(f"/* ===== {slot}: {m['id']} ===== */\n{css}")
     # A bar on the left edge runs the screen's height, under a top bar: its first plugin starts below that bar.
     top = next((p for p in panels if p["position"] == XFCE_EDGES["top"] and p["length"] == 100), None)
     left = next((p for p in panels if p["vertical"] and p["plugins"]), None)
@@ -861,12 +862,46 @@ XFCE_ISLANDS_TOP = (("left", 6), ("center", 9), ("right", 2))  # the same along 
 # in a corner, measured on the VM (xfce4-caramos-plugin 2.3.0): the dock with no top bar keeps clear of it
 # (xfce.dock_fit).
 XFCE_DOCK_SIDE = 420
+# The same with the look's own short clock (xfce_clock, plugin 2.4.0): 271 px for "Wed 16 Dec  11:18" on the VM, and
+# room for the Vietnamese "T4 16 thg 12  11:18" (some 35 px longer).
+XFCE_DOCK_SIDE_SHORT = 310
 XFCE_HIDE = {"false": 0, "intel": 1, "true": 2}  # autohide-behavior: never, when a window covers it, always
 
 
 # Parts of a look that CaramOS Xfce has no counterpart for: CaramOS Looks does not show them there. Options are marked
 # in module.json ("xfce": false); on Xfce they keep their defaults.
 XFCE_SLOTS_OFF = ("control-center", "today", "clock")
+# What the installed xfce4-caramos-plugin can do, a word a line (docs/xfce-plugin-spec-status.md, section 1): a part
+# above comes to Xfce once the plugin has it.
+PLUGIN_FEATURES = pathlib.Path("/usr/share/xfce4-caramos-plugin/features")
+XFCE_SLOT_FEATURES = {"clock": "clock-1"}
+
+
+def plugin_features():
+    """The words of xfce4-caramos-plugin's features file; none without the file (the plugin 1.x, Cinnamon)."""
+    try:
+        return set(PLUGIN_FEATURES.read_text(encoding="utf-8").split())
+    except (OSError, UnicodeDecodeError):
+        return set()
+
+
+def xfce_slots_off():
+    """XFCE_SLOTS_OFF without those the installed plugin has (XFCE_SLOT_FEATURES)."""
+    have = plugin_features()
+    return tuple(s for s in XFCE_SLOTS_OFF if XFCE_SLOT_FEATURES.get(s) not in have)
+
+
+def xfce_clock(sel):
+    """The clock settings of xfce4-caramos-plugin (clock-1, docs/xfce-plugin-spec-clock.md) for the look's "Đồng hồ":
+    {property: (type, value)}. None for the plugin's own clock: CaramOS's, and the date pill of "Ngày và âm lịch", which
+    the plugin draws itself under such a look (it reads active.json). None without clock-1: the plugin's clock as it
+    is, the part hidden (xfce_slots_off)."""
+    c = sel["clock"]
+    if c["format"] in ("caramos", "date-lunar") or "clock-1" not in plugin_features():
+        return None
+    fmt_ = clock_time(c["format"], c.get("hours", "24"), c.get("seconds", False))
+    return {"clock-format": ("string", fmt_ if words.TIME_LANG == "vi" else fmt_.replace(" thg %m", " %b")),
+            "clock-seconds": ("bool", bool(c.get("seconds", False))), "clock-lunar": ("string", "none")}
 
 
 def xfce_options(m, o, variant="light"):
@@ -948,10 +983,11 @@ def xfce_layout(mods, sel, pins=None):
             # panel in each corner, at the top bar's icon size (16 px), and the shelf alone in the middle, centred
             # (owner 16/12). "fit": the room the corners take at each side, so that xfce.py sizes the shelf's icons
             # down to the screen's width when they would run into the corners (docklike does not shrink).
+            side_room = XFCE_DOCK_SIDE_SHORT if xfce_clock(sel) else XFCE_DOCK_SIDE
             for z, pos in (XFCE_ISLANDS_TOP if side == "top" else XFCE_ISLANDS):
                 if ids[z]:
                     panels.append({**base, "position": pos, "length": 1, "plugins": ids[z],
-                                   **({"fit": XFCE_DOCK_SIDE} if z == "center" else {"icon": 16})})
+                                   **({"fit": side_room} if z == "center" else {"icon": 16})})
         elif kind == "dock":
             panels.append({**base, "position": {"bottom": 10, "top": 9}.get(side, XFCE_EDGES[side]), "length": 1,
                            "plugins": ids["left"] + ids["center"] + ids["right"]})
@@ -1468,6 +1504,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "opacity": XFCE_OPACITY.get(sel["start-menu"]["use"]),
             "whisker": XFCE_WHISKER.get(sel["start-menu"]["use"]),
             "nemo": files.get("nemo", {}), "panels": panels, "lotus": xfce_lotus(panels, variant),
+            "clock": xfce_clock(sel),
             "dock": {"icon": int(sel["taskbar"].get("icon", 32)), "indicator": sel["taskbar"].get("indicator", "dot"),
                      "color": mods["windows"][sel["windows"]["use"]]["palette"][variant]["ACCENT"],
                      "inactive": mods["windows"][sel["windows"]["use"]]["palette"][variant]["SUBTEXT"],
