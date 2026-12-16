@@ -2231,6 +2231,36 @@ def test_a_picture_of_the_users_own_is_the_wallpaper(tmp_path):
     assert not any(w.startswith("wallpapers/") for w in download.wanted(MODS, sel))  # nothing to download for it
 
 
+def test_a_wallpaper_of_one_colour(tmp_path, monkeypatch):
+    """Hình nền, "Màu trơn" (gap doc 15.2): "solid:#rrggbb" in the look, a small plain PNG on the desktop (wallimg.solid,
+    made once), as a picture of the user's own; nothing to download; a .caramos-look keeps it; a bad colour is the
+    default."""
+    pytest.importorskip("PIL")
+    import download
+    import wallimg
+    monkeypatch.setattr(wallimg, "CACHE", tmp_path / "cache")
+    sel = engine.resolve(MODS, active_look("win-light", wallpaper={"file": "solid:#2F4A3A"})["modules"], "light")
+    assert sel["wallpaper"]["file"] == "solid:#2f4a3a" and engine.solid_colour("solid:#2f4a3a") == "#2f4a3a"
+    assert "wallpaper" not in download.wanted(MODS, sel)
+    shown = engine.for_mode(sel, "light")
+    pic = pathlib.Path(shown["wallpaper"]["file"])
+    assert pic == tmp_path / "cache" / "solid-2f4a3a.png" and engine.own_picture(pic)
+    from PIL import Image
+    with Image.open(pic) as im:
+        assert im.getpixel((10, 10)) == (0x2f, 0x4a, 0x3a)
+    assert sel["wallpaper"]["file"] == "solid:#2f4a3a"  # the look keeps the colour, not the file
+    sel["wallpaper"]["dark_file"] = "solid:#1f2a38"
+    assert engine.for_mode(sel, "dark")["wallpaper"]["file"] == str(tmp_path / "cache" / "solid-1f2a38.png")
+    bad = engine.resolve(MODS, active_look("win-light", wallpaper={"file": "solid:#zz"})["modules"], "light")
+    assert bad["wallpaper"]["file"] == next(o for o in MODS["wallpaper"]["picture"]["options"]
+                                            if o["key"] == "file")["default"]
+    look = {"preset": "win-light", "variant": "light", "modules": active_look("win-light", wallpaper={
+        "file": "solid:#e9e4d8"})["modules"]}
+    back, dropped = engine.read_look_json(json.dumps({"schema": 1, "kind": "caramos-look", **look}).encode(), MODS)
+    assert "wallpaper" not in dropped and back["modules"]["wallpaper"]["file"] == "solid:#e9e4d8"
+    assert all(engine.solid_colour(v) for v in engine.SOLIDS)
+
+
 def test_a_picture_of_its_own_in_dark_mode(tmp_path):
     """"Ảnh khi dùng chế độ tối" (Hình nền): the desktop shows it in dark mode (Control Center's switch runs the look
     again in the other mode), the picture above in light mode; "Như ảnh trên" ("") and a picture that is gone: the

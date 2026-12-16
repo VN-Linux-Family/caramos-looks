@@ -250,14 +250,31 @@ def own_wallpaper_in(path, dark):
     return other if other and other.exists() else path
 
 
+# "Màu trơn" (Hình nền): a wallpaper of one colour, kept as "solid:#rrggbb" in the look (a .caramos-look carries it).
+SOLID = re.compile(r"solid:#[0-9a-f]{6}")
+# The colours offered (the chooser's tiles, named there); "Màu khác…" picks any other.
+SOLIDS = ["solid:#2f4a3a", "solid:#1f2a38", "solid:#2b2b2b", "solid:#d9dee2", "solid:#e9e4d8"]
+
+
+def solid_colour(value):
+    """"#rrggbb" of a "Màu trơn" value, None for a picture."""
+    return value[len("solid:"):] if isinstance(value, str) and SOLID.fullmatch(value) else None
+
+
 def for_mode(sel, variant):
     """sel with "Ảnh khi dùng chế độ tối" (Hình nền) in place of the picture in dark mode: the rest of the look reads
-    sel["wallpaper"]["file"] only. A picture of the user's own that is gone counts as none."""
+    sel["wallpaper"]["file"] only. A picture of the user's own that is gone counts as none. "Màu trơn": the plain
+    picture of that colour (wallimg.solid), as a picture of the user's own; CaramOS's own when it cannot be made."""
     wp = sel.get("wallpaper") or {}
     dark = str(wp.get("dark_file") or "")
-    if variant != "dark" or not dark or (dark.startswith("/") and not own_picture(dark)):
-        return sel
-    return {**sel, "wallpaper": {**wp, "file": dark}}
+    if not (variant != "dark" or not dark or (dark.startswith("/") and not own_picture(dark))):
+        sel = {**sel, "wallpaper": {**wp, "file": dark}}
+    colour = solid_colour(sel.get("wallpaper", {}).get("file"))
+    if colour:
+        import wallimg
+        made = wallimg.solid(colour)
+        sel = {**sel, "wallpaper": {**sel["wallpaper"], "file": str(made) if made else "caramos"}}
+    return sel
 
 
 def wallpaper_path(sel, orig, variant=None):
@@ -372,6 +389,8 @@ def clean(o, value, variant):
             v = str(value)
             if v == "":  # "Như ảnh trên": the picture of the option before it
                 return v if o.get("same") else default
+            if v.startswith("solid:"):  # "Màu trơn"
+                return v.lower() if SOLID.fullmatch(v.lower()) else default
             if "/" not in v:
                 return v
             return v if own_picture(v) else default
@@ -2229,7 +2248,7 @@ def read_look_json(raw, mods):
     for slot, chosen in sel.items():  # a picture not among the looks' (one of the sender's own) is not in the file
         for o in mods[slot][chosen["use"]].get("options", []):
             v = chosen[o["key"]]
-            if o["type"] == "file" and v != "caramos" and not (v == "" and o.get("same")) and (
+            if o["type"] == "file" and v != "caramos" and not (v == "" and o.get("same")) and not solid_colour(v) and (
                     not isinstance(v, str) or "/" in v or v.startswith(".") or not (HERE / o["folder"] / v).is_file()):
                 sel[slot] = own[slot]
                 dropped.append(slot)
