@@ -421,6 +421,30 @@ def set_desktop(look):
                        lambda v, key=key: gset(show, key, v))
 
 
+# "Tệp" (Cách xem, Cỡ biểu tượng, Thanh bên, Đường dẫn): Nemo's setting for each pick, on both desktops; "system"
+# (Như trong cài đặt) leaves the account's own. Nemo's zoom levels by view: list rows are smaller than icons.
+FILES_NEMO = (
+    ("view", "org.nemo.preferences", "default-folder-viewer",
+     {"icon": "icon-view", "list": "list-view", "compact": "compact-view"}),
+    ("icon_size", "org.nemo.icon-view", "default-zoom-level", {"small": "small", "normal": "standard", "large": "large"}),
+    ("icon_size", "org.nemo.list-view", "default-zoom-level", {"small": "smallest", "normal": "smaller", "large": "small"}),
+    ("icon_size", "org.nemo.compact-view", "default-zoom-level",
+     {"small": "small", "normal": "standard", "large": "large"}),
+    ("sidebar", "org.nemo.window-state", "start-with-sidebar", {"show": "true", "hide": "false"}),
+    ("path", "org.nemo.preferences", "show-location-entry", {"buttons": "false", "entry": "true"}),
+)
+
+
+def set_files(files):
+    """"Tệp" ({option: pick}, engine.files_look) on Nemo: each setting only while picked, the account's own again
+    after, unless changed by hand since (follow_setting). Xfce also has Thunar's (xfce.set_files)."""
+    files = files or {}
+    for opt, schema, key, values in FILES_NEMO:
+        follow_setting(f"files {schema} {key}", values.get(files.get(opt)),
+                       lambda schema=schema, key=key: run("gsettings", "get", schema, key).strip("'"),
+                       lambda v, schema=schema, key=key: gset(schema, key, v))
+
+
 MONO = "org.gnome.desktop.interface monospace-font-name"  # Cài đặt > Phông chữ "Phông chữ đều" writes this one too
 
 
@@ -1641,6 +1665,7 @@ def apply(look):
     set_font(look.get("font"))
     set_mono_font(look.get("mono-font"))
     set_desktop(look)
+    set_files(look.get("files"))
     if "shadows" in look and LIVE:
         set_shadows({k: list(v) for k, v in look["shadows"].items()})
     settle(2)

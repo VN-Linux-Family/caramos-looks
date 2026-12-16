@@ -488,6 +488,37 @@ def terminal_follows(on):
     mark.unlink()
 
 
+# "Tệp" on Thunar (installed beside Nemo on Xfce, the panel's file manager): its last-* settings for each pick,
+# as apply.FILES_NEMO for Nemo. Thunar's zoom levels by view.
+FILES_THUNAR = (
+    ("view", "/last-view", {"icon": "ThunarIconView", "list": "ThunarDetailsView", "compact": "ThunarCompactView"}),
+    ("icon_size", "/last-icon-view-zoom-level", {"small": "THUNAR_ZOOM_LEVEL_75_PERCENT",
+                                                 "normal": "THUNAR_ZOOM_LEVEL_100_PERCENT",
+                                                 "large": "THUNAR_ZOOM_LEVEL_150_PERCENT"}),
+    ("icon_size", "/last-details-view-zoom-level", {"small": "THUNAR_ZOOM_LEVEL_25_PERCENT",
+                                                    "normal": "THUNAR_ZOOM_LEVEL_38_PERCENT",
+                                                    "large": "THUNAR_ZOOM_LEVEL_50_PERCENT"}),
+    ("icon_size", "/last-compact-view-zoom-level", {"small": "THUNAR_ZOOM_LEVEL_25_PERCENT",
+                                                    "normal": "THUNAR_ZOOM_LEVEL_25_PERCENT",
+                                                    "large": "THUNAR_ZOOM_LEVEL_38_PERCENT"}),
+    ("sidebar", "/last-side-pane", {"show": "ThunarShortcutsPane", "hide": "void"}),  # void: none (VM 1.5.4)
+    ("path", "/last-location-bar", {"buttons": "ThunarLocationButtons", "entry": "ThunarLocationEntry"}),
+)
+
+
+def set_files(files):
+    """"Tệp" on Xfce: Nemo's settings (apply.set_files; it opens folders) and Thunar's, each only while picked."""
+    import apply as cinnamon
+    cinnamon.set_files(files)
+    files = files or {}
+
+    def write(prop):
+        return lambda v: reset("thunar", prop) if v is None else put("thunar", prop, "string", v)
+    for opt, prop, values in FILES_THUNAR:
+        cinnamon.follow_setting(f"files thunar {prop}", values.get(files.get(opt)),
+                                lambda prop=prop: get("thunar", prop), write(prop))
+
+
 def gget(schema, key):
     r = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else None
@@ -543,6 +574,7 @@ def apply(look, orig):
     set_font(look.get("font"))
     set_mono_font(look.get("mono-font"))
     set_desktop(look)
+    set_files(look.get("files"))
     if look.get("shadow") in SHADOW_OPACITY:
         put("xfwm4", "/general/shadow_opacity", "int", SHADOW_OPACITY[look["shadow"]])
     else:

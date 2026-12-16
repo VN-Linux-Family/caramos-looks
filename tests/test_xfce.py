@@ -1322,6 +1322,26 @@ def test_the_control_center_tiles_come_to_xfce_with_the_plugin(xf, monkeypatch):
     assert at not in xf.own
 
 
+def test_files_view_options_on_xfce(xf, tmp_path, monkeypatch):
+    """Tệp on Xfce: Nemo opens folders (apply.set_files) and Thunar is the panel's file manager, so a pick goes to
+    Thunar's last-* settings too, only while picked; the account's own after, unless changed by hand meanwhile."""
+    nemo = []
+    monkeypatch.setattr(apply, "set_files", lambda files: nemo.append(files))
+    xfce.set_files({"view": "compact", "icon_size": "small", "sidebar": "hide", "path": "entry"})
+    th = lambda p: xf.own.get(("thunar", p))
+    assert [th(p) for p in ("/last-view", "/last-icon-view-zoom-level", "/last-details-view-zoom-level",
+                            "/last-compact-view-zoom-level", "/last-side-pane", "/last-location-bar")] == [
+        "ThunarCompactView", "THUNAR_ZOOM_LEVEL_75_PERCENT", "THUNAR_ZOOM_LEVEL_25_PERCENT",
+        "THUNAR_ZOOM_LEVEL_25_PERCENT", "void", "ThunarLocationEntry"]
+    assert nemo == [{"view": "compact", "icon_size": "small", "sidebar": "hide", "path": "entry"}]
+    xf.own[("thunar", "/last-view")] = "ThunarDetailsView"  # Thunar's View menu since: stays so
+    xfce.set_files({"sidebar": "hide"})
+    assert th("/last-side-pane") == "void" and th("/last-view") == "ThunarDetailsView"
+    assert th("/last-location-bar") is None and th("/last-icon-view-zoom-level") is None
+    xfce.set_files(None)
+    assert th("/last-side-pane") is None and th("/last-view") == "ThunarDetailsView" and nemo[-1] is None
+
+
 def test_the_workspaces_have_numbers_on_xfce(xf):
     """"Không gian làm việc: Số" on Xfce: the pager shows the workspaces' names, so the look names them "1", "2"...
     (as many as there are) and gives the account's own names back with "Chấm", another look or CaramOS's own."""

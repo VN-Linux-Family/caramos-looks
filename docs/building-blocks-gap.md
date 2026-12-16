@@ -595,6 +595,17 @@ diện không đụng tới cài đặt của tài khoản cho tới khi ngườ
 | Tệp | không có | `view`: biểu tượng, danh sách, gọn; `icon_size`: nhỏ, vừa, lớn; `sidebar`: hiện, ẩn; `path`: nút, ô gõ | theo module (`finder`, `explorer` đặt sẵn một số) | XML (Nemo dùng chung trên Xfce) |
 | Hôm nay | không có | `lunar`: hiện, ẩn ngày âm; `weekday`: đầy đủ, ngắn | hiện, đầy đủ | C (Xfce không có applet "Hôm nay"; plugin C có sẵn `cc-lunar.c`; đặc tả `docs/xfce-plugin-spec-today.md`) |
 
+**Đã làm (16/12): Tệp, cả ba module, kiểm trên máy ảo 1.5.4 cả hai bản.**
+- Bốn lựa chọn đều có "Như trong cài đặt" (mặc định), nên các preset không đổi:
+  - `view`: biểu tượng, danh sách, gọn;
+  - `icon_size`: nhỏ, vừa, lớn;
+  - `sidebar`: hiện, ẩn;
+  - `path`: nút bấm, ô gõ địa chỉ.
+- Nemo trên cả hai bản, qua gsettings: `default-folder-viewer`, `default-zoom-level` của từng kiểu xem, `start-with-sidebar`, `show-location-entry`.
+- Xfce còn có Thunar: thư mục mở bằng Nemo (`xdg-mime`, biểu tượng "Files"), nhưng Thunar có sẵn, chạy nền và là FileManager của Xfce (`helpers.rc`). Thunar nhận `/last-view`, `/last-*-view-zoom-level`, `/last-side-pane` (`void` là ẩn) và `/last-location-bar`.
+- Mỗi giá trị chỉ được ghi khi đang chọn. Bỏ chọn thì giá trị cũ của tài khoản quay lại, trừ khi người dùng đã tự đổi sau đó (`follow_setting`).
+- Chưa làm: `finder` và `explorer` tự đặt sẵn vài lựa chọn. Việc này sẽ đổi các preset, nên cần chủ dự án quyết.
+
 ---
 
 ## 12. Xfce: những gì hôm nay bị tắt
