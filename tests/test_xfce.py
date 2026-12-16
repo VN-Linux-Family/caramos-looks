@@ -586,6 +586,22 @@ def test_scroll_bars_on_xfce(xf, monkeypatch):
     assert xf.value("xsettings", "/Gtk/OverlayScrolling") is None
 
 
+def test_what_the_desktop_shows_on_xfce(xf, monkeypatch):
+    """"Mục trên màn hình nền": xfdesktop's show-home, show-trash, show-filesystem, show-removable while picked; the
+    account's own after."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    look, orig = look_for("win-light")
+    xfce.apply(look, orig)
+    at = "/desktop-icons/file-icons/"
+    before = {k: xf.value("xfce4-desktop", at + k) for k in ("show-home", "show-trash", "show-filesystem",
+                                                            "show-removable")}
+    xfce.apply({**look, "desktop-items": {"home": True, "trash": False, "computer": False, "drives": True}}, orig)
+    assert {k: xf.value("xfce4-desktop", at + k) for k in before} == \
+        {"show-home": "true", "show-trash": "false", "show-filesystem": "false", "show-removable": "true"}
+    xfce.apply(look, orig)
+    assert {k: xf.value("xfce4-desktop", at + k) for k in before} == before
+
+
 def test_slideshow_on_xfce(xf, monkeypatch):
     """"Đổi ảnh trong cùng thư mục": xfdesktop's backdrop-cycle-* on every screen and workspace (every N minutes),
     each as it was once nothing is picked."""

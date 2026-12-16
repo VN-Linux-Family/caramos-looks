@@ -1497,6 +1497,23 @@ def scrollbars_look(sel):
     return {"overlay-scrolling": OVERLAY_SCROLLING[pick]} if pick in OVERLAY_SCROLLING else {}
 
 
+# "Mục trên màn hình nền" (Hình nền): each item's Nemo key (Cinnamon, org.nemo.desktop) and xfdesktop property (Xfce,
+# xfce4-desktop /desktop-icons/file-icons/). CaramOS shows only the Trash on both.
+DESKTOP_ITEMS = {"home": ("home-icon-visible", "show-home"), "trash": ("trash-icon-visible", "show-trash"),
+                 "computer": ("computer-icon-visible", "show-filesystem"),
+                 "drives": ("volumes-visible", "show-removable")}
+DESKTOP_ITEMS_DEFAULT = ["trash"]
+
+
+def desktop_items(sel):
+    """{item: shown} for every DESKTOP_ITEMS when "Mục trên màn hình nền" is not CaramOS's (the Trash alone), else None:
+    the account's own (apply.follow_setting). All four once any differs, so the desktop matches the ticks."""
+    items = sel["wallpaper"].get("desktop_items", DESKTOP_ITEMS_DEFAULT)
+    if sorted(items) == sorted(DESKTOP_ITEMS_DEFAULT):
+        return None
+    return {k: k in items for k in DESKTOP_ITEMS}
+
+
 def desktop_look(sel):
     """What Hình nền picks besides the picture: "fit" (FIT's key), "desktop-icons" False and "desktop-icon-size"
     (DESKTOP_ICON_SIZE's key), only when picked; the account's own stays otherwise (apply.follow_setting)."""
@@ -1504,7 +1521,8 @@ def desktop_look(sel):
     return {**({"fit": wp["fit"]} if wp.get("fit", "system") != "system" else {}),
             **({"desktop-icons": False} if wp.get("icons", True) is False else {}),
             **({"desktop-icon-size": wp["icon_size"]} if wp.get("icon_size", "system") != "system" else {}),
-            **({"slideshow": int(wp["slideshow"])} if slideshow(sel) else {})}
+            **({"slideshow": int(wp["slideshow"])} if slideshow(sel) else {}),
+            **({"desktop-items": desktop_items(sel)} if desktop_items(sel) else {})}
 
 
 def slideshow(sel):

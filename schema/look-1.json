@@ -1613,6 +1613,18 @@
         "icons": {
          "type": "boolean"
         },
+        "desktop_items": {
+         "type": "array",
+         "uniqueItems": true,
+         "items": {
+          "enum": [
+           "home",
+           "trash",
+           "computer",
+           "drives"
+          ]
+         }
+        },
         "icon_size": {
          "enum": [
           "system",
