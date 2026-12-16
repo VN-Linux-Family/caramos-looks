@@ -3875,7 +3875,7 @@ def test_every_horizontal_taskbar_goes_on_top():
     assert [p["position"] for p in xpanels("caramos-classic")] == [8, 10, 4]
     assert [p["position"] for p in xpanels("caramos-classic", position="top")] == [6, 9, 2]
     assert [p["position"] for p in xpanels("caramos", position="top")] == [11]
-    assert [p["position"] for p in xpanels("mac-light", position="top")] == [11]  # the dock along the edge, no top bar
+    assert [p["position"] for p in xpanels("mac-light", position="top")] == [6, 9, 2]  # the dock and its corners
     sel = engine.resolve(MODS, {**engine.load_preset("mac-light")["modules"],
                                 "taskbar": {**engine.load_preset("mac-light")["modules"]["taskbar"], "position": "top"}},
                          "light")
@@ -3926,10 +3926,11 @@ def test_the_top_bar_has_islands_or_floats():
     assert "rgba(255, 255, 255, 0.85)" in islands
 
 
-def test_the_xfce_dock_with_no_top_bar_has_its_ends():
+def test_the_xfce_dock_with_no_top_bar_has_its_corners():
     """With no top bar, the Start button, the tray and the clock come down to the dock. On Cinnamon they sit at the two
-    ends of its see-through panel; on Xfce they hung beside the shelf in its one panel (owner 16/12). Now the panel
-    runs along the whole edge with its zones apart, at the top bar's icon size; docklike sizes the shelf itself."""
+    ends of its see-through panel; on Xfce they hung beside the shelf in its one panel (owner 16/12). Now as CaramOS's
+    islands: a panel in each corner at the top bar's icon size, the shelf alone in the middle, centred, and sized to
+    the screen (xfce.dock_fit) so that it does not run into the corners."""
     def xpanels(**changes):
         modules = json.loads(json.dumps(engine.load_preset("mac-light")["modules"]))
         for slot, v in changes.items():
@@ -3939,13 +3940,12 @@ def test_the_xfce_dock_with_no_top_bar_has_its_ends():
     start, dock, tray = [engine.XFCE_ITEMS[k] for k in ("start", "tasks", "tray")]
     panels, _ = xpanels()
     assert (panels[0]["position"], panels[0]["length"], panels[0]["plugins"]) == (10, 1, [dock])  # as before
-    for changes, edge in (({"topbar": {"use": "none"}}, 12), ({"taskbar": {"position": "top"}}, 11)):
+    assert "fit" not in panels[0]
+    for changes, at in (({"topbar": {"use": "none"}}, [8, 10, 4]), ({"taskbar": {"position": "top"}}, [6, 9, 2])):
         panels, sel = xpanels(**changes)
-        assert len(panels) == 1
-        p = panels[0]
-        assert (p["position"], p["length"], p["icon"], p["background"]) == (edge, 100, 16, [0.0, 0.0, 0.0, 0.0])
-        assert p["plugins"][0] == start and dock in p["plugins"] and tray in p["plugins"]
-        seps = [i for i in p["plugins"] if i >= engine.XFCE_SEPARATORS]
-        assert len(seps) == 2 and p["plugins"].index(seps[0]) < p["plugins"].index(dock) < p["plugins"].index(seps[1])
+        assert [p["position"] for p in panels] == at and all(p["length"] == 1 for p in panels)
+        assert [p["plugins"][0] for p in panels] == [start, dock, tray]
+        assert [p["icon"] for p in panels][::2] == [16, 16] and panels[1]["fit"] == engine.XFCE_DOCK_SIDE
+        assert all(p["background"] == [0.0, 0.0, 0.0, 0.0] for p in panels)
         look = engine.xfce_look(MODS, sel, "light", {}, "")
-        assert look["dock"]["icon"] == int(sel["taskbar"]["icon"]) > 16  # the shelf keeps its own icon size
+        assert look["dock"]["fit"] == engine.XFCE_DOCK_SIDE and look["dock"]["gap"] == 16

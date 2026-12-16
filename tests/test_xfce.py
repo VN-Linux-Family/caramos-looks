@@ -1053,3 +1053,22 @@ def test_a_choice_can_be_cinnamon_only():
                 off = [c["value"] for c in o.get("choices", []) if c.get("xfce") is False]
                 assert engine.by_variant(o["default"], "light") not in off and \
                     engine.by_variant(o["default"], "dark") not in off, (slot, mod["id"], o["key"])
+
+
+def test_the_dock_fits_between_its_corners():
+    """The dock with no top bar (engine.xfce_layout: a panel in each corner): its icons as big as the look says, smaller
+    on a screen too narrow for them and the corners, never under 24 px; unknown width, as the look says."""
+    assert xfce.dock_fit(60, 1920, 13, 380, 16) == 60
+    assert xfce.dock_fit(60, 1600, 13, 380, 16) == 43  # (1600 - 760 - 34) // 13 - 19
+    assert xfce.dock_fit(60, 2560, 13, 380, 16) == 60
+    assert xfce.dock_fit(60, 1366, 13, 380, 16) == 25
+    assert xfce.dock_fit(60, 1024, 13, 380, 16) == 24
+    assert xfce.dock_fit(60, 1366, 9, 220, 16) == 60
+    assert xfce.dock_fit(60, None, 13, 380, 16) == 60
+    panels = [{"slot": "taskbar", "size": 84, "plugins": [1]}, {"slot": "taskbar", "size": 84, "plugins": [2], "fit": 420},
+              {"slot": "taskbar", "size": 84, "plugins": [3, 5, 6]}]
+    dock = {"icon": 60, "pins": ["a.desktop"] * 8, "gap": 16}
+    icon = xfce.dock_fit(60, xfce.screen_width(), 8 + xfce.DOCK_OPEN, 420, 16)
+    out, fit = xfce.fitted(panels, dock)
+    assert fit["icon"] == icon and [p["size"] for p in out] == [84 - (60 - icon)] * 3
+    assert xfce.fitted(panels[:1], dock) == (panels[:1], dock)
