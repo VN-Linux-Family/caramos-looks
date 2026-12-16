@@ -442,6 +442,15 @@ Kiểm trên máy ảo 1.5.4 (16/12), có khung so với không khung:
 - Cài đặt > Giao diện: thêm một mục `<theme>-CaramOS-Looks-1` trong nhóm của theme, có ảnh của theme, và đang được chọn.
   Không ẩn được: Cài đặt liệt kê mọi thư mục có `gtk-3.*/gtk.css`, không đọc `Hidden`. Không có mục ở "Màn hình chính".
 - "CaramOS cổ điển" và tắt khung: `gtk-theme` về đúng tên theme, bản chép bị xoá. Hoàn tác về đúng giao diện trước.
+- Chọn theme khác trong Cài đặt > Giao diện khi khung đang bật (Cài đặt chỉ đổi `gtk-theme`), kể cả chọn lại theme gốc
+  không có khung: CaramOS Looks coi là tự đổi (`engine.HAND` có `windows`, chỉ trên Cinnamon), báo "Bạn đã tự đổi Cửa sổ
+  ngoài CaramOS Looks". Lần áp dụng sau giữ theme đó, không vẽ khung, trừ khi chọn lại Cửa sổ trong CaramOS Looks hay
+  bấm "Theo kiểu". Extension của giao diện thấy `gtk-theme` đổi thì chạy `engine.py frames-unused`: bản chép không dùng
+  nữa bị xoá ngay, theme cửa sổ về tên theme GTK. Khi đăng nhập không có gì đặt lại theme. Công tắc sáng/tối của
+  Control Center cũng giữ theme tự chọn, như với icon tự chọn.
+- Tên `<theme>-CaramOS-Looks-1`: giữ dấu gạch, không đổi sang `<theme> (CaramOS Looks)`. Tên có dấu cách dễ làm hỏng
+  các script không đặt tên trong ngoặc kép (như lỗi WPS với "Màn hình nền"), và vẫn cần hai tên để trình quản lý cửa sổ
+  đọc lại theme.
 - Flatpak: bản cài mới không có ứng dụng Flatpak nào. Theme của CaramOS (Cinnamon-Delight, caramos-light/dark) không có
   bản `org.gtk.Gtk3theme.*`, nên ứng dụng Flatpak GTK 3 vốn đã dùng Adwaita, có khung hay không cũng vậy. Mở
   `xdg-data/themes` cho Flatpak không giúp được: `@import` trỏ tới `/usr/share/themes` của máy, trong sandbox không có.

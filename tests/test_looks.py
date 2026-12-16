@@ -962,6 +962,48 @@ def test_window_frame_options(frame_themes, tmp_path):
     assert frames.gtk("Không có", spec) is None
 
 
+def test_a_gtk_theme_picked_by_hand_over_the_frame(frame_themes, tmp_path, monkeypatch):
+    """Cinnamon: a GTK theme picked in Cài đặt > Giao diện while the look's frame is on (another theme, or the bare
+    one the copy is made from) is a change by hand: the next look keeps it, without the frame, and the copy goes."""
+    import frames
+    monkeypatch.setattr(engine, "desktop", lambda: "cinnamon")
+    src = tmp_path / "frame-system-themes" / "caramos-dark" / "gtk-3.0"
+    src.mkdir(parents=True)
+    (src / "gtk.css").write_text("decoration {}")
+    spec = {"width": 2, "active": "#327a50", "inactive": "#5c5c5c", "corner": 12, "titlebar": "on", "close": False}
+    look = {"icons": "Tela-circle-dark", "cursor": "Bibata", "theme": "caramos-dark", "frame": spec}
+    want = engine.look_parts(look)
+    assert want["windows"] == "caramos-dark-CaramOS-Looks-*"
+    assert engine.look_parts({**look, "frame": None})["windows"] == "caramos-dark"
+    copy = frames.gtk("caramos-dark", spec)
+    now = {"icons": "Tela-circle-dark", "cursor": "Bibata", "wallpaper": None, "windows": copy}
+    monkeypatch.setattr(engine, "live_parts", lambda: dict(now))
+    assert engine.by_hand({"modules": {}, "set": want}) == {}  # either copy is the look's own
+    now["windows"] = "caramos-dark-CaramOS-Looks-2"
+    assert engine.by_hand({"modules": {}, "set": want}) == {}
+    for picked in ("caramos-dark", "Mint-Y-Aqua"):  # the bare theme too: the frame is gone
+        now["windows"] = picked
+        assert engine.by_hand({"modules": {}, "set": want}) == {"windows": picked}
+    assert frames.is_copy_of("Không-có", "Không-có" + frames.MARK + "*")  # no copy can be made of it: the theme
+    kept = engine.keep_by_hand(dict(look), {"windows": "Mint-Y-Aqua"})
+    assert kept["keep-theme"] == "Mint-Y-Aqua" and kept["theme"] == "caramos-dark"  # the desktop's theme stays the look's
+    text = (LOOK / "apply.py").read_text(encoding="utf-8")
+    assert text.index('look.get("keep-theme")') < text.index("frames.gtk(")
+    # The unused copy goes (the extension, engine.py frames-unused); the one in use stays.
+    frames.unused(copy)
+    assert (frame_themes / copy).is_dir()
+    import apply
+    gs = {"gtk-theme": "Mint-Y-Aqua", "theme": copy}
+    monkeypatch.setattr(apply, "run", lambda *a, **kw: f"'{gs[a[-1]]}'")
+    monkeypatch.setattr(apply, "gset", lambda schema, key, v: gs.__setitem__(key, v))
+    monkeypatch.setattr(engine, "LOCK", tmp_path / "lock")
+    engine.commands(["frames-unused"])
+    assert not list(frame_themes.iterdir())
+    assert gs["theme"] == "Mint-Y-Aqua"  # the window theme named the copy: the GTK theme's name, as a look sets it
+    js = (LOOK / "extension" / "caramos-look@caramos" / "extension.js").read_text(encoding="utf-8")
+    assert "'frames-unused'" in js and "changed::gtk-theme" in js and frames.MARK.strip("-") in js
+
+
 def test_title_bar_buttons_and_the_monospace_font(tmp_path, monkeypatch):
     """"Nút trên thanh tiêu đề" (all three, minimise and close, close only) on either side, the new title fonts, and
     "Phông chữ đều" (Terminal, code): the same in every window style."""
@@ -1444,7 +1486,7 @@ def test_the_window_applies_through_stdin(looks, monkeypatch):
     assert engine.run.hand == ()  # without "follow" (an older window): the look sets every part, as before
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({**look(6), "follow": ["icons"]})))
     engine.commands(["apply"])
-    assert engine.run.hand == ("cursor", "wallpaper")  # the parts not picked again keep a change made by hand
+    assert engine.run.hand == ("cursor", "wallpaper", "windows")  # the parts not picked again keep a change by hand
 
 
 def test_a_run_under_way_is_seen(monkeypatch, tmp_path):
