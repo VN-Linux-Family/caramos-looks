@@ -817,7 +817,7 @@ class Window(Adw.ApplicationWindow):
             styles = len(mods) > 1 and not (XFCE and slot in engine.XFCE_NO_STYLES)
             g = Adw.PreferencesGroup(title=tr("Tùy chỉnh") if styles else "")
             for o in basic:
-                g.add(self._option_row(slot, o, sel[o["key"]]))
+                g.add(self._applying(self._option_row(slot, o, sel[o["key"]]), o, opts, sel))
             page.add(g)
         if slot == "windows":
             page.add(self._motion_group())
@@ -826,7 +826,7 @@ class Window(Adw.ApplicationWindow):
             g = Adw.PreferencesGroup()
             exp = Adw.ExpanderRow(title=tr("Nâng cao"))
             for o in adv:
-                exp.add_row(self._option_row(slot, o, sel[o["key"]]))
+                exp.add_row(self._applying(self._option_row(slot, o, sel[o["key"]]), o, opts, sel))
             if own_logo:
                 exp.add_row(self._own_logo_row())
             g.add(exp)
@@ -978,8 +978,33 @@ class Window(Adw.ApplicationWindow):
                 chosen[o["key"]] = now
                 follow = True
         self._changed()
-        if follow:
+        # an option whose default follows this one, or one that applies only with some of its values
+        if follow or any(key in o.get("applies", {}) for o in self.mods[slot][before["use"]].get("options", [])):
             GLib.idle_add(lambda: self._rerender() and False)
+
+    @staticmethod
+    def _applying(row, o, opts, sel):
+        """row, greyed out with what it needs when the option does not apply to the part as it is now
+        (engine.not_applying: "Bo góc" of the top bar only for "Một dải nổi"); the page is drawn again when that
+        changes (_set)."""
+        unmet = engine.not_applying(o, sel)
+        if not unmet:
+            return row
+        by = {x["key"]: x for x in opts}
+        needs = []
+        for key, values in unmet.items():
+            x = by.get(key)
+            if x is None:
+                continue
+            names = [pick(c["label"]) for c in x.get("choices", []) if c["value"] in values]
+            needs.append(f'{pick(x["label"])}: {", ".join(names)}')
+        row.set_sensitive(False)
+        text = tr("Chỉ dùng khi chọn {needs}").format(needs="; ".join(needs)) if needs else ""
+        if text and hasattr(row, "set_subtitle"):
+            row.set_subtitle(text)
+        elif text:
+            row.set_tooltip_text(text)
+        return row
 
     def _option_row(self, slot, o, value):
         t = o["type"]
