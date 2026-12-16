@@ -944,16 +944,21 @@ def test_window_frame_options(frame_themes, tmp_path):
     for part in ("gtk-3.0", "gtk-4.0", "cinnamon"):
         (src / part).mkdir(parents=True)
     (src / "gtk-3.0" / "gtk.css").write_text("decoration {}")
+    (src / "gtk-3.0" / "thumbnail.png").write_bytes(b"png")
     name = frames.gtk("Mint-Y-Dark", spec)
-    assert name.startswith("Mint-Y-Dark-caramos-frame-")  # "Dark" still in it: Control Center reads the mode there
+    assert name == "Mint-Y-Dark-CaramOS-Looks-1"  # "Dark" still in it: Control Center reads the mode there
     made = frame_themes / name
     assert (made / "gtk-3.0" / "gtk.css").read_text().startswith(f'@import url("{(src / "gtk-3.0" / "gtk.css").as_uri()}");')
     assert (made / "gtk-4.0").resolve() == src / "gtk-4.0" and not (made / "gtk-3.0" / "gtk-dark.css").exists()
-    assert frames.gtk("Mint-Y-Dark", spec) == name
-    other = frames.gtk("Mint-Y-Dark", {**spec, "width": 1})
-    assert other != name and not made.exists() and (src / "gtk-4.0").is_dir()  # a link went, not the theme
+    assert (made / "gtk-3.0" / "thumbnail.png").resolve() == src / "gtk-3.0" / "thumbnail.png"  # its picture in Cài đặt
+    assert not (made / "cinnamon").exists()  # not listed among the desktop themes in Cài đặt > Giao diện
+    assert frames.gtk("Mint-Y-Dark", spec, now=name) == name  # the same frame: made once
+    # Another frame: the other name (the window manager reads a theme again only when its name changes); one goes.
+    other = frames.gtk("Mint-Y-Dark", {**spec, "width": 1}, now=name)
+    assert other == "Mint-Y-Dark-CaramOS-Looks-2" and not made.exists() and (src / "gtk-4.0").is_dir()
+    assert frames.gtk("Mint-Y-Dark", spec, now=other) == name and not (frame_themes / other).exists()
     frames.prune()
-    assert not list(frame_themes.glob("*caramos-frame*"))
+    assert not list(frame_themes.iterdir())
     assert frames.gtk("Không có", spec) is None
 
 

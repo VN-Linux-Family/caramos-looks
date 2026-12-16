@@ -1449,7 +1449,8 @@ def apply(look):
     # "Viền cửa sổ", "Góc cửa sổ", "Thanh tiêu đề": Muffin draws the frames with the GTK theme, so a copy of it
     # with the frame's CSS is the GTK and the window theme (frames.gtk); the theme itself when it cannot be made.
     import frames
-    theme = (frames.gtk(look["theme"], look["frame"]) if look.get("frame") else None) or look["theme"]
+    now = run("gsettings", "get", i, "gtk-theme").strip("'") if look.get("frame") else None
+    theme = (frames.gtk(look["theme"], look["frame"], now) if look.get("frame") else None) or look["theme"]
     if theme == look["theme"]:
         frames.prune()
     gset(i, "gtk-theme", theme)

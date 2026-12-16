@@ -500,8 +500,9 @@ def apply(look, orig):
     # on the Windows look), nor light ones on a dark look.
     frames = next((t for t in (look["theme"], look.get("own-theme")) if t and has_frames(t)), None)
     import frames as frame_themes
-    # "Viền cửa sổ": a copy of the frames with the border painted in (frames.xfwm4); the frames as they are otherwise.
-    drawn = frame_themes.xfwm4(frames, look["frame"]) if frames and (look.get("frame") or {}).get("width") else None
+    # "Viền cửa sổ", "Góc cửa sổ", "Thanh tiêu đề": a copy of the frames redrawn (frames.xfwm4); as they are otherwise.
+    drawn = frame_themes.xfwm4(frames, look["frame"], get("xfwm4", "/general/theme")) \
+        if frames and look.get("frame") else None
     if not drawn:
         frame_themes.prune()
     if frames:
