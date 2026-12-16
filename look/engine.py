@@ -1120,12 +1120,18 @@ FIT = {"zoom": ("zoom", 5), "scaled": ("scaled", 4), "centered": ("centered", 1)
        "spanned": ("spanned", 6)}
 
 
+# "Cỡ biểu tượng trên màn hình nền" (Hình nền): Nemo's zoom level of the desktop (its menu "Kích thước biểu tượng":
+# Nhỏ, Bình thường, Lớn: 32, 48, 64 px), and xfdesktop's /desktop-icons/icon-size in px.
+DESKTOP_ICON_SIZE = {"small": (2, 32), "normal": (3, 48), "large": (4, 64)}
+
+
 def desktop_look(sel):
-    """What Hình nền picks besides the picture: "fit" (FIT's key) and "desktop-icons" False, only when picked; the
-    account's own stays otherwise (apply.follow_setting)."""
+    """What Hình nền picks besides the picture: "fit" (FIT's key), "desktop-icons" False and "desktop-icon-size"
+    (DESKTOP_ICON_SIZE's key), only when picked; the account's own stays otherwise (apply.follow_setting)."""
     wp = sel["wallpaper"]
     return {**({"fit": wp["fit"]} if wp.get("fit", "system") != "system" else {}),
             **({"desktop-icons": False} if wp.get("icons", True) is False else {}),
+            **({"desktop-icon-size": wp["icon_size"]} if wp.get("icon_size", "system") != "system" else {}),
             **({"slideshow": int(wp["slideshow"])} if slideshow(sel) else {})}
 
 

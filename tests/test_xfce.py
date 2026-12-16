@@ -560,12 +560,15 @@ def test_wallpaper_position_and_desktop_icons_on_xfce(xf, monkeypatch):
     xfce.put("xfce4-desktop", styles[0], "int", 4)  # one screen of its own: it gets it back
     before = {p: xf.value("xfce4-desktop", p) for p in styles}
     icons = xf.value("xfce4-desktop", "/desktop-icons/style")
-    xfce.apply({**look, "fit": "centered", "desktop-icons": False}, orig)
+    size = xf.value("xfce4-desktop", "/desktop-icons/icon-size")
+    xfce.apply({**look, "fit": "centered", "desktop-icons": False, "desktop-icon-size": "large"}, orig)
     assert {xf.value("xfce4-desktop", p) for p in styles} == {"1"}
     assert xf.value("xfce4-desktop", "/desktop-icons/style") == "0"
+    assert xf.value("xfce4-desktop", "/desktop-icons/icon-size") == "64"
     xfce.apply(look, orig)
     assert {p: xf.value("xfce4-desktop", p) for p in styles} == before
     assert xf.value("xfce4-desktop", "/desktop-icons/style") == icons
+    assert xf.value("xfce4-desktop", "/desktop-icons/icon-size") == size
 
 
 def test_slideshow_on_xfce(xf, monkeypatch):

@@ -864,6 +864,39 @@ def test_wallpaper_position_and_desktop_icons(tmp_path, monkeypatch):
     assert gs == {"picture-options": "'centered'", "desktop-layout": "'true::false'"}
 
 
+def test_desktop_icon_size(tmp_path, monkeypatch):
+    """"Cỡ biểu tượng trên màn hình nền": Nemo's zoom level of each screen's desktop (desktop-metadata, as its menu
+    "Kích thước biểu tượng" writes it), the rest of the file as it is; back as it was once the pick goes."""
+    import apply
+    sel = engine.resolve(MODS, active_look("win-light", wallpaper={"icon_size": "large"})["modules"], "light")
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
+    assert engine.build_look(MODS, sel, "light", orig, None)["desktop-icon-size"] == "large"
+    assert engine.xfce_look(MODS, sel, "light", orig, "", None)["desktop-icon-size"] == "large"
+    plain = engine.resolve(MODS, active_look("win-light")["modules"], "light")
+    assert "desktop-icon-size" not in engine.build_look(MODS, plain, "light", orig, None)
+    monkeypatch.setattr(apply, "LOOK_SET", tmp_path / "look-set.json")
+    meta = tmp_path / "desktop-metadata"
+    monkeypatch.setattr(apply, "NEMO_DESKTOP", meta)
+    apply.set_desktop_icon_size({"desktop-icon-size": "small"})  # nemo-desktop never ran: the first screen
+    assert apply.desktop_zooms() == {"desktop-monitor-0": "2"}
+    apply.set_desktop_icon_size({})
+    assert apply.desktop_zooms() == {"desktop-monitor-0": None}
+    before = ("[desktop-monitor-0]\nnemo-icon-view-keep-aligned=true\n\n[desktop-monitor-1]\n"
+              "nemo-icon-view-zoom-level=1\n\n[trash]\nnemo-icon-position=96,34\nmonitor=0\n")
+    meta.write_text(before)
+    apply.set_desktop_icon_size({"desktop-icon-size": "large"})
+    assert apply.desktop_zooms() == {"desktop-monitor-0": "4", "desktop-monitor-1": "4"}
+    assert "[trash]\nnemo-icon-position=96,34\nmonitor=0" in meta.read_text()
+    apply.set_desktop_icon_size({})
+    assert meta.read_text() == before  # each screen's own again
+    apply.set_desktop_icon_size({"desktop-icon-size": "normal"})
+    apply.set_desktop_zooms({"desktop-monitor-0": "5"})  # Lớn hơn, in the desktop's menu since: it stays
+    apply.set_desktop_icon_size({})
+    assert apply.desktop_zooms() == {"desktop-monitor-0": "5", "desktop-monitor-1": "3"}
+    text = (LOOK / "apply.py").read_text(encoding="utf-8")
+    assert text.index("set_desktop_icon_size(look)") < text.index('["nemo-desktop", "--quit"]')
+
+
 def test_slideshow(tmp_path, monkeypatch):
     """"Đổi ảnh trong cùng thư mục": Cinnamon's slideshow over the folder of the picture set, every N minutes; the
     pictures themselves (no blurred copy); back as it was once off. A picture it moved on to is not "changed by hand"."""
