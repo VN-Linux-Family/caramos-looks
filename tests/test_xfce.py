@@ -1292,14 +1292,39 @@ def test_the_launcher_options_come_to_xfce_with_the_plugin(xf):
     assert ("xfce4-panel", f"{w}/columns") not in xf.own
 
 
+def test_the_control_center_page_on_xfce_names_its_tiles(monkeypatch):
+    """The Control Center's line in the sidebar on Xfce: no style there to name, so "Như CaramOS" with every tile on,
+    else how many are; on Cinnamon the style's name as before."""
+    gi = pytest.importorskip("gi")
+    try:
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        import customize
+    except (ValueError, ImportError):
+        pytest.skip("no GTK 4 or libadwaita")
+    me = type("W", (), {"mods": MODS})()
+    tiles = next(o for o in MODS["control-center"]["quick"]["options"] if o["key"] == "tiles")["default"]
+    summary = lambda chosen: customize.Window._summary(me, "control-center", chosen)
+    monkeypatch.setattr(customize, "XFCE", True)
+    assert summary({"use": "quick", "tiles": tiles}) == customize.tr("Như CaramOS")
+    assert summary({"use": "quick", "tiles": ["wifi", "dnd"]}) == customize.tr("{on}/{all} ô").format(on=2, all=10)
+    assert summary({"use": "quick", "tiles": []}) == customize.tr("{on}/{all} ô").format(on=0, all=10)
+    monkeypatch.setattr(customize, "XFCE", False)
+    assert summary({"use": "quick", "tiles": ["wifi"]}) == customize.pick(MODS["control-center"]["quick"]["name"])
+
+
 def test_the_control_center_tiles_come_to_xfce_with_the_plugin(xf, monkeypatch):
     """"Ô trong bảng" on Xfce once xfce4-caramos-plugin has cc-tiles: the page shows it, and the Control Center gets
     the tiles shown as its "tiles" (in the plugin's order; [] for none, the sliders stay). Every tile on, another look
     or a plugin without cc-tiles: the property goes (the plugin's own: all)."""
     opt = next(o for o in MODS["control-center"]["caramos"]["options"] if o["key"] == "tiles")
-    assert engine.xfce_off(opt)
+    assert engine.xfce_off(opt) and "control-center" in engine.xfce_slots_off()
     engine.PLUGIN_FEATURES.write_text("clock-1\ncc-tiles\n")
-    assert not engine.xfce_off(opt)
+    assert not engine.xfce_off(opt) and "control-center" not in engine.xfce_slots_off()
+    # The page has the tiles alone: the styles are Cinnamon's restyled applets, the plugin's Control Center is its own.
+    assert "control-center" in engine.XFCE_NO_STYLES
+    assert all([o["key"] for o in m["options"] if not engine.xfce_off(o)] == ["tiles"]
+               for m in MODS["control-center"].values())
 
     def look(tiles):
         modules = json.loads(json.dumps(engine.load_preset("caramos-dark")["modules"]))
