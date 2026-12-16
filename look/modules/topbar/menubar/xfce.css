@@ -209,6 +209,20 @@
 /*@end@*/
 /*@end@*/
 /*@if workspaces_place != 'none'@*/
+/*@if WS_ITEM@*/
+
+/* "Không gian làm việc" with xfce4-caramos-plugin's caramos-workspaces (workspaces-1, in the pager's place,
+   engine.XFCE_PAGER): the plugin draws Cinnamon's switcher itself, at the application's priority, above this layer:
+   dots of its text colour (currentColor), the one in use longer and filled, or numbers in small pills. The look gives
+   it the bar's text colour, and a workspace with no window is dimmer (caramos-ws-empty). */
+#caramos-workspaces .caramos-ws-mark {
+  color: @{ fg }@;
+}
+
+#caramos-workspaces button.caramos-ws-empty:not(:checked) .caramos-ws-mark {
+  opacity: 0.5;
+}
+/*@else@*/
 
 /* "Không gian làm việc": Xfce's pager (engine.XFCE_PAGER) as Cinnamon draws its switcher: dots, the one in use filled
    (not longer: the pager lays its buttons out all as wide as the widest), or numbers in small pills (the look names
@@ -257,5 +271,6 @@
 #pager-250 button:checked label {
   color: @{ '#1b1b1b' if light(fg) else '#ffffff' }@;
 }
+/*@end@*/
 /*@end@*/
 /*@end@*/

@@ -1551,6 +1551,54 @@ def test_the_workspaces_have_numbers_on_xfce(xf):
     assert "#pager-250 button:checked label" in css and "font-size: 1px;" not in css
 
 
+def test_the_workspaces_are_caramos_workspaces_with_the_plugin(xf):
+    """"Không gian làm việc" on Xfce once xfce4-caramos-plugin has workspaces-1: caramos-workspaces in the pager's place
+    (engine.XFCE_PAGER) with its style, drawn as Cinnamon's switcher: the dot in use longer, empty workspaces dimmer;
+    "Số" names no workspace (it draws its numbers). The pager, with its CSS and names, with an older plugin."""
+    def look(kind, place="left", pid="win-light", slot="taskbar"):
+        modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
+        modules[slot].update(workspaces_place=place, workspaces=kind)
+        return engine.resolve(MODS, modules, "light")
+    own = lambda sel: [o for p in engine.xfce_look(MODS, sel, "light", {}, "")["panels"] for o in p.get("own", [])
+                       if o[0] == engine.XFCE_PAGER]
+    assert own(look("dots"))[0][1] == "pager"
+    engine.PLUGIN_FEATURES.write_text("workspaces-1\n")
+    for kind in ("dots", "numbers"):
+        sel = look(kind)
+        assert own(sel) == [[engine.XFCE_PAGER, "caramos-workspaces", {"style": ["string", kind]}]]
+        assert engine.xfce_look(MODS, sel, "light", {}, "")["workspace-numbers"] is False
+        css = engine.compose_xfce(MODS, sel, "light")
+        assert "#pager-250" not in css and "#caramos-workspaces button.caramos-ws-empty:not(:checked)" in css
+        # The plugin draws the marks at the application's priority, from their colour: the look gives the bar's
+        # text colour, never a see-through one (the dots would be gone).
+        assert "color: transparent" not in css.split("#caramos-workspaces .caramos-ws-mark {")[1].split("}")[0]
+    for pid, slot in (("caramos", "taskbar"), ("caramos-classic", "taskbar"), ("mac-light", "topbar")):
+        css = engine.compose_xfce(MODS, look("dots", pid=pid, slot=slot), "light")
+        assert "#caramos-workspaces .caramos-ws-mark {" in css and "#pager-250" not in css, pid
+    assert not own(look("dots", "none"))
+
+
+def test_a_plugin_of_the_look_that_changes_kind_restarts_the_panel(xf, monkeypatch):
+    """The pager and caramos-workspaces share their id: xfce4-panel makes its plugins only when it starts, so a new
+    kind under an id restarts it; the same kind does not."""
+    stops = []
+    monkeypatch.setattr(xfce, "live", lambda: True)
+    monkeypatch.setattr(xfce, "stop_panel", lambda: stops.append("stop"))
+    monkeypatch.setattr(xfce, "start_panel", lambda: stops.append("start"))
+    monkeypatch.setattr(xfce, "clear_of_bars", lambda edges: None)
+    modules = json.loads(json.dumps(engine.load_preset("win-light")["modules"]))
+    modules["taskbar"].update(workspaces_place="left")
+    look = engine.xfce_look(MODS, engine.resolve(MODS, modules, "light"), "light", {}, "")
+    xfce.write_panels(look["panels"], look["dock"])
+    stops.clear()
+    xfce.write_panels(look["panels"], look["dock"])
+    assert stops == []
+    engine.PLUGIN_FEATURES.write_text("workspaces-1\n")
+    look = engine.xfce_look(MODS, engine.resolve(MODS, modules, "light"), "light", {}, "")
+    xfce.write_panels(look["panels"], look["dock"])
+    assert stops == ["stop", "start"] and xf.own[("xfce4-panel", "/plugins/plugin-250")] == "caramos-workspaces"
+
+
 def test_the_middle_clock_is_caramos_clock_with_the_plugin(xf):
     """"Đồng hồ ở giữa thanh" on Xfce: caramos-clock once xfce4-caramos-plugin has clock-2 (the Control Center's clock
     with its lunar date and calendar), as Cinnamon has it; Xfce's clock with an older plugin."""
