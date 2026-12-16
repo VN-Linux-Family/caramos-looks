@@ -413,22 +413,35 @@ giao diện, cỡ chữ.
 | `title_buttons` | choice | `all`: thu nhỏ, phóng to, đóng; `close`: chỉ nút đóng; `min_close` | `all` | XML (`button_layout` của xfwm4) |
 | `title` | choice | thêm `Be Vietnam Pro Medium 10`, `Noto Sans Bold 10`, `Noto Sans Mono Bold 10` (Ubuntu Sans thiếu chữ tiếng Việt, xem 9.2) | `caramos` | XML |
 
-**Cinnamon:** Muffin vẽ khung theo `metacity-1/metacity-theme-3.xml` của theme cửa sổ, đặt riêng ở
-`org.cinnamon.desktop.wm.preferences theme`. CaramOS Looks dựng một theme khung trong `~/.themes/caramos-look-frame` từ
-theme đang dùng:
-- đổi `frame_geometry`: `left_width`, `right_width`, `bottom_width`, `title_vertical_pad`, `rounded_*`;
-- với `titlebar` = `off`: `has_title="false"` cho kiểu `normal`.
+**Đã làm (16/12), kiểm trên máy ảo 1.5.4:** `frame`, `frame_width`, `frame_color`, `corner`, `titlebar` (`on`,
+`thin`). Chưa làm `titlebar` = `off`.
 
-Ứng dụng GTK 4/libadwaita tự vẽ khung (CSD) nên không theo. Viền của chúng có thể đổi qua `~/.config/gtk-4.0/gtk.css`:
-Thử.
+**Cinnamon:** Muffin 6.6 không đọc `metacity-1` nữa. Cinnamon-Delight không có tệp XML metacity nào, và đổi
+`org.cinnamon.desktop.wm.preferences theme` không làm khung đổi. Muffin vẽ khung bằng CSS của theme GTK (`gtk-theme`):
+`.ssd decoration`, `.titlebar.default-decoration`, `button.titlebutton`. Vì vậy `look/frames.py` dựng
+`~/.local/share/themes/<theme>-caramos-frame-<mã>`:
+- `gtk-3.0/gtk.css` (và `gtk-dark.css` nếu có) `@import` CSS của theme rồi thêm phần khung:
+  - viền: `box-shadow: 0 0 0 Npx` trên `.ssd decoration`, `:backdrop` màu xám;
+  - góc: `border-radius` của `decoration` và thanh tiêu đề (và nút đóng của kiểu Windows);
+  - thanh thấp: `min-height` 20 px cho thanh tiêu đề và nút;
+  - cửa sổ phóng to hay xếp cạnh không có viền, không bo góc.
+- Các thư mục khác (`gtk-4.0`, `cinnamon`...) là liên kết tới thư mục của theme.
+- Theme này là `gtk-theme` và theme cửa sổ. Tên vẫn bắt đầu bằng tên theme, nên chữ "dark" trong tên vẫn còn cho Control
+  Center đọc chế độ.
+
+Chỉ khung do Muffin vẽ (`.ssd`) thay đổi. Ứng dụng tự vẽ thanh tiêu đề (header bar GTK, libadwaita) giữ nguyên.
+
+"Màu viền" Tự động: màu nhấn của kiểu cửa sổ khi cửa sổ đang dùng, xám khi không. Kiểu "CaramOS cổ điển" có màu nhấn
+cam, nên dùng xanh CaramOS (cam chỉ dành cho khế).
 
 `title_buttons` trên Cinnamon: `org.cinnamon.desktop.wm.preferences button-layout`.
 
-**Xfce:** xfwm4 dùng theme ảnh (`themerc` và các tệp xpm). CaramOS Looks dựng một theme xfwm4 đơn sắc bằng Pillow:
-- viền đặc N px;
-- thanh tiêu đề thường, thấp, hoặc chỉ cao bằng viền.
+**Xfce:** chỉ có viền. `frames.xfwm4()` chép ảnh xfwm4 của theme rồi tô bằng Pillow:
+- ảnh cạnh trái, phải, dưới: rộng N px, màu viền;
+- N hàng trên cùng của thanh tiêu đề và các nút, cột ngoài của hai góc trên: viền đi trọn quanh cửa sổ; điểm trong suốt
+  của góc bo vẫn trong suốt.
 
-Làm được, nhưng đây là khối lớn nhất. Phải thử trên máy ảo trước khi hứa.
+`corner` và `titlebar` có `"xfce": false`: ảnh nút và góc của xfwm4 có cỡ cố định, đổi được nhưng dễ vỡ.
 
 ### 9.2 Phông chữ
 

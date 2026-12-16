@@ -499,8 +499,13 @@ def apply(look, orig):
     # A theme without frames of its own gets CaramOS's of the same half: not those of the look before (macOS buttons
     # on the Windows look), nor light ones on a dark look.
     frames = next((t for t in (look["theme"], look.get("own-theme")) if t and has_frames(t)), None)
+    import frames as frame_themes
+    # "Viền cửa sổ": a copy of the frames with the border painted in (frames.xfwm4); the frames as they are otherwise.
+    drawn = frame_themes.xfwm4(frames, look["frame"]) if frames and (look.get("frame") or {}).get("width") else None
+    if not drawn:
+        frame_themes.prune()
     if frames:
-        put("xfwm4", "/general/theme", "string", frames)
+        put("xfwm4", "/general/theme", "string", drawn or frames)
     else:
         reset("xfwm4", "/general/theme")
     if look.get("buttons"):

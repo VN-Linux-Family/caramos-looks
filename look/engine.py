@@ -1051,6 +1051,30 @@ def slideshow(sel):
     return int(v) if v.isdigit() else None
 
 
+# "Viền cửa sổ", "Góc cửa sổ", "Thanh tiêu đề" (Cửa sổ): frames.py makes the frame theme when the look is applied.
+CORNER = {"square": 0, "round": 8, "rounder": 12}
+# "Màu viền" Tự động: the style's accent on the window in use (CaramOS green where the accent is orange: orange is for
+# the khế only), grey on the others.
+FRAME_GREEN = {"light": "#2b6a44", "dark": "#327a50"}
+FRAME_GREY = {"light": "#a3a3a3", "dark": "#5c5c5c"}
+
+
+def frame_look(mods, sel, variant):
+    """{"frame": frames.py's spec} when the look picks a frame of its own; {} keeps the theme's (all at default)."""
+    w = sel["windows"]
+    line = w.get("frame", "theme") == "line"
+    corner, thin = CORNER.get(w.get("corner", "theme")), w.get("titlebar", "on") == "thin"
+    if not line and corner is None and not thin:
+        return {}
+    mod = mods["windows"][w["use"]]
+    accent = FRAME_GREEN[variant] if w["use"] == "caramos" else mod["palette"][variant]["ACCENT"]
+    colour = w.get("frame_color", AUTO)
+    return {"frame": {"width": int(w.get("frame_width", 1)) if line else 0,
+                      "active": accent if colour == AUTO else colour, "inactive": FRAME_GREY[variant],
+                      "corner": corner, "titlebar": "thin" if thin else "on",
+                      "close": w["use"] == "caramos"}}  # Windows buttons: the close one fills the corner
+
+
 # "Nút trên thanh tiêu đề": the buttons a window's title bar shows, in Cinnamon's order at the right.
 TITLE_BUTTONS = {"all": ("minimize", "maximize", "close"), "min_close": ("minimize", "close"), "close": ("close",)}
 
@@ -1128,6 +1152,7 @@ def build_look(mods, sel, variant, orig, pins):
     wp = sel["wallpaper"]["file"]
     look["bg"] = None if wp == "caramos" else wp if wp.startswith("/") else f"{apply.WALLS}/{wp}"
     look.update(desktop_look(sel))
+    look.update(frame_look(mods, sel, variant))
     look["pins"] = pins or orig["pins"]
     look["gwl"] = dict(apply.GWL_NAMES) if sel["taskbar"].get("labels") else orig.get("gwl", {})
     if font_pick(sel):
@@ -1493,7 +1518,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
             **({"title-buttons": w["title_buttons"]} if w.get("title_buttons", "all") != "all" else {}),
             **({"mono-font": w["mono_font"]} if w.get("mono_font", "system") != "system" else {}),
-            **desktop_look(sel),
+            **desktop_look(sel), **frame_look(mods, sel, variant),
             "shadow": None if w["shadow"] == "caramos" else w["shadow"], "dark": variant == "dark",
             "own-theme": own_set(variant == "dark")["theme"],
             "css": css, "islands": variant if xfce_part(tb, sel["taskbar"], "panel", "bar") == "islands" else None,
