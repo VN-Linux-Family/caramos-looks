@@ -68,6 +68,8 @@
           "caramos",
           "%H:%M",
           "%a %e thg %m  %H:%M",
+          "%a %d/%m  %H:%M",
+          "%H:%M  %d/%m/%Y",
           "date-lunar"
          ]
         },

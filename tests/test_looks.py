@@ -4297,6 +4297,9 @@ def test_the_clock_has_12_hours_and_seconds(tmp_path, monkeypatch):
         return engine.build_look(MODS, engine.resolve(MODS, modules, "light"), "light", orig, None)
     assert look("mac-light", hours="12")["clock"] == "%a %e thg %m  %-I:%M %p"
     assert look("mac-light", seconds=True)["clock"] == "%a %e thg %m  %H:%M:%S"
+    # Round 3 (gap doc 15.2): the date in figures, after the weekday or after the time (as Windows 11).
+    assert look("mac-light", format="%a %d/%m  %H:%M")["clock"] == "%a %d/%m  %H:%M"
+    assert look("mac-light", format="%H:%M  %d/%m/%Y", hours="12")["clock"] == "%-I:%M %p  %d/%m/%Y"
     plain = look("caramos-classic")
     assert not any(k in plain for k in apply.CLOCK_GS)
     own = look("caramos-classic", hours="12", seconds=True)

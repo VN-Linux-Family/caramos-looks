@@ -41,6 +41,20 @@
           }
         },
         {
+          "value": "%a %d/%m  %H:%M",
+          "label": {
+            "vi": "Thứ, ngày/tháng và giờ",
+            "en": "Day, day/month and time"
+          }
+        },
+        {
+          "value": "%H:%M  %d/%m/%Y",
+          "label": {
+            "vi": "Giờ và ngày tháng năm",
+            "en": "Time and full date"
+          }
+        },
+        {
           "value": "date-lunar",
           "label": {
             "vi": "Ngày và âm lịch",
