@@ -839,6 +839,10 @@ TASKLIST_SETTINGS = {"show-labels": ("bool", True), "grouping": ("uint", 0), "fl
 XFCE_EDGES = {"bottom": 12, "top": 11, "left": 5}  # xfce4-panel's snap positions along a whole edge
 XFCE_ISLANDS = (("left", 8), ("center", 10), ("right", 4))  # bottom left, middle, right: CaramOS's three panels
 XFCE_ISLANDS_TOP = (("left", 6), ("center", 9), ("right", 2))  # the same along the top edge
+# The room the tray, the status, the Control Center's clock ("Wednesday 10:06, 16 December") and Feedback & Help take
+# in a corner, measured on the VM (xfce4-caramos-plugin 2.3.0): the dock with no top bar keeps clear of it
+# (xfce.dock_fit).
+XFCE_DOCK_SIDE = 420
 XFCE_HIDE = {"false": 0, "intel": 1, "true": 2}  # autohide-behavior: never, when a window covers it, always
 
 
@@ -916,16 +920,15 @@ def xfce_layout(mods, sel, pins=None):
             panels += [{**base, "position": pos, "length": 1, "plugins": ids[z], **({"icon": 16} if z == "right" else {})}
                        for z, pos in (XFCE_ISLANDS_TOP if side == "top" else XFCE_ISLANDS) if ids[z]]
         elif kind == "dock" and side in ("bottom", "top") and (ids["left"] or ids["right"]):
-            # With no top bar the Start button, the tray and the clock come down to the dock. On Cinnamon they sit at
-            # the two ends of its see-through panel, the shelf in the middle; here they hung beside the shelf in its
-            # one panel (owner 16/12). Now as on Cinnamon: a see-through panel along the whole edge, its zones apart
-            # as a bar's. Three panels, one in each corner, ran into each other at 1366 px (the shelf and the clock
-            # are wide). The panel's icons are the top bar's size (16 px): docklike sizes the shelf's itself.
-            plugins = list(ids["left"])
-            for z in ("center", "right"):
+            # With no top bar the Start button, the tray and the clock come down to the dock: on Cinnamon they sit at
+            # the two ends of its see-through panel, the shelf in the middle. Here as CaramOS's islands: a see-through
+            # panel in each corner, at the top bar's icon size (16 px), and the shelf alone in the middle, centred
+            # (owner 16/12). "fit": the room the corners take at each side, so that xfce.py sizes the shelf's icons
+            # down to the screen's width when they would run into the corners (docklike does not shrink).
+            for z, pos in (XFCE_ISLANDS_TOP if side == "top" else XFCE_ISLANDS):
                 if ids[z]:
-                    plugins += [next(seps)] + ids[z]
-            panels.append({**base, "position": XFCE_EDGES[side], "length": 100, "icon": 16, "plugins": plugins})
+                    panels.append({**base, "position": pos, "length": 1, "plugins": ids[z],
+                                   **({"fit": XFCE_DOCK_SIDE} if z == "center" else {"icon": 16})})
         elif kind == "dock":
             panels.append({**base, "position": {"bottom": 10, "top": 9}.get(side, XFCE_EDGES[side]), "length": 1,
                            "plugins": ids["left"] + ids["center"] + ids["right"]})
@@ -1439,6 +1442,8 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
                      "vertical": tb["layout"].get("panel") == "left",
                      "top": sel["taskbar"].get("position") == "top",
                      "pins": xfce_pins(pins),
+                     "gap": int(sel["taskbar"].get("gap", 16)),
+                     "fit": next((p["fit"] for p in panels if p.get("fit")), None),
                      # A taskbar's own marks (the shelf: an orange bar under the focused app, a dot under the others).
                      **xfce_marks(tb, sel["taskbar"])}}
 
