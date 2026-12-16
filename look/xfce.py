@@ -618,6 +618,7 @@ def apply(look, orig):
     else:
         caramos_panels(orig.get("pins"), start)
     write_clock(look.get("clock"))
+    write_status_time(look.get("status-time"))
     write_launcher(look.get("launcher-options"), start)
     write_cc_tiles(look.get("cc-tiles"))
     write_workspace_names(look.get("workspace-numbers"))
@@ -759,6 +760,16 @@ def write_clock(clock):
             put(PANEL, f"{at}/{key}", *clock[key])
         else:
             reset(PANEL, f"{at}/{key}")
+
+
+def write_status_time(value):
+    """The Control Center's "status-time" (engine.xfce_status_time): "keep", or None for the plugin's own (unset)."""
+    import engine
+    at = f"/plugins/plugin-{engine.XFCE_ITEMS['control-center']}/status-time"
+    if value:
+        put(PANEL, at, "string", value)
+    elif at in props(PANEL, at.rsplit("/", 1)[0]):
+        reset(PANEL, at)
 
 
 LAUNCHER_PROPS = {"view": "string", "columns": "uint", "icon-size": "uint", "place": "string", "size": "string",

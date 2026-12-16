@@ -1389,6 +1389,23 @@ def test_the_middle_clock_is_caramos_clock_with_the_plugin(xf):
     assert props["clock-format"] == ["string", "%A %H:%M, %-d tháng %-m"] and props["clock-lunar"] == ["string", "none"]
     (kind, props), _ = middle("win-light", seconds=True)
     assert props["clock-seconds"] == ["bool", True] and props["clock-format"][1].endswith(":%S")
+    # status-2: the time stays in the status pill ("status-time" keep), the middle has the date and the lunar one.
+    def status_time(pid, place="center"):
+        modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
+        modules["taskbar"]["clock_place"] = place
+        return engine.xfce_look(MODS, engine.resolve(MODS, modules, "light"), "light", {}, "")["status-time"]
+    assert status_time("caramos") is None
+    engine.PLUGIN_FEATURES.write_text("clock-1\nclock-2\nstatus-1\nstatus-2\n")
+    (kind, props), _ = middle("caramos")
+    assert props["clock-format"] == ["string", "%-d/%-m"] and props["clock-lunar"] == ["string", "short"]
+    assert status_time("caramos") == "keep"
+    assert status_time("caramos", "right") is None and status_time("caramos-classic") is None
+    assert status_time("win-light") is None  # its own format: the plugin takes the time out of the pill
+    at = ("xfce4-panel", "/plugins/plugin-5/status-time")
+    xfce.write_status_time("keep")
+    assert xf.own[at] == "keep"
+    xfce.write_status_time(None)
+    assert at not in xf.own
 
 
 def test_caramos_classic_gets_back_the_accounts_dock_pins(xf, monkeypatch):
