@@ -56,3 +56,24 @@ def auto_dark_units(tmp_path, monkeypatch):
     monkeypatch.setattr(autodark, "UNITS", tmp_path / "systemd-user")
     monkeypatch.setattr(autodark, "systemctl", lambda *a: calls.append(a))
     return calls
+
+
+@pytest.fixture(autouse=True)
+def wall_cache(tmp_path, monkeypatch):
+    """wallimg.py's pictures (the wallpapers made, the bars' strips on Xfce) in a folder of the test's."""
+    import wallimg
+    monkeypatch.setattr(wallimg, "CACHE", tmp_path / "wall")
+    return tmp_path / "wall"
+
+
+@pytest.fixture(autouse=True)
+def xfwm4_compositing(monkeypatch):
+    """xfwm4's compositor on, as CaramOS has it, never the setting of the computer running the tests."""
+    import xfce
+    monkeypatch.setattr(xfce, "compositing", lambda: True)
+
+
+def draws_svg():
+    """Whether GdkPixbuf draws SVG here (python3-gi and librsvg): the bars' strips on Xfce need it. CI has neither."""
+    import wallimg
+    return wallimg._svg_image('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>') is not None

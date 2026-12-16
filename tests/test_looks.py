@@ -15,6 +15,7 @@ import types
 import xml.etree.ElementTree as ET
 
 import pytest
+from conftest import draws_svg
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LOOK = pathlib.Path(os.environ.get("LOOK_DIR", ROOT / "dist" / "look"))
@@ -1600,8 +1601,34 @@ def test_refresh_writes_the_stylesheets_again(user_files):
     assert engine.CSS_OUT.read_text() == css
     assert apply.USER_GTK.read_text() == apply.MARK + "\n" + gtk
     assert engine.DESKTOP_LABELS["dark"] in gtk  # the labels the wallpaper asked for, not the variant's
+    apply.USER_GTK.write_text(apply.MARK + "\n/* old */" + engine.XFCE_WRAPPER_PLAIN)  # Xfce, a bar with a strip
+    apply.REFRESHED.unlink()
+    engine.refresh()
+    assert apply.USER_GTK.read_text() == apply.MARK + "\n" + gtk + engine.XFCE_WRAPPER_PLAIN
     assert apply.REFRESHED.exists()
     assert engine.ENGINE_MARK.read_text() == str(engine.HERE / "engine.py")  # for the extension's repairs
+
+
+def test_the_looks_gtk_css_is_written_only_when_it_changes(user_files):
+    """~/.config/gtk-3.0/gtk.css: every open GTK app reads it again when it changes, so the same text is not written
+    again; a file of the person's own stays as it is, Xfce's line for a bar's strip with it (engine.xfce_user_gtk)."""
+    apply = user_files
+    text = engine.xfce_user_gtk("/* look */", {"strips": True})
+    apply.user_gtk(text)
+    before = apply.USER_GTK.stat().st_mtime_ns
+    os.utime(apply.USER_GTK, ns=(before - 10**9, before - 10**9))
+    apply.user_gtk(text)
+    assert apply.USER_GTK.stat().st_mtime_ns == before - 10**9 and apply.USER_GTK.read_text() == text
+    apply.user_gtk(engine.xfce_user_gtk("/* look */", {"strips": False}))
+    assert engine.XFCE_WRAPPER_PLAIN not in apply.USER_GTK.read_text()
+    apply.user_gtk(None)  # CaramOS's own look
+    assert not apply.USER_GTK.exists()
+    mine = "/* mine */\n.window { color: red; }\n"
+    apply.USER_GTK.write_text(mine)
+    with pytest.raises(SystemExit):
+        apply.user_gtk(text)
+    apply.user_gtk(None)
+    assert apply.USER_GTK.read_text() == mine
 
 
 def test_refresh_leaves_the_users_own_gtk_css_and_a_restored_look(user_files):
@@ -4618,14 +4645,20 @@ def test_every_bar_takes_its_shape():
     panel = css[css.index("#panel.panel-bottom {"):].split("}")[0]
     assert "border: 8px solid transparent;" in panel and "strip.svg\") 20 20 20 20;" in panel
     assert "background-color: transparent;" in panel
-    # Xfce: neither (engine.xfce_options). The Start button runs in a window of its own at the strip's corner.
+    # Xfce: xfce4-panel paints strip.svg stretched under the panel (engine.xfce_strips), no border; the plugins in a
+    # window of their own paint it under them; the Start button and the last one sit inside it.
     assert "8px solid transparent" not in xcss and "12px 12px 0 0" not in xcss
+    if draws_svg():  # the strip is a picture drawn from strip.svg
+        assert "#docklike-2 > * {" in xcss and "repeat-x" in xcss.split("#docklike-2 > * {")[1].split("}")[0]
+        assert "#caramos-launcher-1 button {\n  margin-left: 12px;" in xcss
     strip = drawn({"radius": 12, "float": 8, "border": "accent"}, "caramos", "strip")
     assert 'height="64"' in strip and 'rx="12"' in strip and 'stroke="#2b6a44"' in strip  # the shelf's accent green
     assert 'stroke="none"' in drawn({"float": 8}, "caramos", "strip")
     css, _ = bar_css({"style": "islands", "radius": 12, "float": 8}, "light")
     assert "strip.svg" not in css and "12px 12px 0 0" not in css  # "Kệ liền" only
-    assert all(o["xfce"] is False for o in MODS["taskbar"]["shelf"]["options"] if o["key"] in ("radius", "float"))
+    assert not any("xfce" in o for o in MODS["taskbar"]["shelf"]["options"] if o["key"] in ("radius", "float"))
+    _, xcss = bar_css({"radius": 12}, "light")  # no strip without float
+    assert "#docklike-2 > *" not in xcss
     # The dock: 6 px from the bottom edge as before, or what the person picks; the panel grows with it.
     assert bar_height({}, "mac-light") == bar_height({"float": 6}, "mac-light") == 84
     assert bar_height({"float": 16}, "mac-light") == 94
@@ -4773,10 +4806,10 @@ def test_the_top_bar_has_islands_or_floats():
     assert "rgba(255, 255, 255, 0.6)" in css
     css, heights = topbar(style="floating", float=4, radius=12)
     assert heights[-1] == "2:34" and "border: 4px solid transparent;" in css and "strip.svg\") 16 16 16 16;" in css
-    # Xfce draws the islands (two panels) but no floating strip: "floating" and its corners are Cinnamon's only.
+    # Xfce draws the islands (two panels) and the floating strip: xfce4-panel paints strip.svg under the panel.
     opts = {o["key"]: o for o in MODS["topbar"]["menubar"]["options"]}
-    assert [c["value"] for c in engine.xfce_option(opts["style"])["choices"]] == ["strip", "islands"]
-    assert opts["radius"]["xfce"] is False and "xfce" not in opts["float"]
+    assert [c["value"] for c in engine.xfce_option(opts["style"])["choices"]] == ["strip", "islands", "floating"]
+    assert "xfce" not in opts["radius"] and "xfce" not in opts["float"]
 
     def xfce(**changes):
         modules = json.loads(json.dumps(engine.load_preset("mac-light")["modules"]))
@@ -4786,7 +4819,12 @@ def test_the_top_bar_has_islands_or_floats():
         return [p for p in engine.xfce_layout(MODS, sel) if p["slot"] == "topbar"], engine.compose_xfce(MODS, sel, "light")
     panels, xcss = xfce()
     assert [(p["position"], p["length"]) for p in panels] == [(11, 100)] and "Hai đảo" not in xcss
-    assert xfce(style="floating")[0] == panels  # one strip, as before
+    # One panel as before, float px higher above and below (4 by default); its picture: xfce_look (test_xfce_strips).
+    assert xfce(style="floating")[0] == [{**panels[0], "size": panels[0]["size"] + 8}]
+    floating = xfce(style="floating", float=4)[1]
+    if draws_svg():
+        assert "#systray-3 > * {" in floating
+        assert "Control Center: the colour of its panel" not in floating  # the strip shows through it
     panels, xcss = xfce(style="islands", float=6)
     start, tray, cc, help_ = (engine.XFCE_ITEMS[k] for k in ("start", "tray", "control-center", "help"))
     assert [(p["position"], p["length"], p["size"], p["plugins"], p["background"]) for p in panels] == [

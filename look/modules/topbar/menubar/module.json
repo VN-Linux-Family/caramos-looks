@@ -240,8 +240,7 @@
           "label": {
             "vi": "Một dải nổi",
             "en": "One floating strip"
-          },
-          "xfce": false
+          }
         }
       ]
     },
@@ -278,8 +277,7 @@
       "default": 10,
       "min": 0,
       "max": 18,
-      "unit": "px",
-      "xfce": false
+      "unit": "px"
     },
     {
       "key": "height",
@@ -389,6 +387,17 @@
       "islands": "islands",
       "floating": "bar"
     },
-    "css": "xfce.css"
+    "css": "xfce.css",
+    "strip": {
+      "when": "style == 'floating'",
+      "svg": "strip.svg.in",
+      "edge": "float + max(radius, 2)",
+      "inset": "float",
+      "start": {
+        "v": "max(1, (height - 22) // 2) + float",
+        "h": "4",
+        "hover": "rgba(fg, 0.1)"
+      }
+    }
   }
 }

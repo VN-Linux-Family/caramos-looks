@@ -81,13 +81,13 @@ Ký hiệu cột Xfce:
 | Độ trong | `transparency` 0–60, mặc định 6 | 0–90, 64 sáng / 52 tối | 0–60, 18 | không có (cố định 18 % sáng, 22 % tối) | không có | 0–100, 100 |
 | Màu chữ, biểu tượng | tự tính | theo theme | theo theme | tự tính | theo theme | `fg` |
 | Bo góc | `radius` 0–24, 0 | `radius` 0–32, 24 | không | không (viên 16 px cố định) | không (theme) | không |
-| Cách mép màn hình | `float` 0–16, 0 (Xfce không) | cố định | không | không | không | không |
+| Cách mép màn hình | `float` 0–16, 0 | cố định | không | không | không | không |
 | Chiều cao | `height` 36–64, 48 | theo `icon` + 24 | theo `icon` + 16 | theo `icon` + 16 | theo `icon` + 16 | `height` 22–36, 26 |
 | Cỡ biểu tượng | `icon` 16–32 | `icon` 40–80 | `icon` 32–64 | `icon` 24–32 | `icon` 24–40 | không |
 | Khoảng cách biểu tượng | `gap` 4–32 | `gap` 4–32 | `gap` 6–32 | `gap` 8–32 | không | không |
 | Dấu ứng dụng đang mở | `indicator` pill, dot, none | dot, none | arrow, none | cố định (vạch cam, chấm) | không | |
 | Viền | không | không | không | cố định 1 px ở viên phải | theme | không |
-| Kính mờ | `glass` (Xfce không) | `glass` | `glass` | không | không | không |
+| Kính mờ | `glass` | `glass` | `glass` | không | không | không |
 | Tự ẩn | `autohide` | `autohide` | `autohide` | `autohide` | `autohide` | không |
 
 Chọn màu hôm nay có:
@@ -112,7 +112,7 @@ không làm được (ghi ở cột "Không có ở"). Giá trị mặc định 
 | `transparency` | int 0–90 % | | giá trị hôm nay; `shelf`: 18 sáng / 22 tối; `islands`: `theme` | | CSS/XML; cần compositor của xfwm4 (bật sẵn). Không có compositor: nền đục |
 | `fg` | color | Tự động (đủ tương phản với nền), Sáng, Tối, Màu khác | Tự động; `menubar` giữ mặc định hôm nay | | CSS. Chỉ đổi chữ và biểu tượng symbolic; biểu tượng màu của khay giữ nguyên |
 | `radius` | int 0–32 px | bo góc của dải hoặc của mỗi đảo | `bar` 0, `dock` 24, `shelf` 0 (dải) / theo chiều cao (đảo), `islands` theo theme, `unity` 0, `menubar` 0 | | CSS |
-| `float` | int 0–16 px | cách mép màn hình | 0; `dock` giữ khoảng hôm nay | | CSS khi `style` = `islands` (mỗi đảo là panel riêng). Dải liền: Thử (nền panel trong suốt, vẽ khung bên trong bằng `margin`) |
+| `float` | int 0–16 px | cách mép màn hình | 0; `dock` giữ khoảng hôm nay | | CSS khi `style` = `islands` (mỗi đảo là panel riêng). Dải liền: ảnh nền panel (mục 12, 16/12) |
 | `height` | int 24–64 px | chiều cao dải hoặc đảo | công thức hôm nay (`icon + 16`...) | | XML (`size`) |
 | `icon` | int | cỡ biểu tượng ứng dụng | hôm nay | `menubar` | XML |
 | `gap` | int 0–32 px | khoảng cách giữa biểu tượng ứng dụng | hôm nay; `islands` 16 (mới) | `menubar` | CSS |
@@ -121,7 +121,7 @@ không làm được (ghi ở cột "Không có ở"). Giá trị mặc định 
 | `mark_color` | color | Tự động, cam CaramOS, màu nhấn, Màu khác | Tự động | `menubar` | XML (`indicatorColor` của docklike, shelf đã ghi) |
 | `border` | choice | `none`, `hairline` (1 px, 8 % màu chữ), `accent` (1 px màu nhấn), `custom` | `none`; `shelf` giữ viền 1 px hôm nay ở viên phải khi đảo | | CSS (`box-shadow: inset`) |
 | `border_color` | color | | theo chữ | Nâng cao, chỉ khi `border` = `custom` | CSS |
-| `glass` | choice | none, soft, strong | hôm nay; `shelf`, `islands`, `menubar` mới: `none` | | Không (xfwm4 không làm mờ). Giữ `"xfce": false` |
+| `glass` | choice | none, soft, strong | hôm nay; `shelf`, `islands`, `menubar` mới: `none` | | Ảnh nền panel vẽ từ bar.svg, có viền kính như Cinnamon (mục 12, 16/12). Không làm mờ hình nền: Cinnamon cũng không |
 | `autohide` | choice | như hôm nay | hôm nay; `menubar` mới: `false` | | XML |
 
 Tương phản: `fg` = Tự động chọn `#1b1b1b` hay `#ffffff` theo nền (đã có `light()` trong engine). Với Màu khác mà tỉ lệ
@@ -787,13 +787,39 @@ diện không đụng tới cài đặt của tài khoản cho tới khi ngườ
 | Phần Hôm nay | C | đặc tả riêng (khối 11) |
 | Phần Control Center | CSS cho màu, bo góc, độ trong; C cho ô và thứ tự | khối 8 |
 | Cỡ nút Start (`start-button.size`) | Đã làm (16/12): CSS (`-gtk-icon-transform` theo cỡ icon của panel giữ nút Start) | Preset Xfce đổi theo Cinnamon: mac 16 → 18 px, unity 48 → 32 px; win và caramos không đổi |
-| `bar.float` | Thử: nền panel trong suốt, khung vẽ bên trong bằng `margin` | |
-| `glass` (kính mờ) | Không: xfwm4 không làm mờ | giữ tắt |
+| `bar.float`, `glass`, `shelf.float` và `shelf.radius`, Thanh trên "Một dải nổi" (`menubar.style` = `floating`, `menubar.radius`) | Đã làm (16/12): ảnh nền panel. Xem "Dải nổi trên Xfce" ngay dưới bảng | `shelf.radius` chỉ có tác dụng khi kệ cách mép (dải nổi). Kệ sát mép thì cả hai bản đều không thấy bo góc (máy ảo 16/12) |
 | `dock.trash`, `unity.trash` | Đã làm (16/12): XML, plugin launcher id 230 (`engine.XFCE_TRASH`) mở `caramos-trash-xfce.desktop` (Thunar, `trash:///`) | Biểu tượng không tự đổi giữa thùng đầy và thùng rỗng. Preset mac và unity trên Xfce có Thùng rác như trên Cinnamon. |
 | `menubar.appname` | Đã làm (16/12) khi plugin có `appname-1` (xfce4-caramos-plugin 2.6.0): plugin `caramos-appname` id 260 (`engine.XFCE_APPNAME`) ngay sau nút Start | Không có `appname-1`: hai lựa chọn ẩn, thanh như cũ. Đánh dấu `"xfce": "appname-1"` (`engine.xfce_off`): lựa chọn có trên Xfce khi plugin có tính năng đó |
 | `menubar.bold` | Đã làm (16/12): thuộc tính `bold` của plugin, và `font-weight` trong CSS của Looks | Panel của theme có thể đã cho chữ đậm sẵn, nên CSS ghi rõ độ đậm |
-| Thanh trên "Một dải nổi" (`menubar.style` = `floating`, `menubar.radius`) | Không: xfce4-panel không vẽ nền CSS cho khung chứa plugin, cũng không vẽ cho separator giãn (đã thử trên máy ảo 16/12) | Không vẽ được một dải liền nằm cách mép màn hình, chạy qua khoảng trống giữa hai vùng. "Hai đảo" thì làm được: mỗi plugin tự vẽ phần đảo của nó, như panel-islands.css. Mục này ẩn trên Xfce (`"xfce": false` của choice). |
 | Dock đúng giữa màn hình khi không có Thanh trên | Đã làm (16/12): ba panel như Đảo CaramOS, Dock ở giữa, icon của Dock tự nhỏ lại cho vừa màn hình | Lúc áp giao diện, `xfce.dock_fit` đọc bề rộng màn hình. Nó chừa chỗ cho số pin cộng 6 app đang mở. Khi có thêm app mở, Dock không tự nhỏ lại: đổi cỡ icon cần khởi động lại panel. Ở 1366 px, giờ dài của plugin hôm nay buộc icon nhỏ (24 px). Khi plugin có `clock-1`, khối 5 ghi `clock-format` gọn như Cinnamon, rồi hạ `engine.XFCE_DOCK_SIDE`. |
+
+### Dải nổi trên Xfce (16/12)
+
+Cinnamon vẽ dải nổi và viền kính bằng hình của module (bar.svg, strip.svg) cắt chín mảnh (`border-image`). Xfce không
+vẽ được như vậy: xfce4-panel không vẽ nền CSS cho khung chứa plugin, không vẽ cho separator giãn, và bỏ qua `padding`
+của cửa sổ panel lẫn `margin` của plugin (đã thử trên máy ảo). Cách làm:
+
+1. **Ảnh nền panel.** Module ghi `"xfce": {"strip"}` (khi nào bật, hình nào, đầu dải rộng bao nhiêu). Looks vẽ hình đó
+   bằng librsvg (GdkPixbuf), kéo dài phần giữa cho bằng bề ngang màn hình (`wallimg.strip`), rồi đặt làm ảnh nền panel
+   (`background-style` 2). Panel vẽ ảnh dưới mọi thứ, kể cả khoảng trống giữa các plugin. Lề trong suốt cần
+   compositor của xfwm4 (CaramOS bật sẵn).
+2. **Plugin chạy riêng** (wrapper-2.0: khay, docklike, Whisker). Panel đưa ảnh nền cho cả các plugin này, nhưng chúng
+   vẽ ảnh tính từ mép trái của chính mình, nên dải "bắt đầu lại" ở khay. Không có cài đặt nào để dời ảnh.
+   - Một dòng cố định trong `~/.config/gtk-3.0/gtk.css` của Looks bỏ ảnh đó: `#XfcePanelWindowWrapper {
+     background-image: none; }`. CSS của wrapper ở mức ứng dụng, chỉ mức người dùng mới thắng. Dòng này chỉ có khi
+     một thanh có dải, và không đổi theo màu, nên ứng dụng đang mở không phải nạp lại CSS mỗi lần áp.
+   - Lớp theme của Looks vẽ dải dưới con của plugin (`#systray-3 > *`, `#docklike-2 > *`): cột giữa 1 px lặp lại,
+     hoặc đầu dải khi plugin nằm ở một đầu thanh. Whisker không có hộp nào quanh nút, nên chính nút vẽ dải: lề của nó
+     thành viền trong suốt, màu khi trỏ vào là một lớp nằm trên dải (góc vuông).
+   - Ép systray chạy trong panel bằng một bản `.desktop` trong `~/.local/share` không được: panel đọc bản hệ thống.
+3. **Nút ở trong dải.** Panel cao thêm 2 × `float`. Lề trên dưới của các nút cộng thêm `float`. Plugin đầu và cuối
+   thanh lùi vào `float` + 4 px. docklike vẽ dấu ứng dụng đang mở ở mép panel, tức là dưới dải, nên trên dải cách mép
+   Looks tắt dấu của docklike và vẽ dấu bằng CSS (`open_group`, `active_group`).
+4. **Chưa làm, để sau 1.6.0:**
+   - Kính mờ thật (làm mờ hình nền dưới thanh, `wallimg.region`). Cinnamon không làm mờ, nên đây là phần vượt Cinnamon.
+   - Bản vá xfce4-panel cho wrapper dời ảnh theo vị trí plugin trên panel. Có bản vá thì mục 2 bỏ được, và kính mờ thật
+     mới làm được (ảnh mờ thay đổi theo chiều ngang).
+   - Màn hình HiDPI (scale 2): ảnh vẽ theo điểm ảnh logic, chưa thử.
 
 ## 13. Chủ dự án đã quyết (16/12)
 

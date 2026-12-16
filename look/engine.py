@@ -651,6 +651,191 @@ def compose(mods, sel, variant, build=True, labels=None):
     return "\n".join(css_parts), "\n".join(gtk_parts)
 
 
+# A bar's strip on Xfce (a module's "xfce": {"strip"}: "Cách mép màn hình", "Nhấn góc", "Một dải nổi"): Cinnamon draws
+# it with the module's drawing cut in nine (border-image), which xfce4-panel does not draw. xfce4-panel paints a picture
+# under the whole panel (background-style 2) instead, here that drawing stretched to the screen's width
+# (wallimg.strip). The plugins that run in a window of their own (wrapper-2.0) get that picture too, but from their own
+# left edge: XFCE_WRAPPER_PLAIN, in the look's ~/.config/gtk-3.0/gtk.css (the wrapper's CSS is above the theme's), takes
+# it away, and the theme layer paints the strip under them (XFCE_STRIP_UNDER; their window is see-through, the panel
+# paints nothing under it): its middle column repeated, or at an end of the bar that end, from the bar's edge.
+XFCE_WRAPPER_PLAIN = "\n/* The plugins in a window of their own: no strip from their own left edge (engine.xfce_strips) */\n" \
+    "#XfcePanelWindowWrapper { background-image: none; }\n"
+XFCE_STRIP_UNDER = """#{name} > * {{
+  background-color: transparent;
+  background-image: url("file://{picture}");
+  background-repeat: {repeat};
+  background-position: {where} top;
+}}
+"""
+# The button of a plugin that may sit at an end of a bar, which the strip's inset moves in (xfce_strip_css).
+XFCE_STRIP_ENDS = {1: "#whiskermenu-1 button,\n#caramos-launcher-1 button", 6: "#launcher-6 button",
+                   15: "#caramos-show-desktop", 5: "#caramos-cc-indicator > box",
+                   270: "#caramos-today-270 button,\n#caramos-today-270 caramos-today-button"}  # XFCE_TODAY
+# The plugins that run in a window of their own (X-XFCE-Internal=false), by the ids the looks give them; the Start
+# button is one when it is Whisker's (xfce_look's "launcher": caramos-launcher otherwise).
+XFCE_EXTERNAL = {2: "docklike", 3: "systray"}
+
+
+def xfce_strip_spec(mods, sel, variant, slot):
+    """(the module's strip drawing, its ends' width in px, how far in from the screen's edge it starts: "inset", its
+    Start button's margins and colour when pointed at: "start" {"v", "h", "left", "hover"}) when its "xfce": {"strip"}
+    is on for the options picked ("when"; "set" gives options their value for this drawing only), else None."""
+    m = mods[slot][sel[slot]["use"]]
+    spec = m.get("xfce", {}).get("strip")
+    if not spec:
+        return None
+    theme = mods["windows"][sel["windows"]["use"]]
+    env = {"VARIANT": variant, "THEMEDIR": str(theme_dir(theme["set"][variant]["theme"])), **theme["palette"][variant],
+           **by_variant(m.get("vars", {}), variant), **xfce_options(m, sel[slot], variant)}
+    env.pop("use", None)
+    if not Expr(env).eval(spec["when"]):
+        return None
+    env.update({k: Expr(env).eval(v) for k, v in spec.get("set", {}).items()})
+    svg = render((m["dir"] / spec["svg"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/strip")
+    start = {k: Expr(env).eval(v) for k, v in spec.get("start", {}).items()}
+    return svg, int(Expr(env).eval(spec["edge"])), int(Expr(env).eval(spec.get("inset", "0"))), start
+
+
+def xfce_external(sel):
+    """{plugin id: its widget's name} of the look's plugins that run in a window of their own."""
+    whisker = not (sel["start-menu"]["use"] == "launcher" or launchpad_xfce(sel, None) or cinnamenu_xfce(sel))
+    return {**{i: f"{kind}-{i}" for i, kind in XFCE_EXTERNAL.items()},
+            **({XFCE_ITEMS["start"]: f"whiskermenu-{XFCE_ITEMS['start']}"} if whisker else {})}
+
+
+def xfce_strips(mods, sel, variant, panels, width=None):
+    """{index in panels: wallimg.strip()'s pictures} for each bar that shows a strip on Xfce (xfce_strip_spec), the
+    whole one width px wide (None: without it). None without xfwm4's compositor: the panel's see-through edges would
+    be black, the bars stay as they are without the options."""
+    import wallimg
+    import xfce
+    out = {}
+    if not xfce.compositing():
+        return out
+    for n, p in enumerate(panels):
+        if p["length"] != 100 or p.get("struts") is False:
+            continue
+        spec = xfce_strip_spec(mods, sel, variant, p["slot"])
+        made = spec and wallimg.strip(spec[0], width, spec[1])
+        if made:
+            out[n] = {**made, "inset": spec[2], "start": spec[3]}
+    return out
+
+
+def xfce_user_gtk(gtk, look):
+    """The look's ~/.config/gtk-3.0/gtk.css on Xfce (apply.user_gtk): its GTK CSS, and XFCE_WRAPPER_PLAIN while a bar
+    shows a strip. One line that never changes with the colours: open apps read the file again only when a strip
+    comes or goes."""
+    import apply
+    return apply.MARK + "\n" + gtk + (XFCE_WRAPPER_PLAIN if look.get("strips") else "")
+
+
+def xfce_strip_panels(mods, sel, variant, panels):
+    """panels with the strip as the background of those that show one (xfce_strips): {"image": the picture as wide
+    as the screen}."""
+    import xfce
+    made = xfce_strips(mods, sel, variant, panels, xfce.screen_width())
+    return [{**p, "background": {"image": str(made[n]["full"])}} if made.get(n, {}).get("full") else p
+            for n, p in enumerate(panels)]
+
+
+# docklike draws its marks at the panel's edge, below a strip off the screen's edge: there the look draws them in CSS
+# instead (xfce_strip_css), inside the button's tile; docklike's are off (xfce_look's "dock").
+XFCE_MARK = '<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="3"><rect width="{w}" height="3" rx="1.5" ' \
+    'fill="{colour}"/></svg>'
+XFCE_MARK_WIDTH = {"pill": 14, "dot": 4, "arrow": 4}
+
+
+def xfce_dock_marks(mods, sel, variant, panels):
+    """{"active", "open": (the drawing of docklike's mark, its width)} when the look draws them (a strip off the screen's edge
+    holds the dock), else None."""
+    made = xfce_strips(mods, sel, variant, panels)
+    if not any(made[n]["inset"] and XFCE_ITEMS["tasks"] in panels[n]["plugins"] for n in made):
+        return None
+    import wallimg
+    palette = mods["windows"][sel["windows"]["use"]]["palette"][variant]
+    marks = {"indicator": sel["taskbar"].get("indicator", "dot"), "color": palette["ACCENT"],
+             "inactive": palette["SUBTEXT"], **xfce_marks(mods["taskbar"][sel["taskbar"]["use"]], sel["taskbar"])}
+    out = {}
+    for key, style, colour in (("active", marks["indicator"], marks["color"]),
+                               ("open", marks.get("inactive_indicator", marks["indicator"]), marks["inactive"])):
+        if style not in XFCE_MARK_WIDTH:
+            continue
+        svg = XFCE_MARK.format(w=XFCE_MARK_WIDTH[style], colour=colour)
+        import hashlib
+        f = wallimg.CACHE / f"mark-{hashlib.sha256(svg.encode()).hexdigest()[:12]}.svg"
+        if not f.is_file():
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(svg, encoding="utf-8")
+        out[key] = f, XFCE_MARK_WIDTH[style]
+    return out
+
+
+def xfce_strip_start(made, where, picture, repeat):
+    """Whisker's button on a strip (made: xfce_strips()'s): Whisker has no box of its own round its button, so the
+    button paints the strip under the whole plugin. Its margins become a see-through border the strip is painted
+    under; its patch when pointed at is a layer over the strip, inside that border."""
+    s = made["start"]
+    v, h = int(s.get("v", 0)), int(s.get("h", 0))
+    left = made["inset"] + 4 if where == "left" and made["inset"] else int(s.get("left", h))
+    right = made["inset"] + 4 if where == "right" and made["inset"] else h
+    under = f'url("file://{picture}")'
+    return f"""#whiskermenu-1 button {{
+  margin: 0;
+  border: {v}px solid transparent;
+  border-left-width: {left}px;
+  border-right-width: {right}px;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: {under};
+  background-clip: border-box;
+  background-origin: border-box;
+  background-repeat: {repeat};
+  background-position: {where or "left"} top;
+}}
+
+#whiskermenu-1 button:hover,
+#whiskermenu-1 button:checked {{
+  background-color: transparent;
+  background-image: linear-gradient({s.get("hover", "transparent")}, {s.get("hover", "transparent")}), {under};
+  background-clip: padding-box, border-box;
+  background-origin: padding-box, border-box;
+  background-repeat: no-repeat, {repeat};
+  background-position: center, {where or "left"} top;
+}}
+"""
+
+
+def xfce_strip_css(mods, sel, variant, panels):
+    """The theme layer's CSS that paints the strip under the plugins in a window of their own (XFCE_STRIP_UNDER), ""
+    without a strip."""
+    external = xfce_external(sel)
+    parts = []
+    for n, made in xfce_strips(mods, sel, variant, panels).items():
+        ids = [i for i in panels[n]["plugins"] if not XFCE_SEPARATORS <= i < XFCE_SEPARATORS + 100]
+        # The first and the last plugin's button inside the strip, as Cinnamon's see-through border keeps them.
+        for i, side in ((ids[0], "left"), (ids[-1], "right")) if ids and made["inset"] else ():
+            if i in XFCE_STRIP_ENDS and i not in external:
+                parts.append(f"{XFCE_STRIP_ENDS[i]} {{\n  margin-{side}: {made['inset'] + 4}px;\n}}\n")
+        for i in ids:
+            if i not in external:
+                continue
+            where = "left" if i == ids[0] else "right" if i == ids[-1] else None
+            picture, repeat = made[where or "column"], "no-repeat" if where else "repeat-x"
+            if i == XFCE_ITEMS["start"]:
+                parts.append(xfce_strip_start(made, where, picture, repeat))
+                continue
+            parts.append(XFCE_STRIP_UNDER.format(name=external[i], picture=picture, repeat=repeat,
+                                                 where=where or "left"))
+    marks = xfce_dock_marks(mods, sel, variant, panels)
+    for key, cls in (("open", "open_group"), ("active", "active_group")):
+        if marks and key in marks:
+            parts.append(f"#docklike-plugin button.{cls} {{\n  background-image: url(\"file://{marks[key][0]}\");\n"
+                         f"  background-size: {marks[key][1]}px 3px;\n"
+                         "  background-repeat: no-repeat;\n  background-position: center bottom;\n}\n")
+    return "/* ===== The strip under the plugins in a window of their own ===== */\n" + "\n".join(parts) if parts else ""
+
+
 def compose_xfce(mods, sel, variant, labels=None, pins=None):
     """The CSS the modules make for Xfce (the template named by their "xfce": {"css"}, GTK 3 CSS for the panel and its
     plugins), for the theme layer of xfce.py, and the desktop's labels for the wallpaper (labels: 'light' or 'dark',
@@ -658,6 +843,7 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     theme = mods["windows"][sel["windows"]["use"]]
     palette, tset = theme["palette"][variant], theme["set"][variant]
     panels = xfce_layout(mods, sel, pins)
+    strips = xfce_strips(mods, sel, variant, panels)
     parts = [XFCE_DESKTOP_LABELS.format(**XFCE_LABEL_COLOURS[labels or variant])]
     for slot in SLOTS:
         m = mods[slot][sel[slot]["use"]]
@@ -677,7 +863,8 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
                    MC_LABEL=XFCE_CLOCK_CSS[xfce_center_clock(sel)[0]][1], HAS_TRASH=XFCE_TRASH in held,
                    HAS_APPNAME=XFCE_APPNAME in held, HAS_TODAY=XFCE_TODAY in held,
                    WS_ITEM="workspaces-1" in plugin_features(), CSS_FALLBACK="css-fallback" in plugin_features(), START_LABEL=start_label(sel) is not None and "launcher-2" in plugin_features(), QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
-                   QUICK_HOVER="".join(f"#launcher-{i} button:hover,\n" for i in quick))
+                   QUICK_HOVER="".join(f"#launcher-{i} button:hover,\n" for i in quick),
+                   STRIP=any(panels[n]["slot"] == slot for n in strips))
         # The drawings compose() made; at login (refresh_layer) the folder it made when the look was applied.
         drawn = ASSETS_NOW.get((slot, m["id"])) or build_assets(slot, m, {
             "VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])), **palette,
@@ -697,7 +884,9 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     # Only under a bar xfce4-panel paints itself (a colour in its settings): a bar the layer's CSS paints (background
     # "theme": the shelf, the Windows bar) shows through the Control Center as through every other plugin, and a fill
     # there painted the bar's colour twice, a square box behind the clock and the status (owner, 15/12).
-    if holder and holder["background"] != "theme" and holder["background"][3] > 0:
+    if holder and any(panels[n] is holder for n in strips):
+        pass  # on a strip (xfce_strips): the panel's picture shows through, as under the theme's bars
+    elif holder and holder["background"] != "theme" and holder["background"][3] > 0:
         r, g, b, a = holder["background"]
         parts.append(XFCE_CC_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
     elif holder and holder["background"] == "theme" and holder["fill"][3] > 0:
@@ -708,6 +897,8 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         parts.append(XFCE_CC_PLUG_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
     if right_split_xfce_css(mods, sel, variant):
         parts.append(right_split_xfce_css(mods, sel, variant))
+    if xfce_strip_css(mods, sel, variant, panels):
+        parts.append(xfce_strip_css(mods, sel, variant, panels))
     return "\n".join(parts)
 
 
@@ -2318,7 +2509,8 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             **({"menu-options": cinnamenu_options(sel)} if cinnamenu_options(sel) and not cinnamenu_xfce(sel) else {}),
             "whisker": XFCE_WHISKER.get(sel["start-menu"]["use"]),
             "nemo": files.get("nemo", {}), **({"files": files_look(sel)} if files_look(sel) else {}),
-            "panels": panels, "lotus": xfce_lotus(panels, variant),
+            "panels": xfce_strip_panels(mods, sel, variant, panels), "lotus": xfce_lotus(panels, variant),
+            "strips": bool(xfce_strips(mods, sel, variant, panels)),
             "clock": xfce_clock(sel),
             "status-time": xfce_status_time(mods, sel),
             # "Ẩn thanh tiêu đề khi phóng to": xfwm4's titleless_maximize, with caramos-appname's buttons (appname-2)
@@ -2336,7 +2528,10 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
                      "gap": int(sel["taskbar"].get("gap", 16)),
                      "fit": next((p["fit"] for p in panels if p.get("fit")), None),
                      # A taskbar's own marks (the shelf: an orange bar under the focused app, a dot under the others).
-                     **xfce_marks(tb, sel["taskbar"])}}
+                     **xfce_marks(tb, sel["taskbar"]),
+                     # on a strip off the screen's edge the look draws them (xfce_dock_marks)
+                     **({"indicator": "none", "inactive_indicator": "none"}
+                        if xfce_dock_marks(mods, sel, variant, panels) is not None else {})}}
 
 
 def xfce_marks(m, o):
@@ -3103,7 +3298,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     APPLYING.write_text(str(os.getpid()), encoding="utf-8")
     try:
         if xf:
-            apply_xfce(look, orig, None if restore else apply.MARK + "\n" + gtk)
+            apply_xfce(look, orig, None if restore else xfce_user_gtk(gtk, look))
         elif restore:
             ensure_extension()
             write_css("")
@@ -3166,7 +3361,9 @@ def refresh():
             else:
                 write_css(css)
                 if apply.USER_GTK.exists() and apply.USER_GTK.read_text().startswith(apply.MARK):
-                    apply.USER_GTK.write_text(apply.MARK + "\n" + gtk)
+                    # Xfce's line for a bar's strip stays while the look has one (xfce_user_gtk)
+                    plain = XFCE_WRAPPER_PLAIN if XFCE_WRAPPER_PLAIN in apply.USER_GTK.read_text() else ""
+                    apply.USER_GTK.write_text(apply.MARK + "\n" + gtk + plain)
                 if desktop() == "xfce":
                     refresh_layer(mods, sel, a)
         for name in lost:
