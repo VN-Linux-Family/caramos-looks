@@ -798,7 +798,7 @@ class Window(Adw.ApplicationWindow):
                 check = Gtk.CheckButton(group=first, valign=Gtk.Align.CENTER, active=mid == sel["use"])
                 first = first or check
                 # "description_xfce": what the style is on Xfce, where it is not what its name says (Whisker's grid)
-                about = m.get("description_xfce") if XFCE and m.get("description_xfce") else m.get("description", "")
+                about = (XFCE and engine.xfce_description(m)) or m.get("description", "")
                 row = Adw.ActionRow(title=pick(m["name"]), subtitle=pick(about),
                                     activatable_widget=check)
                 row.add_prefix(check)

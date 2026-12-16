@@ -40,12 +40,16 @@ function readOptions() {
     FLAT = o.groups === 'flat';
 }
 
-// Settings panes stay in System Settings, as on a Mac.
-function listed(app) {
+// The apps search finds: every app the menu shows, settings panes too.
+function findable(app) {
     if (app.get_nodisplay()) return false;
-    if ((app.get_id() || '').startsWith('cinnamon-settings-')) return false;
     const info = app.get_app_info();
     return !info || info.should_show();
+}
+
+// The grid's: settings panes stay in System Settings, as on a Mac (search still finds them).
+function listed(app) {
+    return findable(app) && !(app.get_id() || '').startsWith('cinnamon-settings-');
 }
 
 function fold(s) {
@@ -121,7 +125,7 @@ var Launchpad = class Launchpad {
     }
 
     _apps() {
-        const apps = Cinnamon.AppSystem.get_default().get_all().filter(listed);
+        const apps = Cinnamon.AppSystem.get_default().get_all().filter(findable);
         apps.sort((a, b) => a.get_name().localeCompare(b.get_name(), 'vi'));
         return apps;
     }
@@ -136,7 +140,7 @@ var Launchpad = class Launchpad {
         // The grid holds the classic menu's groups as folders, CaramOS's first, a group of one app too;
         // search looks through every app.
         this.allApps = this._apps();
-        this.root = FLAT ? this.allApps : menuGroups(listed);
+        this.root = FLAT ? this.allApps.filter(listed) : menuGroups(listed);
         this.folder = null;
         this.shown = this.root;
 

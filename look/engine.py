@@ -997,7 +997,8 @@ XFCE_SLOT_FEATURES = {"clock": "clock-1", "status": "status-1", "control-center"
 # Center there is the plugin's own (its tiles: cc-tiles), not one of the restyled Cinnamon applets.
 XFCE_NO_STYLES = ("control-center",)
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
-XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2", "status-2", "today-2")
+XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2", "status-2", "today-2",
+                 "launchpad-1")
 
 
 def plugin_features():
@@ -1048,6 +1049,13 @@ def xfce_options(m, o, variant="light"):
         return xfce_off(x, have) or o.get(x["key"]) in [c["value"] for c in x.get("choices", []) if xfce_off(c, have)]
     off = {x["key"]: clean(x, None, variant) for x in m.get("options", []) if hidden(x)}
     return {**o, **off}
+
+
+def xfce_description(m):
+    """A style's "description_xfce" (what it is on Xfce where that is not what its name says: Whisker's grid), None
+    once the plugin has its "until" feature (Launchpad with launchpad-1 is Launchpad)."""
+    d = m.get("description_xfce")
+    return None if not d or d.get("until") in plugin_features() else d
 
 
 def xfce_option(o):
@@ -1313,6 +1321,34 @@ def launchpad_options(sel):
     out = {"columns": int(sm.get("columns", 7)), "rows": int(sm.get("rows", 5)),
            "groups": "flat" if sm.get("flat") else "folders"}
     return {k: v for k, v in out.items() if v != LP_DEFAULTS[k]}
+
+
+# Launchpad on Xfce: xfce4-caramos-plugin's caramos-launcher with launchpad-1 (layout=launchpad), Whisker's grid before.
+XFCE_PAD_COLUMNS, XFCE_PAD_ROWS = (5, 9), (3, 6)  # what the plugin takes; launchpad.js takes more
+
+
+def launchpad_xfce(sel, pic):
+    """{caramos-launcher property: value} for Launchpad on Xfce with launchpad-1; {} for another menu or an older plugin
+    (Whisker then). Columns and rows only when not 7 x 5, inside the plugin's ranges; "Bỏ nhóm" groups=flat;
+    pad-background the picture on the desktop blurred and dimmed (wallimg.launchpad), made again for another one
+    (none: CaramOS's own, whose blurred copy the plugin finds itself)."""
+    if sel["start-menu"]["use"] != "launchpad" or "launchpad-1" not in plugin_features():
+        return {}
+    lp = launchpad_options(sel)
+    out = {"layout": "launchpad"}
+    if "columns" in lp:
+        out["pad-columns"] = max(XFCE_PAD_COLUMNS[0], min(XFCE_PAD_COLUMNS[1], lp["columns"]))
+    if "rows" in lp:
+        out["pad-rows"] = max(XFCE_PAD_ROWS[0], min(XFCE_PAD_ROWS[1], lp["rows"]))
+    if lp.get("groups") == "flat":
+        out["groups"] = "flat"
+    if pic:
+        import wallimg
+        wallimg.CACHE = BUILD / "wall"  # with the look's other made files
+        made = wallimg.launchpad(pic)
+        if made:
+            out["pad-background"] = str(made)
+    return {k: v for k, v in out.items() if not (k == "pad-columns" and v == 7 or k == "pad-rows" and v == 5)}
 
 
 def winstart_options(sel):
@@ -2145,9 +2181,11 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "bg": str(pic) if pic else None,
             "logo": str(start_logo(mods, sel, variant)[0]) if sb["use"] == "khe" else None,  # Whisker: never turns
             "view": XFCE_CM_VIEW.get(cinnamenu_options(sel).get("view"), XFCE_VIEW.get(sel["start-menu"]["use"])),
-            "launcher": sel["start-menu"]["use"] == "launcher",  # the Start button: caramos-launcher, else Whisker
-            **({"launcher-options": {**launcher_options(sel), **launcher2_options(mods, sel, variant)}}
-               if launcher_options(sel) or launcher2_options(mods, sel, variant) else {}),
+            # the Start button: caramos-launcher for the CaramOS launcher, and for Launchpad with launchpad-1; Whisker
+            "launcher": sel["start-menu"]["use"] == "launcher" or bool(launchpad_xfce(sel, None)),
+            **({"launcher-options": {**launcher_options(sel), **launcher2_options(mods, sel, variant),
+                                     **launchpad_xfce(sel, pic)}}
+               if launcher_options(sel) or launcher2_options(mods, sel, variant) or launchpad_xfce(sel, None) else {}),
             **({"start-label": start_label(sel)} if start_label(sel) and "launcher-2" in plugin_features() else {}),
             **cc_tiles_xfce(mods, sel),
             **({"today-options": today_options(sel)} if sel["today"]["use"] == "today" and today_options(sel) else {}),

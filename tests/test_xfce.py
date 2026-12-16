@@ -1337,6 +1337,52 @@ def test_the_launcher_options_come_to_xfce_with_the_plugin(xf):
     assert ("xfce4-panel", f"{w}/columns") not in xf.own
 
 
+def test_launchpad_comes_to_xfce_with_launchpad_1(xf, monkeypatch, tmp_path):
+    """Launchpad on Xfce once xfce4-caramos-plugin has launchpad-1 (2.15.0): the Start button is caramos-launcher with
+    layout=launchpad, "Số cột" and "Số hàng" as pad-columns and pad-rows (only when not 7 x 5, inside the plugin's 5-9
+    and 3-6), "Bỏ nhóm" groups=flat, and pad-background the wallpaper blurred and dimmed (wallimg.launchpad). Older
+    plugins: Whisker's grid, as before, and its words say so."""
+    pytest.importorskip("PIL")
+    from PIL import Image
+    monkeypatch.setattr(engine, "BUILD", tmp_path / "build")
+    lp = MODS["start-menu"]["launchpad"]
+
+    def look(**changes):
+        modules = json.loads(json.dumps(engine.load_preset("mac-light")["modules"]))
+        modules["start-menu"] = {"use": "launchpad", **changes}
+        return engine.xfce_look(MODS, engine.resolve(MODS, modules, "light"), "light", {}, "")
+    assert look()["launcher"] is False and "launcher-options" not in look()
+    assert engine.xfce_description(lp)["vi"].startswith("Menu Whisker")
+    assert all(engine.xfce_off(o) for o in lp["options"])
+    engine.PLUGIN_FEATURES.write_text("launcher-1\nlauncher-2\nlaunchpad-1\n")
+    assert engine.xfce_description(lp) is None and not any(engine.xfce_off(o) for o in lp["options"])
+    assert look()["launcher"] is True and look()["launcher-options"] == {"layout": "launchpad"}
+    assert look(columns=8, rows=4, flat=True)["launcher-options"] == {"layout": "launchpad", "pad-columns": 8,
+                                                                      "pad-rows": 4, "groups": "flat"}
+    assert look(columns=10, rows=7)["launcher-options"] == {"layout": "launchpad", "pad-columns": 9, "pad-rows": 6}
+    pic = tmp_path / "sáng.jpg"
+    Image.new("RGB", (320, 180), (240, 240, 235)).save(pic)
+    sel = engine.resolve(MODS, {"start-menu": {"use": "launchpad"}}, "light")
+    bg = pathlib.Path(engine.launchpad_xfce(sel, pic)["pad-background"])
+    assert bg.parent == tmp_path / "build" / "wall" and bg.name.startswith("pad-")
+    with Image.open(bg) as im:
+        assert im.height == 720 * 180 // 320 or im.height <= 720
+        r, g, b = im.getpixel((5, 5))
+        assert 240 * 0.40 < r < 240 * 0.50  # a light picture: 55 % darker, as launchpad.js
+    assert engine.launchpad_xfce(sel, None) == {"layout": "launchpad"}  # CaramOS's own: the plugin finds its copy
+    w = "/plugins/plugin-1"
+    xfce.write_launcher({"layout": "launchpad", "pad-rows": 4, "groups": "flat", "pad-background": str(bg)},
+                        xfce.LAUNCHER)
+    assert xf.own[("xfce4-panel", f"{w}/layout")] == "launchpad" and xf.own[("xfce4-panel", f"{w}/pad-rows")] == "4"
+    assert xf.own[("xfce4-panel", f"{w}/groups")] == "flat"
+    assert xf.own[("xfce4-panel", f"{w}/pad-background")] == str(bg)
+    xfce.write_launcher({}, xfce.LAUNCHER)  # the CaramOS launcher again: the panel layout
+    assert not [k for k in xf.own if k[1].startswith(f"{w}/") and k[1][len(w) + 1:] in xfce.LAUNCHPAD_PROPS]
+    engine.PLUGIN_FEATURES.write_text("launcher-1\nlauncher-2\n")
+    xfce.write_launcher({"layout": "launchpad"}, xfce.LAUNCHER)
+    assert ("xfce4-panel", f"{w}/layout") not in xf.own
+
+
 def test_the_launcher_s_select_border_and_font_come_with_launcher_2(xf):
     """"Mục đang chọn", "Viền bảng", "Phông chữ" of the launcher on Xfce once the plugin has launcher-2 (2.12.0): on
     the Start plugin's select, border, select-color (CaramOS green for a green outline or border) and font, only
