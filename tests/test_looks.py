@@ -799,6 +799,51 @@ def test_a_font_not_downloaded_yet_waits_and_the_window_style_stays(monkeypatch)
     assert out["windows"] == {**sel["windows"], "mono_font": "system"}
 
 
+@pytest.mark.parametrize("pid", PRESETS)
+def test_new_wallpaper_options_change_no_preset(pid):
+    """"Cách đặt ảnh" and "Biểu tượng trên màn hình nền" at their defaults (the account's own) build the same look as
+    a selection without them."""
+    p = engine.load_preset(pid)
+    if p.get("restore"):
+        return
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
+    for variant in VARIANTS:
+        sel = engine.resolve(MODS, p["modules"], variant)
+        old = json.loads(json.dumps(sel))
+        for key in ("fit", "icons"):
+            del old["wallpaper"][key]
+        assert engine.build_look(MODS, sel, variant, orig, p.get("pins")) == \
+            engine.build_look(MODS, old, variant, orig, p.get("pins"))
+        assert engine.xfce_look(MODS, sel, variant, orig, "", p.get("pins")) == \
+            engine.xfce_look(MODS, old, variant, orig, "", p.get("pins"))
+
+
+def test_wallpaper_position_and_desktop_icons(tmp_path, monkeypatch):
+    """Hình nền: "Cách đặt ảnh" (Cinnamon's picture-options) and "Biểu tượng trên màn hình nền" (Nemo's desktop): the
+    account's own until picked, and back as it was once the pick goes, unless changed by hand meanwhile."""
+    import apply
+    sel = engine.resolve(MODS, active_look("win-light", wallpaper={"fit": "scaled", "icons": False})["modules"], "light")
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
+    look = engine.build_look(MODS, sel, "light", orig, None)
+    assert (look["fit"], look["desktop-icons"]) == ("scaled", False)
+    assert {k: v for k, v in engine.xfce_look(MODS, sel, "light", orig, "", None).items()
+            if k in ("fit", "desktop-icons")} == {"fit": "scaled", "desktop-icons": False}
+    monkeypatch.setattr(apply, "LOOK_SET", tmp_path / "look-set.json")
+    gs = {"picture-options": "'zoom'", "show-desktop-icons": "true"}
+    monkeypatch.setattr(apply, "run", lambda *a: gs[a[-1]])
+    monkeypatch.setattr(apply, "gset", lambda s, k, v: gs.__setitem__(k, f"'{v}'" if k == "picture-options" else v))
+    apply.set_desktop(look)
+    assert gs == {"picture-options": "'scaled'", "show-desktop-icons": "false"}
+    apply.set_desktop({"fit": "spanned"})
+    assert gs == {"picture-options": "'spanned'", "show-desktop-icons": "true"}
+    apply.set_desktop({})
+    assert gs == {"picture-options": "'zoom'", "show-desktop-icons": "true"} and not apply.LOOK_SET.exists()
+    apply.set_desktop(look)
+    gs["picture-options"] = "'centered'"  # changed in Cài đặt > Hình nền since: the account's own now
+    apply.set_desktop({})
+    assert gs == {"picture-options": "'centered'", "show-desktop-icons": "true"}
+
+
 # The window options of building-blocks-gap 9 (Cửa sổ): left out of a look, they are their defaults.
 WINDOW_NEW = ("title_buttons", "mono_font")
 

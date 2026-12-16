@@ -109,6 +109,7 @@ def xf(tmp_path, monkeypatch):
     monkeypatch.setattr(apply, "FONT_MARK", tmp_path / "font.json")
     monkeypatch.setattr(apply, "MONO_MARK", tmp_path / "mono-font.json")
     monkeypatch.setattr(apply, "STATE", tmp_path / "state")  # xfce.TERMINAL_MARK, never the account's
+    monkeypatch.setattr(apply, "LOOK_SET", tmp_path / "state" / "look-set.json")
     monkeypatch.setattr(motion, "CONF", tmp_path / "look")  # never the motion level of the account running the tests
     monkeypatch.setattr(motion, "STATE", tmp_path / "look" / "motion.json")
     monkeypatch.setattr(xfce, "DOCKLIKE", tmp_path / "panel" / "docklike-2.rc")
@@ -533,10 +534,35 @@ def test_title_bar_buttons_and_the_monospace_font_on_xfce(xf, monkeypatch):
     xfce.apply(look, orig)
     assert ("xsettings", "/Gtk/MonospaceFontName") not in xf.own
     xfce.put("xsettings", "/Gtk/MonospaceFontName", "string", "Monospace 11")
+    gnome = ["'DejaVu Sans Mono 10'"]  # GNOME's key has its own value on Xfce
+    monkeypatch.setattr(xfce, "gget", lambda s, k: gnome[0] if k == "monospace-font-name" else None)
+    monkeypatch.setattr(xfce, "gset", lambda s, k, v: gnome.__setitem__(0, f"'{v}'") if k == "monospace-font-name"
+                        else None)
     xfce.apply({**look, "mono-font": "Noto Sans Mono"}, orig)
     assert xf.value("xsettings", "/Gtk/MonospaceFontName") == "Noto Sans Mono 11"
+    assert gnome[0] == "'Noto Sans Mono 11'"
     xfce.apply(look, orig)
     assert xf.value("xsettings", "/Gtk/MonospaceFontName") == "Monospace 11" and not apply.MONO_MARK.exists()
+    assert gnome[0] == "'DejaVu Sans Mono 10'"  # exactly the one from before, not xsettings' Monospace 11
+
+
+def test_wallpaper_position_and_desktop_icons_on_xfce(xf, monkeypatch):
+    """"Cách đặt ảnh": image-style of every screen and workspace xfdesktop has; "Biểu tượng trên màn hình nền":
+    /desktop-icons/style 0. The account's own again once nothing is picked."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    look, orig = look_for("win-light")
+    xfce.apply(look, orig)
+    styles = [p.rsplit("/", 1)[0] + "/image-style" for p in xfce.props("xfce4-desktop", "/backdrop")
+              if p.endswith("/last-image")]  # next to each picture xfdesktop shows
+    assert styles
+    before = {p: xf.value("xfce4-desktop", p) for p in styles}
+    icons = xf.value("xfce4-desktop", "/desktop-icons/style")
+    xfce.apply({**look, "fit": "centered", "desktop-icons": False}, orig)
+    assert {xf.value("xfce4-desktop", p) for p in styles} == {"1"}
+    assert xf.value("xfce4-desktop", "/desktop-icons/style") == "0"
+    xfce.apply(look, orig)
+    assert {p: xf.value("xfce4-desktop", p) for p in styles} == before
+    assert xf.value("xfce4-desktop", "/desktop-icons/style") == icons
 
 
 def test_xfce_terminal_takes_the_monospace_font_while_one_is_picked(xf, monkeypatch, tmp_path):
