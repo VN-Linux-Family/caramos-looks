@@ -1268,7 +1268,7 @@ def test_the_launcher_options_come_to_xfce_with_the_plugin(xf):
     shown = lambda: [o["key"] for o in menu["options"] if not engine.xfce_off(o)]
     assert shown() == []
     engine.PLUGIN_FEATURES.write_text("clock-1\nlauncher-1\n")
-    # "Mục đang chọn", "Viền bảng", "Phông chữ" wait for properties of the plugin (CSS cannot reach its launcher.css).
+    # "Mục đang chọn", "Viền bảng", "Phông chữ" wait for launcher-2 (CSS cannot reach the plugin's launcher.css).
     assert shown() == [o["key"] for o in menu["options"] if o["key"] not in ("select", "border", "font")]
     p = engine.load_preset("caramos-dark")
     modules = json.loads(json.dumps(p["modules"]))
@@ -1290,6 +1290,37 @@ def test_the_launcher_options_come_to_xfce_with_the_plugin(xf):
     engine.PLUGIN_FEATURES.write_text("clock-1\n")
     xfce.write_launcher({"columns": 6}, xfce.LAUNCHER)
     assert ("xfce4-panel", f"{w}/columns") not in xf.own
+
+
+def test_the_launcher_s_select_border_and_font_come_with_launcher_2(xf):
+    """"Mục đang chọn", "Viền bảng", "Phông chữ" of the launcher on Xfce once the plugin has launcher-2 (2.12.0): on
+    the Start plugin's select, border, select-color (CaramOS green for a green outline or border) and font, only
+    those not at the plugin's defaults; without launcher-2 none of them, even with launcher-1."""
+    menu = MODS["start-menu"]["launcher"]
+    shown = lambda: [o["key"] for o in menu["options"] if not engine.xfce_off(o)]
+    engine.PLUGIN_FEATURES.write_text("clock-1\nlauncher-1\nlauncher-2\n")
+    assert shown() == [o["key"] for o in menu["options"]]
+
+    def look(variant="dark", **changes):
+        modules = json.loads(json.dumps(engine.load_preset("caramos-dark")["modules"]))
+        modules["start-menu"].update(changes)
+        return engine.xfce_look(MODS, engine.resolve(MODS, modules, variant), variant, {}, "")
+    assert "launcher-options" not in look() and "launcher-options" not in look(select="fill", border="hairline")
+    mark = MODS["start-menu"]["launcher"]["vars"]
+    assert look(select="outline")["launcher-options"] == {"select": "outline", "select-color": mark["dark"]["LNMARK"]}
+    assert look("light", border="accent", font="Noto Sans")["launcher-options"] == \
+        {"border": "accent", "select-color": mark["light"]["LNMARK"], "font": "Noto Sans"}
+    assert look(border="none")["launcher-options"] == {"border": "none"}
+    w = "/plugins/plugin-1"
+    xfce.write_launcher({"select": "outline", "select-color": "#4f9a6c", "columns": 4}, xfce.LAUNCHER)
+    assert xf.own[("xfce4-panel", f"{w}/select")] == "outline"
+    assert xf.own[("xfce4-panel", f"{w}/select-color")] == "#4f9a6c"
+    xfce.write_launcher({"columns": 4}, xfce.LAUNCHER)
+    assert not [k for k in xf.own if k[1] in (f"{w}/select", f"{w}/select-color")]
+    engine.PLUGIN_FEATURES.write_text("clock-1\nlauncher-1\n")
+    assert "launcher-options" not in look(select="outline")
+    xfce.write_launcher({"select": "outline", "columns": 4}, xfce.LAUNCHER)
+    assert ("xfce4-panel", f"{w}/select") not in xf.own and xf.own[("xfce4-panel", f"{w}/columns")] == "4"
 
 
 def test_the_today_options_come_to_xfce_with_the_plugin(xf):

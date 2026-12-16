@@ -3763,11 +3763,11 @@ def test_launcher_options(copies):
     assert look(flat=True, groups="sidebar")[1]["launcher-options"] == {"groups": "flat"}
     menu = MODS["start-menu"]["launcher"]
     assert [o["key"] for o in menu["options"] if o.get("advanced")] == ["flat", "font"]
-    # "Mục đang chọn", "Viền bảng", "Phông chữ": CSS, which xfce4-caramos-plugin's launcher.css (above the look's
-    # gtk.css) would override on Xfce, so not there yet.
+    # "Mục đang chọn", "Viền bảng", "Phông chữ": CSS on Cinnamon; on Xfce the plugin's own properties from launcher-2
+    # (its launcher.css is above the look's gtk.css).
     css_only = ("select", "border", "font")
     assert all(o["xfce"] == "launcher-1" for o in menu["options"] if o["key"] not in css_only)
-    assert all(o["xfce"] is False for o in menu["options"] if o["key"] in css_only)
+    assert all(o["xfce"] == "launcher-2" for o in menu["options"] if o["key"] in css_only)
     # Only the CaramOS look's launcher has them.
     assert engine.launcher_options(engine.resolve(MODS, engine.load_preset("win-light")["modules"], "light")) == {}
     apply.launcher_options(made["launcher-options"])
