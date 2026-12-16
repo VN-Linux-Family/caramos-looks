@@ -969,7 +969,7 @@ XFCE_SLOT_FEATURES = {"clock": "clock-1", "status": "status-1", "control-center"
 # Center there is the plugin's own (its tiles: cc-tiles), not one of the restyled Cinnamon applets.
 XFCE_NO_STYLES = ("control-center",)
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
-XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2", "status-2")
+XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2", "status-2", "today-2")
 
 
 def plugin_features():
@@ -1522,7 +1522,7 @@ def cinnamenu_options(sel):
     return {k: m[k] for k in CM_OPTIONS if m.get(k, "system") not in ("system", False)}
 
 
-TODAY_DEFAULTS = {"lunar": True, "weekday": "full"}
+TODAY_DEFAULTS = {"lunar": True, "weekday": "full", "moon": True}
 
 
 def today_options(sel):

@@ -1447,6 +1447,9 @@
         "lunar": {
          "type": "boolean"
         },
+        "moon": {
+         "type": "boolean"
+        },
         "weekday": {
          "enum": [
           "full",

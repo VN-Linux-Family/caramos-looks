@@ -1468,6 +1468,10 @@ def test_today_options(copies):
     js = (apply.TODAY_USER / "applet.js").read_text()
     assert "'caramos', 'look', 'today.json'" in js and "SHORT_DAYS" in js
     assert "this._lunar.visible = this._options.lunar !== false;" in js
+    assert "icon.visible = this._options.moon !== false;" in js  # "Hình trăng" off
+    assert (opts["moon"]["type"], opts["moon"]["default"], opts["moon"]["xfce"]) == ("switch", True, "today-2")
+    sel = engine.resolve(MODS, active_look("win-light", today={"moon": False})["modules"], "light")
+    assert engine.today_options(sel) == {"moon": False}
     assert "['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']" in js
 
 
