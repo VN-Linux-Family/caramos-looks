@@ -213,8 +213,9 @@ riêng (viên lấy màu viên của shelf, màu đảo của islands, thanh kh�
   Bản chép không nối tín hiệu nào vào các biểu tượng: lần thử đầu có một hàm theo dõi `notify::visible`, và Cinnamon
   đổ vỡ trong hàng đợi toggle của cjs khi applet bị gỡ.
 - Xfce: khi plugin có `status-2`, thuộc tính `chunks` và CSS của `.caramos-cc-chunk` (`engine.right_split_xfce_css`),
-  đồng hồ và Góp ý cũng thành viên. Khay không thành viên: biểu tượng của khay là socket và nút, cỡ theo chiều cao
-  plugin, viên bao quanh làm chúng bị bóp (đã thử trên máy ảo).
+  đồng hồ và Góp ý cũng thành viên. Khay (16/12): mỗi biểu tượng là nút StatusNotifier (Lotus, phần lớn ứng dụng hôm
+  nay) thành một viên như trên Cinnamon, ở cả hai chế độ. Biểu tượng XEmbed cũ (socket, như Mint Update) không có viên:
+  CSS không tới được socket, và một viên bao cả khay làm các biểu tượng bị bóp (đã thử trên máy ảo).
 
 ### 3.3 Không gian làm việc
 
