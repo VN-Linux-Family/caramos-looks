@@ -77,6 +77,52 @@
       "unit": "%"
     },
     {
+      "key": "slideshow",
+      "type": "choice",
+      "label": {
+        "vi": "Đổi ảnh trong cùng thư mục",
+        "en": "Change the picture from its folder"
+      },
+      "default": "off",
+      "choices": [
+        {
+          "value": "off",
+          "label": {
+            "vi": "Không",
+            "en": "No"
+          }
+        },
+        {
+          "value": "5",
+          "label": {
+            "vi": "Mỗi 5 phút",
+            "en": "Every 5 minutes"
+          }
+        },
+        {
+          "value": "15",
+          "label": {
+            "vi": "Mỗi 15 phút",
+            "en": "Every 15 minutes"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "vi": "Mỗi giờ",
+            "en": "Every hour"
+          }
+        },
+        {
+          "value": "1440",
+          "label": {
+            "vi": "Mỗi ngày",
+            "en": "Every day"
+          }
+        }
+      ]
+    },
+    {
       "key": "fit",
       "type": "choice",
       "label": {

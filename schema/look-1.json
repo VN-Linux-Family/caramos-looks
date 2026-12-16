@@ -1051,6 +1051,15 @@
          "minimum": 0,
          "maximum": 60
         },
+        "slideshow": {
+         "enum": [
+          "off",
+          "5",
+          "15",
+          "60",
+          "1440"
+         ]
+        },
         "fit": {
          "enum": [
           "system",

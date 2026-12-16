@@ -810,7 +810,7 @@ def test_new_wallpaper_options_change_no_preset(pid):
     for variant in VARIANTS:
         sel = engine.resolve(MODS, p["modules"], variant)
         old = json.loads(json.dumps(sel))
-        for key in ("fit", "icons", "blur", "dim", "dark_file"):
+        for key in ("fit", "icons", "blur", "dim", "dark_file", "slideshow"):
             del old["wallpaper"][key]
         assert engine.build_look(MODS, sel, variant, orig, p.get("pins")) == \
             engine.build_look(MODS, old, variant, orig, p.get("pins"))
@@ -861,6 +861,33 @@ def test_wallpaper_position_and_desktop_icons(tmp_path, monkeypatch):
     gs["picture-options"] = "'centered'"  # changed in Cài đặt > Hình nền since: the account's own now
     apply.set_desktop({})
     assert gs == {"picture-options": "'centered'", "desktop-layout": "'true::false'"}
+
+
+def test_slideshow(tmp_path, monkeypatch):
+    """"Đổi ảnh trong cùng thư mục": Cinnamon's slideshow over the folder of the picture set, every N minutes; the
+    pictures themselves (no blurred copy); back as it was once off. A picture it moved on to is not "changed by hand"."""
+    import apply
+    sel = engine.resolve(MODS, active_look("win-light", wallpaper={"slideshow": "60", "blur": "soft"})["modules"],
+                         "light")
+    assert engine.slideshow(sel) == 60 and engine.wallpaper_with_effects(sel, own_jpg(tmp_path)) == own_jpg(tmp_path)
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
+    look = engine.build_look(MODS, sel, "light", orig, None)
+    assert look["slideshow"] == 60
+    monkeypatch.setattr(apply, "LOOK_SET", tmp_path / "look-set.json")
+    gs = {"picture-uri": "'file:///home/a/Ảnh/biển.jpg'", "image-source": "''", "delay": "15",
+          "slideshow-enabled": "false"}
+    monkeypatch.setattr(apply, "run", lambda *a: gs[a[-1]])
+    monkeypatch.setattr(apply, "gset", lambda s, k, v: gs.__setitem__(k, v if k in ("delay", "slideshow-enabled")
+                                                                         else f"'{v}'"))
+    apply.set_desktop(look)
+    assert (gs["image-source"], gs["delay"], gs["slideshow-enabled"]) == ("'directory:///home/a/Ảnh'", "60", "true")
+    apply.set_desktop({})
+    assert (gs["image-source"], gs["delay"], gs["slideshow-enabled"]) == ("''", "15", "false")
+    assert not apply.LOOK_SET.exists()
+    was = "file:///home/a/Ảnh/biển.jpg"
+    assert engine.same_folder("file:///home/a/Ảnh/núi.jpg", was)
+    assert not engine.same_folder("file:///home/b/núi.jpg", was)
+    assert engine.same_folder(json.dumps(["/x/a.jpg", "/x/b.jpg"]), json.dumps(["/x/c.jpg"]))
 
 
 # The window options of building-blocks-gap 9 (Cửa sổ): left out of a look, they are their defaults.

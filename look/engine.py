@@ -976,7 +976,7 @@ def wallpaper_with_effects(sel, pic):
     (wallimg.processed, kept in build/wall), pic itself with neither, or when it cannot be made."""
     wp = sel["wallpaper"]
     blur, dim = BLUR.get(wp.get("blur", "none"), 0), int(wp.get("dim", 0) or 0)
-    if not pic or not (blur or dim):
+    if not pic or not (blur or dim) or slideshow(sel):
         return pic
     import wallimg
     wallimg.CACHE = BUILD / "wall"  # with the look's other made files
@@ -994,7 +994,16 @@ def desktop_look(sel):
     account's own stays otherwise (apply.follow_setting)."""
     wp = sel["wallpaper"]
     return {**({"fit": wp["fit"]} if wp.get("fit", "system") != "system" else {}),
-            **({"desktop-icons": False} if wp.get("icons", True) is False else {})}
+            **({"desktop-icons": False} if wp.get("icons", True) is False else {}),
+            **({"slideshow": int(wp["slideshow"])} if slideshow(sel) else {})}
+
+
+def slideshow(sel):
+    """"Đổi ảnh trong cùng thư mục" (Hình nền): every how many minutes the desktop shows the next picture of the
+    folder of the picture picked; None when off. The desktop shows the pictures themselves then, so "Làm mờ ảnh" and
+    "Làm tối ảnh" wait until it is off (wallpaper_with_effects)."""
+    v = str(sel["wallpaper"].get("slideshow", "off"))
+    return int(v) if v.isdigit() else None
 
 
 # "Nút trên thanh tiêu đề": the buttons a window's title bar shows, in Cinnamon's order at the right.
@@ -2029,8 +2038,22 @@ def by_hand(a=None):
         return {}
     import apply
     now = live_parts()
+    shows = slideshow({"wallpaper": (a.get("modules") or {}).get("wallpaper") or {}})
     return {p: now[p] for p, v in want.items()
-            if now.get(p) and now[p] != v and not (p == "cursor" and apply.same_cursor(now[p], v))}
+            if now.get(p) and now[p] != v and not (p == "cursor" and apply.same_cursor(now[p], v))
+            and not (p == "wallpaper" and shows and same_folder(now[p], v))}
+
+
+def same_folder(now, was):
+    """Whether the wallpaper now (live_parts(): a URI, a path, or Xfce's JSON list of paths) is in the folder of the
+    one the look set: "Đổi ảnh trong cùng thư mục" moved on, nobody changed it by hand."""
+    def folders(v):
+        try:
+            pics = json.loads(v) if v.startswith("[") else [v]
+        except ValueError:
+            pics = [v]
+        return {str(p).removeprefix("file://").rsplit("/", 1)[0] for p in pics}
+    return folders(now) <= folders(was)
 
 
 def hand_picture(value):
