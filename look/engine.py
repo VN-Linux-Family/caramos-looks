@@ -925,6 +925,19 @@ def font_pick(sel):
     return pick or None
 
 
+# "Nút trên thanh tiêu đề": the buttons a window's title bar shows, in Cinnamon's order at the right.
+TITLE_BUTTONS = {"all": ("minimize", "maximize", "close"), "min_close": ("minimize", "close"), "close": ("close",)}
+
+
+def wm_buttons(w):
+    """Cinnamon's button layout for the look's "Nút đóng, thu nhỏ" (side) and "Nút trên thanh tiêu đề" (which ones):
+    at the left the close button comes first, as on macOS."""
+    keep = TITLE_BUTTONS[w.get("title_buttons", "all")]
+    if w["buttons"] == "left":
+        return ",".join(["close", *(b for b in keep if b != "close")]) + ":"
+    return ":" + ",".join(keep)
+
+
 def cursor_size(sel):
     """The pointer size the look sets, or None: "Như trong cài đặt Chuột" leaves the size the account has (Chuột in
     Cài đặt writes the same key), so a look never undoes a bigger pointer someone needs."""
@@ -974,7 +987,9 @@ def build_look(mods, sel, variant, orig, pins):
         look["clock"] = fmt_ if words.TIME_LANG == "vi" else fmt_.replace(" thg %m", " %b")
         look["clock-tip"] = CLOCK_TIP[words.TIME_LANG]
     w = sel["windows"]
-    look["buttons"] = "close,minimize,maximize:" if w["buttons"] == "left" else ":minimize,maximize,close"
+    look["buttons"] = wm_buttons(w)
+    if w.get("mono_font", "system") != "system":
+        look["mono-font"] = w["mono_font"]
     if w["title"] != "caramos":
         look["wm-font"] = w["title"]
     if w["shadow"] != "caramos":
@@ -1349,6 +1364,8 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "cursor": apply.own_cursor(mods["cursor"][sel["cursor"]["use"]]["set"]), "cursor-size": cursor_size(sel),
             **({"font": font_pick(sel)} if font_pick(sel) else {}),
             "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
+            **({"title-buttons": w["title_buttons"]} if w.get("title_buttons", "all") != "all" else {}),
+            **({"mono-font": w["mono_font"]} if w.get("mono_font", "system") != "system" else {}),
             "shadow": None if w["shadow"] == "caramos" else w["shadow"], "dark": variant == "dark",
             "own-theme": own_set(variant == "dark")["theme"],
             "css": css, "islands": variant if xfce_part(tb, sel["taskbar"], "panel", "bar") == "islands" else None,

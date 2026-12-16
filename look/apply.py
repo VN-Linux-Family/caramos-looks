@@ -215,6 +215,7 @@ def run(*args, **kw):
 
 WM = "org.cinnamon.desktop.wm.preferences"
 FONT_MARK = STATE / "font.json"  # the font a look's pick replaced, and the one it wrote (follow_font)
+MONO_MARK = STATE / "mono-font.json"  # the same for the monospace font (set_mono_font)
 # The words of a Pango font name after its family: "Be Vietnam Pro Bold 10" is Be Vietnam Pro, bold, 10 pt.
 FONT_STYLES = {"Thin", "Hairline", "ExtraLight", "UltraLight", "Light", "SemiLight", "Book", "Regular", "Normal",
                "Medium", "SemiBold", "DemiBold", "Bold", "ExtraBold", "UltraBold", "Black", "Heavy", "ExtraBlack",
@@ -245,13 +246,14 @@ def with_font(name, family=None, size=None, base=None):
     return " ".join([family or fam or "Be Vietnam Pro", *styles, sz])
 
 
-def follow_font(pick, now, write):
+def follow_font(pick, now, write, mark_file=None):
     """The interface font for the look's pick ("Phông chữ", "Cỡ chữ"; {"family", "size"} or None). A pick changes the
     font the account had before the first one (FONT_MARK keeps it): a family picked alone keeps that size. No pick
     ("Như trong cài đặt") puts it back, unless the font was changed by hand since (Cài đặt > Phông chữ), when it is
     the account's own and stays. now: the font name now (None when unset); write(name), None to unset it."""
+    mark_file = mark_file or FONT_MARK
     try:
-        mark = json.loads(FONT_MARK.read_text(encoding="utf-8"))
+        mark = json.loads(mark_file.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         mark = None
     if mark and mark.get("wrote") != now:
@@ -261,12 +263,12 @@ def follow_font(pick, now, write):
         new = with_font(before, pick.get("family"), pick.get("size"))
         if new != now:
             write(new)
-        FONT_MARK.parent.mkdir(parents=True, exist_ok=True)
-        FONT_MARK.write_text(json.dumps({"before": before, "wrote": new}, ensure_ascii=False), encoding="utf-8")
+        mark_file.parent.mkdir(parents=True, exist_ok=True)
+        mark_file.write_text(json.dumps({"before": before, "wrote": new}, ensure_ascii=False), encoding="utf-8")
         return
     if mark and mark["before"] != now:
         write(mark["before"])
-    FONT_MARK.unlink(missing_ok=True)
+    mark_file.unlink(missing_ok=True)
 
 
 def title_font(pick, now):
@@ -287,6 +289,23 @@ def set_font(pick):
     follow_font(pick, run("gsettings", "get", i, "font-name").strip("'") or None, write)
     if pick:
         gset(WM, "titlebar-font", title_font(pick, run("gsettings", "get", WM, "titlebar-font").strip("'")))
+
+
+MONO = "org.gnome.desktop.interface monospace-font-name"  # Cài đặt > Phông chữ "Phông chữ đều" writes this one too
+
+
+def set_mono_font(family):
+    """The look's "Phông chữ đều" (Terminal, code): another family at the account's own size; None puts the account's
+    own back, unless it was changed by hand since (follow_font)."""
+    schema, key = MONO.split(" ")
+
+    def write(name):
+        if name:
+            gset(schema, key, name)
+        else:
+            subprocess.run(["gsettings", "reset", schema, key], check=False)
+    follow_font({"family": family} if family else None, run("gsettings", "get", schema, key).strip("'") or None,
+                write, MONO_MARK)
 
 
 def gset(schema, key, value):
@@ -1415,6 +1434,7 @@ def apply(look):
                 orig_v = save_orig()["gs"][f"{sch} {key}"]
                 subprocess.run(["gsettings", "set", sch, key, orig_v], check=False)
     set_font(look.get("font"))
+    set_mono_font(look.get("mono-font"))
     if "shadows" in look and LIVE:
         set_shadows({k: list(v) for k, v in look["shadows"].items()})
     settle(2)

@@ -410,7 +410,7 @@ giao diện, cỡ chữ.
 | `corner` | choice | `theme`, `square`, `round` (8 px), `rounder` (12 px) | `theme` | Thử |
 | `titlebar` | choice | `on`; `thin` (thấp); `off` (không thanh tiêu đề: kéo bằng Alt + chuột, đóng bằng Alt + F4) | `on`; `off` ở Nâng cao, kèm dòng nhắc | Thử |
 | `title_buttons` | choice | `all`: thu nhỏ, phóng to, đóng; `close`: chỉ nút đóng; `min_close` | `all` | XML (`button_layout` của xfwm4) |
-| `title` | choice | thêm `Be Vietnam Pro Medium 10`, `Noto Sans Bold 10`, `Ubuntu Sans Medium 10`, và các phông monospace của 9.2 | `caramos` | XML |
+| `title` | choice | thêm `Be Vietnam Pro Medium 10`, `Noto Sans Bold 10`, `Noto Sans Mono Bold 10` (Ubuntu Sans thiếu chữ tiếng Việt, xem 9.2) | `caramos` | XML |
 
 **Cinnamon:** Muffin vẽ khung theo `metacity-1/metacity-theme-3.xml` của theme cửa sổ, đặt riêng ở
 `org.cinnamon.desktop.wm.preferences theme`. CaramOS Looks dựng một theme khung trong `~/.themes/caramos-look-frame` từ
@@ -434,12 +434,13 @@ Làm được, nhưng đây là khối lớn nhất. Phải thử trên máy ả
 Hôm nay `windows.font` (phông giao diện) có: như trong cài đặt, Be Vietnam Pro, Noto Sans, Ubuntu Sans, Ubuntu, DejaVu Sans,
 Liberation Sans. Không có phông monospace.
 
-CaramOS 1.5.4 có sẵn các phông monospace có dấu tiếng Việt:
-- **Ubuntu Sans Mono**;
+CaramOS 1.5.4 có sẵn hai phông monospace đủ mọi chữ tiếng Việt (kiểm bằng `fc-list` trên máy ảo 1.5.4, 16/12):
 - **Noto Sans Mono**;
-- **DejaVu Sans Mono**;
-- Ubuntu Mono;
-- Liberation Mono.
+- **Liberation Mono**.
+
+Ubuntu Sans Mono, Ubuntu Mono và DejaVu Sans Mono thiếu một số chữ (ả, ẳ, ồ, ủ...): chữ thiếu lấy từ phông khác, nhìn
+lệch. Không đưa vào danh sách. Ubuntu Sans và Ubuntu (phông giao diện, có trong `windows.font` từ trước) cũng thiếu như
+vậy.
 
 Kho Ubuntu 24.04 có thêm, chưa cài:
 - `fonts-jetbrains-mono` 2.304;
@@ -451,7 +452,7 @@ Phông nào cũng phải kiểm đủ dấu tiếng Việt bằng `fc-query` tr�
 
 | Khoá | Giá trị | Mặc định | Xfce |
 |---|---|---|---|
-| `windows.font` | thêm `Ubuntu Sans Mono`, `Noto Sans Mono`, `DejaVu Sans Mono` | `system` | XML (`/Gtk/FontName`) |
+| `windows.font` | thêm `Noto Sans Mono`, `Liberation Mono` | `system` | XML (`/Gtk/FontName`) |
 | `windows.mono_font` | phông monospace của hệ thống (Terminal, mã nguồn): các phông trên | `system` | XML (`/Gtk/MonospaceFontName`) |
 | thanh `font` | `system` (theo phông giao diện), cùng danh sách | `system` | CSS |
 | menu Start `font` | như trên | `system` | Whisker: CSS; C: C |

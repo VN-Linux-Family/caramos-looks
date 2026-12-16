@@ -107,6 +107,7 @@ def xf(tmp_path, monkeypatch):
     monkeypatch.setattr(xfce, "MENU_ORDER", tmp_path / "menus" / "applications-merged" / "caramos-looks-order.menu")
     monkeypatch.setattr(xfce, "WHISKER_BEFORE", tmp_path / "whisker-before.json")
     monkeypatch.setattr(apply, "FONT_MARK", tmp_path / "font.json")
+    monkeypatch.setattr(apply, "MONO_MARK", tmp_path / "mono-font.json")
     monkeypatch.setattr(motion, "CONF", tmp_path / "look")  # never the motion level of the account running the tests
     monkeypatch.setattr(motion, "STATE", tmp_path / "look" / "motion.json")
     monkeypatch.setattr(xfce, "DOCKLIKE", tmp_path / "panel" / "docklike-2.rc")
@@ -517,6 +518,24 @@ def test_the_font_picked_on_xfce(xf, monkeypatch):
         xfce.apply(look, orig)  # "Như trong cài đặt": the account's own again
         assert xf.value("xsettings", "/Gtk/FontName") == "Be Vietnam Pro 10" and not apply.FONT_MARK.exists()
         assert xf.value("xfwm4", "/general/title_font") == (title or "Be Vietnam Pro Bold 10")
+
+
+def test_title_bar_buttons_and_the_monospace_font_on_xfce(xf, monkeypatch):
+    """"Nút trên thanh tiêu đề": xfwm4's button layout without the buttons left out, the window menu kept; "Phông
+    chữ đều": xsettings' monospace font at the account's size, put back when none is picked."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    look, orig = look_for("win-light")
+    for side, which, want in (("right", None, "O|HMC"), ("left", None, "CHM|"), ("right", "min_close", "O|HC"),
+                              ("left", "min_close", "CH|"), ("right", "close", "O|C"), ("left", "close", "C|")):
+        xfce.apply({**look, "buttons": side, **({"title-buttons": which} if which else {})}, orig)
+        assert xf.value("xfwm4", "/general/button_layout") == want
+    xfce.apply(look, orig)
+    assert ("xsettings", "/Gtk/MonospaceFontName") not in xf.own
+    xfce.put("xsettings", "/Gtk/MonospaceFontName", "string", "Monospace 11")
+    xfce.apply({**look, "mono-font": "Noto Sans Mono"}, orig)
+    assert xf.value("xsettings", "/Gtk/MonospaceFontName") == "Noto Sans Mono 11"
+    xfce.apply(look, orig)
+    assert xf.value("xsettings", "/Gtk/MonospaceFontName") == "Monospace 11" and not apply.MONO_MARK.exists()
 
 
 def test_a_wallpaper_changed_by_hand_stays_on_xfce(xf, monkeypatch):
