@@ -1651,6 +1651,25 @@ def today_options(sel):
 OVERLAY_SCROLLING = {"overlay": True, "always": False}
 
 
+# "Góc nóng" (Cửa sổ), Cinnamon only: org.cinnamon hotcorner-layout, one "action:hover:delay" for each corner (top
+# left, top right, bottom left, bottom right). The corner picked runs the action on hover; the others keep Cinnamon's
+# own actions, off. "none": all four off.
+HOT_CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
+HOT_CORNER_OWN = ("expo", "scale", "scale", "desktop")  # Cinnamon's defaults
+
+
+def hot_corner_look(sel):
+    """{"hot-corners": the layout as gsettings prints it} when "Góc nóng" is picked; the account's own stays otherwise
+    (apply.follow_setting)."""
+    w = sel["windows"]
+    action = w.get("hot_corner", "system")
+    if action == "system":
+        return {}
+    place = HOT_CORNERS.index(w.get("hot_corner_place", "top-left")) if action != "none" else -1
+    corners = [f"{action}:true:0" if i == place else f"{own}:false:0" for i, own in enumerate(HOT_CORNER_OWN)]
+    return {"hot-corners": "[" + ", ".join(f"'{c}'" for c in corners) + "]"}
+
+
 def scrollbars_look(sel):
     """"Thanh cuộn" when picked ({"overlay-scrolling": bool}); the account's own stays otherwise (follow_setting)."""
     pick = sel["windows"].get("scrollbars", "system")
@@ -1809,6 +1828,7 @@ def build_look(mods, sel, variant, orig, pins):
     w = sel["windows"]
     look["buttons"] = wm_buttons(w)
     look.update(scrollbars_look(sel))
+    look.update(hot_corner_look(sel))
     if w.get("mono_font", "system") != "system":
         look["mono-font"] = w["mono_font"]
     if w["title"] != "caramos":

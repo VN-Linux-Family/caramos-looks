@@ -877,6 +877,42 @@ def test_scroll_bars(tmp_path, monkeypatch):
     assert gs == {"gtk-overlay-scrollbars": "true"} and not apply.LOOK_SET.exists()
 
 
+def test_hot_corner(tmp_path, monkeypatch):
+    """Cửa sổ, "Góc nóng" (gap doc 15.3 #3), Cinnamon only: org.cinnamon hotcorner-layout while picked, the corner
+    picked on hover and the others off; the account's own back once the pick goes. Not on Xfce, which has none."""
+    import apply
+    for mid, m in MODS["windows"].items():
+        opts = {o["key"]: o for o in m["options"]}
+        assert opts["hot_corner"]["default"] == "system" and opts["hot_corner"]["xfce"] is False, mid
+        assert opts["hot_corner_place"]["applies"] == {"hot_corner": ["scale", "expo", "desktop"]}, mid
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
+
+    def corners(**w):
+        sel = engine.resolve(MODS, active_look("mac-light", windows=w)["modules"], "light")
+        return engine.build_look(MODS, sel, "light", orig, None).get("hot-corners")
+    assert corners(hot_corner="scale") == \
+        "['scale:true:0', 'scale:false:0', 'scale:false:0', 'desktop:false:0']"
+    assert corners(hot_corner="desktop", hot_corner_place="bottom-right") == \
+        "['expo:false:0', 'scale:false:0', 'scale:false:0', 'desktop:true:0']"
+    assert corners(hot_corner="none", hot_corner_place="bottom-right") == \
+        "['expo:false:0', 'scale:false:0', 'scale:false:0', 'desktop:false:0']"
+    assert corners() is None
+    for pid in PRESETS:
+        plain = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        assert "hot-corners" not in engine.build_look(MODS, plain, "light", orig, None), pid
+    sel = engine.resolve(MODS, active_look("mac-light", windows={"hot_corner": "expo"})["modules"], "light")
+    assert "hot-corners" not in engine.xfce_look(MODS, sel, "light", orig, "", None)
+    monkeypatch.setattr(apply, "LOOK_SET", tmp_path / "look-set.json")
+    own = "['expo:true:150', 'scale:false:0', 'scale:false:0', 'desktop:false:0']"
+    gs = {"hotcorner-layout": own}
+    monkeypatch.setattr(apply, "run", lambda *a: gs[a[-1]])
+    monkeypatch.setattr(apply, "gset", lambda s, k, v: gs.__setitem__(k, v))
+    apply.set_hot_corners({"hot-corners": corners(hot_corner="scale", hot_corner_place="top-right")})
+    assert gs["hotcorner-layout"] == "['expo:false:0', 'scale:true:0', 'scale:false:0', 'desktop:false:0']"
+    apply.set_hot_corners({})
+    assert gs["hotcorner-layout"] == own and not apply.LOOK_SET.exists()
+
+
 def test_what_the_desktop_shows(tmp_path, monkeypatch):
     """Hình nền, "Mục trên màn hình nền" (gap doc 15.2): CaramOS shows only the Trash; another pick writes all four of
     Nemo's keys, so the desktop matches the ticks, and the account's own come back once it is the Trash alone again."""

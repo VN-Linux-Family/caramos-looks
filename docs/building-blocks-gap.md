@@ -845,7 +845,7 @@ Ghi chú sau khi làm (16/12):
 |---|---|---|---|---|---|
 | 1 | Cả hai | Biểu tượng | `folder_color` (khối 11): màu thư mục cho Papirus, Tela tròn | Biến thể màu là bộ icon riêng, phải thêm vào bộ tải về | nhiều |
 | 2 | Cả hai | Sáng hay tối | `auto`: tự tối khi trời tối, theo giờ | macOS, KDE có. Cần một timer chạy nền đổi lớp sáng tối | xong (`autodark.py`) |
-| 3 | Cinnamon | Cửa sổ | góc nóng (hot corner): rê chuột vào góc thì mở Launchpad hay xem mọi cửa sổ | macOS, GNOME có; Cinnamon có sẵn (`org.cinnamon hotcorner-layout`). Xfce không có cách sẵn | ít trên Cinnamon, Xfce `"xfce": false` |
+| 3 | Cinnamon | Cửa sổ | góc nóng (hot corner): rê chuột vào góc thì mở Launchpad hay xem mọi cửa sổ | macOS, GNOME có; Cinnamon có sẵn (`org.cinnamon hotcorner-layout`). Xfce không có cách sẵn | xong (`hot_corner`, `hot_corner_place`) |
 | 4 | Cả hai | Màn hình khoá | ảnh riêng cho màn hình khoá và màn hình đăng nhập | Windows 11, macOS có. cinnamon-screensaver dùng hình nền; ảnh màn hình đăng nhập cần quyền root | nhiều |
 | 5 | Xfce | Control Center | đổi thứ tự ô | macOS, Windows 11 có. Plugin xếp ô theo thứ tự cố định | nhiều (C) |
 | 6 | Cả hai | Hôm nay | `moon` bật tắt hình trăng | Ít người cần; plugin C phải thêm thuộc tính | xong (plugin 2.13.0, `today-2`) |
@@ -868,6 +868,14 @@ Mục 2 làm xong (16/12), ở `look/autodark.py`:
   đổi.
 - Tự đổi bằng ô Tối của Control Center thì giữ tới mốc kế tiếp.
 - Chọn Sáng hay Tối, hoặc dùng CaramOS cổ điển, thì xoá timer, file unit và file trạng thái.
+
+Mục 3 làm xong (16/12), chỉ có trên Cinnamon (`"xfce": false`). Ở phần Cửa sổ có thêm hai lựa chọn:
+
+- "Góc nóng": Như trong cài đặt, Tắt, Xem mọi cửa sổ, Xem mọi không gian làm việc, Hiện màn hình nền.
+- "Ở góc": góc nào trong bốn góc. Lựa chọn này chỉ dùng được khi Góc nóng có việc.
+
+Lựa chọn được ghi vào `org.cinnamon hotcorner-layout` (`engine.hot_corner_look`, `apply.set_hot_corners`): góc đã chọn
+chạy việc đó khi đưa chuột vào, ba góc còn lại tắt. Bỏ lựa chọn thì thiết lập riêng của tài khoản quay lại.
 
 ### 15.4 "Không thanh tiêu đề" (`titlebar` = `off`)
 

@@ -1749,6 +1749,23 @@
           "always"
          ]
         },
+        "hot_corner": {
+         "enum": [
+          "system",
+          "none",
+          "scale",
+          "expo",
+          "desktop"
+         ]
+        },
+        "hot_corner_place": {
+         "enum": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+         ]
+        },
         "font": {
          "enum": [
           "system",
@@ -1858,6 +1875,23 @@
           "system",
           "overlay",
           "always"
+         ]
+        },
+        "hot_corner": {
+         "enum": [
+          "system",
+          "none",
+          "scale",
+          "expo",
+          "desktop"
+         ]
+        },
+        "hot_corner_place": {
+         "enum": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
          ]
         },
         "font": {
@@ -1971,6 +2005,23 @@
           "always"
          ]
         },
+        "hot_corner": {
+         "enum": [
+          "system",
+          "none",
+          "scale",
+          "expo",
+          "desktop"
+         ]
+        },
+        "hot_corner_place": {
+         "enum": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+         ]
+        },
         "font": {
          "enum": [
           "system",
@@ -2080,6 +2131,23 @@
           "system",
           "overlay",
           "always"
+         ]
+        },
+        "hot_corner": {
+         "enum": [
+          "system",
+          "none",
+          "scale",
+          "expo",
+          "desktop"
+         ]
+        },
+        "hot_corner_place": {
+         "enum": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
          ]
         },
         "font": {
