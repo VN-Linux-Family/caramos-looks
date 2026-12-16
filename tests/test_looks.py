@@ -3839,7 +3839,27 @@ def test_the_top_bar_has_islands_or_floats():
     assert "rgba(255, 255, 255, 0.6)" in css
     css, heights = topbar(style="floating", float=4, radius=12)
     assert heights[-1] == "2:34" and "border: 4px solid transparent;" in css and "strip.svg\") 16 16 16 16;" in css
-    assert all(o["xfce"] is False for o in MODS["topbar"]["menubar"]["options"] if o["key"] in ("style", "float", "radius"))
+    # Xfce draws the islands (two panels) but no floating strip: "floating" and its corners are Cinnamon's only.
+    opts = {o["key"]: o for o in MODS["topbar"]["menubar"]["options"]}
+    assert [c["value"] for c in engine.xfce_option(opts["style"])["choices"]] == ["strip", "islands"]
+    assert opts["radius"]["xfce"] is False and "xfce" not in opts["float"]
+
+    def xfce(**changes):
+        modules = json.loads(json.dumps(engine.load_preset("mac-light")["modules"]))
+        modules["topbar"].update(changes)
+        sel = engine.resolve(MODS, modules, "light")
+        engine.compose(MODS, sel, "light", build=False)
+        return [p for p in engine.xfce_layout(MODS, sel) if p["slot"] == "topbar"], engine.compose_xfce(MODS, sel, "light")
+    panels, xcss = xfce()
+    assert [(p["position"], p["length"]) for p in panels] == [(11, 100)] and "Hai đảo" not in xcss
+    assert xfce(style="floating")[0] == panels  # one strip, as before
+    panels, xcss = xfce(style="islands", float=6)
+    start, tray, cc, help_ = (engine.XFCE_ITEMS[k] for k in ("start", "tray", "control-center", "help"))
+    assert [(p["position"], p["length"], p["size"], p["plugins"], p["background"]) for p in panels] == [
+        (6, 1, 38, [start], [0.0, 0.0, 0.0, 0.0]), (2, 1, 38, [tray, cc, help_], [0.0, 0.0, 0.0, 0.0])]
+    islands = xcss[xcss.index("\"Hai đảo\""):]
+    assert "margin: 6px;" in islands and "radial-gradient(circle 13px at 13px 19px" in islands
+    assert "rgba(255, 255, 255, 0.85)" in islands
 
 
 def test_the_xfce_dock_with_no_top_bar_has_its_ends():

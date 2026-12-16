@@ -526,6 +526,7 @@ Tắt `icons` thì Thùng rác và App Center trên màn hình nền cũng ẩn.
 | `dock.trash`, `unity.trash` | XML: thêm plugin launcher trỏ `caramos-trash.desktop`, id riêng | biểu tượng đầy, rỗng không tự đổi |
 | `menubar.appname` | C (chủ dự án chọn, phần 13) | đặc tả `docs/xfce-plugin-spec-appname.md` |
 | `menubar.bold` | CSS, khi đã có `appname` | |
+| Thanh trên "Một dải nổi" (`menubar.style` = `floating`, `menubar.radius`) | Không: xfce4-panel không vẽ nền CSS cho khung chứa plugin, cũng không vẽ cho separator giãn (đã thử trên máy ảo 16/12) | Không vẽ được một dải liền nằm cách mép màn hình, chạy qua khoảng trống giữa hai vùng. "Hai đảo" thì làm được: mỗi plugin tự vẽ phần đảo của nó, như panel-islands.css. Mục này ẩn trên Xfce (`"xfce": false` của choice). |
 | Dock đúng giữa màn hình khi không có Thanh trên | Chưa: xfce4-panel không có vùng giữa thật | Start, khay và giờ nằm ở hai đầu một panel chạy suốt cạnh, như Cinnamon. Tấm Dock lệch về phía Start nửa hiệu số bề rộng hai đầu, khoảng 150–170 px. Ba panel riêng (hai góc, Dock giữa) thì đúng tâm, nhưng ở 1366 px panel giờ đè lên Dock. Lý do: giờ của Control Center 1.x dài, và Looks chưa đổi được cách nó hiện giờ. Khối 5 (đồng hồ Xfce) có thể làm giờ gọn lại; khi đó thử lại ba panel. |
 
 ## 13. Chủ dự án đã quyết (16/12)
