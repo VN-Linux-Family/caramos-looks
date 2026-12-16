@@ -432,8 +432,14 @@ và preset không đổi.
   - Xfce (Whisker): "Kiểu menu" là `/view-mode`; `/launcher-icon-size` 1/2/3 (24, 32, 48 px); `/menu-width` ×
     `/menu-height` 400×440, 450×500, 560×620. "Nhóm Gần đây" và "Bỏ nhóm" ẩn (`"xfce": false`): Whisker chỉ ẩn "Recently
     Used" bằng `/recent-items-max` 0, cách này xóa luôn danh sách đã lưu; Whisker cũng không có cài đặt bỏ nhóm.
-- Chưa làm: lựa chọn của `launchpad`, `win11`. Hai kiểu này không có cài đặt riêng, nên cần thêm tệp lựa chọn cho
-  `launchpad.js`, `winstart.js` (như `launcher.json`).
+- **Đã làm (16/12) ở `launchpad` và `win11`, Cinnamon:**
+  - Launchpad có "Số cột" (5 đến 9, mặc định 7), "Số hàng" (3 đến 6, mặc định 5), và "Bỏ nhóm" ở "Nâng cao".
+  - Start kiểu Windows 11 có "Số hàng ứng dụng ghim" (1 đến 3, mặc định 3) và mục "Đề xuất" (6, 4, 2 tệp hoặc ẩn).
+    Khi ít hàng hơn 3 + 3 của Windows, bảng thấp xuống cho vừa trang đầu. "Tất cả" và kết quả tìm cuộn trong chiều cao đó.
+  - Engine chỉ ghi những lựa chọn khác mặc định, vào `~/.config/caramos/look/launchpad.json` và `winstart.json`
+    (như `launcher.json`). JS đọc tệp mỗi lần mở.
+  - Xfce: cả hai kiểu đều dùng Whisker (`XFCE_VIEW`), nên các lựa chọn này ẩn (`"xfce": false`). Nếu plugin có Launchpad
+    hay Start kiểu Windows 11 riêng, các lựa chọn sẽ dùng cùng tên.
 
 ---
 

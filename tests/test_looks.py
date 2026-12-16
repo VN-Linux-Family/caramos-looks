@@ -3779,6 +3779,38 @@ def test_launcher_options(copies):
     assert "'.config', 'caramos', 'look', 'launcher.json'" in js
 
 
+def test_launchpad_and_windows_start_options(copies):
+    """Launchpad: "Số cột", "Số hàng", "Bỏ nhóm" (Nâng cao); Start kiểu Windows 11: "Số hàng ứng dụng ghim", mục "Đề
+    xuất" (6, 4, 2 tệp or none). Only those not at their default reach the look, each Start's own file for its JS
+    (read at each opening), none for the menus as they were; Cinnamon's alone (Whisker stands in for them on Xfce)."""
+    apply = copies
+
+    def look(use, **changes):
+        sel = engine.resolve(MODS, active_look("win-light", **{"start-menu": {"use": use, **changes}})["modules"],
+                             "light")
+        orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+        return engine.build_look(MODS, sel, "light", orig, None)
+    for use, key in (("launchpad", "launchpad-options"), ("win11", "winstart-options")):
+        assert key not in look(use)
+        assert all(o["xfce"] is False for o in MODS["start-menu"][use]["options"])
+    assert look("launchpad", columns=9, rows=4, flat=True)["launchpad-options"] == {"columns": 9, "rows": 4,
+                                                                                    "groups": "flat"}
+    assert look("launchpad", columns=7, rows=6)["launchpad-options"] == {"rows": 6}
+    assert [o["key"] for o in MODS["start-menu"]["launchpad"]["options"] if o.get("advanced")] == ["flat"]
+    assert look("win11", pin_rows=2, recommended="0")["winstart-options"] == {"pin-rows": 2, "recommended": 0}
+    assert look("win11", recommended="4")["winstart-options"] == {"recommended": 4}
+    made = look("win11", pin_rows=2, columns=9)  # another Start's option left behind: not this one's
+    assert "launchpad-options" not in made and made["winstart-options"] == {"pin-rows": 2}
+    apply.launcher_options({"rows": 6}, apply.LP_OPTIONS)
+    assert json.loads(apply.LP_OPTIONS.read_text()) == {"rows": 6} and not apply.LN_OPTIONS.exists()
+    apply.launcher_options(None, apply.LP_OPTIONS)
+    assert not apply.LP_OPTIONS.exists()
+    lp = (LOOK / "launchpad.js").read_text(encoding="utf-8")
+    ws = (LOOK / "winstart.js").read_text(encoding="utf-8")
+    assert "'.config', 'caramos', 'look', 'launchpad.json'" in lp and "'.config', 'caramos', 'look', 'winstart.json'" in ws
+    assert "readOptions();" in lp.split("    open() {")[1][:200] and "readOptions();" in ws.split("    open() {")[1][:200]
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 def test_recently_opened_is_never_empty():
     """The owner (15/12): "Mở gần đây" is never empty. A new account sees Tệp, App Center, the web browser (the default
@@ -3894,7 +3926,8 @@ def test_every_menu_keeps_the_classic_groups(copies):
     css = (LOOK / "modules/start-menu/launcher/style.css").read_text(encoding="utf-8")
     assert ".caramos-ln-folder {" in css and "width: 48px;" in css and ".caramos-ln-back" in css
     lp = (LOOK / "launchpad.js").read_text(encoding="utf-8")
-    assert "this.root = menuGroups(listed);" in lp and "apps.length === 1" not in lp
+    # The groups unless "Bỏ nhóm" (Nâng cao) is on.
+    assert "this.root = FLAT ? this.allApps : menuGroups(listed);" in lp and "apps.length === 1" not in lp
     assert "else if (this.folder) this._openFolder(null);" in lp and "this.shown = this.folder ? this.folder.apps : this.root;" in lp
     ws = (LOOK / "winstart.js").read_text(encoding="utf-8")
     assert "for (const group of menuGroups(listed))" in ws and "letterOf" not in ws

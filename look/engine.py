@@ -1207,6 +1207,31 @@ def launcher_options(sel):
     return {k: v for k, v in out.items() if v != LN_DEFAULTS[k]}
 
 
+# Launchpad's and the Windows 11 Start's options, for launchpad.js and winstart.js (apply.LP_OPTIONS, WS_OPTIONS): only
+# those not at their default, so that a look without them leaves no file.
+LP_DEFAULTS = {"columns": 7, "rows": 5, "groups": "folders"}
+WS_DEFAULTS = {"pin-rows": 3, "recommended": 6}
+
+
+def launchpad_options(sel):
+    """{launchpad.js option: value} of Launchpad's options not at their default; {} for another menu."""
+    sm = sel["start-menu"]
+    if sm["use"] != "launchpad":
+        return {}
+    out = {"columns": int(sm.get("columns", 7)), "rows": int(sm.get("rows", 5)),
+           "groups": "flat" if sm.get("flat") else "folders"}
+    return {k: v for k, v in out.items() if v != LP_DEFAULTS[k]}
+
+
+def winstart_options(sel):
+    """{winstart.js option: value} of the Windows 11 Start's options not at their default; {} for another menu."""
+    sm = sel["start-menu"]
+    if sm["use"] != "win11":
+        return {}
+    out = {"pin-rows": int(sm.get("pin_rows", 3)), "recommended": int(sm.get("recommended", "6"))}
+    return {k: v for k, v in out.items() if v != WS_DEFAULTS[k]}
+
+
 def cc_hidden_tiles(m, o):
     """The Control Center's tiles a look switches off ("Ô trong bảng", option tiles): [] when every one is on."""
     opt = next((x for x in m.get("options", []) if x["key"] == "tiles"), None)
@@ -1378,6 +1403,10 @@ def build_look(mods, sel, variant, orig, pins):
     look["menu"] = menu
     if launcher_options(sel):
         look["launcher-options"] = launcher_options(sel)
+    if launchpad_options(sel):
+        look["launchpad-options"] = launchpad_options(sel)
+    if winstart_options(sel):
+        look["winstart-options"] = winstart_options(sel)
     if today_options(sel):
         look["today-options"] = today_options(sel)
     if cinnamenu_options(sel):
