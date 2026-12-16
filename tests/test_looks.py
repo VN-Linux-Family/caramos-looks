@@ -4144,8 +4144,8 @@ def test_the_clock_can_sit_in_the_middle_of_its_bar():
     assert [p["position"] for p in panels] == [12, 10] and panels[1]["plugins"] == [engine.XFCE_CLOCK]
     assert panels[1]["struts"] is False and panels[1]["background"] == [0.0, 0.0, 0.0, 0.0]
     assert engine.XFCE_CLOCK not in panels[0]["plugins"] and 5 in panels[0]["plugins"]
-    assert panels[1]["own"][0][1:] == ["clock", engine.xfce_center_clock(sel)]
-    assert engine.xfce_center_clock(sel)["digital-time-format"] == ["string", "%H:%M"]
+    assert panels[1]["own"][0][1:] == list(engine.xfce_center_clock(sel)) and panels[1]["own"][0][1] == "clock"
+    assert engine.xfce_center_clock(sel)[1]["digital-time-format"] == ["string", "%H:%M"]
     sel, lay = bars_of("mac-light", "topbar")
     assert lay["topbar"]["center"] == ["clock"] and "clock" not in lay["topbar"]["right"]
     sel, lay = bars_of("caramos-classic", "taskbar")

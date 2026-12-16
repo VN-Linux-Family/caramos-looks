@@ -613,7 +613,9 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # (launcher-201), never by their kind. QUICK: the pins' selectors, each with a comma after it: every number a pin
         # can have, as refresh_layer() writes the CSS again from the apps installed then, the panel keeps its plugins.
         quick = range(XFCE_QUICK, XFCE_QUICK + XFCE_QUICK_MAX) if XFCE_TASKLIST in held else ()
-        has.update(HAS_TASKLIST=XFCE_TASKLIST in held, HAS_MIDDLE_CLOCK=XFCE_CLOCK in held, HAS_TRASH=XFCE_TRASH in held,
+        has.update(HAS_TASKLIST=XFCE_TASKLIST in held, HAS_MIDDLE_CLOCK=XFCE_CLOCK in held,
+                   MC_KIND=xfce_center_clock(sel)[0], MC_BUTTON=XFCE_CLOCK_CSS[xfce_center_clock(sel)[0]][0],
+                   MC_LABEL=XFCE_CLOCK_CSS[xfce_center_clock(sel)[0]][1], HAS_TRASH=XFCE_TRASH in held,
                    HAS_APPNAME=XFCE_APPNAME in held, QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
                    QUICK_HOVER="".join(f"#launcher-{i} button:hover,\n" for i in quick))
         # The drawings compose() made; at login (refresh_layer) the folder it made when the look was applied.
@@ -880,9 +882,13 @@ XFCE_TRASH_FILE = pathlib.Path.home() / ".local/share/applications/caramos-trash
 # "Tên ứng dụng đang dùng" of the top bar on Xfce: xfce4-caramos-plugin's caramos-appname (appname-1), its "bold"
 # the option "Tên ứng dụng chữ đậm".
 XFCE_APPNAME = 260
-# "Đồng hồ ở giữa thanh" on Xfce: Xfce's own clock plugin, alone in the middle (the Control Center's clock sits beside
-# its button: it hides itself while a panel holds Xfce's clock, cc-panelclock.c). Xfce's clock has no lunar date.
+# "Đồng hồ ở giữa thanh" on Xfce: xfce4-caramos-plugin's caramos-clock (clock-2: the Control Center's clock, its lunar
+# date and calendar, as a panel item), or Xfce's own clock plugin with an older plugin (no lunar date), alone in the
+# middle. The Control Center hides its own clock while a panel holds either (cc-panelclock.c).
 XFCE_CLOCK = 240
+# The CSS's names for the middle clock's button and its time (xfce_center_clock): Xfce's clock, caramos-clock.
+XFCE_CLOCK_CSS = {"clock": ("#clock-240 button", "#clock-240 label"),
+                  "caramos-clock": ("#caramos-clock-240 #clock-button", "#caramos-clock-240 #clock-button label")}
 # "Không gian làm việc" on Xfce: Xfce's pager, one row of buttons (the look's CSS draws them as dots).
 XFCE_PAGER = 250
 XFCE_PAGER_SETTINGS = {"rows": ["uint", 1], "miniature-view": ["bool", False]}
@@ -999,7 +1005,7 @@ def xfce_layout(mods, sel, pins=None):
             own.append([XFCE_TRASH, "launcher", {"items": ["string", [str(XFCE_TRASH_FILE)]]}])
 
         if "clock" in lay["center"]:
-            own.append([XFCE_CLOCK, "clock", xfce_center_clock(sel)])
+            own.append([XFCE_CLOCK, *xfce_center_clock(sel)])
 
         if any("workspaces" in items for items in lay.values()):
             own.append([XFCE_PAGER, "pager", {k: list(v) for k, v in XFCE_PAGER_SETTINGS.items()}])
@@ -1072,16 +1078,25 @@ def xfce_layout(mods, sel, pins=None):
 
 
 def xfce_center_clock(sel):
-    """The settings of Xfce's clock plugin for "Đồng hồ ở giữa thanh" (XFCE_CLOCK): the time only, in the look's format
-    ("Như CaramOS" as the Control Center writes it, "Ngày và âm lịch" the date without the lunar one, which it has not; the time is in the status pill then)."""
+    """The plugin of "Đồng hồ ở giữa thanh" (XFCE_CLOCK) and its settings: (type, {property: [type, value]}).
+    caramos-clock with clock-2: the look's format as the Control Center's clock takes it (clock-1's properties), "Như
+    CaramOS" the Control Center's own words and "Ngày và âm lịch" the date with the short lunar one ("16/12 8/11 âm"),
+    as on Cinnamon, the time before them: the Control Center takes it out of its status pill while caramos-clock is on
+    a panel. Xfce's clock otherwise: the time only, "Ngày và âm lịch" the date without the lunar one, which it
+    has not (the time is in the status pill then)."""
     c = sel["clock"]
     fmt_ = {"caramos": CLOCK_CARAMOS[words.TIME_LANG], "date-lunar": "%-d/%-m"}.get(c["format"], c["format"])
     fmt_ = clock_time(fmt_, c.get("hours", "24"), c.get("seconds", False))
     if words.TIME_LANG != "vi":
         fmt_ = fmt_.replace(" thg %m", " %b")
-    return {"mode": ["uint", 2], "digital-layout": ["uint", 3], "digital-time-format": ["string", fmt_],
-            "digital-time-font": ["string", "Be Vietnam Pro Bold 10"],  # the Control Center's clock (its style.css)
-            "tooltip-format": ["string", CLOCK_TIP[words.TIME_LANG]]}
+    if "clock-2" in plugin_features():
+        if c["format"] == "date-lunar":  # caramos-clock takes the time out of the status pill: it comes here
+            fmt_ = clock_time("%H:%M  %-d/%-m", c.get("hours", "24"), c.get("seconds", False))
+        return "caramos-clock", {"clock-format": ["string", fmt_], "clock-seconds": ["bool", bool(c.get("seconds", False))],
+                                 "clock-lunar": ["string", "short" if c["format"] == "date-lunar" else "none"]}
+    return "clock", {"mode": ["uint", 2], "digital-layout": ["uint", 3], "digital-time-format": ["string", fmt_],
+                     "digital-time-font": ["string", "Be Vietnam Pro Bold 10"],  # the Control Center's clock (its style.css)
+                     "tooltip-format": ["string", CLOCK_TIP[words.TIME_LANG]]}
 
 
 # The Control Center's own clock on Xfce (cc_time_label): "Thứ tư 10:09, 23 tháng 12".
