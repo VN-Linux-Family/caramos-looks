@@ -60,8 +60,30 @@
             "vi": "Ngày và âm lịch",
             "en": "Date and lunar date"
           }
+        },
+        {
+          "value": "custom",
+          "label": {
+            "vi": "Tự gõ",
+            "en": "Your own"
+          }
         }
       ]
+    },
+    {
+      "key": "custom",
+      "type": "text",
+      "label": {
+        "vi": "Cách hiện tự gõ",
+        "en": "Your own format"
+      },
+      "description": {
+        "vi": "Khi chọn Tự gõ. %H giờ, %M phút, %a thứ, %d ngày, %m tháng, %Y năm",
+        "en": "With Your own. %H hour, %M minute, %a weekday, %d day, %m month, %Y year"
+      },
+      "default": "%a %d/%m  %H:%M",
+      "max": 40,
+      "check": "strftime"
     },
     {
       "key": "hours",

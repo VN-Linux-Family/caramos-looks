@@ -1262,6 +1262,7 @@ def test_the_clock_comes_to_xfce_with_the_plugin(xf):
                                   "clock-lunar": ("string", "none")}
     assert clock("win-light", hours="12", seconds=True)["clock-format"] == ("string", "%-I:%M:%S %p")
     assert clock("win-light", seconds=True)["clock-seconds"] == ("bool", True)
+    assert clock("win-light", format="custom", custom="%A %H:%M")["clock-format"] == ("string", "%A %H:%M")
     assert clock("caramos") is None and clock("caramos-classic") is None
     # The dock with no top bar: the corners take less room with the short clock.
     sel = engine.resolve(MODS, {**engine.load_preset("mac-light")["modules"], "topbar": {"use": "none"}}, "light")

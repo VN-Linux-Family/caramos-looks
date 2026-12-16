@@ -1024,7 +1024,41 @@ class Window(Adw.ApplicationWindow):
             return self._image_row(slot, o, value)
         if t == "set":
             return self._set_row(slot, o, value)
+        if t == "text":
+            return self._text_row(slot, o, value)
         return Adw.ActionRow(title=title, subtitle=str(value))
+
+    def _text_row(self, slot, o, value):
+        """An option of kind "text": one line, taken with Enter or the row's tick. "check": "strftime" (a clock
+        format): the time it gives shows after it, and one GLib cannot read is refused (the row turns red), so the
+        clock is never blank."""
+        row = Adw.EntryRow(title=pick(o["label"]), text=str(value), show_apply_button=True)
+        if o.get("description"):
+            row.set_tooltip_text(pick(o["description"]))
+        shown = Gtk.Label(css_classes=["dim-label"], valign=Gtk.Align.CENTER)
+        clock = o.get("check") == "strftime"
+        if clock:
+            row.add_suffix(shown)
+
+        def good(text):
+            text = text.strip()
+            return bool(text) and len(text) <= o.get("max", 80) and (not clock or engine.strftime_ok(text))
+
+        def changed(r):
+            text = r.get_text()
+            ok = good(text)
+            (r.remove_css_class if ok else r.add_css_class)("error")
+            r.set_show_apply_button(ok)  # nothing to take
+            if clock:
+                shown.set_label(GLib.DateTime.new_now_local().format(text.strip()) or "" if ok else tr("Không đọc được"))
+
+        def applied(r):
+            if good(r.get_text()):
+                self._set(slot, o["key"], r.get_text().strip())
+        row.connect("changed", changed)
+        row.connect("apply", applied)
+        changed(row)
+        return row
 
     def _set_row(self, slot, o, value):
         """An option of kind "set": a list of things, each with its switch (the Control Center's tiles); the value is

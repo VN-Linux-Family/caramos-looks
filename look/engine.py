@@ -363,6 +363,21 @@ def swatches(o, variant):
     return {name: pair[tone] for name, pair in SWATCHES.items()}
 
 
+# What GLib.DateTime.format (Cinnamon's clock, xfce4-caramos-plugin's) takes: a conversion it does not know, or a "%" at
+# the end, makes it give nothing, and the clock would be blank. "Cách hiện tự gõ" (Đồng hồ) is checked against this.
+STRFTIME = re.compile(r"(?:[^%\x00-\x1f\x7f]|%[-_0^#]?[OE]?[aAbBcCdeFgGhHIjklmMnpPrRsStTuVwxXyYzZ%]|%:{1,3}z)*")
+
+
+def strftime_ok(text):
+    """True for a clock format GLib takes: known conversions only, no control character."""
+    return isinstance(text, str) and STRFTIME.fullmatch(text) is not None
+
+
+def clock_format(c):
+    """The format of the look's "Cách hiện" (Đồng hồ): "Tự gõ" is its "Cách hiện tự gõ"."""
+    return c.get("custom") or "%H:%M" if c["format"] == "custom" else c["format"]
+
+
 def clean(o, value, variant):
     """The option's value, or its default when the value is missing or out of place."""
     default = by_variant(o["default"], variant)
@@ -397,6 +412,11 @@ def clean(o, value, variant):
         if t == "image":
             value = next((c["value"] for c in o["choices"] if value in c.get("was", ())), value)
             return value if value in [c["value"] for c in o["choices"]] else default
+        if t == "text":  # one line, at most "max" long; "check": "strftime" a clock format GLib takes
+            v = str(value).strip()
+            if not v or len(v) > o.get("max", 80) or any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in v):
+                return default
+            return v if o.get("check") != "strftime" or strftime_ok(v) else default
         if t == "set":  # the choices switched on, in their order; a list only
             if not isinstance(value, list):
                 return default
@@ -994,7 +1014,7 @@ def xfce_clock(sel):
     c = sel["clock"]
     if c["format"] in ("caramos", "date-lunar") or "clock-1" not in plugin_features():
         return None
-    fmt_ = clock_time(c["format"], c.get("hours", "24"), c.get("seconds", False))
+    fmt_ = clock_time(clock_format(c), c.get("hours", "24"), c.get("seconds", False))
     return {"clock-format": ("string", fmt_ if words.TIME_LANG == "vi" else fmt_.replace(" thg %m", " %b")),
             "clock-seconds": ("bool", bool(c.get("seconds", False))), "clock-lunar": ("string", "none")}
 
@@ -1145,7 +1165,7 @@ def xfce_center_clock(sel):
     a panel. Xfce's clock otherwise: the time only, "Ngày và âm lịch" the date without the lunar one, which it
     has not (the time is in the status pill then)."""
     c = sel["clock"]
-    fmt_ = {"caramos": CLOCK_CARAMOS[words.TIME_LANG], "date-lunar": "%-d/%-m"}.get(c["format"], c["format"])
+    fmt_ = {"caramos": CLOCK_CARAMOS[words.TIME_LANG], "date-lunar": "%-d/%-m"}.get(c["format"], clock_format(c))
     fmt_ = clock_time(fmt_, c.get("hours", "24"), c.get("seconds", False))
     if words.TIME_LANG != "vi":
         fmt_ = fmt_.replace(" thg %m", " %b")
@@ -1674,7 +1694,7 @@ def build_look(mods, sel, variant, orig, pins):
         look["notify"] = notify_choice(sel)
     # No accent: the person's own stays, also one picked while a look is in use. On "auto" (the default) Control
     # Center takes the look's (cc["accent"]) itself. CaramOS's own look gives back the one from before (apply.GS).
-    fmt_ = sel["clock"]["format"]
+    fmt_ = clock_format(sel["clock"])
     look["cal-lunar"] = fmt_ == "date-lunar"  # the date pill: the date here, the lunar day from apply.cal_copy
     if fmt_ == "date-lunar":
         fmt_ = "%d/%m"

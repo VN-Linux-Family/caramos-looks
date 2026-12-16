@@ -150,6 +150,8 @@ def test_preset(pid, build_dir):
 # ---------------------------------------------------------------- every option value draws
 
 def option_values(o):
+    if o["type"] == "text":
+        return [o["default"]]
     if o["type"] in ("choice", "image"):
         return [c["value"] for c in o["choices"]]
     if o["type"] == "switch":
@@ -4404,6 +4406,21 @@ def test_every_bar_takes_its_shape():
     assert "-caramos-gap: 24px;" in css and "#docklike-plugin button {\n  padding: 0 10px;" in xcss
 
 
+def test_a_clock_format_glib_cannot_read_is_refused():
+    """engine.STRFTIME takes only what GLib.DateTime.format (Cinnamon's clock, xfce4-caramos-plugin's) reads: every
+    format it takes gives a text there, and one it refuses gives none."""
+    gi = pytest.importorskip("gi")
+    from gi.repository import GLib
+    now = GLib.DateTime.new_now_local()
+    taken = ["%" + c for c in "aAbBcCdeFgGhHIjklmMnpPrRsStTuVwxXyYzZ%"] + ["%-d/%-m", "%_H", "%OH", "%:z", "%::z",
+                                                                              "giờ %H, %A"]
+    for f in taken:
+        assert engine.strftime_ok(f) and now.format(f) is not None, f
+    for f in ("%Q", "%", "%H:%", "%-", "a\nb"):
+        assert not engine.strftime_ok(f), f
+    assert now.format("%Q") is None
+
+
 def test_the_clock_has_12_hours_and_seconds(tmp_path, monkeypatch):
     """Khối 5 of docs/building-blocks-gap.md: "Kiểu giờ" (24 or 12) and "Hiện giây". A look's own clock format takes
     them in its time; "Như CaramOS" is Cinnamon's own clock, which reads the desktop's settings, so the look writes
@@ -4426,6 +4443,14 @@ def test_the_clock_has_12_hours_and_seconds(tmp_path, monkeypatch):
     # Round 3 (gap doc 15.2): the date in figures, after the weekday or after the time (as Windows 11).
     assert look("mac-light", format="%a %d/%m  %H:%M")["clock"] == "%a %d/%m  %H:%M"
     assert look("mac-light", format="%H:%M  %d/%m/%Y", hours="12")["clock"] == "%-I:%M %p  %d/%m/%Y"
+    # "Tự gõ" (gap doc 15.2 #8): "Cách hiện tự gõ" as it is, with "Kiểu giờ"; one GLib cannot read is the default,
+    # never a blank clock.
+    assert look("mac-light", format="custom", custom="%A %H:%M")["clock"] == "%A %H:%M"
+    assert look("mac-light", format="custom", custom="%H:%M %d.%m", hours="12")["clock"] == "%-I:%M %p %d.%m"
+    opt = next(o for o in MODS["clock"]["clock"]["options"] if o["key"] == "custom")
+    for bad in ("%Q", "%H:%", "", "  ", "a\tb", "%H" * 21):
+        assert look("mac-light", format="custom", custom=bad)["clock"] == opt["default"], bad
+    assert look("mac-light", custom="%A")["clock"] == "%a %e thg %m  %H:%M"  # only with "Tự gõ"
     plain = look("caramos-classic")
     assert not any(k in plain for k in apply.CLOCK_GS)
     own = look("caramos-classic", hours="12", seconds=True)
