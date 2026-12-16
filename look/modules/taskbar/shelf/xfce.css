@@ -65,6 +65,15 @@
 #caramos-launcher-1 button {
   color: transparent;
 }
+/*@if START_LABEL@*/
+
+/* "Chữ trên nút" (start-button): the words beside the khế in the bar's text colour; the button's own colour above is
+   see-through, for the patch, and the plugin's label would take it. */
+#whiskermenu-1 button label,
+#caramos-launcher-1 button label {
+  color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
+}
+/*@end@*/
 
 #caramos-launcher-1 button image {
   margin: 7px 8px;
