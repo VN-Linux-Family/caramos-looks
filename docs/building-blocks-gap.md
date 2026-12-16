@@ -386,8 +386,9 @@ và preset không đổi.
   100 − %) ghi ở `/plugins/plugin-1` khi nút Start là `caramos-launcher` và plugin có `launcher-1`
   (`xfce.write_launcher`), khoá về mặc định thì xoá. Không có `launcher-1` hay đang là Whisker: lựa chọn ẩn, không ghi
   gì.
-- Plugin 2.7.0 (`launcher-1`): `groups` = `sidebar` với `show-recent` tắt thì nhóm đầu (CaramOS) không hiện ứng dụng,
-  bấm lại cũng vậy; các nhóm khác hiện đúng. Lỗi ở plugin C, chưa sửa.
+- Plugin 2.7.0 (`launcher-1`): `groups` = `sidebar` với `show-recent` tắt thì nhóm đầu (CaramOS) không hiện ứng dụng;
+  bấm sang nhóm khác rồi quay lại cũng vậy. Đã sửa ở plugin 2.9.0 (CaramOS #208). 1.6.0 có 2.9.0 trở lên, nên CaramOS
+  Looks không cần chặn gì.
 - Chưa làm: `select`, `border`, `font`; lựa chọn của `cinnamenu`, `launchpad`, `win11`.
 
 ---
@@ -610,7 +611,10 @@ diện không đụng tới cài đặt của tài khoản cho tới khi ngườ
 - `lunar` (switch "Ngày âm lịch", mặc định bật). Tắt thì chỉ còn dòng ngày; hình trăng vẫn còn.
 - `weekday` ("Thứ": `full` "Thứ Tư", `short` "T4"; tiếng Anh Wednesday/Wed).
 - Lựa chọn khác mặc định được ghi vào `~/.config/caramos/look/today.json`, applet đọc khi khởi động. Đổi lựa chọn thì applet nạp lại. Để mặc định thì không có file, nên các preset không đổi.
-- Xfce: trang Hôm nay vẫn ẩn. Khi plugin có phần "Hôm nay" (đặc tả `docs/xfce-plugin-spec-today.md`), plugin dùng cùng hai lựa chọn này.
+- Xfce: trang Hôm nay vẫn ẩn. Đặc tả cho plugin C ở `docs/xfce-plugin-spec-today.md` (16/12): plugin mới `caramos-today`
+  (id 241, tính năng `today-1`) với hai thuộc tính `lunar` (bool) và `weekday` (`full`, `short`). Ô này vẽ như applet
+  Cinnamon và bấm vào thì mở lịch của plugin. Khi plugin có `today-1`, CaramOS Looks mở trang Hôm nay và ghi hai thuộc
+  tính đó. Việc đặt ô vào đầu thanh thuộc phần bố cục thanh.
 
 ---
 
