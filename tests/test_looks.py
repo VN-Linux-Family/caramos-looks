@@ -4158,6 +4158,6 @@ def test_the_workspaces_can_be_on_the_bar():
         assert (".workspace-button:outlined" in css) and (("width: 20px;" in css) == (kind == "dots"))
         assert "#pager-250 button:checked" in engine.compose_xfce(MODS, sel, "light")
     assert [c["value"] for c in engine.xfce_option(next(o for o in MODS["taskbar"]["bar"]["options"]
-                                                        if o["key"] == "workspaces"))["choices"]] == ["dots"]
+                                                        if o["key"] == "workspaces"))["choices"]] == ["dots", "numbers"]
     sel, lay = look("caramos")
     assert "workspaces" not in sum(lay["taskbar"].values(), [])

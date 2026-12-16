@@ -106,6 +106,7 @@ def xf(tmp_path, monkeypatch):
     monkeypatch.setattr(xfce, "PANELS_MARK", tmp_path / "xfce-panels")
     monkeypatch.setattr(xfce, "MENU_ORDER", tmp_path / "menus" / "applications-merged" / "caramos-looks-order.menu")
     monkeypatch.setattr(xfce, "WHISKER_BEFORE", tmp_path / "whisker-before.json")
+    monkeypatch.setattr(xfce, "WS_NAMES", tmp_path / "workspace-names.json")
     monkeypatch.setattr(apply, "FONT_MARK", tmp_path / "font.json")
     monkeypatch.setattr(apply, "MONO_MARK", tmp_path / "mono-font.json")
     monkeypatch.setattr(apply, "STATE", tmp_path / "state")  # xfce.TERMINAL_MARK, never the account's
@@ -1250,3 +1251,28 @@ def test_the_app_name_comes_to_xfce_with_the_plugin(xf):
         in engine.compose_xfce(MODS, sel, "light")
     sel, panel = top(appname=False)
     assert engine.XFCE_APPNAME not in panel["plugins"] and "#caramos-appname" not in engine.compose_xfce(MODS, sel, "light")
+
+
+def test_the_workspaces_have_numbers_on_xfce(xf):
+    """"Không gian làm việc: Số" on Xfce: the pager shows the workspaces' names, so the look names them "1", "2"...
+    (as many as there are) and gives the account's own names back with "Chấm", another look or CaramOS's own."""
+    def look(kind, place="left"):
+        modules = json.loads(json.dumps(engine.load_preset("win-light")["modules"]))
+        modules["taskbar"].update(workspaces_place=place, workspaces=kind)
+        return engine.resolve(MODS, modules, "light")
+    numbers = lambda sel: engine.xfce_look(MODS, sel, "light", {}, "")["workspace-numbers"]
+    assert numbers(look("numbers")) and not numbers(look("dots")) and not numbers(look("numbers", "none"))
+    names = ("xfwm4", "/general/workspace_names")
+    xf.own[("xfwm4", "/general/workspace_count")] = "3"
+    xf.own[names] = ["Làm việc", "Học", "Chơi"]
+    xfce.write_workspace_names(True)
+    assert xf.own[names] == ["1", "2", "3"]
+    xfce.write_workspace_names(True)  # again: the account's names stay those kept the first time
+    xfce.write_workspace_names(False)
+    assert xf.own[names] == ["Làm việc", "Học", "Chơi"] and not xfce.WS_NAMES.exists()
+    del xf.own[names]
+    xfce.write_workspace_names(True)
+    xfce.write_workspace_names(False)
+    assert names not in xf.own
+    css = engine.compose_xfce(MODS, look("numbers"), "light")
+    assert "#pager-250 button:checked label" in css and "font-size: 1px;" not in css
