@@ -1,17 +1,24 @@
 #!/usr/bin/python3
-"""Build the icon packs, cursors and window themes the looks use: python3 tools/packs.py [OUT] (default dist/packs).
+"""Build the icon packs, cursors, window themes and fonts the looks use: python3 tools/packs.py [OUT] (default
+dist/packs).
 
 Each catalog/<id>.json names a fork in VN-Linux-Family (branch caramos, logos already removed there) and the
 commit to build. The source comes as a tarball of that commit (cached in ~/.cache/caramos-looks); nothing in it is
 run, files are only copied. Output: OUT/icons/<name> (icon packs and cursors) and OUT/themes/<name>, every name
 starting with caramos- so a pack the user installed under its own name is never touched. The build ends with the
 same logo check as tools/strip_logos.py and fails if anything is left.
+
+A font (kind "fonts") comes from an Ubuntu package instead: catalog/<id>.json names the .deb in the Ubuntu archive and
+its SHA-256, and the font files to take from it (OUT/fonts/<name>). Every font must have each Vietnamese letter
+(fc-query), or the build fails: a letter a font lacks comes from another font and the word looks broken.
 """
+import hashlib
 import json
 import os
 import pathlib
 import re
 import shutil
+import subprocess
 import sys
 import tarfile
 import urllib.request
@@ -31,8 +38,16 @@ def catalog():
     return [json.loads(f.read_text(encoding="utf-8")) for f in sorted((ROOT / "catalog").glob("*.json"))]
 
 
+UBUNTU = "http://archive.ubuntu.com/ubuntu/"
+# Every Vietnamese letter with a mark, both cases: a font CaramOS Looks offers has each of them.
+VIETNAMESE = "ăâđêôơưàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ"
+VIETNAMESE += VIETNAMESE.upper()
+
+
 def fetch(entry):
     """The fork at the pinned commit, unpacked -> its folder."""
+    if "deb" in entry:
+        return fetch_deb(entry)
     repo = entry["fork"].split("/")[1]
     tgz = CACHE / f"{repo}-{entry['commit']}.tar.gz"
     if not tgz.exists():
@@ -46,6 +61,39 @@ def fetch(entry):
     with tarfile.open(tgz) as t:
         t.extractall(dst, filter="data")
     return next(dst.iterdir())
+
+
+def fetch_deb(entry):
+    """The Ubuntu package at the pinned version, checked against its SHA-256 and unpacked with dpkg-deb -x (nothing in
+    it runs) -> its folder."""
+    deb = CACHE / entry["deb"].rsplit("/", 1)[1]
+    if not deb.exists():
+        CACHE.mkdir(parents=True, exist_ok=True)
+        part = deb.with_suffix(".part")
+        with urllib.request.urlopen(UBUNTU + entry["deb"], timeout=120) as r, open(part, "wb") as f:
+            shutil.copyfileobj(r, f)
+        part.rename(deb)
+    if hashlib.sha256(deb.read_bytes()).hexdigest() != entry["deb_sha256"]:
+        deb.unlink()
+        sys.exit(f"{entry['id']}: {deb.name} is not the package the catalog pins")
+    dst = WORK / entry["id"]
+    dst.mkdir(parents=True)
+    subprocess.run(["dpkg-deb", "-x", str(deb), str(dst)], check=True)
+    return dst
+
+
+def font_gaps(path):
+    """The Vietnamese letters the font file lacks ("" when none), or None without fc-query."""
+    try:
+        out = subprocess.run(["fc-query", "-f", "%{charset}\n", str(path)], capture_output=True, text=True,
+                             check=True).stdout.split("\n")[0]
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    have = set()
+    for part in out.split():
+        a, _, b = part.partition("-")
+        have.update(range(int(a, 16), int(b or a, 16) + 1))
+    return "".join(c for c in VIETNAMESE if ord(c) not in have)
 
 
 # ---------------------------------------------------------------- helpers
@@ -347,8 +395,18 @@ def chromeos_gtk(src_root):
     return made
 
 
+def fonts(src, entry):
+    """The font files the catalog names, unchanged, with the package's copyright file as COPYING."""
+    out = OUT / "fonts" / entry["provides"][0]
+    out.mkdir(parents=True)
+    for f in entry["files"]:
+        shutil.copy2(src / f, out / pathlib.PurePosixPath(f).name)
+    shutil.copy2(src / entry["copyright"], out / "COPYING")
+    return [out]
+
+
 RECIPES = {"fluent_icons": fluent_icons, "mactahoe_icons": mactahoe_icons, "mactahoe_gtk": mactahoe_gtk,
-           "fluent_gtk": fluent_gtk, "chromeos_gtk": chromeos_gtk}
+           "fluent_gtk": fluent_gtk, "chromeos_gtk": chromeos_gtk, "fonts": fonts}
 
 
 # ---------------------------------------------------------------- check
@@ -377,11 +435,22 @@ from {title} by {author}, licence {license}:
 
 What CaramOS changed: {changes}. The licence above still applies: {licence_file}, next to this file.
 """
+CREDITS_DEB = """{name} is built by caramos-looks (tools/packs.py, https://github.com/VN-Linux-Family/caramos-looks)
+from {title} by {author}, licence {license}:
+
+  upstream  {upstream}
+  package   {ubuntu}{deb}
+  sha256    {deb_sha256}
+
+What CaramOS changed: {changes}.
+The licence above still applies: COPYING (the package's copyright file), next to this file.
+"""
 CHANGES = {
     "icons": "the logos of other systems are removed, the CaramOS logo is the system logo (start-here, "
              "distributor-logo), and the folder and theme names start with caramos-",
     "cursors": "the folder and theme names start with caramos-",
     "themes": "the GNOME Shell, Unity and Plank parts are left out, and the folder and theme names start with caramos-",
+    "fonts": "only the font files of the styles CaramOS Looks uses are taken, unchanged, into a folder named caramos-*",
 }
 # What one recipe changed besides: said in the CREDITS of that pack's icon sets.
 RECIPE_CHANGES = {
@@ -396,6 +465,12 @@ LICENCE_FILES = ("COPYING", "LICENSE", "LICENSE.md")
 
 def credits(made, entry, src):
     """CREDITS in every pack, and the fork's licence text where the recipe did not copy it (variants, cursors)."""
+    if "deb" in entry:
+        for d in made:
+            (d / "CREDITS").write_text(CREDITS_DEB.format(
+                name=d.name, title=entry["name"], changes=CHANGES["fonts"], ubuntu=UBUNTU,
+                **{k: entry[k] for k in ("author", "license", "upstream", "deb", "deb_sha256")}), encoding="utf-8")
+        return
     licence = next(src / n for n in LICENCE_FILES if (src / n).is_file())
     for d in made:
         if not any((d / n).exists() for n in LICENCE_FILES):
@@ -415,9 +490,16 @@ def own_logo(p):
 
 
 def check(root):
-    """Logo files, Apple glyphs and broken links left in the built packs, and window themes without the frames of
-    one desktop (Cinnamon's metacity-1, Xfce's xfwm4) -> list of problems."""
+    """Logo files, Apple glyphs and broken links left in the built packs, window themes without the frames of one
+    desktop (Cinnamon's metacity-1, Xfce's xfwm4), and fonts without every Vietnamese letter -> list of problems."""
     bad = []
+    for f in sorted((root / "fonts").rglob("*.[ot]tf")) if (root / "fonts").is_dir() else []:
+        gaps = font_gaps(f)
+        rel = f.relative_to(root).as_posix()
+        if gaps is None:
+            bad.append(f"{rel}: no fc-query to check its Vietnamese letters (apt install fontconfig)")
+        elif gaps:
+            bad.append(f"{rel}: lacks Vietnamese {gaps}")
     for t in sorted((root / "themes").glob("*/")) if (root / "themes").is_dir() else []:
         for frames in ("metacity-1/metacity-theme-3.xml", "xfwm4/themerc"):
             if not (t / frames).is_file():
@@ -443,7 +525,7 @@ def main():
     OUT.mkdir(parents=True)
     for entry in catalog():
         src = fetch(entry)
-        made = RECIPES[entry["recipe"]](src)
+        made = fonts(src, entry) if entry["recipe"] == "fonts" else RECIPES[entry["recipe"]](src)
         names = sorted(p.name for p in made)
         if names != sorted(entry["provides"]):
             sys.exit(f"{entry['id']}: made {names}, catalog says {sorted(entry['provides'])}")

@@ -15,14 +15,24 @@ import packs  # noqa: E402
 CATALOG = packs.catalog()
 PACKS = pathlib.Path(os.environ.get("PACKS_DIR", ROOT / "dist" / "packs"))
 FIELDS = {"schema", "id", "kind", "name", "author", "license", "upstream", "fork", "commit", "recipe", "provides"}
+# A font comes from an Ubuntu package (packs.fetch_deb), not from a fork.
+FONT_FIELDS = FIELDS - {"fork", "commit"} | {"deb", "deb_sha256", "files", "copyright"}
 
 
 @pytest.mark.parametrize("entry", CATALOG, ids=[e["id"] for e in CATALOG])
 def test_entry(entry):
-    assert set(entry) == FIELDS
-    assert entry["kind"] in ("icons", "themes")
-    assert entry["fork"].startswith("VN-Linux-Family/")
-    assert re.fullmatch(r"[0-9a-f]{40}", entry["commit"]), "pin a full commit"
+    if entry["kind"] == "fonts":
+        assert set(entry) == FONT_FIELDS
+        assert re.fullmatch(r"pool/(main|universe|multiverse)/[a-z0-9]/[a-z0-9.+-]+/[a-z0-9.+-]+_[^/]+_all\.deb",
+                            entry["deb"]), "a package of the Ubuntu archive"
+        assert re.fullmatch(r"[0-9a-f]{64}", entry["deb_sha256"]), "pin the package's SHA-256"
+        assert entry["recipe"] == "fonts" and len(entry["provides"]) == 1
+        assert entry["files"] and all(f.startswith("usr/share/fonts/") and f.endswith(".ttf") for f in entry["files"])
+    else:
+        assert set(entry) == FIELDS
+        assert entry["kind"] in ("icons", "themes")
+        assert entry["fork"].startswith("VN-Linux-Family/")
+        assert re.fullmatch(r"[0-9a-f]{40}", entry["commit"]), "pin a full commit"
     assert entry["recipe"] in packs.RECIPES
     assert all(n.startswith("caramos-") for n in entry["provides"]), "packs are named caramos-*"
 
@@ -46,6 +56,39 @@ def test_every_caramos_name_in_the_modules_is_built():
     assert names <= set(provided), names - set(provided)
 
 
+def test_every_font_cua_so_downloads_is_built():
+    """A font choice with "set" (JetBrains Mono, IBM Plex Mono) names a fonts/ set of the catalog."""
+    fonts = {f"fonts/{n}" for e in CATALOG if e["kind"] == "fonts" for n in e["provides"]}
+    used = set()
+    for f in (ROOT / "look" / "modules").glob("*/*/module.json"):
+        for o in json.loads(f.read_text(encoding="utf-8")).get("options", []):
+            used |= {c["set"] for c in o.get("choices", []) if "set" in c}
+    assert used and used <= fonts, used - fonts
+
+
+def test_check_wants_every_vietnamese_letter_in_a_font(tmp_path, monkeypatch):
+    """packs.check: a font without ả, ẳ, ồ... fails the build (the release workflow runs it after make packs)."""
+    font = tmp_path / "fonts" / "caramos-x" / "X-Regular.ttf"
+    font.parent.mkdir(parents=True)
+    font.write_bytes(b"")
+    monkeypatch.setattr(packs, "font_gaps", lambda path: "")
+    assert packs.check(tmp_path) == []
+    monkeypatch.setattr(packs, "font_gaps", lambda path: "ảẳ")
+    assert packs.check(tmp_path) == ["fonts/caramos-x/X-Regular.ttf: lacks Vietnamese ảẳ"]
+    monkeypatch.setattr(packs, "font_gaps", lambda path: None)
+    assert "no fc-query" in packs.check(tmp_path)[0]
+
+
+@pytest.mark.skipif(not __import__("shutil").which("fc-query"), reason="no fc-query")
+def test_font_gaps_reads_the_fonts_letters():
+    """With a real font file: DejaVu Sans Mono (on every Ubuntu) lacks some Vietnamese letters, DejaVu Sans has them."""
+    folder = pathlib.Path("/usr/share/fonts/truetype/dejavu")
+    mono, sans = folder / "DejaVuSansMono.ttf", folder / "DejaVuSans.ttf"
+    if not (mono.is_file() and sans.is_file()):
+        pytest.skip("no DejaVu fonts")
+    assert "ả" in packs.font_gaps(mono) and packs.font_gaps(sans) == ""
+
+
 def test_the_new_look_theme_comes_from_the_chromeos_fork():
     entry = next(e for e in CATALOG if e["id"] == "chromeos-gtk")
     assert entry["fork"] == "VN-Linux-Family/ChromeOS-theme" and entry["kind"] == "themes"
@@ -64,6 +107,8 @@ def test_packs_have_no_logos_or_broken_links():
 @built
 def test_packs_are_named_for_caramos():
     for entry in CATALOG:
+        if entry["kind"] == "fonts":
+            continue  # a font has no index.theme: its folder name is caramos-*
         for name in entry["provides"]:
             index = PACKS / entry["kind"] / name / "index.theme"
             if not index.exists():
@@ -125,6 +170,11 @@ def test_every_pack_credits_its_fork():
             if not folder.is_dir():
                 folder = PACKS / "icons" / name
             text = (folder / "CREDITS").read_text(encoding="utf-8")
+            if entry["kind"] == "fonts":
+                assert entry["deb"] in text and entry["deb_sha256"] in text and entry["license"] in text, name
+                assert (folder / "COPYING").is_file() and sorted(p.name for p in folder.glob("*.ttf")) == sorted(
+                    f.rsplit("/", 1)[1] for f in entry["files"])
+                continue
             assert entry["fork"] in text and entry["commit"] in text and entry["license"] in text, name
             assert any((folder / n).is_file() for n in packs.LICENCE_FILES), f"{name}: no licence text"
             if entry["recipe"] == "mactahoe_icons" and not name.endswith("-cursors"):

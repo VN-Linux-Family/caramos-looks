@@ -708,8 +708,8 @@ def test_font_and_text_size_picked_in_advanced(tmp_path, monkeypatch):
             for m in MODS["windows"].values()}
     assert len(opts) == 1
     fonts = [c["value"] for o in json.loads(opts.pop()) if o["key"] == "font" for c in o["choices"]]
-    assert fonts == ["system", "Be Vietnam Pro", "Noto Sans", "Ubuntu Sans", "Ubuntu", "DejaVu Sans", "Liberation Sans",
-                     "Noto Sans Mono", "Liberation Mono"]
+    assert fonts == ["system", "Be Vietnam Pro", "Noto Sans", "DejaVu Sans", "Liberation Sans", "Noto Sans Mono",
+                     "Liberation Mono", "JetBrains Mono", "IBM Plex Mono"]
     assert apply.split_font("Be Vietnam Pro Bold 10") == ("Be Vietnam Pro", ["Bold"], 10.0)
     assert apply.split_font("Ubuntu Sans 9.5") == ("Ubuntu Sans", [], 9.5)
     assert apply.with_font("Be Vietnam Pro 10", "Noto Sans") == "Noto Sans 10"
@@ -744,6 +744,59 @@ def test_font_and_text_size_picked_in_advanced(tmp_path, monkeypatch):
                              "light")
         assert engine.font_pick(sel) == want
         assert engine.xfce_look(MODS, sel, "light", {"wallpapers": {}}, "", None)["font"] == want
+
+
+# Every font family CaramOS Looks offers has each Vietnamese letter: fc-list, letter by letter, on a CaramOS 1.5.4 VM
+# (16/12) for the fonts CaramOS has; packs.check (fc-query) when the release builds the downloaded ones. Not here, as
+# they lack ả, ẳ, ồ... and Vietnamese words then mix two fonts: Ubuntu Sans, Ubuntu, Ubuntu Sans Mono, Ubuntu Mono,
+# DejaVu Sans Mono, Fira Code. A new font goes here only after the same check.
+VIETNAMESE_FONTS = {"Be Vietnam Pro", "Noto Sans", "DejaVu Sans", "Liberation Sans", "Noto Sans Mono", "Liberation Mono",
+                    "JetBrains Mono", "IBM Plex Mono"}
+
+
+def offered_fonts():
+    """{family: the module options offering it}: every font a pick list of any part offers (title fonts included)."""
+    import apply
+    out = {}
+    for slot, mid in all_modules():
+        for o in MODS[slot][mid].get("options", []):
+            if o["type"] == "choice" and o["key"] in ("font", "mono_font", "title") or o["key"].endswith("_font"):
+                for c in o["choices"]:
+                    if c["value"] not in ("system", "caramos"):
+                        family = apply.split_font(c["value"])[0]
+                        out.setdefault(family, set()).add(f"{slot}/{mid}.{o['key']}")
+    return out
+
+
+def test_every_font_offered_has_every_vietnamese_letter():
+    fonts = offered_fonts()
+    assert {"Be Vietnam Pro", "Noto Sans Mono", "JetBrains Mono"} <= set(fonts)
+    assert set(fonts) <= VIETNAMESE_FONTS, {f: sorted(at) for f, at in fonts.items() if f not in VIETNAMESE_FONTS}
+
+
+def test_a_font_no_longer_offered_still_applies_from_a_saved_look():
+    """Ubuntu Sans and Ubuntu left "Phông chữ" (they lack Vietnamese letters): a look saved with one keeps it, but no
+    pick list offers it again."""
+    for wid, m in MODS["windows"].items():
+        o = next(o for o in m["options"] if o["key"] == "font")
+        assert o["retired"] == ["Ubuntu Sans", "Ubuntu"], wid
+        assert not set(o["retired"]) & {c["value"] for c in o["choices"]}
+        assert engine.clean(o, "Ubuntu Sans", "light") == "Ubuntu Sans"
+        assert engine.clean(o, "Comic Sans", "light") == "system"
+    sel = engine.resolve(MODS, active_look("win-light", windows={"font": "Ubuntu"})["modules"], "light")
+    assert engine.font_pick(sel) == {"family": "Ubuntu"}
+
+
+def test_a_font_not_downloaded_yet_waits_and_the_window_style_stays(monkeypatch):
+    """With no network, a downloaded font picked in Cửa sổ is the account's own meanwhile: the window style and the
+    other options stay, and Cửa sổ is named among the parts that wait (engine.without_missing_sets)."""
+    import download
+    monkeypatch.setattr(download, "here", lambda key, system=False: not key.startswith("fonts/"))
+    sel = engine.resolve(MODS, active_look("caramos-dark", windows={
+        "font": "Noto Sans", "mono_font": "JetBrains Mono", "title_buttons": "close"})["modules"], "dark")
+    out, missing = engine.without_missing_sets(MODS, sel, "dark")
+    assert missing == ["windows"]
+    assert out["windows"] == {**sel["windows"], "mono_font": "system"}
 
 
 # The window options of building-blocks-gap 9 (Cửa sổ): left out of a look, they are their defaults.
@@ -782,7 +835,8 @@ def test_title_bar_buttons_and_the_monospace_font(tmp_path, monkeypatch):
     assert [c["value"] for c in opts["title_buttons"]["choices"]] == ["all", "min_close", "close"]
     # Only monospace fonts CaramOS has with every Vietnamese letter (fc-list on 1.5.4): Ubuntu Sans Mono, Ubuntu Mono and
     # DejaVu Sans Mono lack some (ả, ẳ, ồ...), which then come from another font.
-    assert [c["value"] for c in opts["mono_font"]["choices"]] == ["system", "Noto Sans Mono", "Liberation Mono"]
+    assert [c["value"] for c in opts["mono_font"]["choices"]] == ["system", "Noto Sans Mono", "Liberation Mono",
+                                                                   "JetBrains Mono", "IBM Plex Mono"]
     assert opts["mono_font"]["advanced"] and not opts["title_buttons"].get("advanced")
     titles = [c["value"] for c in opts["title"]["choices"]]
     assert titles[:3] == ["caramos", "Be Vietnam Pro SemiBold 10", "Be Vietnam Pro 9.5"]

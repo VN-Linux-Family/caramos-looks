@@ -346,7 +346,8 @@ def clean(o, value, variant):
         if t == "choice":
             if isinstance(value, (int, float)) and not isinstance(value, bool):
                 value = json.dumps(value)  # --set cursor.size=48: the choices are words ("48"), the command line a number
-            return value if value in [c["value"] for c in o["choices"]] else default
+            # "retired": values no longer offered that a look saved before still keeps (Ubuntu Sans, Phông chữ)
+            return value if value in [c["value"] for c in o["choices"]] + o.get("retired", []) else default
         if t == "color":
             if value == AUTO and o.get("auto"):
                 return AUTO
@@ -1998,8 +1999,13 @@ def without_missing_sets(mods, sel, variant):
     for slot in parts:
         if slot == "wallpaper":
             out["wallpaper"] = {**out["wallpaper"], "file": "caramos"}
+        elif slot == "fonts":  # the window style stays; a font not downloaded yet is the account's own meanwhile
+            for key, k in download.font_sets(mods, sel).items():
+                if not download.here(k):
+                    out["windows"][key] = "system"
         else:
             out[slot] = {**out[slot], "use": own[slot]["use"]}  # options of the same name stay (window buttons)
+    parts = [*parts, "windows"] if "fonts" in parts else parts
     return resolve(mods, out, variant), [s for s in SLOTS if s in parts]
 
 
