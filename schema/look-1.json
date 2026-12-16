@@ -1026,6 +1026,19 @@
          "type": "string",
          "maxLength": 255,
          "pattern": "^[^/.][^/]*$"
+        },
+        "fit": {
+         "enum": [
+          "system",
+          "zoom",
+          "scaled",
+          "centered",
+          "stretched",
+          "spanned"
+         ]
+        },
+        "icons": {
+         "type": "boolean"
         }
        }
       }

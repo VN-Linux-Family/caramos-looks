@@ -949,6 +949,19 @@ def font_pick(sel):
     return pick or None
 
 
+# "Cách đặt ảnh" (Hình nền): Cinnamon's picture-options, xfdesktop's image-style for each.
+FIT = {"zoom": ("zoom", 5), "scaled": ("scaled", 4), "centered": ("centered", 1), "stretched": ("stretched", 3),
+       "spanned": ("spanned", 6)}
+
+
+def desktop_look(sel):
+    """What Hình nền picks besides the picture: "fit" (FIT's key) and "desktop-icons" False, only when picked; the
+    account's own stays otherwise (apply.follow_setting)."""
+    wp = sel["wallpaper"]
+    return {**({"fit": wp["fit"]} if wp.get("fit", "system") != "system" else {}),
+            **({"desktop-icons": False} if wp.get("icons", True) is False else {})}
+
+
 # "Nút trên thanh tiêu đề": the buttons a window's title bar shows, in Cinnamon's order at the right.
 TITLE_BUTTONS = {"all": ("minimize", "maximize", "close"), "min_close": ("minimize", "close"), "close": ("close",)}
 
@@ -1025,6 +1038,7 @@ def build_look(mods, sel, variant, orig, pins):
         look["nemo"] = {tuple(k.split(" ")): v for k, v in files["nemo"].items()}
     wp = sel["wallpaper"]["file"]
     look["bg"] = None if wp == "caramos" else wp if wp.startswith("/") else f"{apply.WALLS}/{wp}"
+    look.update(desktop_look(sel))
     look["pins"] = pins or orig["pins"]
     look["gwl"] = dict(apply.GWL_NAMES) if sel["taskbar"].get("labels") else orig.get("gwl", {})
     if font_pick(sel):
@@ -1390,6 +1404,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
             **({"title-buttons": w["title_buttons"]} if w.get("title_buttons", "all") != "all" else {}),
             **({"mono-font": w["mono_font"]} if w.get("mono_font", "system") != "system" else {}),
+            **desktop_look(sel),
             "shadow": None if w["shadow"] == "caramos" else w["shadow"], "dark": variant == "dark",
             "own-theme": own_set(variant == "dark")["theme"],
             "css": css, "islands": variant if xfce_part(tb, sel["taskbar"], "panel", "bar") == "islands" else None,

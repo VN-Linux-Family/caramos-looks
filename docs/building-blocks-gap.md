@@ -473,6 +473,11 @@ JetBrains Mono và IBM Plex Mono: tải về khi người dùng chọn, qua bộ
 
 Giấy phép theo tệp copyright của gói: JetBrains Mono Apache-2.0 (gói Ubuntu ghi vậy), IBM Plex Mono OFL-1.1.
 
+Đường tải về được test với bản phát hành giả có chữ ký thử (`tests/test_download.py`). Bản phát hành mới nhất của
+caramos-looks chưa có hai bộ `fonts/`: chọn hai phông này trước 1.6.0 thì CaramOS Looks báo bản phát hành chưa có bộ đó.
+**Bước của bản phát hành 1.6.0:** sau khi gắn tag caramos-looks, chọn JetBrains Mono trên máy ảo, xem nó tải thật về
+`~/.local/share/fonts/caramos-jetbrains-mono` và Terminal đổi phông.
+
 ---
 
 ## 10. Hình nền và màn hình nền
@@ -495,10 +500,13 @@ lần đổi thì xoá ảnh cũ. Ảnh 4K làm mờ mất khoảng 1–2 giây;
 
 Tắt `icons` thì Thùng rác và App Center trên màn hình nền cũng ẩn. Chữ phụ nói rõ điều này.
 
+Đã làm (16/12): `fit` và `icons`. `fit` có thêm giá trị mặc định `system` (như trong cài đặt), giống "Phông chữ": giao
+diện không đụng tới cài đặt của tài khoản cho tới khi người dùng chọn, bỏ chọn thì trả lại (`apply.follow_setting`).
+
 **Cinnamon:**
 - `fit`: `org.cinnamon.desktop.background picture-options`;
 - trình chiếu: `org.cinnamon.desktop.background.slideshow`;
-- `icons`: `org.nemo.desktop show-desktop-icons`.
+- `icons`: `org.nemo.desktop desktop-layout` (`false::false`); Nemo 6 không đọc `show-desktop-icons` nữa.
 
 ---
 
