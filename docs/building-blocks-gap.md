@@ -393,8 +393,11 @@ trên phải.
     liền (`apply.wait_cinnamon_idle`, tối đa 20 s). Sau đó 20 lần đổi liền cách 3 s và 20 lần áp các kiểu liền nhau:
     pid không đổi, không có tệp crash. Vì vậy `engine.py` xong khi Cinnamon gần hết bận (3–7 s), và ô "Tối" của
     Control Center quay đến lúc đó.
-  - **Còn lại trên Xfce:** mỗi lần đổi, `xfce.write_panels` dừng rồi chạy lại xfce4-panel (khoảng 1,3 s), vì
-    `inactiveColor` trong tệp rc của docklike khác nhau giữa sáng và tối, mà docklike chỉ đọc tệp rc lúc khởi động.
+  - **Xfce (16/12, vòng 2):** màu chấm và màu ứng dụng không ở phía trước của docklike giờ như nhau ở sáng và tối, lấy
+    màu nằm giữa hai màu (`engine.dock_colour`). Trước đây hai màu khác nhau làm `xfce.write_panels` dừng rồi chạy lại
+    xfce4-panel mỗi lần đổi (khoảng 1,3 s), vì docklike chỉ đọc tệp rc lúc khởi động. Mỗi kênh xfconf (trừ
+    `xfce4-panel`, panel tự ghi khi khởi động) được đọc một lần, giá trị đã đúng, kể cả kiểu, thì không ghi lại.
+    Một lần đổi giờ mất 0,9–1,6 s, đổi liền cách 4 s thì 1,2–3,2 s. Các giá trị xfconf sau khi đổi giống hệt bản trước.
 
 ---
 

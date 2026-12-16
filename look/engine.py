@@ -2328,8 +2328,8 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
                 "workspaces" in z and o.get("workspaces") == "numbers" for _, _, o, lay in bars(mods, sel)
                 for z in lay.values()),
             "dock": {"icon": int(sel["taskbar"].get("icon", 32)), "indicator": sel["taskbar"].get("indicator", "dot"),
-                     "color": mods["windows"][sel["windows"]["use"]]["palette"][variant]["ACCENT"],
-                     "inactive": mods["windows"][sel["windows"]["use"]]["palette"][variant]["SUBTEXT"],
+                     "color": dock_colour(mods["windows"][sel["windows"]["use"]]["palette"], variant, "ACCENT"),
+                     "inactive": dock_colour(mods["windows"][sel["windows"]["use"]]["palette"], variant, "SUBTEXT"),
                      "vertical": tb["layout"].get("panel") == "left",
                      "top": sel["taskbar"].get("position") == "top",
                      "pins": xfce_pins(pins),
@@ -2347,6 +2347,16 @@ def xfce_marks(m, o):
     if str(o.get("mark_color", AUTO)).startswith("#"):
         dock["color"] = o["mark_color"]
     return dock
+
+
+def dock_colour(palette, variant, key):
+    """A colour of docklike's marks, the same in light and dark (halfway between them): docklike reads its colours only
+    when it starts, so a colour of its own for each would restart xfce4-panel at every light/dark switch. A colour that
+    is not #rrggbb in both is the variant's own (docklike_values() writes only #rrggbb)."""
+    light, dark = (str((palette.get(v) or {}).get(key, "")) for v in ("light", "dark"))
+    if not all(re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in (light, dark)):
+        return palette[variant][key]
+    return "#" + "".join(f"{(int(light[i:i + 2], 16) + int(dark[i:i + 2], 16) + 1) // 2:02x}" for i in (1, 3, 5))
 
 
 def own_variant(dark):

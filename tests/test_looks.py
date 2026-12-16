@@ -5244,6 +5244,7 @@ def test_xfconf_in_process_answers_as_xfconf_query(monkeypatch):
             store.pop(args[:2], None)
         return ()
     monkeypatch.setattr(xfce, "xfconf_call", call)
+    monkeypatch.setattr(xfce, "xfconf_known", lambda channel: None)  # each read asked (the panel's channel)
     monkeypatch.setattr(apply, "SKIP_SAME", True)
     assert xfce.get("xfce4-panel", "/panels") == ["1", "2"]
     assert xfce.get("xsettings", "/Net/ThemeName") == "caramos-dark"
@@ -5258,6 +5259,52 @@ def test_xfconf_in_process_answers_as_xfconf_query(monkeypatch):
     assert xfce.props("xfce4-panel") == ["/panels"]
     assert xfce.query_dbus(("-c", "x", "-p", "/d")) is None  # a double: xfconf-query prints it
     assert xfce.query_dbus(("-c", "xfce4-panel", "-l", "-v")) is None  # another form
+
+
+def test_xfconf_values_already_so_are_not_written_again(monkeypatch):
+    """engine.py's runs: each channel read once (GetAllProperties); a value already so (type included) is not written
+    again, a reset of nothing sends nothing, reads cost no round trip. xfce4-panel's channel is asked each time: the
+    panel writes its own values when it starts again."""
+    import apply
+    import xfce
+    from gi.repository import GLib
+    V = GLib.Variant
+    store = {("xsettings", "/Net/ThemeName"): V("s", "caramos-dark"), ("xsettings", "/Gtk/OverlayScrolling"): V("b", True),
+             ("xfwm4", "/general/frame_opacity"): V("i", 100),
+             ("xfce4-panel", "/panels"): V("av", [V("i", 1), V("i", 2)])}
+    calls = []
+
+    def call(method, sig, args, raw=False):
+        calls.append((method, args[:2]))
+        if method == "GetAllProperties":
+            assert raw
+            return V("(a{sv})", ({k[1]: v for k, v in store.items() if k[0] == args[0]},))
+        if method == "GetProperty":
+            return (store[args].unpack(),)
+        if method == "SetProperty":
+            store[args[:2]] = args[2]
+        if method == "ResetProperty":
+            store.pop(args[:2], None)
+        return ()
+    monkeypatch.setattr(xfce, "xfconf_call", call)
+    monkeypatch.setattr(xfce, "XFCONF_KNOWN", {})
+    monkeypatch.setattr(apply, "SKIP_SAME", True)
+    xfce.put("xsettings", "/Net/ThemeName", "string", "caramos-dark")
+    xfce.put("xsettings", "/Gtk/OverlayScrolling", "bool", True)
+    xfce.put("xfwm4", "/general/frame_opacity", "int", 100)
+    assert [c[0] for c in calls] == ["GetAllProperties", "GetAllProperties"]  # one read per channel, no write
+    xfce.put("xsettings", "/Net/ThemeName", "string", "caramos-light")
+    assert calls[-1] == ("SetProperty", ("xsettings", "/Net/ThemeName"))
+    assert xfce.get("xsettings", "/Net/ThemeName") == "caramos-light" and calls[-1][0] == "SetProperty"
+    xfce.put("xfwm4", "/general/frame_opacity", "uint", 100)  # another type: written
+    assert calls[-1] == ("SetProperty", ("xfwm4", "/general/frame_opacity"))
+    n = len(calls)
+    xfce.reset("xsettings", "/Gtk/Nothing")
+    assert len(calls) == n  # nothing to drop
+    xfce.reset("xsettings", "/Gtk", recursive=True)
+    assert calls[-1] == ("ResetProperty", ("xsettings", "/Gtk")) and xfce.get("xsettings", "/Gtk/OverlayScrolling") is None
+    xfce.put("xfce4-panel", "/panels", "int", [1, 2])
+    assert calls[-1] == ("SetProperty", ("xfce4-panel", "/panels"))  # the panel's channel: always written
 
 
 def test_a_light_dark_switch_loads_the_stylesheet_once(tmp_path, monkeypatch):
@@ -5312,3 +5359,21 @@ def test_fcitx5_starts_again_only_once_cinnamon_is_quiet(monkeypatch):
     monkeypatch.setattr(apply, "cinnamon_eval", lambda js: asked.append(js))
     apply.wait_cinnamon_idle()
     assert len(asked) == 8  # apply.py on its own: as before
+
+
+def test_light_and_dark_keep_the_docks_colours():
+    """docklike reads its colours only when it starts, so a colour of its own for light and for dark restarted
+    xfce4-panel at every light/dark switch (1.3 s on the test machine): its marks are halfway between the two."""
+    import xfce
+    assert engine.dock_colour({"light": {"A": "#2b6a44"}, "dark": {"A": "#327a50"}}, "dark", "A") == "#2f724a"
+    assert engine.dock_colour({"light": {"A": "#2b6a44"}, "dark": {"A": "#327a50"}}, "light", "A") == "#2f724a"
+    rgba = {"light": {"A": "rgba(60, 60, 67, 0.70)"}, "dark": {"A": "rgba(235, 235, 245, 0.62)"}}
+    assert engine.dock_colour(rgba, "dark", "A") == "rgba(235, 235, 245, 0.62)"  # not #rrggbb: the variant's own
+    for pid in ("caramos", "caramos-dark", "win-light", "mac-dark", "unity-light"):
+        p = engine.load_preset(pid)
+        docks = []
+        for variant in ("light", "dark"):
+            sel = engine.resolve(MODS, p["modules"], variant)
+            dock = engine.xfce_look(MODS, sel, variant, {"wallpapers": {}}, "", None)["dock"]
+            docks.append({k: v for k, v in xfce.docklike_values(dock).items() if "Color" in k})
+        assert docks[0] == docks[1], pid  # what docklike's rc gets (#rrggbb only)
