@@ -902,6 +902,17 @@ def xfce_layout(mods, sel, pins=None):
             # The right island's icons are the tray's, 16 px (CaramOS's panel-3).
             panels += [{**base, "position": pos, "length": 1, "plugins": ids[z], **({"icon": 16} if z == "right" else {})}
                        for z, pos in (XFCE_ISLANDS_TOP if side == "top" else XFCE_ISLANDS) if ids[z]]
+        elif kind == "dock" and side in ("bottom", "top") and (ids["left"] or ids["right"]):
+            # With no top bar the Start button, the tray and the clock come down to the dock. On Cinnamon they sit at
+            # the two ends of its see-through panel, the shelf in the middle; here they hung beside the shelf in its
+            # one panel (owner 16/12). Now as on Cinnamon: a see-through panel along the whole edge, its zones apart
+            # as a bar's. Three panels, one in each corner, ran into each other at 1366 px (the shelf and the clock
+            # are wide). The panel's icons are the top bar's size (16 px): docklike sizes the shelf's itself.
+            plugins = list(ids["left"])
+            for z in ("center", "right"):
+                if ids[z]:
+                    plugins += [next(seps)] + ids[z]
+            panels.append({**base, "position": XFCE_EDGES[side], "length": 100, "icon": 16, "plugins": plugins})
         elif kind == "dock":
             panels.append({**base, "position": {"bottom": 10, "top": 9}.get(side, XFCE_EDGES[side]), "length": 1,
                            "plugins": ids["left"] + ids["center"] + ids["right"]})
