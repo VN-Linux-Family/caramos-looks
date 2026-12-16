@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install Python packages, and fontconfig to check the fonts' Vietnamese letters
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-pil python3-pytest fontconfig fonts-dejavu-core
+      - name: Install Python packages, fontconfig to check the fonts' Vietnamese letters, and GdkPixbuf with its SVG loader for the bars' strips on Xfce
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-pil python3-pytest fontconfig fonts-dejavu-core python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common
       - name: Build and test
         run: make test
