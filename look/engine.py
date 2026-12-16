@@ -998,7 +998,7 @@ XFCE_SLOT_FEATURES = {"clock": "clock-1", "status": "status-1", "control-center"
 XFCE_NO_STYLES = ("control-center",)
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
 XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2", "status-2", "today-2",
-                 "launchpad-1")
+                 "launchpad-1", "launcher-3")
 
 
 def plugin_features():
@@ -1607,6 +1607,36 @@ def cinnamenu_options(sel):
     return {k: m[k] for k in CM_OPTIONS if m.get(k, "system") not in ("system", False)}
 
 
+# "Menu CaramOS" on Xfce with launcher-3 (2.16.0): caramos-launcher set out like Cinnamenu, a column of groups with
+# their icons, "Tất cả ứng dụng" first and open, 4 columns of icons, the power buttons at the bottom. CaramOS cổ điển
+# keeps Whisker (its hidden "xfce_menu": what Xfce has today). Its options as the launcher's; icon sizes as Cinnamenu's
+# for a list (apps-list-icon-size), the plugin's 32-64 for a grid.
+XFCE_CM_LAUNCHER = {"groups": "sidebar", "columns": 4, "group-icons": True, "start-group": "all", "power-buttons": True}
+XFCE_CM_ICON = {"grid": {"small": 32, "normal": 48, "large": 64}, "list": {"small": 16, "normal": 24, "large": 32}}
+
+
+def cinnamenu_xfce(sel):
+    """{caramos-launcher property: value} for "Menu CaramOS" on Xfce with launcher-3; {} for Whisker (another menu, an
+    older plugin, or CaramOS cổ điển)."""
+    m = sel["start-menu"]
+    if m["use"] != "cinnamenu" or m.get("xfce_menu") == "whisker" or "launcher-3" not in plugin_features():
+        return {}
+    out = dict(XFCE_CM_LAUNCHER)
+    view = "list" if m.get("view") == "list" else "grid"
+    if view == "list":
+        out["view"] = "list"
+        del out["columns"]  # a list: one column (launcher-3)
+    if m.get("icon_size", "system") != "system":
+        out["icon-size"] = XFCE_CM_ICON[view][m["icon_size"]]
+    if m.get("size", "system") != "system":
+        out["size"] = m["size"]
+    if m.get("recent", "system") != "system":
+        out["show-recent"] = m["recent"] == "show"
+    if m.get("flat"):
+        out["groups"] = "flat"
+    return out
+
+
 TODAY_DEFAULTS = {"lunar": True, "weekday": "full", "moon": True}
 
 
@@ -2182,16 +2212,18 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "logo": str(start_logo(mods, sel, variant)[0]) if sb["use"] == "khe" else None,  # Whisker: never turns
             "view": XFCE_CM_VIEW.get(cinnamenu_options(sel).get("view"), XFCE_VIEW.get(sel["start-menu"]["use"])),
             # the Start button: caramos-launcher for the CaramOS launcher, and for Launchpad with launchpad-1; Whisker
-            "launcher": sel["start-menu"]["use"] == "launcher" or bool(launchpad_xfce(sel, None)),
+            "launcher": sel["start-menu"]["use"] == "launcher" or bool(launchpad_xfce(sel, None)
+                                                                     or cinnamenu_xfce(sel)),
             **({"launcher-options": {**launcher_options(sel), **launcher2_options(mods, sel, variant),
-                                     **launchpad_xfce(sel, pic)}}
-               if launcher_options(sel) or launcher2_options(mods, sel, variant) or launchpad_xfce(sel, None) else {}),
+                                     **launchpad_xfce(sel, pic), **cinnamenu_xfce(sel)}}
+               if launcher_options(sel) or launcher2_options(mods, sel, variant) or launchpad_xfce(sel, None)
+               or cinnamenu_xfce(sel) else {}),
             **({"start-label": start_label(sel)} if start_label(sel) and "launcher-2" in plugin_features() else {}),
             **cc_tiles_xfce(mods, sel),
             **({"today-options": today_options(sel)} if sel["today"]["use"] == "today" and today_options(sel) else {}),
             **status_xfce(mods, sel),
             "opacity": XFCE_OPACITY.get(sel["start-menu"]["use"]),
-            **({"menu-options": cinnamenu_options(sel)} if cinnamenu_options(sel) else {}),
+            **({"menu-options": cinnamenu_options(sel)} if cinnamenu_options(sel) and not cinnamenu_xfce(sel) else {}),
             "whisker": XFCE_WHISKER.get(sel["start-menu"]["use"]),
             "nemo": files.get("nemo", {}), **({"files": files_look(sel)} if files_look(sel) else {}),
             "panels": panels, "lotus": xfce_lotus(panels, variant),
