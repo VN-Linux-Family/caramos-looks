@@ -1580,6 +1580,15 @@ def xfce_pins(pins):
     return out or None
 
 
+def xfce_own_pins(orig):
+    """The account's dock pins from before the first look (xfce.save_orig(): docklike's "pinned"), as a look's pins:
+    a look without pins of its own (CaramOS cổ điển) has these, never those the look before it left (as
+    build_look() does on Cinnamon). None without any."""
+    names = [p if p.endswith(".desktop") else f"{p}.desktop"
+             for p in str((orig or {}).get("pins") or "").split(";") if p.strip()]
+    return names or None
+
+
 def xfce_quick(pins):
     """The files of the apps pinned before the window list of "Hiện tên cửa sổ" (xfce_layout()): the look's pins, or
     the account's dock pins (docklike's, kept while the window list is in its place); those installed, at most
@@ -1612,6 +1621,7 @@ def xfce_lotus(panels, variant):
 def xfce_look(mods, sel, variant, orig, css, pins=None):
     """The look for xfce.apply(): what build_look() is for Cinnamon."""
     import apply
+    pins = pins or xfce_own_pins(orig)
     theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
     tb = mods["taskbar"][sel["taskbar"]["use"]]
     panels = xfce_layout(mods, sel, pins)
@@ -2362,7 +2372,8 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     spin = False
     if xf:
         look = (xfce.caramos_look(own_set(variant == "dark"), variant == "dark") if restore else
-                xfce_look(mods, shown, variant, orig, compose_xfce(mods, shown, variant, labels, pins), pins))
+                xfce_look(mods, shown, variant, orig,
+                          compose_xfce(mods, shown, variant, labels, pins or xfce_own_pins(orig)), pins))
     elif not restore:
         look = build_look(mods, shown, variant, orig, pins)
         spin = look.pop("spin")  # the Start logo turns on hover: the extension reads SPIN
