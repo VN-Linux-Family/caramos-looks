@@ -439,8 +439,9 @@ CaramOS 1.5.4 có sẵn hai phông monospace đủ mọi chữ tiếng Việt (k
 - **Liberation Mono**.
 
 Ubuntu Sans Mono, Ubuntu Mono và DejaVu Sans Mono thiếu một số chữ (ả, ẳ, ồ, ủ...): chữ thiếu lấy từ phông khác, nhìn
-lệch. Không đưa vào danh sách. Ubuntu Sans và Ubuntu (phông giao diện, có trong `windows.font` từ trước) cũng thiếu như
-vậy.
+lệch. Không đưa vào danh sách. Ubuntu Sans và Ubuntu (phông giao diện) cũng thiếu như vậy: điều phối quyết bỏ khỏi
+`windows.font` (16/12). Look đã lưu với hai phông này vẫn dùng được (`retired` trong `module.json`), chỉ không còn trong
+danh sách để chọn.
 
 Kho Ubuntu 24.04 có thêm, chưa cài:
 - `fonts-jetbrains-mono` 2.304;
@@ -448,7 +449,13 @@ Kho Ubuntu 24.04 có thêm, chưa cài:
 - `fonts-ibm-plex` 6.1.1;
 - `fonts-cascadia-code` 2102.03.
 
-Phông nào cũng phải kiểm đủ dấu tiếng Việt bằng `fc-query` trước khi thêm.
+Phông nào cũng phải kiểm đủ dấu tiếng Việt bằng `fc-query` trước khi thêm:
+- phông có sẵn: kiểm trên máy ảo, rồi thêm vào `VIETNAMESE_FONTS` trong `tests/test_looks.py`; test đòi mọi phông có trong
+  danh sách chọn đều nằm ở đó;
+- phông tải về: `tools/packs.py` kiểm từng tệp bằng `fc-query` khi dựng bộ phát hành, thiếu một chữ là dừng.
+
+Kết quả kiểm 16/12: JetBrains Mono và IBM Plex Mono đủ; Fira Code thiếu ơ, ư và phần lớn chữ có dấu nên không đưa vào.
+Cascadia Code chưa kiểm.
 
 | Khoá | Giá trị | Mặc định | Xfce |
 |---|---|---|---|
@@ -458,8 +465,13 @@ Phông nào cũng phải kiểm đủ dấu tiếng Việt bằng `fc-query` tr�
 | menu Start `font` | như trên | `system` | Whisker: CSS; C: C |
 | đồng hồ `font` | như trên | `system` | XML |
 
-JetBrains Mono, Fira Code, IBM Plex Mono: tải về khi người dùng chọn, qua bộ tải về của CaramOS Looks (`catalog/`, giấy
-phép OFL), như chủ dự án đã quyết (phần 13).
+JetBrains Mono và IBM Plex Mono: tải về khi người dùng chọn, qua bộ tải về của CaramOS Looks, như chủ dự án đã quyết
+(phần 13):
+- `catalog/jetbrains-mono.json`, `catalog/ibm-plex-mono.json` ghim gói Ubuntu 24.04 và SHA-256 của gói;
+- bộ `fonts/caramos-…` cài vào `~/.local/share/fonts`, không cần sudo; phòng máy: `/usr/local/share/fonts`;
+- chưa tải được (không mạng) thì kiểu cửa sổ vẫn áp dụng, phông là phông của tài khoản cho tới lần sau.
+
+Giấy phép theo tệp copyright của gói: JetBrains Mono Apache-2.0 (gói Ubuntu ghi vậy), IBM Plex Mono OFL-1.1.
 
 ---
 
@@ -526,7 +538,7 @@ Tắt `icons` thì Thùng rác và App Center trên màn hình nền cũng ẩn.
    - Ưu tiên phông Ubuntu đóng gói (`fonts-jetbrains-mono`, `fonts-firacode`, `fonts-ibm-plex`): lấy tệp phông từ gói,
      đưa vào bộ phát hành của CaramOS Looks như các bộ icon và theme (`catalog/`), cài vào `~/.local/share/fonts`, không
      cần sudo.
-   - Phông có sẵn trong CaramOS (Ubuntu Sans Mono, Noto Sans Mono, DejaVu Sans Mono) dùng ngay, không tải.
+   - Phông có sẵn trong CaramOS đủ chữ tiếng Việt (Noto Sans Mono, Liberation Mono) dùng ngay, không tải (xem 9.2).
 3. **Tên ứng dụng đang dùng trên thanh trên của Xfce (`menubar.appname`): viết trong plugin C**, không dùng
    `xfce4-windowck-plugin`. Đặc tả `docs/xfce-plugin-spec-appname.md`.
 4. **Viên "N thông báo mới": làm.** Lựa chọn `notify_summary` trong phần "Khay và trạng thái", mặc định tắt.

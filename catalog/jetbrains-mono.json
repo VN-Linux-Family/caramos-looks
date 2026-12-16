@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "jetbrains-mono",
+  "kind": "fonts",
+  "name": "JetBrains Mono",
+  "author": "JetBrains",
+  "license": "Apache-2.0",
+  "upstream": "https://github.com/JetBrains/JetBrainsMono",
+  "deb": "pool/universe/f/fonts-jetbrains-mono/fonts-jetbrains-mono_2.304+ds-4_all.deb",
+  "deb_sha256": "eb83c67770850473155d8ab7e1789f174a74a1ea3d477deb10be5504ba2a7770",
+  "files": [
+    "usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Regular.ttf",
+    "usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Italic.ttf",
+    "usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Medium.ttf",
+    "usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Bold.ttf",
+    "usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-BoldItalic.ttf"
+  ],
+  "copyright": "usr/share/doc/fonts-jetbrains-mono/copyright",
+  "recipe": "fonts",
+  "provides": [
+    "caramos-jetbrains-mono"
+  ]
+}

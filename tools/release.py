@@ -124,7 +124,7 @@ def release(version, packs, out, wallpapers=None):
                 "needs": [f"{folder}/{n}" for n in needs],
                 "catalog": entry["id"],
                 "title": entry["name"],
-                **{k: entry[k] for k in ("author", "license", "upstream", "fork", "commit")},
+                **{k: entry[k] for k in ("author", "license", "upstream", "fork", "commit", "deb") if k in entry},
             }
             print(f"{file_name}: {len(data) / 1e6:.1f} MB, {size / 1e6:.0f} MB unpacked, {count} files"
                   + (f", needs {', '.join(needs)}" if needs else ""))
@@ -146,10 +146,11 @@ def release(version, packs, out, wallpapers=None):
 
 
 def notes(manifest):
-    lines = [f"Bộ icon, theme, con trỏ và hình nền cho CaramOS Looks, bản {manifest['version']}.", "",
+    lines = [f"Bộ icon, theme, con trỏ, phông chữ và hình nền cho CaramOS Looks, bản {manifest['version']}.", "",
              "| Bộ | Gốc | Giấy phép | Tải | Khi cài |", "|---|---|---|---|---|"]
     for name, s in sorted(manifest["sets"].items()):
-        lines.append(f"| `{name}` | {s['title']} của {s['author']} ({s['fork']} @ {s['commit'][:8]}) | {s['license']} "
+        where = f"{s['fork']} @ {s['commit'][:8]}" if "fork" in s else f"gói Ubuntu {s['deb'].rsplit('/', 1)[1]}"
+        lines.append(f"| `{name}` | {s['title']} của {s['author']} ({where}) | {s['license']} "
                      f"| {s['size'] / 1e6:.1f} MB | {s['unpacked_size'] / 1e6:.0f} MB |")
     lines += ["", "manifest.json được ký bằng khoá CaramOS Looks release "
               "(1DDC 6F35 C330 3CA8 26E5 CD7D 4AC2 F8D2 8910 8178), kiểm bằng `keys/caramos-looks-release.asc`."]

@@ -31,7 +31,7 @@ def option(o):
     if t == "switch":
         return {"type": "boolean"}
     if t in ("choice", "image"):
-        return {"enum": [c["value"] for c in o["choices"]]}
+        return {"enum": [c["value"] for c in o["choices"]] + o.get("retired", [])}
     if t == "color":
         if o.get("auto"):  # "auto": the look picks the colour (engine.AUTO)
             return {"type": "string", "pattern": "^(#[0-9a-fA-F]{6}|auto)$"}

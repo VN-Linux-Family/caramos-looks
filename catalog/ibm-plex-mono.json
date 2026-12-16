@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "ibm-plex-mono",
+  "kind": "fonts",
+  "name": "IBM Plex Mono",
+  "author": "IBM",
+  "license": "OFL-1.1",
+  "upstream": "https://github.com/IBM/plex",
+  "deb": "pool/multiverse/f/fonts-ibm-plex/fonts-ibm-plex_6.1.1-1_all.deb",
+  "deb_sha256": "31092f3a2dbf014ce6d12f40c46772dc15d5e6ee8e82ed9f42dc4a4dfc81c86d",
+  "files": [
+    "usr/share/fonts/truetype/ibm-plex/IBMPlexMono-Regular.ttf",
+    "usr/share/fonts/truetype/ibm-plex/IBMPlexMono-Italic.ttf",
+    "usr/share/fonts/truetype/ibm-plex/IBMPlexMono-Medium.ttf",
+    "usr/share/fonts/truetype/ibm-plex/IBMPlexMono-Bold.ttf",
+    "usr/share/fonts/truetype/ibm-plex/IBMPlexMono-BoldItalic.ttf"
+  ],
+  "copyright": "usr/share/doc/fonts-ibm-plex/copyright",
+  "recipe": "fonts",
+  "provides": [
+    "caramos-ibm-plex-mono"
+  ]
+}

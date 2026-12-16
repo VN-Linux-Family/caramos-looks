@@ -308,6 +308,38 @@ def test_the_wallpapers_come_only_with_a_look_wallpaper():
     assert not any(k.startswith("wallpapers/") for k in download.wanted(mods, sel))
 
 
+def test_fonts_go_where_fontconfig_looks_without_sudo():
+    assert download.FOLDERS["fonts"] == download.HOME / ".local/share/fonts"
+    assert download.SYSTEM_FOLDERS["fonts"] == pathlib.Path("/usr/local/share/fonts")  # a lab's, for every account
+    assert download.place("fonts/caramos-jetbrains-mono") == (download.FOLDERS["fonts"], "caramos-jetbrains-mono")
+
+
+def test_a_font_picked_in_cua_so_is_downloaded_for_the_account(home, tmp_path, monkeypatch):
+    """JetBrains Mono, IBM Plex Mono ("Phông chữ", "Phông chữ đều"): a set of fonts/ in ~/.local/share/fonts, no sudo,
+    and fc-cache at once so the apps started next find it; nothing when the account's own font stays."""
+    mods = engine.load_modules()
+    sel = engine.resolve(mods, engine.load_preset("caramos-dark")["modules"], "dark")
+    assert download.wanted_by_part(mods, sel).get("fonts") is None
+    sel["windows"].update(font="JetBrains Mono", mono_font="IBM Plex Mono")
+    assert download.font_sets(mods, sel) == {"font": "fonts/caramos-jetbrains-mono",
+                                             "mono_font": "fonts/caramos-ibm-plex-mono"}
+    assert download.wanted_by_part(mods, sel)["fonts"] == ["fonts/caramos-ibm-plex-mono", "fonts/caramos-jetbrains-mono"]
+    folders, rel = home
+    folders["fonts"] = tmp_path / "home/fonts"
+    font = icon_set(tmp_path / "f", "caramos-jetbrains-mono", ["JetBrainsMono-Regular.ttf", "COPYING", "CREDITS"])
+    rel.add("fonts/caramos-jetbrains-mono", release.archive(font)[0])
+    rel.publish()
+    ran = []
+    monkeypatch.setattr(download.shutil, "which", lambda name: f"/usr/bin/{name}")
+    real = subprocess.run
+    monkeypatch.setattr(download.subprocess, "run",
+                        lambda cmd, **kw: ran.append(cmd) if cmd[0] == "fc-cache" else real(cmd, **kw))
+    assert download.ensure(["fonts/caramos-jetbrains-mono"]) == ["fonts/caramos-jetbrains-mono"]
+    got = folders["fonts"] / "caramos-jetbrains-mono"
+    assert (got / "JetBrainsMono-Regular.ttf").is_file()
+    assert ["fc-cache", "-f", str(got)] in ran
+
+
 def test_the_wallpapers_are_unpacked_where_the_look_reads_them(tmp_path, monkeypatch):
     import apply
     assert download.FOLDERS["wallpapers"] / "caramos-wallpapers" == apply.WALLPAPERS
