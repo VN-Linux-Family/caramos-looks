@@ -1412,11 +1412,32 @@ def right_split_xfce_css(mods, sel, variant):
 """
 
 
+# Options of "Khay và trạng thái" that are not the Control Center's: the desktop's settings (status_look) and the
+# notifications applet's (notify_choice; on Xfce the plugin's "notify-count", status_xfce).
+STATUS_DESKTOP = ("notify_place", "notify_count")
+# "Thông báo hiện ở": Cinnamon's bottom-notifications (gsettings), xfce4-notifyd's /notify-location.
+NOTIFY_PLACE = {"top": ("false", "top-right"), "bottom": ("true", "bottom-right")}
+
+
 def status_choices(mods, sel):
     """"Khay và trạng thái" (slot status): {key: value} of the options the look has otherwise than CaramOS, {} for none
     (the Control Center as it is: no copy on Cinnamon, the plugin's defaults on Xfce)."""
     m = mods["status"][sel["status"]["use"]]
-    return {o["key"]: sel["status"][o["key"]] for o in m.get("options", []) if sel["status"][o["key"]] != o["default"]}
+    return {o["key"]: sel["status"][o["key"]] for o in m.get("options", [])
+            if o["key"] not in STATUS_DESKTOP and sel["status"][o["key"]] != o["default"]}
+
+
+def status_look(sel):
+    """"Thông báo hiện ở" (NOTIFY_PLACE's key) when picked; the account's own stays otherwise (apply.follow_setting)."""
+    place = sel["status"].get("notify_place", "system")
+    return {"notify-place": place} if place in NOTIFY_PLACE else {}
+
+
+def notify_choice(sel):
+    """"Thông báo mới trên thanh" other than the bell with its count, for Cinnamon's notifications applet
+    (apply.notif_copy): {"mode": "pill" or "bell", "words": "%d thông báo mới" in the desktop's language}; None."""
+    mode = sel["status"].get("notify_count", "system")
+    return None if mode in ("system", "number") else {"mode": mode, "words": tr("%d thông báo mới")}
 
 
 # The plugin's status-1 properties (docs/xfce-plugin-spec-status.md) for status_choices' keys: {key: [(property,
@@ -1431,15 +1452,19 @@ XFCE_STATUS = {
     "battery_low": [("battery-low", "string", str)],
     "battery_low_at": [("battery-low-at", "uint", int)],
 }
-XFCE_STATUS_PROPS = [p for props in XFCE_STATUS.values() for p, _t, _f in props] + ["chunks"]
+XFCE_STATUS_PROPS = [p for props in XFCE_STATUS.values() for p, _t, _f in props] + ["chunks", "notify-count"]
 
 
 def status_xfce(mods, sel):
-    """{"cc-status": {property: (type, value)}} for xfce_look: the plugin's status-1 properties of status_choices; {}
-    without status-1 or with nothing to change (xfce.write_status unsets them)."""
+    """{"cc-status": {property: (type, value)}} for xfce_look: the plugin's status-1 properties of status_choices and
+    "notify-count"; {} without status-1 or with nothing to change (xfce.write_status unsets them)."""
     if "status-1" not in plugin_features():
         return {}
     props = {p: (typ, f(v)) for k, v in status_choices(mods, sel).items() for p, typ, f in XFCE_STATUS.get(k, [])}
+    # "Thông báo mới trên thanh": "Như CaramOS" is the plugin's own (it counts nothing, CaramOS Xfce as it is); a
+    # count it reads from xfce4-notifyd's log, which xfce.write_notify turns on.
+    if sel["status"].get("notify_count", "system") != "system":
+        props["notify-count"] = ("string", sel["status"]["notify_count"])
     split = right_split(mods, sel)
     if split and split[2] != "one" and "status-2" in plugin_features():  # "Viên ở góc phải"
         props["chunks"] = ("string", split[2])
@@ -1625,6 +1650,8 @@ def build_look(mods, sel, variant, orig, pins):
     chunks = {"chunks": split[2]} if split and split[2] != "one" else {}
     if status_choices(mods, sel) or chunks:  # "Khay và trạng thái", "Viên ở góc phải": the Control Center's copy
         look["cc-status"] = {**status_choices(mods, sel), **chunks}
+    if notify_choice(sel):  # "Thông báo mới trên thanh": the notifications applet's copy
+        look["notify"] = notify_choice(sel)
     # No accent: the person's own stays, also one picked while a look is in use. On "auto" (the default) Control
     # Center takes the look's (cc["accent"]) itself. CaramOS's own look gives back the one from before (apply.GS).
     fmt_ = sel["clock"]["format"]
@@ -1661,6 +1688,7 @@ def build_look(mods, sel, variant, orig, pins):
     wp = sel["wallpaper"]["file"]
     look["bg"] = None if wp == "caramos" else wp if wp.startswith("/") else f"{apply.WALLS}/{wp}"
     look.update(desktop_look(sel))
+    look.update(status_look(sel))
     look.update(frame_look(mods, sel, variant))
     look["pins"] = pins or orig["pins"]
     look["gwl"] = dict(apply.GWL_NAMES) if sel["taskbar"].get("labels") else orig.get("gwl", {})
@@ -2039,7 +2067,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
             **({"title-buttons": w["title_buttons"]} if w.get("title_buttons", "all") != "all" else {}),
             **({"mono-font": w["mono_font"]} if w.get("mono_font", "system") != "system" else {}),
-            **desktop_look(sel), **scrollbars_look(sel), **frame_look(mods, sel, variant),
+            **desktop_look(sel), **scrollbars_look(sel), **status_look(sel), **frame_look(mods, sel, variant),
             "shadow": None if w["shadow"] == "caramos" else w["shadow"], "dark": variant == "dark",
             "own-theme": own_set(variant == "dark")["theme"],
             "css": css, "islands": variant if xfce_part(tb, sel["taskbar"], "panel", "bar") == "islands" else None,

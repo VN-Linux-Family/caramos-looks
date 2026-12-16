@@ -863,6 +863,21 @@
          "type": "integer",
          "minimum": 10,
          "maximum": 40
+        },
+        "notify_count": {
+         "enum": [
+          "system",
+          "number",
+          "pill",
+          "bell"
+         ]
+        },
+        "notify_place": {
+         "enum": [
+          "system",
+          "top",
+          "bottom"
+         ]
         }
        }
       }

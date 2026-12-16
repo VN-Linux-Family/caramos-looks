@@ -243,5 +243,6 @@
  "Bắt đầu": "Start",
  "Ứng dụng": "Apps",
  "Như CaramOS": "As in CaramOS",
- "{on}/{all} ô": "{on} of {all} tiles"
+ "{on}/{all} ô": "{on} of {all} tiles",
+  "%d thông báo mới": "%d new notifications"
 }

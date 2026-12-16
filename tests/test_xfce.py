@@ -602,6 +602,20 @@ def test_what_the_desktop_shows_on_xfce(xf, monkeypatch):
     assert {k: xf.value("xfce4-desktop", at + k) for k in before} == before
 
 
+def test_where_notifications_appear_on_xfce(xf, monkeypatch):
+    """"Thông báo hiện ở": xfce4-notifyd's /notify-location while picked; unset again (CaramOS's own) after."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    look, orig = look_for("win-light")
+    xfce.apply(look, orig)
+    assert xf.value("xfce4-notifyd", "/notify-location") is None
+    xfce.apply({**look, "notify-place": "top"}, orig)
+    assert xf.value("xfce4-notifyd", "/notify-location") == "top-right"
+    xfce.apply({**look, "notify-place": "bottom"}, orig)
+    assert xf.value("xfce4-notifyd", "/notify-location") == "bottom-right"
+    xfce.apply(look, orig)
+    assert xf.value("xfce4-notifyd", "/notify-location") is None
+
+
 def test_slideshow_on_xfce(xf, monkeypatch):
     """"Đổi ảnh trong cùng thư mục": xfdesktop's backdrop-cycle-* on every screen and workspace (every N minutes),
     each as it was once nothing is picked."""
@@ -1698,3 +1712,35 @@ def test_today_starts_the_windows_bar_with_the_plugin(xf):
     assert engine.XFCE_TODAY not in panel["plugins"]
     xfce.write_own([{"own": [[engine.XFCE_TODAY, "caramos-today", {}]]}])
     assert xf.own[("xfce4-panel", "/plugins/plugin-270")] == "caramos-today"
+
+
+def test_new_notifications_come_to_xfce_with_the_plugin(xf):
+    """"Thông báo mới trên thanh" on Xfce: "Như CaramOS" is the plugin's own (no count, CaramOS Xfce as it is, every
+    preset); the others go to the Control Center's "notify-count" and turn xfce4-notifyd's log on, which the count
+    reads; back to "Như CaramOS" unsets the count, the log stays."""
+    def look(count=None):
+        modules = json.loads(json.dumps(engine.load_preset("caramos")["modules"]))
+        if count:
+            modules.setdefault("status", {"use": "caramos"})["notify_count"] = count
+        return engine.xfce_look(MODS, engine.resolve(MODS, modules, "light"), "light", {}, "")
+    engine.PLUGIN_FEATURES.write_text("status-1\n")
+    for pid in sorted(p.stem for p in engine.PRESETS.glob("*.json")):
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        assert "notify-count" not in engine.xfce_look(MODS, sel, "light", {}, "").get("cc-status", {}), pid
+    assert look("number")["cc-status"] == {"notify-count": ("string", "number")}
+    got = look("pill")
+    assert got["cc-status"] == {"notify-count": ("string", "pill")}
+    def css(count):
+        modules = json.loads(json.dumps(engine.load_preset("caramos")["modules"]))
+        modules.setdefault("status", {"use": "caramos"})["notify_count"] = count
+        return engine.compose_xfce(MODS, engine.resolve(MODS, modules, "light"), "light")
+    assert ".caramos-cc-notify-pill {" in css("pill") and ".caramos-cc-notify-pill" not in css("bell")
+    xfce.write_status(got["cc-status"])
+    xfce.write_notify(got["cc-status"])
+    assert xf.own[("xfce4-panel", "/plugins/plugin-5/notify-count")] == "pill"
+    assert xf.own[("xfce4-notifyd", "/notification-log")] == "true"
+    assert xf.own[("xfce4-notifyd", "/log-level")] == "always"
+    xfce.write_status(look().get("cc-status"))
+    xfce.write_notify(look().get("cc-status"))
+    assert ("xfce4-panel", "/plugins/plugin-5/notify-count") not in xf.own
+    assert xf.own[("xfce4-notifyd", "/notification-log")] == "true"
