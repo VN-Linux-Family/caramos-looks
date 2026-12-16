@@ -891,7 +891,7 @@ def test_slideshow(tmp_path, monkeypatch):
 
 
 # The window options of building-blocks-gap 9 (Cửa sổ): left out of a look, they are their defaults.
-WINDOW_NEW = ("title_buttons", "mono_font")
+WINDOW_NEW = ("title_buttons", "mono_font", "frame", "frame_width", "frame_color", "corner", "titlebar")
 
 
 @pytest.mark.parametrize("pid", PRESETS)
@@ -913,6 +913,48 @@ def test_new_window_options_change_no_preset(pid):
         assert engine.xfce_look(MODS, sel, variant, orig, "", p.get("pins")) == \
             engine.xfce_look(MODS, old, variant, orig, "", p.get("pins"))
         assert engine.compose(MODS, sel, variant) == engine.compose(MODS, old, variant)
+
+
+def test_window_frame_options(frame_themes, tmp_path):
+    """"Viền cửa sổ", "Góc cửa sổ", "Thanh tiêu đề": frame_look() names the frame only when one is picked; "Tự động"
+    is the style's accent, CaramOS green where that is orange; frames.gtk() makes a copy of the GTK theme whose CSS
+    adds the frame's (Muffin draws the frames with it), once, and deletes the others."""
+    import frames
+    for use in MODS["windows"]:
+        keys = [o["key"] for o in MODS["windows"][use]["options"]]
+        assert all(k in keys for k in WINDOW_NEW)
+    sel = engine.resolve(MODS, active_look("win-light")["modules"], "light")
+    assert engine.frame_look(MODS, sel, "light") == {}
+    sel["windows"].update(frame="line", frame_width=3, corner="rounder", titlebar="thin")
+    spec = engine.frame_look(MODS, sel, "light")["frame"]
+    accent = MODS["windows"][sel["windows"]["use"]]["palette"]["light"]["ACCENT"]
+    assert spec == {"width": 3, "active": accent if sel["windows"]["use"] != "caramos" else "#2b6a44",
+                    "inactive": engine.FRAME_GREY["light"], "corner": 12, "titlebar": "thin",
+                    "close": sel["windows"]["use"] == "caramos"}
+    sel["windows"].update(use="caramos", frame_color="#3fae6a")
+    assert engine.frame_look(MODS, sel, "dark")["frame"]["active"] == "#3fae6a"
+    sel["windows"]["frame_color"] = "auto"
+    assert engine.frame_look(MODS, sel, "dark")["frame"]["active"] == "#327a50"  # never the orange accent
+    css = frames.css({**spec, "close": True})
+    assert ".ssd decoration { box-shadow: 0 0 0 3px" in css and ".ssd decoration:backdrop" in css
+    assert "border-radius: 12px 12px 0 0" in css and "min-height: 20px" in css
+    assert ".ssd.maximized decoration" in css and "button.titlebutton.close { border-radius: 0 12px 0 0; }" in css
+    assert frames.css({"width": 0, "corner": None, "titlebar": "on"}).count("{") == 0
+    src = tmp_path / "frame-system-themes" / "Mint-Y-Dark"
+    for part in ("gtk-3.0", "gtk-4.0", "cinnamon"):
+        (src / part).mkdir(parents=True)
+    (src / "gtk-3.0" / "gtk.css").write_text("decoration {}")
+    name = frames.gtk("Mint-Y-Dark", spec)
+    assert name.startswith("Mint-Y-Dark-caramos-frame-")  # "Dark" still in it: Control Center reads the mode there
+    made = frame_themes / name
+    assert (made / "gtk-3.0" / "gtk.css").read_text().startswith(f'@import url("{(src / "gtk-3.0" / "gtk.css").as_uri()}");')
+    assert (made / "gtk-4.0").resolve() == src / "gtk-4.0" and not (made / "gtk-3.0" / "gtk-dark.css").exists()
+    assert frames.gtk("Mint-Y-Dark", spec) == name
+    other = frames.gtk("Mint-Y-Dark", {**spec, "width": 1})
+    assert other != name and not made.exists() and (src / "gtk-4.0").is_dir()  # a link went, not the theme
+    frames.prune()
+    assert not list(frame_themes.glob("*caramos-frame*"))
+    assert frames.gtk("Không có", spec) is None
 
 
 def test_title_bar_buttons_and_the_monospace_font(tmp_path, monkeypatch):

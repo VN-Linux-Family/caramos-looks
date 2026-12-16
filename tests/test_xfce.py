@@ -590,6 +590,43 @@ def test_slideshow_on_xfce(xf, monkeypatch):
     assert not any(("xfce4-desktop", f"{s}/backdrop-cycle-enable") in xf.own for s in screens)  # still goes off
 
 
+def test_window_border_on_xfce(xf, monkeypatch, frame_themes, tmp_path):
+    """"Viền cửa sổ" on Xfce: a copy of the xfwm4 frames, the sides and bottom N px in the border's colour, the top rows
+    of the title bar and the buttons too (a round corner's see-through pixels stay); the frames as they are again
+    once no border is picked. Corners and the title bar's height are the theme's (no "xfce" for those choices)."""
+    from PIL import Image
+    import frames
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    look, orig = look_for("win-light")
+    theme = look["theme"]
+    src = frame_themes / theme / "xfwm4"
+    src.mkdir(parents=True)
+    (src / "themerc").write_text("button_offset=6\n")
+    for focus in ("active", "inactive"):
+        Image.new("RGBA", (8, 30), (200, 200, 200, 255)).save(src / f"left-{focus}.png")
+        Image.new("RGBA", (30, 8), (200, 200, 200, 255)).save(src / f"bottom-{focus}.png")
+        corner = Image.new("RGBA", (10, 30), (200, 200, 200, 255))
+        corner.putpixel((0, 0), (0, 0, 0, 0))
+        corner.save(src / f"top-left-{focus}.png")
+        Image.new("RGBA", (30, 30), (220, 220, 220, 255)).save(src / f"close-{focus}.png")
+    monkeypatch.setattr(xfce, "has_frames", lambda t: t == theme)
+    xfce.apply({**look, "frame": {"width": 2, "active": "#2b6a44", "inactive": "#a3a3a3", "corner": None,
+                                  "titlebar": "on", "close": False}}, orig)
+    drawn = xf.value("xfwm4", "/general/theme")
+    assert drawn.startswith(theme + frames.MARK)
+    d = frame_themes / drawn / "xfwm4"
+    assert Image.open(d / "left-active.png").size == (2, 30)
+    assert Image.open(d / "left-active.png").getpixel((0, 0)) == (0x2b, 0x6a, 0x44, 255)
+    assert Image.open(d / "bottom-inactive.png").getpixel((5, 1)) == (0xa3, 0xa3, 0xa3, 255)
+    top = Image.open(d / "top-left-active.png")
+    assert top.getpixel((0, 0))[3] == 0 and top.getpixel((1, 10))[:3] == (0x2b, 0x6a, 0x44)
+    assert top.getpixel((5, 5))[:3] == (200, 200, 200)
+    assert Image.open(d / "close-inactive.png").getpixel((10, 1))[:3] == (0xa3, 0xa3, 0xa3)
+    assert Image.open(d / "close-inactive.png").getpixel((10, 2))[:3] == (220, 220, 220)
+    xfce.apply(look, orig)
+    assert xf.value("xfwm4", "/general/theme") == theme and not (frame_themes / drawn).exists()
+
+
 def test_xfce_terminal_takes_the_monospace_font_while_one_is_picked(xf, monkeypatch, tmp_path):
     """Xfce's Terminal keeps its own font unless "Dùng phông chữ hệ thống" is on (VM 16/12: JetBrains Mono picked, the
     Terminal stayed Monospace 10). On while "Phông chữ đều" picks a font, then as it was."""

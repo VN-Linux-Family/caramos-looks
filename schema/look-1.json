@@ -1119,6 +1119,35 @@
           "medium"
          ]
         },
+        "frame": {
+         "enum": [
+          "theme",
+          "line"
+         ]
+        },
+        "frame_width": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 4
+        },
+        "frame_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+        },
+        "corner": {
+         "enum": [
+          "theme",
+          "square",
+          "round",
+          "rounder"
+         ]
+        },
+        "titlebar": {
+         "enum": [
+          "on",
+          "thin"
+         ]
+        },
         "font": {
          "enum": [
           "system",
@@ -1192,6 +1221,35 @@
           "caramos",
           "soft",
           "medium"
+         ]
+        },
+        "frame": {
+         "enum": [
+          "theme",
+          "line"
+         ]
+        },
+        "frame_width": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 4
+        },
+        "frame_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+        },
+        "corner": {
+         "enum": [
+          "theme",
+          "square",
+          "round",
+          "rounder"
+         ]
+        },
+        "titlebar": {
+         "enum": [
+          "on",
+          "thin"
          ]
         },
         "font": {
@@ -1269,6 +1327,35 @@
           "medium"
          ]
         },
+        "frame": {
+         "enum": [
+          "theme",
+          "line"
+         ]
+        },
+        "frame_width": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 4
+        },
+        "frame_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+        },
+        "corner": {
+         "enum": [
+          "theme",
+          "square",
+          "round",
+          "rounder"
+         ]
+        },
+        "titlebar": {
+         "enum": [
+          "on",
+          "thin"
+         ]
+        },
         "font": {
          "enum": [
           "system",
@@ -1342,6 +1429,35 @@
           "caramos",
           "soft",
           "medium"
+         ]
+        },
+        "frame": {
+         "enum": [
+          "theme",
+          "line"
+         ]
+        },
+        "frame_width": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 4
+        },
+        "frame_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+        },
+        "corner": {
+         "enum": [
+          "theme",
+          "square",
+          "round",
+          "rounder"
+         ]
+        },
+        "titlebar": {
+         "enum": [
+          "on",
+          "thin"
          ]
         },
         "font": {

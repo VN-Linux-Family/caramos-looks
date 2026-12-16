@@ -16,3 +16,13 @@ def no_caramos_plugin(tmp_path, monkeypatch):
     writes the file it wants at engine.PLUGIN_FEATURES."""
     import engine
     monkeypatch.setattr(engine, "PLUGIN_FEATURES", tmp_path / "plugin-features")
+
+
+@pytest.fixture(autouse=True)
+def frame_themes(tmp_path, monkeypatch):
+    """frames.py makes and deletes themes in a folder of the test's, never in the account's ~/.local/share/themes."""
+    import frames
+    themes = tmp_path / "frame-themes"
+    monkeypatch.setattr(frames, "THEMES", themes)
+    monkeypatch.setattr(frames, "BASES", (themes, tmp_path / "frame-system-themes"))
+    return themes
