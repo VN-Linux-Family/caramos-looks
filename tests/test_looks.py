@@ -1311,6 +1311,32 @@ def test_the_windows_start_finds_its_sleep_icon(copies):
     assert (apply.STATE / "ws-sleep-symbolic.svg").read_bytes() == (LOOK / "ws-sleep-symbolic.svg").read_bytes()
 
 
+def test_today_options(copies):
+    """"Hôm nay": "Ngày âm lịch" (on) and "Thứ" (in full, or short: T4 / Wed). Those not at their default go to
+    today.json, which the applet reads when it starts; at the defaults (every preset) there is no file."""
+    apply = copies
+    opts = {o["key"]: o for o in MODS["today"]["today"]["options"]}
+    assert (opts["lunar"]["type"], opts["lunar"]["default"]) == ("switch", True)
+    assert [c["value"] for c in opts["weekday"]["choices"]] == ["full", "short"] and opts["weekday"]["default"] == "full"
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
+    for pid in ("win-light", "caramos", "mac-light"):
+        sel = engine.resolve(MODS, active_look(pid)["modules"], "light")
+        assert engine.today_options(sel) == {} and "today-options" not in engine.build_look(MODS, sel, "light", orig, None)
+    sel = engine.resolve(MODS, active_look("win-light", today={"lunar": False, "weekday": "short"})["modules"], "light")
+    assert engine.build_look(MODS, sel, "light", orig, None)["today-options"] == {"lunar": False, "weekday": "short"}
+    sel = engine.resolve(MODS, active_look("win-light", today={"weekday": "short"})["modules"], "light")
+    assert engine.today_options(sel) == {"weekday": "short"}
+    apply.today_options({"lunar": False})
+    assert json.loads(apply.TODAY_OPTIONS.read_text()) == {"lunar": False}
+    apply.today_options({})
+    assert not apply.TODAY_OPTIONS.exists()
+    apply.today_copy(True)
+    js = (apply.TODAY_USER / "applet.js").read_text()
+    assert "'caramos', 'look', 'today.json'" in js and "SHORT_DAYS" in js
+    assert "this._lunar.visible = this._options.lunar !== false;" in js
+    assert "['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']" in js
+
+
 def test_refresh_makes_the_copies_again_from_the_updated_applets(copies):
     apply = copies
     apply.gwl_copy(True)

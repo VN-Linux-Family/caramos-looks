@@ -1212,6 +1212,15 @@ def files_look(sel):
     return {k: f[k] for k in FILES_OPTIONS if f.get(k, "system") != "system"}
 
 
+TODAY_DEFAULTS = {"lunar": True, "weekday": "full"}
+
+
+def today_options(sel):
+    """"Hôm nay": its options not at their default (apply.today_options), {} for none."""
+    t = sel["today"]
+    return {k: t[k] for k, v in TODAY_DEFAULTS.items() if k in t and t[k] != v}
+
+
 def desktop_look(sel):
     """What Hình nền picks besides the picture: "fit" (FIT's key), "desktop-icons" False and "desktop-icon-size"
     (DESKTOP_ICON_SIZE's key), only when picked; the account's own stays otherwise (apply.follow_setting)."""
@@ -1297,6 +1306,8 @@ def build_look(mods, sel, variant, orig, pins):
     look["menu"] = menu
     if launcher_options(sel):
         look["launcher-options"] = launcher_options(sel)
+    if today_options(sel):
+        look["today-options"] = today_options(sel)
     cc = mods["control-center"][sel["control-center"]["use"]]
     hooks = cc.get("hooks", [])
     look["cc-copy"] = "tahoe" if "cc-tahoe" in hooks else "quick" if "cc-quick" in hooks else None

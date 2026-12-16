@@ -33,3 +33,4 @@ def launcher_options_file(tmp_path, monkeypatch):
     """apply.LN_OPTIONS (launcher.js's options) in a folder of the test's, never the account's ~/.config."""
     import apply
     monkeypatch.setattr(apply, "LN_OPTIONS", tmp_path / "launcher.json")
+    monkeypatch.setattr(apply, "TODAY_OPTIONS", tmp_path / "today.json")  # "Hôm nay"'s, as well
