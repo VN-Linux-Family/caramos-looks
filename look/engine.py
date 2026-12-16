@@ -906,6 +906,9 @@ XFCE_TRASH_FILE = pathlib.Path.home() / ".local/share/applications/caramos-trash
 # "Tên ứng dụng đang dùng" of the top bar on Xfce: xfce4-caramos-plugin's caramos-appname (appname-1), its "bold"
 # the option "Tên ứng dụng chữ đậm".
 XFCE_APPNAME = 260
+# "Hôm nay" on Xfce: xfce4-caramos-plugin's caramos-today (today-1), at the start of the Windows bar. Its "lunar" and
+# "weekday" are written under this id (xfce.write_today) only when they differ from the plugin's defaults.
+XFCE_TODAY = 270
 # "Đồng hồ ở giữa thanh" on Xfce: xfce4-caramos-plugin's caramos-clock (clock-2: the Control Center's clock, its lunar
 # date and calendar, as a panel item), or Xfce's own clock plugin with an older plugin (no lunar date), alone in the
 # middle. The Control Center hides its own clock while a panel holds either (cc-panelclock.c).
@@ -937,7 +940,7 @@ XFCE_SLOTS_OFF = ("control-center", "today", "clock", "status")
 # What the installed xfce4-caramos-plugin can do, a word a line (docs/xfce-plugin-spec-status.md, section 1): a part
 # above comes to Xfce once the plugin has it.
 PLUGIN_FEATURES = pathlib.Path("/usr/share/xfce4-caramos-plugin/features")
-XFCE_SLOT_FEATURES = {"clock": "clock-1", "status": "status-1", "control-center": "cc-tiles"}
+XFCE_SLOT_FEATURES = {"clock": "clock-1", "status": "status-1", "control-center": "cc-tiles", "today": "today-1"}
 # Parts whose styles are Cinnamon's alone: on Xfce their page has no "Kiểu", only the options Xfce has. The Control
 # Center there is the plugin's own (its tiles: cc-tiles), not one of the restyled Cinnamon applets.
 XFCE_NO_STYLES = ("control-center",)
@@ -1843,6 +1846,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             **({"launcher-options": launcher_options(sel)} if launcher_options(sel) else {}),
             **({"start-label": start_label(sel)} if start_label(sel) and "launcher-2" in plugin_features() else {}),
             **cc_tiles_xfce(mods, sel),
+            **({"today-options": today_options(sel)} if sel["today"]["use"] == "today" and today_options(sel) else {}),
             **status_xfce(mods, sel),
             "opacity": XFCE_OPACITY.get(sel["start-menu"]["use"]),
             **({"menu-options": cinnamenu_options(sel)} if cinnamenu_options(sel) else {}),

@@ -1292,6 +1292,33 @@ def test_the_launcher_options_come_to_xfce_with_the_plugin(xf):
     assert ("xfce4-panel", f"{w}/columns") not in xf.own
 
 
+def test_the_today_options_come_to_xfce_with_the_plugin(xf):
+    """"Hôm nay" on Xfce once xfce4-caramos-plugin has today-1 (2.11.0): the page shows, and caramos-today (its id
+    engine.XFCE_TODAY) gets "lunar" and "weekday" only when they differ from its defaults; back to them, another look
+    or a plugin without today-1: unset (the plugin's own). Its two lines take the look's text colours."""
+    assert "today" in engine.xfce_slots_off()
+    engine.PLUGIN_FEATURES.write_text("clock-1\ntoday-1\n")
+    assert "today" not in engine.xfce_slots_off()
+
+    def look(**changes):
+        modules = json.loads(json.dumps(engine.load_preset("win-light")["modules"]))
+        modules["today"].update(changes)
+        return engine.xfce_look(MODS, engine.resolve(MODS, modules, "light"), "light", {}, "")
+    assert "today-options" not in look() and "today-options" not in look(use="none", weekday="short")
+    assert look(weekday="short", lunar=False)["today-options"] == {"weekday": "short", "lunar": False}
+    at = lambda k: ("xfce4-panel", f"/plugins/plugin-{engine.XFCE_TODAY}/{k}")
+    xfce.write_today({"weekday": "short", "lunar": False})
+    assert xf.own[at("weekday")] == "short" and xf.own[at("lunar")] == "false"
+    xfce.write_today({"weekday": "short"})
+    assert xf.own[at("weekday")] == "short" and at("lunar") not in xf.own
+    engine.PLUGIN_FEATURES.write_text("clock-1\n")
+    xfce.write_today({"weekday": "short"})
+    assert at("weekday") not in xf.own
+    css = engine.compose_xfce(MODS, engine.resolve(MODS, engine.load_preset("win-light")["modules"], "light"),
+                              "light")
+    assert "#caramos-today-day {" in css and "#caramos-today-lunar {" in css
+
+
 def test_the_control_center_page_on_xfce_names_its_tiles(monkeypatch):
     """The Control Center's line in the sidebar on Xfce: no style there to name, so "Như CaramOS" with every tile on,
     else how many are; on Cinnamon the style's name as before."""

@@ -648,6 +648,7 @@ def apply(look, orig):
     write_launcher(look.get("launcher-options"), start)
     write_start_label(look.get("start-label"), start)
     write_cc_tiles(look.get("cc-tiles"))
+    write_today(look.get("today-options"))
     write_status(look.get("cc-status"))
     write_workspace_names(look.get("workspace-numbers"))
     use_start_button(start)
@@ -861,6 +862,23 @@ def write_cc_tiles(tiles):
         put(PANEL, at, "string", list(tiles))
     else:
         put_empty(PANEL, at)
+
+
+TODAY_PROPS = {"lunar": "bool", "weekday": "string"}
+
+
+def write_today(options):
+    """"Hôm nay" on xfce4-caramos-plugin's caramos-today (today-1): its options not at their default (engine.xfce_look's
+    "today-options"); the others, every one without the plugin's today-1 or without the part, unset (its own)."""
+    import engine
+    have = "today-1" in engine.plugin_features()
+    options = options or {}
+    for key, typ in TODAY_PROPS.items():
+        at = f"/plugins/plugin-{engine.XFCE_TODAY}/{key}"
+        if have and key in options:
+            put(PANEL, at, typ, options[key])
+        else:
+            reset(PANEL, at)
 
 
 def write_own(panels):
