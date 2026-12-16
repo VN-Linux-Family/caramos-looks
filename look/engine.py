@@ -119,6 +119,9 @@ REPAIRED = CONF / "repaired.json"  # the bars before the last repair, for its Ho
 REPAIR_OFF = CONF / "repair-off"  # no repair until the next look: Hoàn tác of one, or a repair that did not help
 NOTICE_WAIT = 600  # seconds the repair notice waits for Hoàn tác (motion.NOTICE_WAIT: a notice kept for good)
 SPIN = CONF / "start-spin"  # the Start logo turns on hover (the extension reads it)
+# "Ứng dụng trên thanh" off (gap doc 13.1): the look has no window list, so a bar without one is not broken (broken(),
+# xfce.bars_broken() and the extension read it).
+NO_TASKS = CONF / "no-tasks"
 CARAMOS_LOGO = "/usr/share/pixmaps/caramos-logo.png"  # CaramOS's own Start logo: a khế too, it turns as well
 OWN_LOGO = HOME / ".local/share/caramos/look"  # logo-custom-<hash>.png: the person's own Start logo (Ảnh của bạn)
 OWN_LOGO_MAX = 1 << 20  # bytes of the picture they pick (design 7.9)
@@ -727,6 +730,12 @@ def panel_expr(spec, env):
     return [int(ex.eval(v)) if isinstance(v, str) else int(v) for v in spec]
 
 
+# "Thứ tự góc phải" (gap doc 3.1): the status pill (the Control Center) first, or the clock last as on Windows; "caramos"
+# keeps each bar's own order (its module.json). Xfce: the clock sits inside the Control Center's plugin.
+RIGHT_ORDERS = {"status_first": ["control-center", "tray", "printers", "notifications", "clock", "help", "show-desktop"],
+                "clock_last": ["tray", "printers", "notifications", "control-center", "help", "clock", "show-desktop"]}
+
+
 def bars(mods, sel):
     """The look's bars: [(side, module, its options, {zone: items})], the taskbar first."""
     tb = mods["taskbar"][sel["taskbar"]["use"]]
@@ -735,8 +744,9 @@ def bars(mods, sel):
     topo = sel["topbar"]
     have = {"today": sel["today"]["use"] == "today",
             "show-desktop": tbo.get("show_desktop", False),
-            "separator": tbo.get("trash", False), "launchers": tbo.get("trash", False),
-            "appname": topo.get("appname", False)}
+            # the line between the apps and the trash; no apps ("Ứng dụng trên thanh" off), no line
+            "separator": tbo.get("trash", False) and tbo.get("tasks", True), "launchers": tbo.get("trash", False),
+            "appname": topo.get("appname", False), "tasks": tbo.get("tasks", True)}
 
     def wanted(item):
         return have.get(item, True)
@@ -771,6 +781,16 @@ def bars(mods, sel):
             # "Bên phải": before the tray, in the zone that holds it.
             z = next((z for z in lay.values() if "tray" in z), lay["right"])
             z.insert(z.index("tray") if "tray" in z else 0, "workspaces")
+        order = RIGHT_ORDERS.get(o.get("right_order", "caramos"))
+        if order:
+            # "Thứ tự góc phải": the zone that holds the clock or the Control Center, its known items in that order;
+            # what is not in the order (workspaces before the tray) keeps its place before them, or after.
+            z = next((z for z in lay.values() if "control-center" in z or "clock" in z and z != ["clock"]), None)
+            if z:
+                known = [i for i in z if i in order]
+                first = z.index(known[0])
+                z[:] = ([i for i in z[:first] if i not in order] + sorted(known, key=order.index)
+                        + [i for i in z[first:] if i not in order])
         for z in lay.values():
             claimed.update(z)
         zones_of[m["slot"]] = lay
@@ -1000,7 +1020,7 @@ def xfce_layout(mods, sel, pins=None):
         o = xfce_options(m, o)
         env = {k: v for k, v in o.items() if k != "use"}
         own = []
-        if o.get("labels") and side != "left":
+        if o.get("labels") and side != "left" and any("tasks" in items for items in lay.values()):
             quick = xfce_quick(pins)
             own = [[XFCE_QUICK + n, "launcher", {"items": ["string", [f]]}] for n, f in enumerate(quick)]
             own.append([XFCE_TASKLIST, "tasklist", {k: list(v) for k, v in TASKLIST_SETTINGS.items()}])
@@ -2033,6 +2053,8 @@ def broken(panels, applets, dirs=None):
         return "no-panel"
     dirs = applet_dirs() if dirs is None else dirs
     for uuid, what in zip(ESSENTIAL, ("no-start", "no-tasks")):
+        if what == "no-tasks" and NO_TASKS.exists():
+            continue
         if not any(len(f := a.split(":")) >= 4 and f[3] == uuid and f[0].removeprefix("panel") in on for a in applets):
             return what
         if not any((d / uuid).is_dir() for d in dirs):
@@ -2446,6 +2468,10 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     ACTIVE.write_text(json.dumps(new, ensure_ascii=False, indent=1))
     ENGINE_MARK.write_text(str(HERE / "engine.py"), encoding="utf-8")
     REPAIR_OFF.unlink(missing_ok=True)  # a new look: its bars may be repaired again
+    if not restore and sel["taskbar"].get("tasks", True) is False:
+        NO_TASKS.touch()
+    else:
+        NO_TASKS.unlink(missing_ok=True)
     APPLYING.write_text(str(os.getpid()), encoding="utf-8")
     try:
         if xf:

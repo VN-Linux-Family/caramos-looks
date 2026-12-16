@@ -29,6 +29,7 @@ import motion
 HOME = pathlib.Path.home()
 STATE = HOME / ".local/share/caramos/look"
 ORIG = STATE / "orig-xfce.json"
+NO_TASKS = HOME / ".config/caramos/look/no-tasks"  # engine.NO_TASKS: the look has no dock nor window list
 THEMES = HOME / ".local/share/themes"
 THEME_DIRS = (THEMES, HOME / ".themes", pathlib.Path("/usr/share/themes"))
 LAYERS = ("caramos-look-a", "caramos-look-b")
@@ -1148,7 +1149,7 @@ def bars_broken(values=None):
         return "a plugin that is not installed", before
     if not STARTS & set(held):
         return "no Start", before
-    if not TASKS & set(held):
+    if not TASKS & set(held) and not NO_TASKS.exists():
         return "no dock", before
     return None, before
 

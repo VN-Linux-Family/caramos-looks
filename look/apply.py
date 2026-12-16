@@ -1571,14 +1571,16 @@ def apply(look):
             write_setting(CAL, "custom-tooltip-format", look["clock-tip"])
     if any(f":{WS[0]}:{WS[1]}" in a for a in look["enabled-applets"]):
         write_setting(WS, "display-type", "buttons")  # buttons, the look's CSS draws them as dots or numbers
-    # The taskbar ignores pinned-apps changes until it is reloaded (which keeps its settings file).
+    # The taskbar ignores pinned-apps changes until it is reloaded (which keeps its settings file). None on any bar
+    # ("Ứng dụng trên thanh" off): Cinnamon has no instance to write to, its settings wait for a look that has one.
     gwl_copy("gs" not in look)
-    write_setting(GWL, "pinned-apps", look["pins"])
-    for k, v in look.get("gwl", {}).items():
-        if v is not None:  # a key the applet's settings file did not have
-            write_setting(GWL, k, v)
-    dbus("ReloadXlet", "(ss)", (GWL[0], "APPLET"))
-    settle(2)
+    if any(f":{GWL[0]}:{GWL[1]}" in a for a in look["enabled-applets"]):
+        write_setting(GWL, "pinned-apps", look["pins"])
+        for k, v in look.get("gwl", {}).items():
+            if v is not None:  # a key the applet's settings file did not have
+                write_setting(GWL, k, v)
+        dbus("ReloadXlet", "(ss)", (GWL[0], "APPLET"))
+        settle(2)
     i = "org.cinnamon.desktop.interface"
     # "Viền cửa sổ", "Góc cửa sổ", "Thanh tiêu đề": Muffin draws the frames with the GTK theme, so a copy of it
     # with the frame's CSS is the GTK and the window theme (frames.gtk); the theme itself when it cannot be made.
