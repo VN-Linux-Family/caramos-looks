@@ -1527,3 +1527,25 @@ def test_the_start_button_words_come_to_xfce_with_launcher_2(xf):
     assert str(xf.own[("xfce4-panel", f"{at}/show-button-title")]).lower() == "true"
     xfce.write_start_label(None, "whiskermenu")
     assert not [k for k in xf.own if k[1] in (f"{at}/button-title", f"{at}/show-button-title", f"{at}/button-style")]
+
+
+def test_the_right_side_pills_come_to_xfce_with_status_2(xf):
+    """"Viên ở góc phải" on Xfce once xfce4-caramos-plugin has status-2: the Control Center's "chunks", and the CSS of
+    its pills and of the tray's and Feedback & Help's; nothing without status-2."""
+    def look(split):
+        modules = json.loads(json.dumps(engine.load_preset("win-light")["modules"]))
+        modules["taskbar"]["right_split"] = split
+        sel = engine.resolve(MODS, modules, "light")
+        return engine.xfce_look(MODS, sel, "light", {}, ""), engine.compose_xfce(MODS, sel, "light")
+    got, css = look("each")
+    assert "cc-status" not in got and "caramos-cc-chunk" not in css
+    engine.PLUGIN_FEATURES.write_text("status-1\nstatus-2\n")
+    got, css = look("each")
+    assert got["cc-status"] == {"chunks": ("string", "each")}
+    assert "#caramos-cc-indicator.caramos-cc-chunks-each > box" in css and "#launcher-6 button" in css
+    got, css = look("one")
+    assert "cc-status" not in got and "caramos-cc-chunk" not in css
+    xfce.write_status({"chunks": ("string", "groups")})
+    assert xf.own[("xfce4-panel", "/plugins/plugin-5/chunks")] == "groups"
+    xfce.write_status(None)
+    assert ("xfce4-panel", "/plugins/plugin-5/chunks") not in xf.own

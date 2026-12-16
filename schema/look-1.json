@@ -913,6 +913,13 @@
           "clock_last"
          ]
         },
+        "right_split": {
+         "enum": [
+          "one",
+          "groups",
+          "each"
+         ]
+        },
         "position": {
          "enum": [
           "bottom",
@@ -1118,6 +1125,13 @@
           "clock_last"
          ]
         },
+        "right_split": {
+         "enum": [
+          "one",
+          "groups",
+          "each"
+         ]
+        },
         "position": {
          "enum": [
           "bottom",
@@ -1225,6 +1239,13 @@
           "caramos",
           "status_first",
           "clock_last"
+         ]
+        },
+        "right_split": {
+         "enum": [
+          "one",
+          "groups",
+          "each"
          ]
         },
         "position": {
@@ -1454,6 +1475,13 @@
           "caramos",
           "status_first",
           "clock_last"
+         ]
+        },
+        "right_split": {
+         "enum": [
+          "one",
+          "groups",
+          "each"
          ]
         },
         "style": {

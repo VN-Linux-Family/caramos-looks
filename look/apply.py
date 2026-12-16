@@ -998,6 +998,44 @@ CC_STATUS_METHODS = r"""    // CaramOS Looks: the status icons on the bar ("Khay
             this._caramosBolt.hide();
             this._panelBattery.add_child(this._caramosBolt);
         }
+        if (s.chunks) this._caramosChunks(s.chunks);
+    }
+
+    // CaramOS Looks: "Góc phải tách thành viên" (right_split): the status button as pills, the look's CSS paints
+    // .caramos-cc-chunk. "groups": the time, the status icons, the battery; "each": every icon. Clicking any opens
+    // the same panel (the chunks only track the pointer for their own :hover). No signal on the icons: a handler
+    // that touched them while the applet was destroyed crashed Cinnamon in cjs's toggle queue (seen on the VM).
+    _caramosChunks(mode) {
+        const box = this._panelBattery.get_parent();
+        const chunk = (actor, name) => {
+            actor.add_style_class_name('caramos-cc-chunk');
+            actor.add_style_class_name(`caramos-cc-chunk-${name}`);
+            actor.reactive = true;
+            actor.track_hover = true;
+        };
+        const wrap = (actors, name) => {
+            const w = new St.BoxLayout({ vertical: false, style_class: 'caramos-cc-chunk-box' });
+            box.insert_child_below(w, actors[0]);
+            for (const a of actors) {
+                box.remove_child(a);
+                w.add_child(a);
+            }
+            chunk(w, name);
+            return w;
+        };
+        if (this._caramosTime) wrap([this._caramosTime], 'time');  // a box: the pill takes the bar's height
+        const volume = [this._panelVolumeIcon, ...(this._caramosVolume ? [this._caramosVolume] : [])];
+        if (mode === 'each') {
+            chunk(this._panelQuietIcon, 'quiet');
+            chunk(this._panelNetworkIcon, 'network');
+            chunk(this._panelVpnIcon, 'vpn');
+            chunk(this._panelMicIcon, 'mic');
+            wrap(volume, 'volume');
+        } else {
+            wrap([this._panelQuietIcon, this._panelNetworkIcon, this._panelVpnIcon, this._panelMicIcon, ...volume],
+                 'status');
+        }
+        chunk(this._panelBattery, 'battery');
     }
 
     // CaramOS Looks: the battery as the look has it (number, colour, bolt), after the Control Center drew it.

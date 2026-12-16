@@ -204,6 +204,18 @@ của plugin Control Center C (`cc-indicator.c`), nên cần C. Đặc tả `doc
 - thuộc tính `/plugins/plugin-5/chunks` (`one`, `groups`, `each`), plugin đọc và theo dõi;
 - khi khác `one`, nút không vẽ nền; mỗi hộp con là một viên, vẫn mở cùng bảng.
 
+**Đã làm (16/12):** `right_split` ("Viên ở góc phải": Như kiểu thanh, Mỗi nhóm một viên, Mỗi biểu tượng một viên) ở
+`bar`, `shelf`, `islands`, `menubar`. Chưa làm: `pill_radius`, `pill_height`, `pill_gap`, `pill_pad`, `pill_color`
+riêng (viên lấy màu viên của shelf, màu đảo của islands, thanh khác dùng màu chữ của thanh rất nhạt).
+- Cinnamon: CSS sau CSS của thanh (`engine.right_split_css`). Mỗi applet bên phải là một viên, đảo bên phải bỏ nền. Bản
+  chép Control Center tách nút (`_caramosChunks`, cùng lời gọi `_caramosStatus` với khoá `chunks`): `groups` là giờ, nhóm
+  biểu tượng trạng thái, pin; `each` là từng biểu tượng.
+  Bản chép không nối tín hiệu nào vào các biểu tượng: lần thử đầu có một hàm theo dõi `notify::visible`, và Cinnamon
+  đổ vỡ trong hàng đợi toggle của cjs khi applet bị gỡ.
+- Xfce: khi plugin có `status-2`, thuộc tính `chunks` và CSS của `.caramos-cc-chunk` (`engine.right_split_xfce_css`),
+  đồng hồ và Góp ý cũng thành viên. Khay không thành viên: biểu tượng của khay là socket và nút, cỡ theo chiều cao
+  plugin, viên bao quanh làm chúng bị bóp (đã thử trên máy ảo).
+
 ### 3.3 Không gian làm việc
 
 Hôm nay không có trên thanh nào. CaramOS có 4 không gian (`num-workspaces` = 4).
