@@ -1655,10 +1655,34 @@ def test_the_workspaces_are_caramos_workspaces_with_the_plugin(xf):
         assert own(sel) == [[engine.XFCE_PAGER, "caramos-workspaces", {"style": ["string", kind]}]]
         assert engine.xfce_look(MODS, sel, "light", {}, "")["workspace-numbers"] is False
         css = engine.compose_xfce(MODS, sel, "light")
-        assert "#pager-250" not in css and "#caramos-workspaces button.caramos-ws-empty:not(:checked)" in css
-        # The plugin draws the marks at the application's priority, from their colour: the look gives the bar's
-        # text colour, never a see-through one (the dots would be gone).
+        # The class on the button whatever its node: button before the plugin 2.17.0, caramos-ws-button since.
+        assert "#pager-250" not in css and "#caramos-workspaces .caramos-ws-empty:not(:checked)" in css
+        # The plugin draws the marks from their colour: the look gives the bar's text colour, never a see-through
+        # one (the dots would be gone).
         assert "color: transparent" not in css.split("#caramos-workspaces .caramos-ws-mark {")[1].split("}")[0]
+        assert ".caramos-ws:checked" not in css  # the plugin's application-priority look: the look can't fill it
+    # Below the theme (css-fallback), the number in use is filled with the bar's text colour as on Cinnamon; the dot in
+    # use is already (currentColor).
+    engine.PLUGIN_FEATURES.write_text("workspaces-1\ncss-fallback\n")
+    css = engine.compose_xfce(MODS, look("numbers"), "light")
+    pill = css.split("#caramos-workspaces .caramos-ws:checked .caramos-ws-mark {")[1].split("}")[0]
+    fg = css.split("#caramos-workspaces .caramos-ws-mark {")[1].split("}")[0].split("color: ")[1].split(";")[0]
+    assert f"background-color: {fg};" in pill and "color: #" in pill
+    assert ".caramos-ws:checked" not in engine.compose_xfce(MODS, look("dots"), "light")
+    # caramos-clock's time as heavy as Cinnamon's clock, whatever the theme (its font is below the theme now): the date
+    # of "Ngày và âm lịch" bold, the time alone as the bar's labels; the lunar date after it stays normal (the later
+    # rule, as specific).
+    engine.PLUGIN_FEATURES.write_text("workspaces-1\ncss-fallback\nclock-2\n")
+    modules = json.loads(json.dumps(engine.load_preset("caramos")["modules"]))
+    modules["taskbar"]["clock_place"] = "center"
+    css = engine.compose_xfce(MODS, engine.resolve(MODS, modules, "light"), "light")
+    assert css.index("#caramos-clock-240 .caramos-cc-clock-label {") < css.index(
+        "#caramos-clock-240 .caramos-cc-clock-lunar {")
+    assert "#caramos-clock-240 .caramos-cc-clock-label {\n  font-weight: bold;" in css
+    modules["clock"]["format"] = "%H:%M"
+    css = engine.compose_xfce(MODS, engine.resolve(MODS, modules, "light"), "light")
+    assert "#caramos-clock-240 .caramos-cc-clock-label {\n  font-weight: 500;" in css  # the shelf's labels
+    engine.PLUGIN_FEATURES.write_text("workspaces-1\n")
     for pid, slot in (("caramos", "taskbar"), ("caramos-classic", "taskbar"), ("mac-light", "topbar")):
         css = engine.compose_xfce(MODS, look("dots", pid=pid, slot=slot), "light")
         assert "#caramos-workspaces .caramos-ws-mark {" in css and "#pager-250" not in css, pid

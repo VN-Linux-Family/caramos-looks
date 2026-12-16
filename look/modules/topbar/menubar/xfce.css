@@ -214,6 +214,12 @@
 }
 /*@if MC_KIND == 'caramos-clock'@*/
 
+/* caramos-clock's time as heavy as Cinnamon's clock on this bar (normal), the date of "Ngày và âm lịch" bold as there:
+   the plugin's font for it is below the theme since css-fallback (its own bold before). */
+#caramos-clock-240 .caramos-cc-clock-label {
+  font-weight: @{ 'bold' if MC_LUNAR else 'normal' }@;
+}
+
 /* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, as on Cinnamon; mùng 1 and rằm orange. */
 #caramos-clock-240 .caramos-cc-clock-lunar {
   margin-left: 0;
@@ -231,16 +237,27 @@
 /*@if WS_ITEM@*/
 
 /* "Không gian làm việc" with xfce4-caramos-plugin's caramos-workspaces (workspaces-1, in the pager's place,
-   engine.XFCE_PAGER): the plugin draws Cinnamon's switcher itself, at the application's priority, above this layer:
+   engine.XFCE_PAGER): the plugin draws Cinnamon's switcher itself (at the application's priority before the plugin 2.17.0, below the
+   theme since, css-fallback):
    dots of its text colour (currentColor), the one in use longer and filled, or numbers in small pills. The look gives
-   it the bar's text colour, and a workspace with no window is dimmer (caramos-ws-empty). */
+   it the bar's text colour, and a workspace with no window is dimmer (caramos-ws-empty, on the button: a button node
+   before the plugin 2.17.0, a caramos-ws-button one since). */
 #caramos-workspaces .caramos-ws-mark {
   color: @{ fg }@;
 }
 
-#caramos-workspaces button.caramos-ws-empty:not(:checked) .caramos-ws-mark {
+#caramos-workspaces .caramos-ws-empty:not(:checked) .caramos-ws-mark {
   opacity: 0.5;
 }
+/*@if CSS_FALLBACK and workspaces != 'dots'@*/
+
+/* The plugin's look below the theme (css-fallback): the number in use filled with the bar's text colour, as on
+   Cinnamon, not the theme's selection colours. Its buttons are caramos-ws-button nodes (class caramos-ws). */
+#caramos-workspaces .caramos-ws:checked .caramos-ws-mark {
+  background-color: @{ fg }@;
+  color: @{ '#1b1b1b' if light(fg) else '#ffffff' }@;
+}
+/*@end@*/
 /*@else@*/
 
 /* "Không gian làm việc": Xfce's pager (engine.XFCE_PAGER) as Cinnamon draws its switcher: dots, the one in use filled
