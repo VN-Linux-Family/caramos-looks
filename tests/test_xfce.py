@@ -1414,3 +1414,37 @@ def test_caramos_classic_gets_back_the_accounts_dock_pins(xf, monkeypatch):
         sel = engine.resolve(MODS, classic["modules"], "light")
         xfce.apply(engine.xfce_look(MODS, sel, "light", orig, "/* modules */\n", classic.get("pins")), orig)
         assert xfce.read_rc(xfce.DOCKLIKE)["pinned"] == own, before
+
+
+def test_the_status_icons_come_to_xfce_with_the_plugin(xf):
+    """"Khay và trạng thái" on Xfce once xfce4-caramos-plugin has status-1: the page shows, and the Control Center's
+    plugin gets the properties of the choices that are not CaramOS's (docs/xfce-plugin-spec-status.md); the others
+    are unset, so the button is as before. Without status-1 the page is hidden and nothing is written."""
+    assert "status" in engine.xfce_slots_off()
+
+    def look(**o):
+        modules = json.loads(json.dumps(engine.load_preset("caramos")["modules"]))
+        modules["status"] = {"use": "caramos", **o}
+        return engine.xfce_look(MODS, engine.resolve(MODS, modules, "light"), "light", {}, "")
+    assert "cc-status" not in look(battery_percent="never")
+    engine.PLUGIN_FEATURES.write_text("clock-1\nstatus-1\n")
+    assert "status" not in engine.xfce_slots_off()
+    assert "cc-status" not in look() and "cc-status" not in look_for("caramos")[0]
+    got = look(icons=["volume"], volume_percent=True, battery_percent="low", battery_charging="bolt",
+               battery_low="red", battery_low_at=30)["cc-status"]
+    assert got == {"show-network": ("bool", False), "show-volume": ("bool", True), "show-vpn": ("string", "never"),
+                   "show-mic": ("string", "never"), "volume-percent": ("bool", True),
+                   "battery-percent": ("string", "low"), "battery-charging": ("string", "bolt"),
+                   "battery-low": ("string", "red"), "battery-low-at": ("uint", 30)}
+    at = "/plugins/plugin-5"
+    xfce.write_status(got)
+    assert str(xf.own[("xfce4-panel", f"{at}/battery-low-at")]) == "30" and xf.own[("xfce4-panel", f"{at}/show-network")] == "false"
+    xfce.write_status({"volume-percent": ("bool", True)})
+    assert xf.own[("xfce4-panel", f"{at}/volume-percent")] == "true"
+    assert ("xfce4-panel", f"{at}/battery-low-at") not in xf.own and ("xfce4-panel", f"{at}/show-network") not in xf.own
+    xfce.write_status(None)
+    assert not [k for k in xf.own if k[1].startswith(f"{at}/") and k[1].split("/")[-1] in engine.XFCE_STATUS_PROPS]
+    css = engine.compose_xfce(MODS, engine.resolve(MODS, {**engine.load_preset("caramos")["modules"],
+                                                           "status": {"use": "caramos", "battery_low": "red"}},
+                                                    "light"), "light")
+    assert "#caramos-cc-indicator .caramos-cc-battery-critical label" in css and "#e5484d" in css

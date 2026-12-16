@@ -247,6 +247,11 @@ thái"** (`status`), với một module `caramos`. Phần này có trên mọi k
 
 Thứ tự và cách gộp: `right_order`, `right_split` ở 3.1 và 3.2.
 
+**Đã làm (16/12):** phần "Khay và trạng thái" (`status`, module `caramos`), trang riêng sau Control Center. Các
+biểu tượng là một lựa chọn kiểu `set` (`icons`: mạng, âm lượng, VPN, micro), cùng `volume_percent`. Chưa làm:
+`show_bluetooth` (Cinnamon chưa có biểu tượng Bluetooth trên thanh), `tray_gap`, `tray_icon`. Trên Xfce, phần này
+hiện khi plugin có `status-1` (`engine.XFCE_STATUS`, `xfce.write_status`).
+
 ### 4.2 Pin
 
 Hôm nay: biểu tượng pin theo mức, kèm số "80%" luôn hiện. Đang sạc thì biểu tượng `battery-*-charging-symbolic`. Không
@@ -265,6 +270,12 @@ Màu:
 - đỏ: `@error_color`.
 
 Máy không có pin thì các lựa chọn vẫn hiện, kèm chữ phụ "Chỉ có tác dụng trên laptop".
+
+**Đã làm (16/12):** cả bốn khoá. Cinnamon: bản chép Control Center có thêm `_caramosStatus` và `_caramosBattery`
+(`apply.CC_STATUS_PATCHES`). Chỉ những lựa chọn khác CaramOS mới được ghi vào lời gọi, nên mọi kiểu chọn nhanh vẫn
+không chép Control Center. Màu nằm trong stylesheet của bản chép (`apply.CC_STATUS_CSS`): xanh `#3a9c5b`, cam
+`#e8930c`, đỏ `#e5484d`; một màu cho cả thanh sáng và thanh tối. Tia sét là `caramos-cc-bolt-symbolic` của plugin, chép
+vào `~/.local/share/icons/hicolor`. Chưa làm: chữ phụ "Chỉ có tác dụng trên laptop".
 
 **Cinnamon:** bộ vá của bản chép Control Center (`_refresh`, `_panelBatteryLabel`, `_panelBatteryIcon`). Test trên máy ảo
 bằng pin giả: thay `_readBatteryStatus` qua `org.Cinnamon.Eval`.
