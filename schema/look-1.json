@@ -953,6 +953,23 @@
         "tray_here": {
          "type": "boolean"
         },
+        "style": {
+         "enum": [
+          "strip",
+          "islands",
+          "floating"
+         ]
+        },
+        "float": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 12
+        },
+        "radius": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 18
+        },
         "height": {
          "type": "integer",
          "minimum": 22,

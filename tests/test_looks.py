@@ -3693,3 +3693,27 @@ def test_every_horizontal_taskbar_goes_on_top():
                                 "taskbar": {**engine.load_preset("mac-light")["modules"]["taskbar"], "position": "top"}},
                          "light")
     assert sel["topbar"]["use"] == "none" and sel["topbar"]["under"]["use"] == "menubar"
+def test_the_top_bar_has_islands_or_floats():
+    """Step 1.4 of docs/building-blocks-gap.md: the top bar (macOS's menu bar) as two islands, left and right, or one
+    floating strip, off the screen's edge; the panel is that much higher. Cinnamon only for now. One strip as before by
+    default."""
+    def topbar(variant="light", **changes):
+        p = engine.load_preset("mac-light")
+        modules = json.loads(json.dumps(p["modules"]))
+        modules["topbar"].update(changes)
+        sel = engine.resolve(MODS, modules, variant)
+        css = engine.compose(MODS, sel, variant, build=False)[0]
+        return css[css.index("topbar: menubar"):].split("/* =====")[0], engine.layout(MODS, sel)["panels-height"]
+    css, heights = topbar()
+    assert "panelLeft,\n.panel-top .panelRight {\n  background-color" not in css and "strip.svg" not in css
+    assert heights[-1] == "2:26"
+    css, heights = topbar(style="islands", float=6)
+    assert heights[-1] == "2:38"
+    islands = css[css.index("/* \"Hai đảo\""):]
+    assert "background-color: rgba(255, 255, 255, 0.85);" in islands and "border-radius: 13px;" in islands
+    assert "margin: 6px;" in islands and "box-shadow: inset 0 0 0 1px" in islands
+    css, _ = topbar(style="islands", transparency=40)
+    assert "rgba(255, 255, 255, 0.6)" in css
+    css, heights = topbar(style="floating", float=4, radius=12)
+    assert heights[-1] == "2:34" and "border: 4px solid transparent;" in css and "strip.svg\") 16 16 16 16;" in css
+    assert all(o["xfce"] is False for o in MODS["topbar"]["menubar"]["options"] if o["key"] in ("style", "float", "radius"))
