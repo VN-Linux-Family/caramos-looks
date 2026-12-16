@@ -610,7 +610,7 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # (launcher-201), never by their kind. QUICK: the pins' selectors, each with a comma after it: every number a pin
         # can have, as refresh_layer() writes the CSS again from the apps installed then, the panel keeps its plugins.
         quick = range(XFCE_QUICK, XFCE_QUICK + XFCE_QUICK_MAX) if XFCE_TASKLIST in held else ()
-        has.update(HAS_TASKLIST=XFCE_TASKLIST in held, QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
+        has.update(HAS_TASKLIST=XFCE_TASKLIST in held, HAS_TRASH=XFCE_TRASH in held, QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
                    QUICK_HOVER="".join(f"#launcher-{i} button:hover,\n" for i in quick))
         # The drawings compose() made; at login (refresh_layer) the folder it made when the look was applied.
         drawn = ASSETS_NOW.get((slot, m["id"])) or build_assets(slot, m, {
@@ -848,6 +848,10 @@ XFCE_SEPARATORS = 100
 XFCE_TASKLIST = 200
 XFCE_QUICK = 201
 XFCE_QUICK_MAX = 20
+# "Thùng rác" of the dock and of Unity on Xfce: a launcher the look writes itself (xfce.TRASH_XFCE opens Thunar's trash),
+# in the place of Cinnamon's panel launchers ("launchers" in the layout).
+XFCE_TRASH = 230
+XFCE_TRASH_FILE = pathlib.Path.home() / ".local/share/applications/caramos-trash-xfce.desktop"
 TASKLIST_SETTINGS = {"show-labels": ("bool", True), "grouping": ("uint", 0), "flat-buttons": ("bool", True),
                      "show-handle": ("bool", False), "sort-order": ("uint", 1), "include-all-workspaces": ("bool", False)}
 XFCE_EDGES = {"bottom": 12, "top": 11, "left": 5}  # xfce4-panel's snap positions along a whole edge
@@ -912,9 +916,14 @@ def xfce_layout(mods, sel, pins=None):
             own = [[XFCE_QUICK + n, "launcher", {"items": ["string", [f]]}] for n, f in enumerate(quick)]
             own.append([XFCE_TASKLIST, "tasklist", {k: list(v) for k, v in TASKLIST_SETTINGS.items()}])
 
+        if o.get("trash") and any("launchers" in items for items in lay.values()):
+            own.append([XFCE_TRASH, "launcher", {"items": ["string", [str(XFCE_TRASH_FILE)]]}])
+
         def plugins_of(item):
-            if item == "tasks" and own:
-                return [i for i, _, _ in own]
+            if item == "tasks" and own and o.get("labels") and side != "left":
+                return [i for i, _, _ in own if i != XFCE_TRASH]
+            if item == "launchers":
+                return [i for i, _, _ in own if i == XFCE_TRASH]
             return [XFCE_ITEMS[item]] if item in XFCE_ITEMS else []
         ids = {z: list(dict.fromkeys(i for item in items for i in plugins_of(item))) for z, items in lay.items()}
         base = {"slot": m["slot"], "module": m["id"], "size": panel_expr([m["panel"]["height"]], env)[0],

@@ -631,11 +631,26 @@ def separators_of(panels):
     return sorted({i for p in panels for i in p["plugins"] if 100 <= i < 200})
 
 
+TRASH_TEXT = """[Desktop Entry]
+Type=Application
+Name=Trash
+Name[vi]=Thùng rác
+Exec=thunar trash:///
+Icon=user-trash
+NoDisplay=true
+"""
+
+
 def write_own(panels):
-    """The plugins of the panels' "own" (engine.xfce_layout()): the window list of "Hiện tên cửa sổ" and its pins.
-    xfce4-panel takes a change of their settings while it runs."""
+    """The plugins of the panels' "own" (engine.xfce_layout()): the window list of "Hiện tên cửa sổ" and its pins, the
+    dock's Trash (and the file it opens: Thunar's trash, as apply.TRASH opens Nemo's on Cinnamon). xfce4-panel takes a
+    change of their settings while it runs."""
+    import engine
     for p in panels:
         for i, kind, settings in p.get("own", []):
+            if i == engine.XFCE_TRASH:
+                engine.XFCE_TRASH_FILE.parent.mkdir(parents=True, exist_ok=True)
+                engine.XFCE_TRASH_FILE.write_text(TRASH_TEXT, encoding="utf-8")
             put(PANEL, f"/plugins/plugin-{i}", "string", kind)
             for key, (typ, value) in settings.items():
                 put(PANEL, f"/plugins/plugin-{i}/{key}", typ, value)
@@ -745,11 +760,15 @@ def fitted(panels, dock):
     if dock is None or panel is None:
         return panels, dock
     apps = len([p for p in (dock.get("pins") or read_rc(DOCKLIKE).get("pinned", "").split(";")) if p])
+    import engine
+    apps += engine.XFCE_TRASH in panel["plugins"]  # "Thùng rác" after the apps
     icon = dock_fit(dock["icon"], screen_width(), apps + DOCK_OPEN, panel["fit"], dock.get("gap", 16))
     less = dock["icon"] - icon
     if not less:
         return panels, dock
-    return ([{**p, "size": p["size"] - less} if p["slot"] == panel["slot"] else p for p in panels],
+    # The Trash launcher takes the panel's icon size: the middle panel's as small as the dock's icons.
+    return ([{**p, "size": p["size"] - less, **({"icon": icon} if p is panel else {})} if p["slot"] == panel["slot"]
+             else p for p in panels],
             {**dock, "icon": icon})
 
 

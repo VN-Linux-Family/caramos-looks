@@ -113,6 +113,7 @@ def xf(tmp_path, monkeypatch):
     monkeypatch.setattr(motion, "CONF", tmp_path / "look")  # never the motion level of the account running the tests
     monkeypatch.setattr(motion, "STATE", tmp_path / "look" / "motion.json")
     monkeypatch.setattr(xfce, "DOCKLIKE", tmp_path / "panel" / "docklike-2.rc")
+    monkeypatch.setattr(engine, "XFCE_TRASH_FILE", tmp_path / "applications" / "caramos-trash-xfce.desktop")
     monkeypatch.setattr(xfce, "DOCKLIKE_DEFAULTS", tmp_path / "xdg" / "docklike.rc")
     (tmp_path / "xdg").mkdir()
     (tmp_path / "xdg" / "docklike.rc").write_text(DOCKLIKE_RC)
@@ -670,7 +671,7 @@ def test_xfce_panels_keep_caramos_plugin_ids():
         ids = [i for q in panels for i in q["plugins"]]
         assert len(ids) == len(set(ids)), pid
         assert 1 in ids and 2 in ids, f"{pid}: no Start menu or dock"
-        assert set(ids) <= {1, 2, 3, 5, 6, 15} | set(range(100, 200)), pid
+        assert set(ids) <= {1, 2, 3, 5, 6, 15, engine.XFCE_TRASH} | set(range(100, 200)), pid
 
 
 def test_pins_of_cinnamon_programs_become_xfce_ones(monkeypatch, tmp_path):
@@ -1055,7 +1056,7 @@ def test_a_choice_can_be_cinnamon_only():
                     engine.by_variant(o["default"], "dark") not in off, (slot, mod["id"], o["key"])
 
 
-def test_the_dock_fits_between_its_corners():
+def test_the_dock_fits_between_its_corners(monkeypatch):
     """The dock with no top bar (engine.xfce_layout: a panel in each corner): its icons as big as the look says, smaller
     on a screen too narrow for them and the corners, never under 24 px; unknown width, as the look says."""
     assert xfce.dock_fit(60, 1920, 13, 380, 16) == 60
@@ -1072,6 +1073,12 @@ def test_the_dock_fits_between_its_corners():
     out, fit = xfce.fitted(panels, dock)
     assert fit["icon"] == icon and [p["size"] for p in out] == [84 - (60 - icon)] * 3
     assert xfce.fitted(panels[:1], dock) == (panels[:1], dock)
+    # 1366 px with "Thùng rác": one more icon in the middle, the launcher at the dock's icon size.
+    monkeypatch.setattr(xfce, "screen_width", lambda: 1366)
+    panels[1] = {**panels[1], "icon": 60, "plugins": [2, engine.XFCE_TRASH]}
+    out, fit = xfce.fitted(panels, dock)
+    icon = xfce.dock_fit(60, 1366, 8 + xfce.DOCK_OPEN + 1, 420, 16)
+    assert icon < 60 and fit["icon"] == icon and out[1]["icon"] == icon and "icon" not in out[0]
 def test_the_start_button_takes_its_size_on_xfce():
     """"Cỡ" of the Start button "Khế" on Xfce as on Cinnamon (owner 16/12: both editions alike): Whisker draws the
     picture at the icon size of its panel, the look scales it to the size picked. CaramOS classic has no Khế: as it
@@ -1089,3 +1096,24 @@ def test_the_start_button_takes_its_size_on_xfce():
     assert "-gtk-icon-transform: scale(1.5);" in start_css("mac-light", size=24)
     assert start_css("caramos-classic") == ""
     assert "xfce" not in {o["key"]: o for o in MODS["start-button"]["khe"]["options"]}["size"]
+
+
+def test_the_dock_has_its_trash_on_xfce(xf):
+    """"Thùng rác" of the dock and of Unity on Xfce as on Cinnamon: a launcher after the apps that opens Thunar's
+    trash, the file written by the look; the dock's shelf goes on round it."""
+    for pid, slot in (("mac-light", "taskbar"), ("unity-light", "taskbar")):
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        panels = engine.xfce_layout(MODS, sel)
+        bar = next(p for p in panels if p["slot"] == slot and engine.XFCE_ITEMS["tasks"] in p["plugins"])
+        assert bar["plugins"][-1] == engine.XFCE_TRASH, pid
+        xfce.write_own(panels)
+        assert xf.own[("xfce4-panel", f"/plugins/plugin-{engine.XFCE_TRASH}")] == "launcher"
+        assert xf.own[("xfce4-panel", f"/plugins/plugin-{engine.XFCE_TRASH}/items")] == [str(engine.XFCE_TRASH_FILE)]
+        assert "Exec=thunar trash:///" in engine.XFCE_TRASH_FILE.read_text()
+        engine.compose(MODS, sel, "light", build=False)
+        css = engine.compose_xfce(MODS, sel, "light")
+        assert ("#launcher-230 button" in css) == (pid == "mac-light")
+    sel = engine.resolve(MODS, {**engine.load_preset("mac-light")["modules"],
+                                "taskbar": {**engine.load_preset("mac-light")["modules"]["taskbar"], "trash": False}},
+                         "light")
+    assert all(engine.XFCE_TRASH not in p["plugins"] for p in engine.xfce_layout(MODS, sel))
