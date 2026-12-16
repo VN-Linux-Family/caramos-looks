@@ -689,7 +689,9 @@ def apply(look, orig):
     write_clock(look.get("clock"))
     write_status_time(look.get("status-time"))
     write_launcher(look.get("launcher-options"), start)
-    write_start_label(look.get("start-label"), start)
+    if write_start_label(look.get("start-label"), start) and live() and panel_running():
+        stop_panel()
+        start_panel()
     write_cc_tiles(look.get("cc-tiles"))
     write_today(look.get("today-options"))
     write_status(look.get("cc-status"))
@@ -854,7 +856,9 @@ LAUNCHER2_PROPS = {"select": "string", "border": "string", "select-color": "stri
 def write_start_label(label, start):
     """"Chữ trên nút" (engine.start_label, with launcher-2): the words beside the Start button's icon, on
     caramos-launcher (button-title, button-style) or Whisker (button-title, show-button-title). None: the plugin's
-    own again (unset)."""
+    own again (unset). -> whether Whisker's words changed: Whisker reads its button-title only when it loads (VM,
+    16/12: show-button-title it follows at once, a new title never), so the panel has to start again."""
+    before = (get(PANEL, f"{WHISKER}/button-title"), get(PANEL, f"{WHISKER}/show-button-title"))
     keys = {"button-title": "string", "button-style": "string"} if start == LAUNCHER else \
         {"button-title": "string", "show-button-title": "bool"}
     have = set(props(PANEL, WHISKER))
@@ -866,6 +870,8 @@ def write_start_label(label, start):
                 reset(PANEL, f"{WHISKER}/{key}")
         else:
             put(PANEL, f"{WHISKER}/{key}", typ, value)
+    after = (get(PANEL, f"{WHISKER}/button-title"), get(PANEL, f"{WHISKER}/show-button-title"))
+    return start != LAUNCHER and label is not None and after[0] != before[0]
 
 
 def write_launcher(options, start):

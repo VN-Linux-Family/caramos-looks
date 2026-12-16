@@ -1653,14 +1653,33 @@ def test_the_start_button_words_come_to_xfce_with_launcher_2(xf):
     engine.PLUGIN_FEATURES.write_text("launcher-1\nlauncher-2\n")
     assert look("win-light", "start")["start-label"] == "Bắt đầu" and "start-label" not in look("win-light", "none")
     at = "/plugins/plugin-1"
-    xfce.write_start_label("Ứng dụng", xfce.LAUNCHER)
+    assert xfce.write_start_label("Ứng dụng", xfce.LAUNCHER) is False  # caramos-launcher follows its words live
     assert xf.own[("xfce4-panel", f"{at}/button-title")] == "Ứng dụng"
     assert xf.own[("xfce4-panel", f"{at}/button-style")] == "icon-text"
-    xfce.write_start_label("Bắt đầu", "whiskermenu")
+    assert xfce.write_start_label("Bắt đầu", "whiskermenu") is True  # Whisker reads new words only when it loads
     assert ("xfce4-panel", f"{at}/button-style") not in xf.own
     assert str(xf.own[("xfce4-panel", f"{at}/show-button-title")]).lower() == "true"
+    assert xfce.write_start_label("Bắt đầu", "whiskermenu") is False
     xfce.write_start_label(None, "whiskermenu")
     assert not [k for k in xf.own if k[1] in (f"{at}/button-title", f"{at}/show-button-title", f"{at}/button-style")]
+
+
+
+def test_the_start_button_words_show_on_the_shelf_and_the_islands(xf):
+    """"Chữ trên nút" on Xfce: the shelf's launcher button has a see-through text colour (its patch), the islands' a
+    theme colour that is white on CaramOS's dark panel theme. With words the label gets the bar's or the islands' text
+    colour; without, the CSS is as before."""
+    def css(pid, label):
+        modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
+        modules["start-button"]["label"] = label
+        return engine.compose_xfce(MODS, engine.resolve(MODS, modules, "light"), "light")
+    engine.PLUGIN_FEATURES.write_text("launcher-1\nlauncher-2\n")
+    for pid in ("caramos", "caramos-classic"):
+        assert "#caramos-launcher-1 button label" not in css(pid, "none")
+        assert "#caramos-launcher-1 button label" in css(pid, "start")
+    assert "@caramos_island_fg" in css("caramos-classic", "apps").split("#whiskermenu-1 button label")[1][:120]
+    engine.PLUGIN_FEATURES.write_text("launcher-1\n")
+    assert "#caramos-launcher-1 button label" not in css("caramos", "start")
 
 
 def test_the_right_side_pills_come_to_xfce_with_status_2(xf):

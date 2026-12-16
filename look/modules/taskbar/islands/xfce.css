@@ -9,6 +9,19 @@
 /*@if fg != 'auto'@*/
 @define-color caramos_island_fg @fg@;
 /*@end@*/
+/*@if START_LABEL@*/
+/* "Chữ trên nút" (start-button): the menu's circle grows into an island with the words in the islands' text colour;
+   the theme's panel colour, white on CaramOS's dark panel theme, would not show on the light island. */
+#whiskermenu-1 button,
+#caramos-launcher-1 button {
+  padding: 0 14px 0 0;
+}
+
+#whiskermenu-1 button label,
+#caramos-launcher-1 button label {
+  color: @caramos_island_fg;
+}
+/*@end@*/
 /*@if active_color != 'auto'@*/
 #docklike-plugin button.active_group {
   background-color: @active_color@;
