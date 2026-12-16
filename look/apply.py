@@ -405,6 +405,12 @@ def set_scrollbars(look):
                    lambda v: gset(key, "gtk-overlay-scrollbars", v))
 
 
+def set_hot_corners(look):
+    """Cinnamon: "Góc nóng" (Cửa sổ), org.cinnamon hotcorner-layout (engine.hot_corner_look), only while picked."""
+    follow_setting("hot-corners", look.get("hot-corners"), lambda: run("gsettings", "get", "org.cinnamon", "hotcorner-layout"),
+                   lambda v: gset("org.cinnamon", "hotcorner-layout", v))
+
+
 def set_notify_place(look):
     """Cinnamon: "Thông báo hiện ở" (Khay và trạng thái), the corner of Cinnamon's notifications, only while picked."""
     import engine
@@ -1992,6 +1998,7 @@ def apply(look):
     set_mono_font(look.get("mono-font"))
     set_desktop(look)
     set_scrollbars(look)
+    set_hot_corners(look)
     set_notify_place(look)
     set_files(look.get("files"))
     if "shadows" in look and LIVE:
