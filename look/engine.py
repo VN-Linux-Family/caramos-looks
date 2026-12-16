@@ -915,7 +915,7 @@ XFCE_SLOTS_OFF = ("control-center", "today", "clock")
 PLUGIN_FEATURES = pathlib.Path("/usr/share/xfce4-caramos-plugin/features")
 XFCE_SLOT_FEATURES = {"clock": "clock-1"}
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
-XFCE_FEATURES = ("clock-1", "appname-1")
+XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1")
 
 
 def plugin_features():
@@ -1140,6 +1140,28 @@ FIT = {"zoom": ("zoom", 5), "scaled": ("scaled", 4), "centered": ("centered", 1)
 DESKTOP_ICON_SIZE = {"small": (2, 32), "normal": (3, 48), "large": (4, 64)}
 
 
+# The CaramOS look's launcher (Menu Start "Bảng ứng dụng CaramOS"): its options as xfce4-caramos-plugin's launcher
+# reads them (launcher-1, docs/xfce-plugin-spec-launcher.md), and launcher.js on Cinnamon (apply.LN_OPTIONS). Only
+# those not at their default: none at all for the launcher as it was.
+LN_DEFAULTS = {"view": "grid", "columns": 5, "icon-size": None, "place": "corner", "size": "normal",
+               "show-recent": True, "groups": "folders", "opacity": 100}
+
+
+def launcher_options(sel):
+    """{launcher-1 property: value} of the launcher's options that are not at their default; {} for another menu."""
+    sm = sel["start-menu"]
+    if sm["use"] != "launcher":
+        return {}
+    icon = sm.get("icon_size", "auto")
+    out = {"view": sm.get("view", "grid"), "columns": int(sm.get("columns", 5)),
+           "icon-size": None if icon == "auto" else 0 if icon == "none" else int(icon),
+           "place": sm.get("place", "corner"), "size": sm.get("size", "normal"),
+           "show-recent": bool(sm.get("recent", True)),
+           "groups": "flat" if sm.get("flat") else sm.get("groups", "folders"),
+           "opacity": 100 - int(sm.get("transparency", 0))}
+    return {k: v for k, v in out.items() if v != LN_DEFAULTS[k]}
+
+
 def desktop_look(sel):
     """What Hình nền picks besides the picture: "fit" (FIT's key), "desktop-icons" False and "desktop-icon-size"
     (DESKTOP_ICON_SIZE's key), only when picked; the account's own stays otherwise (apply.follow_setting)."""
@@ -1223,6 +1245,8 @@ def build_look(mods, sel, variant, orig, pins):
     menu.update({apply.START_KEY: False, apply.LP_KEY: sm == "launchpad", apply.WS_KEY: sm == "win11",
                  apply.LN_KEY: sm == "launcher"})
     look["menu"] = menu
+    if launcher_options(sel):
+        look["launcher-options"] = launcher_options(sel)
     cc = mods["control-center"][sel["control-center"]["use"]]
     hooks = cc.get("hooks", [])
     look["cc-copy"] = "tahoe" if "cc-tahoe" in hooks else "quick" if "cc-quick" in hooks else None
@@ -1633,6 +1657,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "logo": str(start_logo(mods, sel, variant)[0]) if sb["use"] == "khe" else None,  # Whisker: never turns
             "view": XFCE_VIEW.get(sel["start-menu"]["use"]),
             "launcher": sel["start-menu"]["use"] == "launcher",  # the Start button: caramos-launcher, else Whisker
+            **({"launcher-options": launcher_options(sel)} if launcher_options(sel) else {}),
             "opacity": XFCE_OPACITY.get(sel["start-menu"]["use"]),
             "whisker": XFCE_WHISKER.get(sel["start-menu"]["use"]),
             "nemo": files.get("nemo", {}), "panels": panels, "lotus": xfce_lotus(panels, variant),
