@@ -37,7 +37,8 @@ def option(o):
             return {"type": "string", "pattern": "^(#[0-9a-fA-F]{6}|auto)$"}
         return {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}
     if t == "file":
-        return {"type": "string", "maxLength": 255, "pattern": PICTURE}
+        pic = {"type": "string", "maxLength": 255, "pattern": PICTURE}
+        return {"anyOf": [pic, {"const": ""}]} if o.get("same") else pic  # "": "Như ảnh trên"
     raise SystemExit(f"{o['key']}: no schema for option type {t}")
 
 

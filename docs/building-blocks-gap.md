@@ -504,7 +504,8 @@ lần đổi thì xoá ảnh cũ. Ảnh 4K làm mờ mất khoảng 1–2 giây;
 
 Tắt `icons` thì Thùng rác và App Center trên màn hình nền cũng ẩn. Chữ phụ nói rõ điều này.
 
-Đã làm (16/12): `blur`, `dim` (`look/wallimg.py`: ảnh dựng một lần vào `~/.config/caramos/look/build/wall`, cao 1080 px
+Đã làm (16/12): `dark_file` (mặc định `""`, ô "Như ảnh trên"; công tắc sáng/tối của Control Center chạy lại giao diện
+nên đổi ảnh theo), `blur`, `dim` (`look/wallimg.py`: ảnh dựng một lần vào `~/.config/caramos/look/build/wall`, cao 1080 px
 khi làm mờ; cùng thông số lần sau chỉ kiểm tệp có đó), `fit` và `icons`. `fit` có thêm giá trị mặc định `system` (như trong cài đặt), giống "Phông chữ": giao
 diện không đụng tới cài đặt của tài khoản cho tới khi người dùng chọn, bỏ chọn thì trả lại (`apply.follow_setting`).
 

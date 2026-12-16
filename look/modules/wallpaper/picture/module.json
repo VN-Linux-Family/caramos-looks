@@ -18,6 +18,20 @@
       "folder": "Hình nền giao diện"
     },
     {
+      "key": "dark_file",
+      "type": "file",
+      "label": {
+        "vi": "Ảnh khi dùng chế độ tối",
+        "en": "Picture in dark mode"
+      },
+      "default": "",
+      "same": {
+        "vi": "Như ảnh trên",
+        "en": "Same as above"
+      },
+      "folder": "Hình nền giao diện"
+    },
+    {
       "key": "blur",
       "type": "choice",
       "label": {
