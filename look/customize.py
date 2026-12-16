@@ -611,6 +611,12 @@ class Window(Adw.ApplicationWindow):
         if slot == "wallpaper":
             return "CaramOS" if chosen.get("file") == "caramos" else tr(pathlib.Path(chosen.get("file", "")).stem)
         opts = m.get("options", [])
+        if XFCE and slot in engine.XFCE_NO_STYLES:  # no style to name there: how many tiles of the set are on
+            o = next((o for o in opts if o["type"] == "set"), None)
+            if o:
+                on = [c for c in o["choices"] if c["value"] in (chosen.get(o["key"]) or [])]
+                return tr("Như CaramOS") if len(on) == len(o["choices"]) else \
+                    tr("{on}/{all} ô").format(on=len(on), all=len(o["choices"]))
         if name.lower() != SLOT_INFO[slot][0].lower() and not any(o["type"] == "image" for o in opts):
             return name
         for o in sorted(opts, key=lambda o: o["type"] != "image"):
@@ -771,7 +777,7 @@ class Window(Adw.ApplicationWindow):
         mods = self.mods[slot]
         if any("preview_icons" in m or "preview_cursor" in m for m in mods.values()):
             page.add(self._preview_group(slot, mods, sel["use"]))
-        elif len(mods) > 1:
+        elif len(mods) > 1 and not (XFCE and slot in engine.XFCE_NO_STYLES):
             g = Adw.PreferencesGroup(title=tr("Kiểu"))
             if slot == "topbar" and self._sel()["taskbar"].get("position") == "top":
                 g.set_description(tr("Thanh tác vụ đang ở cạnh trên nên không có Thanh trên. Chọn một Thanh trên thì "
@@ -795,7 +801,8 @@ class Window(Adw.ApplicationWindow):
         basic = [o for o in opts if not o.get("advanced")]
         adv = [o for o in opts if o.get("advanced")]
         if basic:
-            g = Adw.PreferencesGroup(title=tr("Tùy chỉnh") if len(mods) > 1 else "")
+            styles = len(mods) > 1 and not (XFCE and slot in engine.XFCE_NO_STYLES)
+            g = Adw.PreferencesGroup(title=tr("Tùy chỉnh") if styles else "")
             for o in basic:
                 g.add(self._option_row(slot, o, sel[o["key"]]))
             page.add(g)
