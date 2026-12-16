@@ -231,6 +231,15 @@
       ]
     },
     {
+      "key": "notify_summary",
+      "type": "switch",
+      "label": {
+        "vi": "Thẻ nhỏ báo thông báo mới, ngay trên thanh",
+        "en": "A small card above the bar for new notifications"
+      },
+      "default": false
+    },
+    {
       "key": "notify_place",
       "type": "choice",
       "label": {

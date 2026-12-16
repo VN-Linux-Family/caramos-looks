@@ -907,9 +907,10 @@ NOTIFYD = "xfce4-notifyd"
 
 
 def write_notify(status):
-    """"Thông báo mới trên thanh": a count on the bar (status's "notify-count") reads xfce4-notifyd's log, so the log
-    is turned on; it stays (the person's history of notifications, xfce4-notifyd's own setting)."""
-    if status and "notify-count" in status:
+    """"Thông báo mới trên thanh" and "Thẻ nhỏ báo thông báo mới": a count on the bar (status's "notify-count") or the
+    card ("notify-summary") reads xfce4-notifyd's log, so the log is turned on; it stays (the person's history of
+    notifications, xfce4-notifyd's own setting)."""
+    if status and ("notify-count" in status or "notify-summary" in status):
         put(NOTIFYD, "/notification-log", "bool", True)
         put(NOTIFYD, "/log-level", "string", "always")
 

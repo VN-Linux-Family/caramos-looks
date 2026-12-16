@@ -13,6 +13,13 @@
 // when the pointer comes onto it or it is clicked (300 ms). Five petals: after 72 degrees it looks as before. With a
 // look from CaramOS Looks the engine says when (the start-spin mark); without one, when the button shows CaramOS's own logo.
 // Not while Cinnamon has animations off.
+//
+// "Nhắc thông báo mới" (notify_summary, Khay và trạng thái): a small card above the bar at the right, "3 thông báo
+// mới", for the notifications that came after Cinnamon's notifications applet was last opened (the applet keeps every
+// one until it is cleared: nothing in Cinnamon is "unread"). The engine writes the notify-summary mark while it is
+// picked: the words, and whether the look is dark. Clicking the card opens the applet. It hides with nothing new,
+// while the applet is open, while a notification is on screen and while notifications are off. Only while it shows,
+// a check every 2 seconds catches notifications closed from their banners.
 const Clutter = imports.gi.Clutter;
 const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;
@@ -35,6 +42,9 @@ const ACTIVE = GLib.build_filenamev([DIR, 'active.json']);
 const CARAMOS_LOGO = '/usr/share/pixmaps/caramos-logo.png';  // engine.CARAMOS_LOGO
 const START = 'Cinnamenu@json';
 const SPIN_MS = 300;
+const SUMMARY = GLib.build_filenamev([DIR, 'notify-summary']);  // engine.NOTIFY_SUMMARY
+const NOTIFICATIONS = 'notifications@cinnamon.org';
+const SUMMARY_GAP = 8;  // px between the card and the bar, and the screen's edge
 
 let monitor = null;
 let monitorId = 0;
@@ -50,6 +60,7 @@ let appletsId = 0;
 let iface = null;       // org.cinnamon.desktop.interface: its gtk-theme
 let gtkThemeId = 0;
 let framesTimer = 0;
+let summary = null;     // {conf, monitor, monitorId, card, label, applet, menuId, trayId, seen, timer, idle, notif}
 
 function restyle() {
     // St keeps finished style nodes in a cache keyed by the actor's classes, so a new stylesheet reaches actors that
@@ -236,6 +247,155 @@ function framesUnused() {
     return GLib.SOURCE_REMOVE;
 }
 
+function summaryConf() {
+    try {
+        const conf = JSON.parse(readText(SUMMARY));
+        return conf && typeof conf.words === 'string' && conf.words.includes('%d') ? conf : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function summaryHide() {
+    if (summary.card) summary.card.hide();
+    if (summary.timer) GLib.source_remove(summary.timer);
+    summary.timer = 0;
+}
+
+function summaryUnhook() {
+    if (summary.applet && summary.menuId) {
+        try { summary.applet.menu.disconnect(summary.menuId); } catch (e) { /* reloaded: gone with it */ }
+    }
+    summary.applet = null;
+    summary.menuId = 0;
+}
+
+function summaryPlace(applet) {
+    const card = summary.card;
+    const box = applet.actor;
+    const [ax, ay] = box.get_transformed_position();
+    const [aw, ah] = box.get_transformed_size();
+    const mon = Main.layoutManager.findMonitorForActor(box) || Main.layoutManager.primaryMonitor;
+    const [, cw] = card.get_preferred_width(-1);
+    const [, ch] = card.get_preferred_height(cw);
+    const side = applet._orientation;
+    const panel = applet.panel && applet.panel.actor ? applet.panel.actor : box;
+    const [px, py] = panel.get_transformed_position();
+    const [pw, ph] = panel.get_transformed_size();
+    let x = ax + aw - cw;  // the card's right edge with the applet's
+    let y = side === St.Side.TOP ? py + ph + SUMMARY_GAP : py - SUMMARY_GAP - ch;
+    if (side === St.Side.LEFT || side === St.Side.RIGHT) {
+        x = side === St.Side.LEFT ? px + pw + SUMMARY_GAP : px - SUMMARY_GAP - cw;
+        y = ay + (ah - ch) / 2;
+    }
+    x = Math.max(mon.x + SUMMARY_GAP, Math.min(x, mon.x + mon.width - SUMMARY_GAP - cw));
+    y = Math.max(mon.y + SUMMARY_GAP, Math.min(y, mon.y + mon.height - SUMMARY_GAP - ch));
+    card.set_position(Math.round(x), Math.round(y));
+}
+
+function summaryUpdate() {
+    if (!summary) return GLib.SOURCE_REMOVE;
+    summary.idle = 0;
+    const applet = summary.conf ? imports.ui.appletManager.getRunningInstancesForUuid(NOTIFICATIONS)[0] : null;
+    if (applet !== summary.applet) {  // the applet came, went or was reloaded (a look changes its copy)
+        summaryUnhook();
+        if (applet && applet.menu) {
+            summary.applet = applet;
+            summary.menuId = applet.menu.connect('open-state-changed', () => summaryLater());
+        }
+    }
+    const count = applet && Array.isArray(applet.notifications) ? applet.notifications.length : 0;
+    if (applet && applet.menu && applet.menu.isOpen) summary.seen = count;  // open: every one is seen
+    summary.seen = Math.min(summary.seen, count);
+    const fresh = count - summary.seen;
+    const tray = Main.messageTray;
+    const banner = tray && tray._notification && tray._notificationState !== 0;  // messageTray's State.HIDDEN
+    const off = summary.notif && !summary.notif.get_boolean('display-notifications');
+    if (!summary.conf || !applet || fresh <= 0 || banner || off || !applet.actor.is_visible() || Main.overview.visible) {
+        summaryHide();
+        if (summary.conf && applet && fresh > 0 && !summary.timer)  // a banner or the overview: look again soon
+            summary.timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, summaryTick);
+        return GLib.SOURCE_REMOVE;
+    }
+    if (!summary.card) {
+        summary.card = new St.Button({style_class: 'caramos-notify-summary', reactive: true, can_focus: false,
+                                      track_hover: true});
+        const row = new St.BoxLayout({style_class: 'caramos-notify-summary-box'});
+        row.add_actor(new St.Icon({icon_name: 'notifications-symbolic', icon_type: St.IconType.SYMBOLIC,
+                                   style_class: 'caramos-notify-summary-icon'}));
+        summary.label = new St.Label({style_class: 'caramos-notify-summary-text', y_align: Clutter.ActorAlign.CENTER});
+        row.add_actor(summary.label);
+        summary.card.set_child(row);
+        summary.card.connect('clicked', () => {
+            const a = summary && summary.applet;
+            if (a && typeof a._openMenu === 'function') a._openMenu();
+            summaryLater();
+        });
+        Main.layoutManager.addChrome(summary.card, {visibleInFullscreen: false, affectsStruts: false});
+    }
+    if (summary.conf.dark) summary.card.add_style_class_name('caramos-notify-summary-dark');
+    else summary.card.remove_style_class_name('caramos-notify-summary-dark');
+    summary.label.set_text(summary.conf.words.replace('%d', String(Math.min(fresh, 999))));
+    summary.card.show();
+    summaryPlace(applet);
+    if (!summary.timer) summary.timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, summaryTick);
+    return GLib.SOURCE_REMOVE;
+}
+
+function summaryTick() {
+    if (!summary) return GLib.SOURCE_REMOVE;
+    summary.timer = 0;
+    summaryUpdate();
+    return GLib.SOURCE_REMOVE;
+}
+
+function summaryLater() {
+    // The applet takes a new notification on the same signal: count after it has.
+    if (summary && !summary.idle) summary.idle = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, summaryUpdate);
+}
+
+function summaryRead() {
+    const was = !!summary.conf;
+    summary.conf = summaryConf();
+    if (summary.conf && !was) {  // switched on: what is there already is not new
+        const applet = imports.ui.appletManager.getRunningInstancesForUuid(NOTIFICATIONS)[0];
+        summary.seen = applet && Array.isArray(applet.notifications) ? applet.notifications.length : 0;
+    }
+    summaryLater();
+}
+
+function summaryEnable() {
+    summary = {conf: null, card: null, label: null, applet: null, menuId: 0, seen: 0, timer: 0, idle: 0,
+               trayId: 0, notif: null, monitor: null, monitorId: 0};
+    try {
+        summary.notif = new Gio.Settings({schema_id: 'org.cinnamon.desktop.notifications'});
+    } catch (e) { /* no such schema: notifications count as on */ }
+    summary.monitor = Gio.File.new_for_path(SUMMARY).monitor_file(Gio.FileMonitorFlags.NONE, null);
+    summary.monitorId = summary.monitor.connect('changed', (m, file, other, event) => {
+        if (event === Gio.FileMonitorEvent.CHANGES_DONE_HINT || event === Gio.FileMonitorEvent.DELETED ||
+            event === Gio.FileMonitorEvent.CREATED) summaryRead();
+    });
+    summary.trayId = Main.messageTray.connect('notify-applet-update', () => summaryLater());
+    summaryRead();
+}
+
+function summaryDisable() {
+    if (!summary) return;
+    summaryHide();
+    if (summary.idle) GLib.source_remove(summary.idle);
+    summaryUnhook();
+    if (summary.trayId) Main.messageTray.disconnect(summary.trayId);
+    if (summary.monitor) {
+        summary.monitor.disconnect(summary.monitorId);
+        summary.monitor.cancel();
+    }
+    if (summary.card) {
+        Main.layoutManager.removeChrome(summary.card);
+        summary.card.destroy();
+    }
+    summary = null;
+}
+
 function init(meta) {}
 
 function enable() {
@@ -257,9 +417,11 @@ function enable() {
         if (framesTimer) GLib.source_remove(framesTimer);
         framesTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, framesUnused);
     });
+    summaryEnable();
 }
 
 function disable() {
+    summaryDisable();
     if (timer) GLib.source_remove(timer);
     timer = 0;
     if (checkTimer) GLib.source_remove(checkTimer);
