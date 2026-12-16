@@ -10,6 +10,7 @@
     "vi": "Thanh mảnh trên cùng có Start, tên ứng dụng, khay và giờ, như macOS",
     "en": "A slim bar across the top with Start, the app's name, the tray and the clock, as in macOS"
   },
+  "summary": "style",
   "layout": {
     "panel": "top",
     "left": [
