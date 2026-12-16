@@ -1752,6 +1752,25 @@ def test_the_middle_clock_is_caramos_clock_with_the_plugin(xf):
     assert at not in xf.own
 
 
+def test_the_control_centers_time_is_bold_as_on_cinnamon(xf):
+    """cc-clock-bold: the plugin's time is bold above the theme; "clock-bold" false where Cinnamon's is not (the bar,
+    the shelf, the top bar: their xfce.css gives the weight). CaramOS cổ điển keeps the bold. Nothing without the
+    feature."""
+    def bold(pid):
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        return engine.xfce_look(MODS, sel, "light", {}, "")["clock-bold"]
+    assert all(bold(p) is None for p in ("win-light", "caramos", "mac-light", "caramos-classic"))
+    engine.PLUGIN_FEATURES.write_text("cc-clock-bold\n")
+    assert bold("win-light") is bold("caramos") is bold("mac-light") is False and bold("caramos-classic") is None
+    css = engine.compose_xfce(MODS, engine.resolve(MODS, engine.load_preset("win-light")["modules"], "light"), "light")
+    assert "font-weight: normal;" in css.split("#clock-button label {")[-1].split("}")[0]
+    at = ("xfce4-panel", "/plugins/plugin-5/clock-bold")
+    xfce.write_clock_bold(False)
+    assert xf.own[at] in (False, "false")
+    xfce.write_clock_bold(None)
+    assert at not in xf.own
+
+
 def test_caramos_classic_gets_back_the_accounts_dock_pins(xf, monkeypatch):
     """CaramOS cổ điển has no pins of its own: the dock gets the account's from before the first look (orig "pins"),
     never those the look before left (seen 16/12: mac, then classic kept mac's nine pins). The same from every look."""
@@ -1987,6 +2006,22 @@ def test_the_new_notifications_card_comes_to_xfce_with_the_plugin(xf):
     assert "cc-status" not in look(False)
     xfce.write_status(None)
     assert ("xfce4-panel", "/plugins/plugin-5/notify-summary") not in xf.own
+
+
+def test_the_screen_width_is_asked_of_xrandr(monkeypatch):
+    """The strips' width: the primary monitor's, from xrandr, never GDK 3 in this process (it kept GTK 4 from loading in
+    the same run of the tests: 8 skipped)."""
+    import subprocess
+    out = ("Screen 0: minimum 8 x 8, current 3286 x 1080, maximum 32767 x 32767\n"
+           "HDMI-1 connected 1366x768+1920+0 (normal left inverted right x axis y axis) 410mm x 230mm\n"
+           "eDP-1 connected primary 1920x1080+0+0 (normal) 340mm x 190mm\n   1920x1080     60.00*+\nDP-1 disconnected\n")
+    monkeypatch.setenv("DISPLAY", ":9")
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, out, ""))
+    assert xfce.screen_width() == 1920
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, out.replace(" primary", ""), ""))
+    assert xfce.screen_width() == 1366
+    monkeypatch.delenv("DISPLAY")
+    assert xfce.screen_width() is None
 
 
 def test_a_floating_bar_is_a_picture_xfce4_panel_paints(xf, monkeypatch):
