@@ -1910,6 +1910,37 @@ def test_new_notifications_come_to_xfce_with_the_plugin(xf):
 
 
 
+def test_maximised_windows_lose_their_title_bar_with_the_plugin(xf):
+    """"Ẩn thanh tiêu đề khi phóng to" on Xfce: xfwm4's titleless_maximize, with the window's buttons in caramos-appname
+    (appname-2), on the left as on Cinnamon; without appname-2 nothing; off unsets xfwm4's again."""
+    def look(on):
+        modules = json.loads(json.dumps(engine.load_preset("mac-light")["modules"]))
+        modules["topbar"]["max_titleless"] = on
+        return engine.xfce_look(MODS, engine.resolve(MODS, modules, "light"), "light", {}, "")
+
+    def appname(got):
+        return next(o[2] for panel in got["panels"] for o in panel.get("own", []) if o[1] == "caramos-appname")
+    engine.PLUGIN_FEATURES.write_text("appname-1\n")
+    got = look(True)
+    assert "titleless" not in got and "buttons" not in appname(got)
+    engine.PLUGIN_FEATURES.write_text("appname-1\nappname-2\n")
+    got = look(True)
+    assert got["titleless"] is True
+    assert {k: v for k, v in appname(got).items() if k.startswith("buttons")} == {
+        "buttons": ["string", "all"], "buttons-when": ["string", "maximised"], "buttons-side": ["string", "left"]}
+    xfce.set_titleless(got.get("titleless"))
+    assert str(xf.own[("xfwm4", "/general/titleless_maximize")]).lower() == "true"
+    modules = json.loads(json.dumps(engine.load_preset("mac-light")["modules"]))
+    modules["topbar"]["max_titleless"] = True
+    css = engine.compose_xfce(MODS, engine.resolve(MODS, modules, "light"), "light")
+    assert "#caramos-appname .caramos-appname-btn {" in css and "#caramos-appname .caramos-appname-close:hover {" in css
+    assert "button.caramos-appname" not in css  # caramos-appname-button nodes
+    got = look(False)
+    assert "titleless" not in got and appname(got)["buttons"] == ["string", "none"]
+    xfce.set_titleless(got.get("titleless"))
+    assert ("xfwm4", "/general/titleless_maximize") not in xf.own
+
+
 def test_the_new_notifications_card_comes_to_xfce_with_the_plugin(xf):
     """"Thẻ nhỏ báo thông báo mới" on Xfce: the plugin's notify-summary (status-1), which reads xfce4-notifyd's log
     too, so the log is turned on; off unsets it."""

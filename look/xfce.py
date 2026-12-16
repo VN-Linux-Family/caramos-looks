@@ -382,6 +382,19 @@ def set_font(pick):
         put("xfwm4", "/general/title_font", "string", cinnamon.title_font(pick, title))
 
 
+def set_titleless(on):
+    """"Ẩn thanh tiêu đề khi phóng to": xfwm4's /general/titleless_maximize, only while picked (follow_setting)."""
+    import apply as cinnamon
+
+    def write(value):
+        if value is None:
+            reset("xfwm4", "/general/titleless_maximize")
+        else:
+            put("xfwm4", "/general/titleless_maximize", "bool", value == "true")
+    cinnamon.follow_setting("xfce-titleless", "true" if on else None,
+                            lambda: get("xfwm4", "/general/titleless_maximize"), write)
+
+
 def set_scrollbars(overlay):
     """"Thanh cuộn" (Cửa sổ): xsettings' /Gtk/OverlayScrolling (GTK's gtk-overlay-scrolling), only while picked
     (follow_setting; unset again when the account had none)."""
@@ -641,6 +654,7 @@ def apply(look, orig):
     set_mono_font(look.get("mono-font"))
     set_desktop(look)
     set_scrollbars(look.get("overlay-scrolling"))
+    set_titleless(look.get("titleless"))
     set_notify_place(look.get("notify-place"))
     set_files(look.get("files"))
     if look.get("shadow") in SHADOW_OPACITY:

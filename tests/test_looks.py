@@ -3512,6 +3512,53 @@ def test_the_new_notifications_card_is_the_extension_s(user_files, monkeypatch):
     assert ".caramos-notify-summary {" in (ext / "stylesheet.css").read_text(encoding="utf-8")
 
 
+def test_the_title_bar_of_maximised_windows_goes_with_the_option(user_files, monkeypatch):
+    """"Ẩn thanh tiêu đề khi phóng to" (topbar max_titleless) on Cinnamon: off in every preset; on, with the app name on
+    the top bar to hold the window's buttons, run() leaves TITLELESS for the extension and the applet; without the app
+    name, a look without the option and CaramOS's own take it away. The extension restores every frame it took."""
+    apply = user_files
+    import download
+    opt = next(o for o in MODS["topbar"]["menubar"]["options"] if o["key"] == "max_titleless")
+    assert opt["type"] == "switch" and opt["default"] is False and opt["xfce"] == "appname-2"
+    assert "appname-2" in engine.XFCE_FEATURES
+    orig = {"pins": [], "menu": {}, "gs": {}, "calendar": {}}
+    for pid in PRESETS:
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        assert "titleless" not in engine.build_look(MODS, sel, "light", orig, None), pid
+
+    def sel_with(**topbar):
+        modules = json.loads(json.dumps(engine.load_preset("mac-light")["modules"]))
+        modules["topbar"].update(topbar)
+        return engine.resolve(MODS, modules, "light")
+    assert engine.build_look(MODS, sel_with(max_titleless=True), "light", orig, None)["titleless"] is True
+    assert "titleless" not in engine.build_look(MODS, sel_with(max_titleless=True, appname=False), "light", orig, None)
+    monkeypatch.setattr(engine, "TITLELESS", engine.CONF / "titleless")
+    for name in ("APPLYING", "REPAIR_OFF", "HISTORY", "LOCK", "SPIN", "NOTIFY_SUMMARY"):
+        monkeypatch.setattr(engine, name, engine.CONF / name.lower())
+    monkeypatch.setattr(download, "ensure", lambda keys, progress=None, system=False: None)
+    monkeypatch.setattr(apply, "save_orig", lambda: orig)
+    monkeypatch.setattr(engine, "wallpaper_path", lambda sel, orig, variant=None: None)
+    monkeypatch.setattr(engine, "ensure_extension", lambda: None)
+    looks = [{"spin": False, "titleless": True}, {"spin": False}]
+    monkeypatch.setattr(engine, "build_look", lambda *a: looks.pop(0))
+    monkeypatch.setattr(apply, "caramos", lambda orig: {})
+    applied = []
+    monkeypatch.setattr(apply, "apply", lambda look: applied.append(look))
+    engine.run({}, "light", preset_id="mac-light")
+    assert engine.TITLELESS.exists() and "titleless" not in applied[-1]
+    engine.run({}, "light", preset_id="mac-light")
+    assert not engine.TITLELESS.exists()
+    engine.TITLELESS.touch()
+    engine.run({}, "light", restore=True, preset_id=engine.CLASSIC)
+    assert not engine.TITLELESS.exists()
+    js = (LOOK / "extension" / engine.EXT_UUID / "extension.js").read_text(encoding="utf-8")
+    assert "const TITLELESS = GLib.build_filenamev([DIR, 'titleless']);" in js
+    assert "bareEnable();" in js and "bareDisable();" in js and "!w.is_client_decorated()" in js
+    assert "bareMonitors().has(w.get_monitor())" in js  # a monitor with no app name on its bar keeps frames
+    applet = (ROOT / "applets" / "caramos-appname@caramos" / "applet.js").read_text(encoding="utf-8")
+    assert "'caramos', 'look', 'titleless'" in applet and "w.unmaximize(Meta.MaximizeFlags.BOTH)" in applet
+
+
 def test_the_moving_logo_is_the_colour_one_and_says_so():
     assert logo_for("win-light", **{"start-button": {"use": "khe", "icon": "khe-spin"}}) == ("khe-color", True)
     assert logo_for("win-light", **{"start-button": {"use": "khe", "icon": "khe-color"}}) == ("khe-color", False)

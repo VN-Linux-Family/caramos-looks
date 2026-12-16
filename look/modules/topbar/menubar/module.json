@@ -328,6 +328,16 @@
       "xfce": "appname-1"
     },
     {
+      "key": "max_titleless",
+      "type": "switch",
+      "label": {
+        "vi": "Ẩn thanh tiêu đề khi phóng to cửa sổ",
+        "en": "Hide the title bar of maximised windows"
+      },
+      "default": false,
+      "xfce": "appname-2"
+    },
+    {
       "key": "color",
       "type": "color",
       "label": {
