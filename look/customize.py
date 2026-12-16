@@ -950,7 +950,13 @@ class Window(Adw.ApplicationWindow):
         title = pick(o["label"])
         if t == "switch":
             row = Adw.SwitchRow(title=title, active=bool(value))
-            row.connect("notify::active", lambda r, _p: self._set(slot, o["key"], r.get_active()))
+            hint = pick(o["off_hint"]) if o.get("off_hint") else ""  # what to do without it ("Ứng dụng trên thanh")
+
+            def toggled(r, _p):
+                r.set_subtitle("" if r.get_active() else hint)
+                self._set(slot, o["key"], r.get_active())
+            row.set_subtitle("" if value else hint)
+            row.connect("notify::active", toggled)
             return row
         if t == "choice":
             labels = [pick(c["label"]) for c in o["choices"]]

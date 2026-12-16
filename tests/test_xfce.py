@@ -107,6 +107,7 @@ def xf(tmp_path, monkeypatch):
     monkeypatch.setattr(xfce, "MENU_ORDER", tmp_path / "menus" / "applications-merged" / "caramos-looks-order.menu")
     monkeypatch.setattr(xfce, "WHISKER_BEFORE", tmp_path / "whisker-before.json")
     monkeypatch.setattr(xfce, "WS_NAMES", tmp_path / "workspace-names.json")
+    monkeypatch.setattr(xfce, "NO_TASKS", tmp_path / "no-tasks")
     monkeypatch.setattr(apply, "FONT_MARK", tmp_path / "font.json")
     monkeypatch.setattr(apply, "MONO_MARK", tmp_path / "mono-font.json")
     monkeypatch.setattr(apply, "STATE", tmp_path / "state")  # xfce.TERMINAL_MARK, never the account's
@@ -795,6 +796,9 @@ def test_bars_are_broken_without_a_bar_a_start_a_dock_or_an_installed_plugin(xf)
     del xf.own[("xfce4-panel", "/panels/panel-1/plugin-ids")]
     xf.own[("xfce4-panel", "/panels/panel-2/plugin-ids")] = ["1"]
     assert xfce.bars_broken()[0] == "no dock"
+    xfce.NO_TASKS.touch()  # "Ứng dụng trên thanh" off: the look has no dock
+    assert xfce.bars_broken()[0] is None
+    xfce.NO_TASKS.unlink()
     xf.own[("xfce4-panel", "/panels/panel-2/plugin-ids")] = ["2", "40"]  # plugin-40 has no type
     assert xfce.bars_broken()[0] == "a plugin that is not installed"
     xf.own[("xfce4-panel", "/plugins/plugin-40")] = "weather"  # no weather.desktop

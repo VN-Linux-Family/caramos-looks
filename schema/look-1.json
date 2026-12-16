@@ -662,6 +662,13 @@
           "numbers"
          ]
         },
+        "right_order": {
+         "enum": [
+          "caramos",
+          "status_first",
+          "clock_last"
+         ]
+        },
         "position": {
          "enum": [
           "bottom",
@@ -726,6 +733,9 @@
         "mark_color": {
          "type": "string",
          "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+        },
+        "tasks": {
+         "type": "boolean"
         }
        }
       },
@@ -804,6 +814,16 @@
         "mark_color": {
          "type": "string",
          "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+        },
+        "right_order": {
+         "enum": [
+          "caramos",
+          "status_first",
+          "clock_last"
+         ]
+        },
+        "tasks": {
+         "type": "boolean"
         }
        }
       },
@@ -845,6 +865,13 @@
          "enum": [
           "dots",
           "numbers"
+         ]
+        },
+        "right_order": {
+         "enum": [
+          "caramos",
+          "status_first",
+          "clock_last"
          ]
         },
         "position": {
@@ -897,6 +924,9 @@
           "intel",
           "true"
          ]
+        },
+        "tasks": {
+         "type": "boolean"
         }
        }
       },
@@ -944,6 +974,13 @@
          "enum": [
           "dots",
           "numbers"
+         ]
+        },
+        "right_order": {
+         "enum": [
+          "caramos",
+          "status_first",
+          "clock_last"
          ]
         },
         "position": {
@@ -1018,6 +1055,9 @@
         "mark_color": {
          "type": "string",
          "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+        },
+        "tasks": {
+         "type": "boolean"
         }
        }
       },
@@ -1083,6 +1123,9 @@
         "mark_color": {
          "type": "string",
          "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+        },
+        "tasks": {
+         "type": "boolean"
         }
        }
       }
@@ -1151,6 +1194,13 @@
          "enum": [
           "dots",
           "numbers"
+         ]
+        },
+        "right_order": {
+         "enum": [
+          "caramos",
+          "status_first",
+          "clock_last"
          ]
         },
         "style": {

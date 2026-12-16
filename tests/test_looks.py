@@ -4410,3 +4410,48 @@ def test_the_option_rows_are_drawn_as_before(tmp_path):
     if os.environ.get("UPDATE_OPTION_ROWS"):
         OPTION_ROWS.write_text(json.dumps(got, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     assert got == json.loads(OPTION_ROWS.read_text(encoding="utf-8"))
+
+
+def test_the_right_side_can_take_another_order():
+    """"Thứ tự góc phải" (gap doc 3.1): the status pill first, or the clock last as on Windows; "Như CaramOS" keeps each
+    bar's own order. What is not in the order (the workspaces before the tray) keeps its place. Xfce: the clock is
+    inside the Control Center's plugin, so only the status's place moves."""
+    def right(pid, slot, **o):
+        modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
+        modules[slot].update(o)
+        sel = engine.resolve(MODS, modules, "light")
+        lay = {m["slot"]: lay for _, m, _, lay in engine.bars(MODS, sel)}[slot]["right"]
+        return lay, [p for p in engine.xfce_layout(MODS, sel) if p["slot"] == slot][-1]["plugins"]
+    own, xf = right("win-light", "taskbar")
+    assert own == ["tray", "printers", "control-center", "clock", "notifications", "help", "show-desktop"]
+    assert right("win-light", "taskbar", right_order="caramos") == (own, xf)
+    lay, xf = right("win-light", "taskbar", right_order="status_first")
+    assert lay[:2] == ["control-center", "tray"] and xf[-4:] == [5, 3, 6, 15]
+    lay, _ = right("caramos", "taskbar", right_order="clock_last")
+    assert lay == ["tray", "printers", "notifications", "control-center", "help", "clock"]
+    lay, _ = right("mac-light", "topbar", right_order="status_first", workspaces_place="right")
+    assert lay[:3] == ["workspaces", "control-center", "tray"]
+
+
+def test_the_bar_can_go_without_its_apps(applet_dirs, monkeypatch, tmp_path):
+    """"Ứng dụng trên thanh" off (gap doc 13.1): no window list on any bar, both editions; the bar keeps its Start
+    button. A bar without the window list is then not broken (engine.NO_TASKS, read by the extension too), and the
+    switch tells how to reach the apps without it."""
+    monkeypatch.setattr(engine, "NO_TASKS", tmp_path / "no-tasks")
+    for pid in ("win-light", "caramos", "caramos-classic", "mac-light", "unity-light"):
+        modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
+        modules["taskbar"]["tasks"] = False
+        sel = engine.resolve(MODS, modules, "light")
+        items = [i for _, _, _, lay in engine.bars(MODS, sel) for z in lay.values() for i in z]
+        assert "tasks" not in items and "start" in items, pid
+        applets = engine.layout(MODS, sel)["enabled-applets"]
+        assert not [a for a in applets if engine.ESSENTIAL[1] in a] and [a for a in applets if engine.ESSENTIAL[0] in a]
+        assert 2 not in [i for p in engine.xfce_layout(MODS, sel) for i in p["plugins"]], pid
+    assert engine.broken(["1:0:bottom"], [WHOLE[0]], applet_dirs) == "no-tasks"
+    engine.NO_TASKS.touch()
+    assert engine.broken(["1:0:bottom"], [WHOLE[0]], applet_dirs) is None
+    assert engine.broken(["1:0:bottom"], WHOLE[1:], applet_dirs) == "no-start"
+    js = (LOOK / "extension" / "caramos-look@caramos" / "extension.js").read_text()
+    assert "const NO_TASKS = GLib.build_filenamev([DIR, 'no-tasks']);" in js and "!(i === 1 && noTasks)" in js
+    o = next(o for o in MODS["taskbar"]["bar"]["options"] if o["key"] == "tasks")
+    assert o["default"] is True and o["advanced"] and "Alt + Tab" in o["off_hint"]["vi"]

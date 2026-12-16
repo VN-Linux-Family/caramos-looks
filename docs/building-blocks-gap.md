@@ -156,7 +156,7 @@ Hôm nay mỗi module có một `layout` cố định (trái, giữa, phải). C
 | `clock_place` | choice | `right`; `center`: đồng hồ một mình ở vùng giữa (đảo riêng khi thanh là đảo); Start và ứng dụng đang ở giữa thì dời sang trái | `right` | Đã làm (16/12) ở `bar`, `shelf`, `islands`, `menubar`. Xfce: plugin có `clock-2` (2.7.0) thì dùng `caramos-clock` (id 240), có ngày âm và lịch như Cinnamon; plugin cũ hơn thì dùng plugin clock của Xfce, không có ngày âm. Control Center tự ẩn đồng hồ của nó. Thanh liền: một panel trong suốt riêng đè lên giữa thanh (`disable-struts`); thanh đảo: đảo giữa. `caramos-clock` bỏ giờ khỏi viên trạng thái, nên "Ngày và âm lịch" ở giữa có thêm giờ phía trước |
 | `workspaces_place` | choice | `none`, `left` (sau nút Start), `right` (trước khay) | `none` | Đã làm (16/12), xem 3.3 |
 | `tray_place` | choice | `right`, `left` | `right` | XML |
-| `right_order` | choice | `caramos`: khay, máy in, thông báo, đồng hồ, Control Center, Góp ý (như hôm nay); `status_first`: trạng thái, pin, khay, thông báo, đồng hồ, Góp ý (như ảnh); `clock_last`: đồng hồ ở cuối, như Windows | `caramos` | XML |
+| `right_order` | choice | `caramos`: khay, máy in, thông báo, đồng hồ, Control Center, Góp ý (như hôm nay); `status_first`: trạng thái, pin, khay, thông báo, đồng hồ, Góp ý (như ảnh); `clock_last`: đồng hồ ở cuối, như Windows | `caramos` | Đã làm (16/12) ở `bar`, `shelf`, `islands`, `menubar`, `dock` ("Thứ tự góc phải", Nâng cao; `engine.RIGHT_ORDERS`). Xfce: đồng hồ nằm trong nút Control Center, nên `status_first` đưa cả đồng hồ lên đầu và `clock_last` giống `caramos` |
 
 Một trình sửa đầy đủ (kéo thả từng mục giữa ba vùng) cần một kiểu lựa chọn mới (`items`) và một màn mới trong
 customize.py. Đề xuất làm sau, khi bốn khoá trên chạy ổn: chúng đủ cho mọi bố cục chủ dự án nêu. Engine đã có sẵn
@@ -619,6 +619,10 @@ diện không đụng tới cài đặt của tài khoản cho tới khi ngườ
    - Lựa chọn `tasks` (switch) ở "Nâng cao" của mọi thanh, mặc định bật. Mọi kiểu chọn nhanh giữ danh sách ứng dụng.
    - Khi tắt, màn chọn nói rõ: "Bấm phím Super để mở ứng dụng, Alt + Tab để đổi cửa sổ."
    - `ESSENTIAL` của engine đổi thành: thanh phải có nút Start; danh sách ứng dụng chỉ bắt buộc khi `tasks` bật.
+   - **Đã làm (16/12):** "Ứng dụng trên thanh" ở `bar`, `shelf`, `islands`, `dock`, `unity`. Tắt thì CaramOS Looks ghi
+     tệp `~/.config/caramos/look/no-tasks` (`engine.NO_TASKS`): `engine.broken`, `xfce.bars_broken` và extension của
+     CaramOS Looks thấy tệp đó thì không coi thanh thiếu danh sách ứng dụng là hỏng. Dock chỉ còn Thùng rác thì bỏ
+     đường kẻ trước nó. Trên Cinnamon, pin của thanh tác vụ giữ nguyên trong tệp thiết lập của nó, chờ giao diện sau.
 2. **Phông monospace: tải về khi cần, qua bộ tải về của CaramOS Looks.**
    - Không cài sẵn trong caramos-ota.
    - Ưu tiên phông Ubuntu đóng gói (`fonts-jetbrains-mono`, `fonts-firacode`, `fonts-ibm-plex`): lấy tệp phông từ gói,
