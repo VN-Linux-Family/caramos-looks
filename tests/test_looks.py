@@ -908,6 +908,47 @@ def test_files_view_options(tmp_path, monkeypatch):
     assert not apply.LOOK_SET.exists()
 
 
+def test_menu_caramos_options(tmp_path, monkeypatch):
+    """Menu CaramOS (Cinnamenu): "Kiểu menu", "Cỡ biểu tượng", "Cỡ menu", "Nhóm Gần đây", "Như trong cài đặt" by
+    default, and "Bỏ nhóm" under "Nâng cao", off. A pick sets Cinnamenu's own setting (both icon sizes, list and
+    grid), only while picked: the account's own comes back after, unless changed in the menu's settings meanwhile."""
+    import apply
+    opts = {o["key"]: o for o in MODS["start-menu"]["cinnamenu"]["options"]}
+    assert list(opts) == ["view", "icon_size", "size", "recent", "flat"]
+    assert all(opts[k]["default"] == "system" and opts[k]["choices"][0]["value"] == "system"
+               for k in ("view", "icon_size", "size", "recent"))
+    assert opts["flat"]["default"] is False and opts["flat"]["advanced"]
+    assert [k for k, o in opts.items() if o.get("xfce") is False] == ["recent", "flat"]  # Whisker: xfce.MENU_WHISKER
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
+    sel = engine.resolve(MODS, active_look("caramos-classic")["modules"], "light")
+    assert sel["start-menu"]["use"] == "cinnamenu"
+    assert "menu-options" not in engine.build_look(MODS, sel, "light", orig, None)
+    assert "menu-options" not in engine.xfce_look(MODS, sel, "light", orig, "", None)
+    picks = {"view": "list", "icon_size": "large", "size": "system", "recent": "hide", "flat": True}
+    sel = engine.resolve(MODS, active_look("caramos-classic", **{"start-menu": picks})["modules"], "light")
+    want = {"view": "list", "icon_size": "large", "recent": "hide", "flat": True}
+    assert engine.build_look(MODS, sel, "light", orig, None)["menu-options"] == want
+    xl = engine.xfce_look(MODS, sel, "light", orig, "", None)
+    assert xl["menu-options"] == want and xl["view"] == 1  # Whisker's list
+    other = engine.resolve(MODS, active_look("win-light", **{"start-menu": {"use": "launchpad"}})["modules"], "light")
+    assert engine.cinnamenu_options(other) == {}  # only under Menu CaramOS
+    monkeypatch.setattr(apply, "LOOK_SET", tmp_path / "look-set.json")
+    own = {"applications-view-mode": 1, "apps-list-icon-size": 24, "apps-grid-icon-size": 64,
+           "custom-menu-width": 800, "custom-menu-height": 530, "show-recents-category": True, "show-categories": True}
+    cm = dict(own)
+    monkeypatch.setattr(apply, "read_setting", lambda applet, key: cm.get(key))
+    monkeypatch.setattr(apply, "write_setting", lambda applet, key, v: cm.__setitem__(key, v))
+    apply.set_menu_options(want)
+    assert cm == {**own, "applications-view-mode": 0, "apps-list-icon-size": 32, "apps-grid-icon-size": 80,
+                  "show-recents-category": False, "show-categories": False}
+    apply.set_menu_options({"size": "small"})
+    assert cm == {**own, "custom-menu-width": 680, "custom-menu-height": 450}
+    cm["custom-menu-width"] = 700  # changed in the menu's settings since: stays so
+    apply.set_menu_options(None)
+    assert cm == {**own, "custom-menu-width": 700}
+    assert not apply.LOOK_SET.exists()
+
+
 def test_desktop_icon_size(tmp_path, monkeypatch):
     """"Cỡ biểu tượng trên màn hình nền": Nemo's zoom level of each screen's desktop (desktop-metadata, as its menu
     "Kích thước biểu tượng" writes it), the rest of the file as it is; back as it was once the pick goes."""

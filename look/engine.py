@@ -1261,6 +1261,19 @@ def files_look(sel):
     return {k: f[k] for k in FILES_OPTIONS if f.get(k, "system") != "system"}
 
 
+# "Menu CaramOS" (Cinnamenu on Cinnamon, Whisker on Xfce): its options picked, "system" (Như trong cài đặt) and "flat"
+# off leave the account's own menu settings (apply.set_menu_options, xfce.set_menu_options).
+CM_OPTIONS = ("view", "icon_size", "size", "recent", "flat")
+
+
+def cinnamenu_options(sel):
+    """{option: pick} of Menu CaramOS's options picked; {} for none, or under another Start menu."""
+    m = sel["start-menu"]
+    if m["use"] != "cinnamenu":
+        return {}
+    return {k: m[k] for k in CM_OPTIONS if m.get(k, "system") not in ("system", False)}
+
+
 TODAY_DEFAULTS = {"lunar": True, "weekday": "full"}
 
 
@@ -1364,6 +1377,8 @@ def build_look(mods, sel, variant, orig, pins):
         look["launcher-options"] = launcher_options(sel)
     if today_options(sel):
         look["today-options"] = today_options(sel)
+    if cinnamenu_options(sel):
+        look["menu-options"] = cinnamenu_options(sel)
     cc = mods["control-center"][sel["control-center"]["use"]]
     hooks = cc.get("hooks", [])
     look["cc-copy"] = "tahoe" if "cc-tahoe" in hooks else "quick" if "cc-quick" in hooks else None
@@ -1702,6 +1717,8 @@ XFCE_VIEW = {"launchpad": 0, "win11": 0}
 # icons too, so the windows behind showed through the labels at 88 (VM, 15/12): the launcher keeps 99 and its card
 # is see-through in its own CSS (start-menu/launcher/xfce.css), so only the card's colour lets the wallpaper through.
 XFCE_OPACITY = {}
+# "Menu CaramOS" on Xfce is Whisker: its "Kiểu menu" is Whisker's /view-mode (xfce.set_menu_options for the rest).
+XFCE_CM_VIEW = {"grid": 0, "list": 1}
 # Whisker set out like the CaramOS look's launcher on Cinnamon (owner, 15/12: Whisker in its icon grid, with the
 # groups): search on top, no name or buttons above it (power is in quick settings), "Recently Used" first, 48 px icons
 # in a 624 x 656 window, and the groups in the menu's own order (CaramOS first: xfce.MENU_ORDER) instead of by name.
@@ -1789,13 +1806,14 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "css": css, "islands": variant if xfce_part(tb, sel["taskbar"], "panel", "bar") == "islands" else None,
             "bg": str(pic) if pic else None,
             "logo": str(start_logo(mods, sel, variant)[0]) if sb["use"] == "khe" else None,  # Whisker: never turns
-            "view": XFCE_VIEW.get(sel["start-menu"]["use"]),
+            "view": XFCE_CM_VIEW.get(cinnamenu_options(sel).get("view"), XFCE_VIEW.get(sel["start-menu"]["use"])),
             "launcher": sel["start-menu"]["use"] == "launcher",  # the Start button: caramos-launcher, else Whisker
             **({"launcher-options": launcher_options(sel)} if launcher_options(sel) else {}),
             **({"start-label": start_label(sel)} if start_label(sel) and "launcher-2" in plugin_features() else {}),
             **cc_tiles_xfce(mods, sel),
             **status_xfce(mods, sel),
             "opacity": XFCE_OPACITY.get(sel["start-menu"]["use"]),
+            **({"menu-options": cinnamenu_options(sel)} if cinnamenu_options(sel) else {}),
             "whisker": XFCE_WHISKER.get(sel["start-menu"]["use"]),
             "nemo": files.get("nemo", {}), **({"files": files_look(sel)} if files_look(sel) else {}),
             "panels": panels, "lotus": xfce_lotus(panels, variant),
