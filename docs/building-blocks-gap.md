@@ -359,6 +359,27 @@ trên phải.
   ngay sau khi Control Center nạp lại lúc đổi sang tối. Không có core, không có OOM, cinnamon-launcher không ghi mã
   thoát. Chạy lại đúng đường đó 32 lần (16 lần bật thẻ, 16 lần tắt) không lặp lại. Sẽ chạy lại đường đổi sang tối trên
   máy thật ở vòng cuối.
+- **Đổi sáng/tối nhanh hơn (16/12).** Trên máy ảo Cinnamon (llvmpipe), một lần đổi mất 19,9 s: 14,1 s là các lần chờ cố
+  định (`settle`), phần còn lại là 28 lời gọi D-Bus tới Cinnamon, 24 lần chạy `gsettings` và nạp lại các applet. Giờ khi
+  `engine.py` chạy (`apply.SKIP_SAME`):
+  - Giá trị gsettings và cài đặt applet giống hệt thì không ghi lại. Bản sao applet giống hệt thì không nạp lại, cũng
+    không chờ. Các lần chờ sau một lần nạp thật vẫn giữ nguyên, vì Cinnamon 6.6 từng đổ khi nạp lại applet liền nhau.
+  - Chờ màu chữ của khay: extension báo đã nạp CSS mới (`Main.caramosLook.pending`), thay cho 2 s cố định. Màu đọc
+    được thì nhớ theo theme, CSS và chỗ khay (`tray-colours.json`), lần sau không chờ nữa.
+  - Bóng cửa sổ: cùng bảng, cùng Cinnamon thì không gửi lại (`shadows.json`).
+  - `nemo-desktop` khởi động lại song song, chờ cái cũ tối đa 3 s rồi SIGTERM. Trước đây có lần chờ 10 s vì cái cũ còn bận
+    từ lần đổi trước.
+  - gsettings và xfconf ghi bằng Gio và D-Bus ngay trong tiến trình, không chạy `gsettings`, `xfconf-query` mỗi lần.
+  - Lần khởi động lại `fcitx5` bị hết giờ không làm hỏng cả lần áp nữa.
+  - Kết quả trên máy ảo, 20 lần đổi liền: `engine.py` xong sau 1,9–3,3 s trên Cinnamon (thường 2,3 s), 2,3–5,2 s trên
+    Xfce. Pid Cinnamon, xfwm4 không đổi, không có tệp crash. 20 lần áp các kiểu liền nhau trên Cinnamon cũng vậy.
+  - Người dùng thấy xong khi Cinnamon hết bận: khoảng 12–14 s sau lúc bấm, trước đây 25 s (có lần 48 s). Đo bằng các lời
+    gọi `Eval` liên tiếp sau lúc bấm: lời gọi chờ khi Cinnamon còn vẽ lại.
+  - **Còn lại trên Cinnamon:** đổi từng thứ một, Cinnamon bận: theme Cinnamon (`org.cinnamon.theme name`) 6–7 s, bộ
+    biểu tượng 4 s (một lần 28 s), theme GTK 1,3–2,5 s, `nemo-desktop` 1,3 s. CSS của giao diện, hình nền và
+    `color-scheme` gần như không tốn gì.
+  - **Còn lại trên Xfce:** mỗi lần đổi, `xfce.write_panels` dừng rồi chạy lại xfce4-panel (khoảng 1,3 s), vì
+    `inactiveColor` trong tệp rc của docklike khác nhau giữa sáng và tối, mà docklike chỉ đọc tệp rc lúc khởi động.
 
 ---
 

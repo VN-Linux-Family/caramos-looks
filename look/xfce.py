@@ -58,7 +58,89 @@ MENU_OPACITY = 99  # the CaramOS look's launcher: round corners need < 100, and 
 
 
 def query(*args):
+    """xfconf-query with args. On engine.py's runs (apply.SKIP_SAME) the forms this file uses go over Xfconf's D-Bus
+    API in-process instead: a light/dark switch made 74 of them, 62 ms each on a slow machine."""
+    import apply as cinnamon
+    if cinnamon.SKIP_SAME:
+        done = query_dbus(args)
+        if done is not None:
+            return done
     return subprocess.run(["xfconf-query", *args], capture_output=True, text=True)
+
+
+# xfconf-query's -t types, as GVariant types.
+XFCONF_TYPES = {"int": "i", "uint": "u", "bool": "b", "string": "s", "double": "d", "int64": "x", "uint64": "t"}
+
+
+def xfconf_call(method, signature, args):
+    """A call to xfconfd (org.xfce.Xfconf), which D-Bus starts if needed, as for xfconf-query."""
+    from gi.repository import Gio, GLib
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    return bus.call_sync("org.xfce.Xfconf", "/org/xfce/Xfconf", "org.xfce.Xfconf", method,
+                         GLib.Variant(signature, args), None, Gio.DBusCallFlags.NONE, 5000, None).unpack()
+
+
+def xfconf_text(value):
+    """A value from Xfconf as xfconf-query prints it; None for one it may print otherwise (a double)."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, str)):
+        return str(value)
+    return None
+
+
+def query_dbus(args):
+    """query(*args) in-process, as subprocess.run would give it back (returncode, stdout, stderr); None for any other
+    form, or when it cannot (no bus): xfconf-query then."""
+    from types import SimpleNamespace
+    from gi.repository import GLib
+    a = list(args)
+    done = lambda code=0, out="": SimpleNamespace(returncode=code, stdout=out, stderr="")  # noqa: E731
+    try:
+        if len(a) == 5 and a[0] == "-c" and a[2:4] == ["-l", "-p"]:
+            names = sorted(xfconf_call("GetAllProperties", "(ss)", (a[1], a[4]))[0])
+            return done(out="".join(f"{n}\n" for n in names))
+        if len(a) < 4 or a[0] != "-c" or a[2] != "-p":
+            return None
+        channel, prop, rest = a[1], a[3], a[4:]
+        if not rest:
+            try:
+                value = xfconf_call("GetProperty", "(ss)", (channel, prop))[0]
+            except GLib.Error:
+                return done(1)  # no such property
+            items = value if isinstance(value, list) else None
+            texts = [xfconf_text(v) for v in (items if items is not None else [value])]
+            if None in texts:
+                return None
+            if items is not None:
+                return done(out=f"Value is an array with {len(texts)} items:\n\n" + "".join(f"{t}\n" for t in texts))
+            return done(out=texts[0] + "\n")
+        if rest in (["-r"], ["-r", "-R"]):
+            try:
+                xfconf_call("ResetProperty", "(ssb)", (channel, prop, rest == ["-r", "-R"]))
+            except GLib.Error:
+                pass  # nothing to drop, as xfconf-query
+            return done()
+        if rest[:1] != ["-n"]:
+            return None
+        rest = rest[1:]
+        array = rest[:1] == ["-a"]
+        rest = rest[1:] if array else rest
+        if not rest or len(rest) % 4 or (len(rest) > 4 and not array):
+            return None
+        values = []
+        for i in range(0, len(rest), 4):
+            t, typ, s_, text = rest[i:i + 4]
+            if t != "-t" or s_ != "-s" or typ not in XFCONF_TYPES:
+                return None
+            code = XFCONF_TYPES[typ]
+            v = text == "true" if code == "b" else float(text) if code == "d" else text if code == "s" else int(text)
+            values.append(GLib.Variant(code, v))
+        value = GLib.Variant("av", values) if array else values[0]
+        xfconf_call("SetProperty", "(ssv)", (channel, prop, value))
+        return done()
+    except Exception:
+        return None
 
 
 def get(channel, prop):
@@ -361,6 +443,9 @@ def first_backdrops():
 # ---------------------------------------------------------------- apply
 
 def gset(schema, key, value):
+    import apply as cinnamon
+    if cinnamon.SKIP_SAME and (cinnamon.gs_same(schema, key, value) or cinnamon.gs_write(schema, key, value)):
+        return  # engine.py's runs: in-process, and not at all when already so (apply.gset)
     subprocess.run(["gsettings", "set", schema, key, value], capture_output=True)
 
 

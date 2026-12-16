@@ -3174,7 +3174,9 @@ def parse_changes(args, chosen):
 
 
 def main(argv):
+    import apply
     import download
+    apply.SKIP_SAME = True  # a setting already so is not written again, nor waited for (apply.gs_same)
     try:
         commands(argv)
     except download.DownloadError as e:
