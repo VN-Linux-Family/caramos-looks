@@ -22,7 +22,8 @@ EN = json.loads((LOOK / "en.json").read_text(encoding="utf-8"))
 # Vietnamese that is not words on screen: the wallpapers' folder (a name on disk, shared by every language), the
 # Pictures folder when user-dirs.dirs is missing, and the Trash entry's Name[vi].
 NOT_WORDS = {"Hình nền giao diện", "Ảnh",
-             "%A, ngày %-e tháng %-m năm %Y"}  # a date format, picked by LC_TIME (words.TIME_LANG), not by tr
+             "%A, ngày %-e tháng %-m năm %Y",  # date formats, picked by LC_TIME (words.TIME_LANG), not by tr
+             "%A %H:%M, %-d tháng %-m"}
 NOT_WORDS_FILES = {"xfce.py"}  # the generated theme's Name[vi]/Comment[vi] and a CSS comment, not shown through tr
 
 
