@@ -982,3 +982,25 @@ def test_gtk_css_is_written_before_the_panel_starts_again(monkeypatch, tmp_path)
     with pytest.raises(SystemExit):
         engine.apply_xfce({}, {}, apply.MARK + "\ndark")
     assert order == [("panel", "mine")]
+
+
+def test_a_choice_can_be_cinnamon_only():
+    """A choice marked "xfce": false: customize.py does not show it on Xfce (engine.xfce_option) and the engine takes
+    the option's default there when a look picked it (engine.xfce_options), as for a whole option so marked. Made for
+    the Thanh trên's "Một dải nổi", which Xfce cannot draw; any module may mark a choice so."""
+    opt = {"key": "style", "type": "choice", "default": "strip",
+           "choices": [{"value": "strip"}, {"value": "islands"}, {"value": "floating", "xfce": False}]}
+    m = {"options": [opt, {"key": "float", "type": "int", "default": 4, "min": 0, "max": 12}]}
+    assert [c["value"] for c in engine.xfce_option(opt)["choices"]] == ["strip", "islands"]
+    assert engine.xfce_option(m["options"][1]) is m["options"][1]
+    assert engine.xfce_options(m, {"style": "floating", "float": 8}) == {"style": "strip", "float": 8}
+    assert engine.xfce_options(m, {"style": "islands", "float": 8}) == {"style": "islands", "float": 8}
+    customize = (pathlib.Path(engine.__file__).parent / "customize.py").read_text(encoding="utf-8")
+    assert "engine.xfce_option(o) if XFCE else o" in customize
+    # A default is never a choice Xfce does not show.
+    for slot, mods in engine.load_modules().items():
+        for mod in mods.values():
+            for o in mod.get("options", []):
+                off = [c["value"] for c in o.get("choices", []) if c.get("xfce") is False]
+                assert engine.by_variant(o["default"], "light") not in off and \
+                    engine.by_variant(o["default"], "dark") not in off, (slot, mod["id"], o["key"])
