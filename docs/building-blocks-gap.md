@@ -682,6 +682,9 @@ diện không đụng tới cài đặt của tài khoản cho tới khi ngườ
   (id 241, tính năng `today-1`) với hai thuộc tính `lunar` (bool) và `weekday` (`full`, `short`). Ô này vẽ như applet
   Cinnamon và bấm vào thì mở lịch của plugin. Khi plugin có `today-1`, CaramOS Looks mở trang Hôm nay và ghi hai thuộc
   tính đó. Việc đặt ô vào đầu thanh thuộc phần bố cục thanh.
+- **Đã làm (16/12):** khi plugin có `today-1`, thanh kiểu Windows trên Xfce có `caramos-today` (`engine.XFCE_TODAY`,
+  id 270) ở đầu thanh, trước Start và các ứng dụng, như trên Cinnamon. Với "Căn trái", ô này nằm ở đầu góc phải.
+  Chọn "Không có" ở trang Hôm nay thì thanh như cũ. Đã kiểm trên máy ảo Xfce 1.5.4 với plugin 2.11.0.
 
 ---
 

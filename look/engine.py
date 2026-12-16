@@ -625,7 +625,7 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         has.update(HAS_TASKLIST=XFCE_TASKLIST in held, HAS_MIDDLE_CLOCK=XFCE_CLOCK in held,
                    MC_KIND=xfce_center_clock(sel)[0], MC_BUTTON=XFCE_CLOCK_CSS[xfce_center_clock(sel)[0]][0],
                    MC_LABEL=XFCE_CLOCK_CSS[xfce_center_clock(sel)[0]][1], HAS_TRASH=XFCE_TRASH in held,
-                   HAS_APPNAME=XFCE_APPNAME in held, QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
+                   HAS_APPNAME=XFCE_APPNAME in held, HAS_TODAY=XFCE_TODAY in held, QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
                    QUICK_HOVER="".join(f"#launcher-{i} button:hover,\n" for i in quick))
         # The drawings compose() made; at login (refresh_layer) the folder it made when the look was applied.
         drawn = ASSETS_NOW.get((slot, m["id"])) or build_assets(slot, m, {
@@ -1047,17 +1047,23 @@ def xfce_layout(mods, sel, pins=None):
         if any("appname" in items for items in lay.values()) and "appname-1" in plugin_features():
             own.append([XFCE_APPNAME, "caramos-appname", {"bold": ["bool", bool(o.get("bold", True))]}])
 
+        if any("today" in items for items in lay.values()) and "today-1" in plugin_features():
+            # "Hôm nay": its options are xfce.write_today's (look["today-options"]), none here
+            own.append([XFCE_TODAY, "caramos-today", {}])
+
         def plugins_of(item):
             if item == "workspaces":
                 return [XFCE_PAGER]
             if item == "tasks" and own and o.get("labels") and side != "left":
-                return [i for i, _, _ in own if i not in (XFCE_TRASH, XFCE_CLOCK, XFCE_PAGER, XFCE_APPNAME)]
+                return [i for i, _, _ in own if i not in (XFCE_TRASH, XFCE_CLOCK, XFCE_PAGER, XFCE_APPNAME, XFCE_TODAY)]
             if item == "launchers":
                 return [i for i, _, _ in own if i == XFCE_TRASH]
             if item == "clock" and "clock" in lay["center"]:
                 return [XFCE_CLOCK]
             if item == "appname":
                 return [i for i, _, _ in own if i == XFCE_APPNAME]
+            if item == "today":
+                return [i for i, _, _ in own if i == XFCE_TODAY]
             return [XFCE_ITEMS[item]] if item in XFCE_ITEMS else []
         ids = {z: list(dict.fromkeys(i for item in items for i in plugins_of(item))) for z, items in lay.items()}
         base = {"slot": m["slot"], "module": m["id"], "size": panel_expr([m["panel"]["height"]], env)[0],
