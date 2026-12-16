@@ -604,7 +604,13 @@ diện không đụng tới cài đặt của tài khoản cho tới khi ngườ
 - Nemo trên cả hai bản, qua gsettings: `default-folder-viewer`, `default-zoom-level` của từng kiểu xem, `start-with-sidebar`, `show-location-entry`.
 - Xfce còn có Thunar: thư mục mở bằng Nemo (`xdg-mime`, biểu tượng "Files"), nhưng Thunar có sẵn, chạy nền và là FileManager của Xfce (`helpers.rc`). Thunar nhận `/last-view`, `/last-*-view-zoom-level`, `/last-side-pane` (`void` là ẩn) và `/last-location-bar`.
 - Mỗi giá trị chỉ được ghi khi đang chọn. Bỏ chọn thì giá trị cũ của tài khoản quay lại, trừ khi người dùng đã tự đổi sau đó (`follow_setting`).
-- Chưa làm: `finder` và `explorer` tự đặt sẵn vài lựa chọn. Việc này sẽ đổi các preset, nên cần chủ dự án quyết.
+- Đã chốt (16/12): preset và module (`finder`, `explorer`) không đặt sẵn lựa chọn nào của Tệp. Đổi look không được đổi cách thư mục mở ra; mọi preset giữ "Như trong cài đặt".
+
+**Đã làm (16/12): Hôm nay (Cinnamon), kiểm trên máy ảo 1.5.4.**
+- `lunar` (switch "Ngày âm lịch", mặc định bật). Tắt thì chỉ còn dòng ngày; hình trăng vẫn còn.
+- `weekday` ("Thứ": `full` "Thứ Tư", `short` "T4"; tiếng Anh Wednesday/Wed).
+- Lựa chọn khác mặc định được ghi vào `~/.config/caramos/look/today.json`, applet đọc khi khởi động. Đổi lựa chọn thì applet nạp lại. Để mặc định thì không có file, nên các preset không đổi.
+- Xfce: trang Hôm nay vẫn ẩn. Khi plugin có phần "Hôm nay" (đặc tả `docs/xfce-plugin-spec-today.md`), plugin dùng cùng hai lựa chọn này.
 
 ---
 

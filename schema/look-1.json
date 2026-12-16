@@ -1244,6 +1244,15 @@
        "properties": {
         "use": {
          "const": "today"
+        },
+        "lunar": {
+         "type": "boolean"
+        },
+        "weekday": {
+         "enum": [
+          "full",
+          "short"
+         ]
         }
        }
       }

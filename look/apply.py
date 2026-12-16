@@ -1071,6 +1071,19 @@ def cal_copy(on):
     return existed
 
 
+TODAY_OPTIONS = HOME / ".config/caramos/look/today.json"
+
+
+def today_options(options):
+    """TODAY_OPTIONS for the "Hôm nay" applet ("Ngày âm lịch", "Thứ"): those not at their default, no file when there
+    are none. The applet reads it when it starts (apply() reloads it)."""
+    if options:
+        TODAY_OPTIONS.parent.mkdir(parents=True, exist_ok=True)
+        TODAY_OPTIONS.write_text(json.dumps(options, sort_keys=True), encoding="utf-8")
+    else:
+        TODAY_OPTIONS.unlink(missing_ok=True)
+
+
 def today_copy(on):
     """"Hôm nay" (Windows taskbar, left end): the look's own applet, with the lunar block of CaramOS's calendar applet
     copied in as lunar.js. Returns True when an applet that was running changed."""
@@ -1571,7 +1584,11 @@ def apply(look):
         dbus("ReloadXlet", "(ss)", (MENU[0], "APPLET"))
         settle(2.5)
     xlet_names()  # before the applets load: Cinnamon reads an applet's catalog once
-    if today_copy(any(":caramos-today@caramos:" in a for a in look["enabled-applets"])):
+    old = TODAY_OPTIONS.read_text(encoding="utf-8") if TODAY_OPTIONS.exists() else None
+    today_options(look.get("today-options"))
+    new = TODAY_OPTIONS.read_text(encoding="utf-8") if TODAY_OPTIONS.exists() else None
+    today_on = any(":caramos-today@caramos:" in a for a in look["enabled-applets"])
+    if today_copy(today_on) or (today_on and old != new):
         dbus("ReloadXlet", "(ss)", ("caramos-today@caramos", "APPLET"))
     if cal_copy(look.get("cal-lunar", False)) or look.get("cal-lunar"):
         dbus("ReloadXlet", "(ss)", (CAL[0], "APPLET"))
