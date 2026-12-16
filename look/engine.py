@@ -1203,6 +1203,15 @@ def cc_tiles_xfce(mods, sel):
     return {"cc-tiles": [c for c in sel["control-center"].get("tiles", []) if c not in hidden]}
 
 
+FILES_OPTIONS = ("view", "icon_size", "sidebar", "path")
+
+
+def files_look(sel):
+    """"Tệp": {option: pick} of those picked (not "system", Như trong cài đặt); apply.set_files, xfce.set_files."""
+    f = sel["files"]
+    return {k: f[k] for k in FILES_OPTIONS if f.get(k, "system") != "system"}
+
+
 def desktop_look(sel):
     """What Hình nền picks besides the picture: "fit" (FIT's key), "desktop-icons" False and "desktop-icon-size"
     (DESKTOP_ICON_SIZE's key), only when picked; the account's own stays otherwise (apply.follow_setting)."""
@@ -1324,6 +1333,8 @@ def build_look(mods, sel, variant, orig, pins):
     files = mods["files"][sel["files"]["use"]]
     if "nemo" in files:
         look["nemo"] = {tuple(k.split(" ")): v for k, v in files["nemo"].items()}
+    if files_look(sel):
+        look["files"] = files_look(sel)
     wp = sel["wallpaper"]["file"]
     look["bg"] = None if wp == "caramos" else wp if wp.startswith("/") else f"{apply.WALLS}/{wp}"
     look.update(desktop_look(sel))
@@ -1715,7 +1726,8 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             **cc_tiles_xfce(mods, sel),
             "opacity": XFCE_OPACITY.get(sel["start-menu"]["use"]),
             "whisker": XFCE_WHISKER.get(sel["start-menu"]["use"]),
-            "nemo": files.get("nemo", {}), "panels": panels, "lotus": xfce_lotus(panels, variant),
+            "nemo": files.get("nemo", {}), **({"files": files_look(sel)} if files_look(sel) else {}),
+            "panels": panels, "lotus": xfce_lotus(panels, variant),
             "clock": xfce_clock(sel),
             "workspace-numbers": any("workspaces" in z and o.get("workspaces") == "numbers"
                                      for _, _, o, lay in bars(mods, sel) for z in lay.values()),

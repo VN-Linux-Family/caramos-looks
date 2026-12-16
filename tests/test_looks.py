@@ -864,6 +864,50 @@ def test_wallpaper_position_and_desktop_icons(tmp_path, monkeypatch):
     assert gs == {"picture-options": "'centered'", "desktop-layout": "'true::false'"}
 
 
+def test_files_view_options(tmp_path, monkeypatch):
+    """Tệp: "Cách xem", "Cỡ biểu tượng", "Thanh bên", "Đường dẫn" in each Files style, "Như trong cài đặt" by default
+    (every preset as before). A pick sets Nemo's own setting (by view for the size), only while picked: the account's
+    own comes back after, unless changed by hand meanwhile."""
+    import apply
+    for mid, m in MODS["files"].items():
+        opts = {o["key"]: o for o in m["options"]}
+        assert list(opts) == ["view", "icon_size", "sidebar", "path"], mid
+        assert all(o["default"] == "system" and o["choices"][0]["value"] == "system" for o in opts.values()), mid
+        assert not any("xfce" in o for o in opts.values()), mid  # Nemo and Thunar on Xfce too (xfce.set_files)
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
+    sel = engine.resolve(MODS, active_look("win-light")["modules"], "light")
+    assert "files" not in engine.build_look(MODS, sel, "light", orig, None)
+    assert "files" not in engine.xfce_look(MODS, sel, "light", orig, "", None)
+    sel = engine.resolve(MODS, active_look("win-light", files={"view": "list", "icon_size": "large", "sidebar": "hide",
+                                                                "path": "system"})["modules"], "light")
+    want = {"view": "list", "icon_size": "large", "sidebar": "hide"}
+    assert engine.build_look(MODS, sel, "light", orig, None)["files"] == want
+    assert engine.xfce_look(MODS, sel, "light", orig, "", None)["files"] == want
+    monkeypatch.setattr(apply, "LOOK_SET", tmp_path / "look-set.json")
+    own = {("org.nemo.preferences", "default-folder-viewer"): "'icon-view'",
+           ("org.nemo.icon-view", "default-zoom-level"): "'standard'",
+           ("org.nemo.list-view", "default-zoom-level"): "'smaller'",
+           ("org.nemo.compact-view", "default-zoom-level"): "'standard'",
+           ("org.nemo.window-state", "start-with-sidebar"): "true",
+           ("org.nemo.preferences", "show-location-entry"): "false"}
+    gs = dict(own)
+    monkeypatch.setattr(apply, "run", lambda *a: gs[(a[-2], a[-1])])
+    monkeypatch.setattr(apply, "gset", lambda s, k, v: gs.__setitem__((s, k), v if v in ("true", "false") else f"'{v}'"))
+    apply.set_files(want)
+    assert gs == {**own, ("org.nemo.preferences", "default-folder-viewer"): "'list-view'",
+                  ("org.nemo.icon-view", "default-zoom-level"): "'large'",
+                  ("org.nemo.list-view", "default-zoom-level"): "'small'",
+                  ("org.nemo.compact-view", "default-zoom-level"): "'large'",
+                  ("org.nemo.window-state", "start-with-sidebar"): "false"}
+    apply.set_files({"path": "entry"})
+    assert gs == {**own, ("org.nemo.preferences", "show-location-entry"): "true"}
+    gs[("org.nemo.preferences", "show-location-entry")] = "false"  # changed in Nemo by hand since: stays so
+    gs[("org.nemo.preferences", "default-folder-viewer")] = "'compact-view'"
+    apply.set_files(None)
+    assert gs == {**own, ("org.nemo.preferences", "default-folder-viewer"): "'compact-view'"}
+    assert not apply.LOOK_SET.exists()
+
+
 def test_desktop_icon_size(tmp_path, monkeypatch):
     """"Cỡ biểu tượng trên màn hình nền": Nemo's zoom level of each screen's desktop (desktop-metadata, as its menu
     "Kích thước biểu tượng" writes it), the rest of the file as it is; back as it was once the pick goes."""

@@ -343,6 +343,36 @@
        "properties": {
         "use": {
          "const": "caramos"
+        },
+        "view": {
+         "enum": [
+          "system",
+          "icon",
+          "list",
+          "compact"
+         ]
+        },
+        "icon_size": {
+         "enum": [
+          "system",
+          "small",
+          "normal",
+          "large"
+         ]
+        },
+        "sidebar": {
+         "enum": [
+          "system",
+          "show",
+          "hide"
+         ]
+        },
+        "path": {
+         "enum": [
+          "system",
+          "buttons",
+          "entry"
+         ]
         }
        }
       },
@@ -355,6 +385,36 @@
        "properties": {
         "use": {
          "const": "explorer"
+        },
+        "view": {
+         "enum": [
+          "system",
+          "icon",
+          "list",
+          "compact"
+         ]
+        },
+        "icon_size": {
+         "enum": [
+          "system",
+          "small",
+          "normal",
+          "large"
+         ]
+        },
+        "sidebar": {
+         "enum": [
+          "system",
+          "show",
+          "hide"
+         ]
+        },
+        "path": {
+         "enum": [
+          "system",
+          "buttons",
+          "entry"
+         ]
         }
        }
       },
@@ -367,6 +427,36 @@
        "properties": {
         "use": {
          "const": "finder"
+        },
+        "view": {
+         "enum": [
+          "system",
+          "icon",
+          "list",
+          "compact"
+         ]
+        },
+        "icon_size": {
+         "enum": [
+          "system",
+          "small",
+          "normal",
+          "large"
+         ]
+        },
+        "sidebar": {
+         "enum": [
+          "system",
+          "show",
+          "hide"
+         ]
+        },
+        "path": {
+         "enum": [
+          "system",
+          "buttons",
+          "entry"
+         ]
         }
        }
       }
