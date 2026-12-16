@@ -84,7 +84,8 @@ def test_module_json(slot, mid):
         else:
             assert v in allowed, key
     for o in m.get("options", []):
-        assert o.get("xfce", False) is False, f"{o['key']}: \"xfce\" may only be false (Xfce has no such thing)"
+        # false (Xfce has no such thing), or the xfce4-caramos-plugin feature that brings it (engine.xfce_off)
+        assert o.get("xfce", False) is False or o["xfce"] in engine.XFCE_FEATURES, f"{o['key']}: \"xfce\""
     if m.get("xfce", {}).get("background") == "color":
         assert {"color", "transparency"} <= {o["key"] for o in m.get("options", [])}
     keys = [o["key"] for o in m.get("options", [])]
