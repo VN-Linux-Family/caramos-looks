@@ -116,6 +116,7 @@ function load() {
     }
     serial++;
     restyle();
+    Main.caramosLook = {pending: false, serial};
     return GLib.SOURCE_REMOVE;
 }
 
@@ -123,6 +124,8 @@ function later() {
     // The engine writes once; editors and copies may write in pieces. Load once things are quiet.
     if (timer) GLib.source_remove(timer);
     timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, load);
+    // apply.wait_for_look(): the engine waits for this load, not for a fixed time.
+    Main.caramosLook = {pending: true, serial};
 }
 
 function goBackIfNeverKept() {
@@ -625,6 +628,7 @@ function disable() {
     summaryDisable();
     if (timer) GLib.source_remove(timer);
     timer = 0;
+    delete Main.caramosLook;  // apply.wait_for_look(): no extension, the fixed wait
     if (checkTimer) GLib.source_remove(checkTimer);
     checkTimer = 0;
     if (autoDarkTimer) GLib.source_remove(autoDarkTimer);

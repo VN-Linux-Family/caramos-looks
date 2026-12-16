@@ -1105,7 +1105,7 @@ def test_desktop_icon_size(tmp_path, monkeypatch):
     apply.set_desktop_icon_size({})
     assert apply.desktop_zooms() == {"desktop-monitor-0": "5", "desktop-monitor-1": "3"}
     text = (LOOK / "apply.py").read_text(encoding="utf-8")
-    assert text.index("set_desktop_icon_size(look)") < text.index('["nemo-desktop", "--quit"]')
+    assert text.index("set_desktop_icon_size(look)") < text.index("        restart_nemo_desktop()")
 
 
 def test_slideshow(tmp_path, monkeypatch):
@@ -2747,7 +2747,7 @@ def test_before_the_desktop_starts_nothing_waits_for_or_starts_a_part_of_it(tmp_
     body = text[text.index("def apply(look):"):]
     body = body.split("\ndef ")[0]
     assert "time.sleep(" not in body.replace("            time.sleep(0.1)", "")  # only the nemo-desktop wait, live
-    assert "    if LIVE:\n        subprocess.run([\"nemo-desktop\", \"--quit\"]" in body
+    assert "    if LIVE and SKIP_SAME:\n" in body and "    elif LIVE:\n        restart_nemo_desktop()" in body
     assert 'if "shadows" in look and LIVE:' in body
     assert not xfce.live()
     stops = []
@@ -5149,3 +5149,111 @@ def test_new_notifications_can_show_as_words_or_a_bell(copies):
     assert apply.notif_copy(None) is True and not apply.NOTIF_USER.exists()
     apply.NOTIF_JS.write_text("// rewritten\n")  # a patch that no longer fits: the stock applet
     assert apply.notif_copy(choice) is False and not apply.NOTIF_USER.exists()
+
+
+def test_a_switch_skips_what_changes_nothing(tmp_path, monkeypatch):
+    """engine.py's runs (apply.SKIP_SAME): a gsettings value already so is not written again, an applet copy rewritten
+    the same is not reloaded (nor waited for), an applet setting already so is not sent to Cinnamon. Code calling
+    apply.py on its own (SKIP_SAME off) does as before."""
+    import apply
+    values = {("org.cinnamon", "panel-zone-icon-sizes"): '[{"panelId": 1, "left": 60, "center": 60, "right": 60}]',
+              ("org.cinnamon.theme", "name"): "caramos-mactahoe-dark", ("org.cinnamon", "panels-height"): ["1:84"]}
+    monkeypatch.setattr(apply, "gs_now", lambda s, k: values.get((s, k)))
+    monkeypatch.setattr(apply, "SKIP_SAME", True)
+    assert apply.gs_same("org.cinnamon", "panel-zone-icon-sizes",
+                         json.dumps([{"panelId": 1, "left": 60, "center": 60, "right": 60}]))  # other spacing
+    assert apply.gs_same("org.cinnamon.theme", "name", "caramos-mactahoe-dark")
+    assert apply.gs_same("org.cinnamon.theme", "name", "'caramos-mactahoe-dark'")
+    assert not apply.gs_same("org.cinnamon.theme", "name", "caramos-mactahoe-light")
+    assert apply.gs_same("org.cinnamon", "panels-height", ["1:84"])
+    assert not apply.gs_same("org.cinnamon", "panels-height", ["1:40"])
+    assert not apply.gs_same("org.cinnamon", "unknown-key", "x")  # cannot tell: written
+    copy = tmp_path / "applet"
+    copy.mkdir()
+    (copy / "applet.js").write_text("one")
+    assert apply.copy_changed(copy, lambda: (copy / "applet.js").write_text("one") or True) is False
+    assert apply.copy_changed(copy, lambda: (copy / "applet.js").write_text("two") or True) is True
+    assert not apply.copy_changed(copy, lambda: (copy / "applet.js").write_text("three") and False)  # make(): no
+    sent = []
+    monkeypatch.setattr(apply, "dbus", lambda *a: sent.append(a))
+    spice = tmp_path / "0.json"
+    spice.write_text(json.dumps({"pinned-apps": {"value": ["a.desktop"]}}))
+    monkeypatch.setattr(apply, "spice_file", lambda uuid, inst: spice)
+    assert apply.write_setting(("grouped-window-list@cinnamon.org", 0), "pinned-apps", ["a.desktop"]) is False
+    assert sent == []
+    assert apply.write_setting(("grouped-window-list@cinnamon.org", 0), "pinned-apps", ["b.desktop"]) is True
+    assert len(sent) == 1
+    monkeypatch.setattr(apply, "SKIP_SAME", False)
+    assert not apply.gs_same("org.cinnamon.theme", "name", "caramos-mactahoe-dark")
+    assert apply.copy_changed(copy, lambda: True) is True
+
+
+def test_the_tray_colour_is_waited_for_once(tmp_path, monkeypatch):
+    """The tray's text colour (Lotus's V follows it): read after the new theme and stylesheet are on (wait_for_look),
+    then known for that theme, stylesheet and bar, so a light/dark switch ends without waiting for Cinnamon."""
+    import apply
+    monkeypatch.setattr(apply, "SKIP_SAME", True)
+    monkeypatch.setattr(apply, "LIVE", True)
+    monkeypatch.setattr(apply, "TRAY_COLOURS", tmp_path / "tray-colours.json")
+    monkeypatch.setattr(engine, "CSS_OUT", tmp_path / "cinnamon.css")
+    engine.CSS_OUT.write_text("/* dark */")
+    waited, read = [], []
+    wait_for_look = apply.wait_for_look
+    monkeypatch.setattr(apply, "wait_for_look", lambda: waited.append(1))
+    monkeypatch.setattr(apply, "tray_text_colour", lambda: read.append(1) or "#ffffff")
+    look = {"theme": "caramos-mactahoe-dark", "enabled-applets": ["panel1:right:3:systray@cinnamon.org:9"]}
+    assert apply.tray_colour_now(look) == "#ffffff" and waited == [1] and read == [1]
+    assert apply.tray_colour_now(look) == "#ffffff" and waited == [1] and read == [1]  # known
+    engine.CSS_OUT.write_text("/* light */")
+    assert apply.tray_colour_now(look) == "#ffffff" and waited == [1, 1]  # another stylesheet: read again
+    # The extension's signal: loaded (0), still loading (1), or an older extension without it (-1: the fixed 2 s).
+    states = iter([1, 1, 0])
+    slept = []
+    monkeypatch.setattr(apply, "cinnamon_eval", lambda js: next(states))
+    monkeypatch.setattr(apply.time, "sleep", lambda s: slept.append(s))
+    wait_for_look()
+    assert slept == [0.05, 0.05]
+    monkeypatch.setattr(apply, "cinnamon_eval", lambda js: -1)
+    slept.clear()
+    wait_for_look()
+    assert slept == [2]
+
+
+def test_xfconf_in_process_answers_as_xfconf_query(monkeypatch):
+    """xfce.query() on engine.py's runs: Xfconf's D-Bus API in-process, with xfconf-query's output for what this file
+    reads (scalars, arrays), and xfconf-query itself for anything else."""
+    import apply
+    import xfce
+    from gi.repository import GLib
+    store = {("xfce4-panel", "/panels"): [1, 2], ("xsettings", "/Net/ThemeName"): "caramos-dark",
+             ("xfwm4", "/general/use_compositing"): True, ("x", "/d"): 1.5}
+    calls = []
+
+    def call(method, sig, args):
+        calls.append((method, args))
+        if method == "GetProperty":
+            if args not in store:
+                raise GLib.Error("no such property")
+            return (store[args],)
+        if method == "GetAllProperties":
+            return ({k[1]: v for k, v in store.items() if k[0] == args[0]},)
+        if method == "SetProperty":
+            store[args[:2]] = args[2].unpack()
+        if method == "ResetProperty":
+            store.pop(args[:2], None)
+        return ()
+    monkeypatch.setattr(xfce, "xfconf_call", call)
+    monkeypatch.setattr(apply, "SKIP_SAME", True)
+    assert xfce.get("xfce4-panel", "/panels") == ["1", "2"]
+    assert xfce.get("xsettings", "/Net/ThemeName") == "caramos-dark"
+    assert xfce.get("xfwm4", "/general/use_compositing") == "true"
+    assert xfce.get("xfwm4", "/nothing") is None
+    xfce.put("xfce4-panel", "/panels", "int", [1, 2, 3])
+    assert store[("xfce4-panel", "/panels")] == [1, 2, 3]
+    xfce.put("xsettings", "/Gtk/OverlayScrolling", "bool", False)
+    assert store[("xsettings", "/Gtk/OverlayScrolling")] is False
+    xfce.reset("xsettings", "/Gtk/OverlayScrolling")
+    assert ("xsettings", "/Gtk/OverlayScrolling") not in store
+    assert xfce.props("xfce4-panel") == ["/panels"]
+    assert xfce.query_dbus(("-c", "x", "-p", "/d")) is None  # a double: xfconf-query prints it
+    assert xfce.query_dbus(("-c", "xfce4-panel", "-l", "-v")) is None  # another form

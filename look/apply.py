@@ -84,7 +84,76 @@ LIVE = True
 def settle(seconds):
     """Give the running desktop time to take a change in (nothing to wait for before it starts)."""
     if LIVE:
+        trace(f"settle {seconds}")
         time.sleep(seconds)
+
+
+TRACE_START = time.monotonic()
+# engine.py's own runs: a gsettings write that changes nothing is left out (Cinnamon may reload its theme for it), and
+# so is the wait after it. Off for code calling apply.py's functions on its own (the tests).
+SKIP_SAME = False
+
+
+def tree_files(path):
+    """{relative path: bytes} of an applet copy's files ({} without one): to tell whether rewriting it changed it."""
+    path = pathlib.Path(path)
+    if not path.is_dir():
+        return {}
+    return {str(f.relative_to(path)): f.read_bytes() for f in sorted(path.rglob("*")) if f.is_file()}
+
+
+def copy_changed(path, make):
+    """make() rewrites the applet copy at path; its result, but False when its files came out as they were: nothing
+    for Cinnamon to reload, and nothing to wait for (back-to-back reloads crashed Cinnamon 6.6, so every real one
+    keeps its settle)."""
+    if not SKIP_SAME:
+        return make()
+    before = tree_files(path)
+    result = make()
+    return result and tree_files(path) != before
+
+
+def gs_now(schema, key):
+    """A setting's value now (as Python: str, list, int, bool), read in-process; None when it cannot be read."""
+    try:
+        from gi.repository import Gio
+        source = Gio.SettingsSchemaSource.get_default()
+        found = source.lookup(schema, True) if source else None
+        if found is None or not found.has_key(key):
+            return None
+        return Gio.Settings.new(schema).get_value(key).unpack()
+    except Exception:
+        return None
+
+
+def gs_same(schema, key, value):
+    """Whether gset(schema, key, value) would change nothing (only on engine.py's runs, SKIP_SAME)."""
+    if not (SKIP_SAME and LIVE):
+        return False
+    now = gs_now(schema, key)
+    if now is None:
+        return False
+    if isinstance(now, str) and isinstance(value, str):
+        if now == value:  # a bare string, as gsettings takes it
+            return True
+        try:  # a string setting holding JSON (the panel zones), in other spacing
+            if json.loads(now) == json.loads(value):
+                return True
+        except ValueError:
+            pass
+    if isinstance(value, str):
+        try:
+            from gi.repository import GLib
+            value = GLib.Variant.parse(None, value, None, None).unpack()
+        except Exception:
+            return False
+    return now == value
+
+
+def trace(step):
+    """CARAMOS_LOOK_TRACE=1: each step of apply() with the seconds since the engine started, on stderr."""
+    if os.environ.get("CARAMOS_LOOK_TRACE"):
+        print(f"trace {time.monotonic() - TRACE_START:6.2f} {step}", file=sys.stderr, flush=True)
 
 
 def cinnamon_version():
@@ -492,7 +561,38 @@ def set_mono_font(family):
                 write, MONO_MARK)
 
 
+def gs_write(schema, key, value):
+    """gset in-process (engine.py's runs): no gsettings to start, ~60 ms each on a slow machine. False when the value
+    does not parse for the key's type: gsettings then, as before."""
+    try:
+        from gi.repository import Gio, GLib
+        source = Gio.SettingsSchemaSource.get_default()
+        found = source.lookup(schema, True) if source else None
+        if found is None or not found.has_key(key):
+            return False
+        kind = found.get_key(key).get_value_type()
+        text = value if isinstance(value, str) else json.dumps(value).replace('"', "'")
+        try:
+            v = GLib.Variant.parse(kind, text, None, None)
+        except GLib.Error:
+            if kind.dup_string() != "s":
+                return False
+            v = GLib.Variant("s", text)  # a bare string, as gsettings takes it
+        settings = Gio.Settings.new(schema)
+        if not settings.set_value(key, v):
+            return False
+        Gio.Settings.sync()  # written before the next step, as gsettings would have
+        return True
+    except Exception:
+        return False
+
+
 def gset(schema, key, value):
+    if gs_same(schema, key, value):
+        return
+    trace(f"gset {schema} {key}")
+    if SKIP_SAME and LIVE and gs_write(schema, key, value):
+        return
     if not isinstance(value, str):
         value = json.dumps(value).replace('"', "'")
     subprocess.run(["gsettings", "set", schema, key, value], check=True)
@@ -1607,7 +1707,7 @@ def lotus_icons_for(text_colour, scheme):
 TRAY_REDISPLAY = "imports.ui.main.statusIconDispatcher.redisplay(); true"
 
 
-def input_method_back_in_tray(applets, restart=False):
+def input_method_back_in_tray(applets, restart=False, moved=True):
     """Every tray icon in the tray of the new layout, Lotus's V included.
 
     Flameshot, System Reports, Lotus's V... are XEmbed windows that Cinnamon's tray manager holds. The systray applet
@@ -1623,6 +1723,8 @@ def input_method_back_in_tray(applets, restart=False):
         return False
     if not restart and not any(":systray@cinnamon.org:" in a for a in applets):
         return False
+    if not restart and not moved:  # the same applets on the same bars: the tray keeps its icons
+        return False
     if not restart:
         try:
             cinnamon_eval(TRAY_REDISPLAY)
@@ -1637,8 +1739,12 @@ def input_method_back_in_tray(applets, restart=False):
         if tray_shows("fcitx"):
             return False
         time.sleep(0.5)
-    bus.call_sync("org.fcitx.Fcitx5", "/controller", "org.fcitx.Fcitx.Controller1", "Restart", None, None,
-                  Gio.DBusCallFlags.NONE, 5000, None)
+    try:
+        bus.call_sync("org.fcitx.Fcitx5", "/controller", "org.fcitx.Fcitx.Controller1", "Restart", None, None,
+                      Gio.DBusCallFlags.NONE, 5000, None)
+    except GLib.Error as e:  # fcitx5 still busy (restarted by the look just before): the look itself is on
+        print(f"fcitx5 restart: {e.message}", file=sys.stderr)
+        return False
     return True
 
 
@@ -1653,14 +1759,104 @@ def get_shadows():
     return json.loads(cinnamon_eval(js))
 
 
+SHADOWS_SET = STATE / "shadows.json"  # the table set_shadows() last gave this Cinnamon: {"pid", "table"}
+
+
+def cinnamon_pid():
+    out = run("pgrep", "-u", str(os.getuid()), "-x", "cinnamon")
+    return out.split()[0] if out else None
+
+
 def set_shadows(table):
-    """table: {"class:true|false": [radius, top_fade, x_offset, y_offset, opacity]} (Muffin's window shadows)."""
+    """table: {"class:true|false": [radius, top_fade, x_offset, y_offset, opacity]} (Muffin's window shadows). The same
+    table again in the same Cinnamon is left out (engine.py's runs): Muffin keeps them until it starts again."""
+    pid = cinnamon_pid() if SKIP_SAME else None
+    if pid:
+        try:
+            if json.loads(SHADOWS_SET.read_text(encoding="utf-8")) == {"pid": pid, "table": table}:
+                return
+        except (OSError, ValueError):
+            pass
     js = ("const M = imports.gi.Meta; const f = M.ShadowFactory.get_default();"
           f"const t = {json.dumps(table)};"
           " for (let k in t) { let [c, foc] = k.split(':'); let v = t[k];"
           " let p = new M.ShadowParams(); p.radius = v[0]; p.top_fade = v[1]; p.x_offset = v[2]; p.y_offset = v[3];"
           " p.opacity = v[4]; f.set_params(c, foc === 'true', p); } 'ok'")
     cinnamon_eval(js)
+    trace("shadows set")
+    if pid:
+        SHADOWS_SET.parent.mkdir(parents=True, exist_ok=True)
+        SHADOWS_SET.write_text(json.dumps({"pid": pid, "table": table}), encoding="utf-8")
+
+
+TRAY_COLOURS = STATE / "tray-colours.json"  # {tray_key(): the tray's text colour}: tray_colour_now()
+
+
+def tray_key(look):
+    """What the tray's text colour comes from: the Cinnamon theme (and its stylesheet's time), the look's stylesheet,
+    the bar the tray is on."""
+    import hashlib
+    import engine
+    theme = look.get("theme") or ""
+    stamp = ""
+    for root in (HOME / ".themes", HOME / ".local/share/themes", pathlib.Path("/usr/share/themes")):
+        css = root / theme / "cinnamon/cinnamon.css"
+        if css.exists():
+            stamp = str(int(css.stat().st_mtime))
+            break
+    try:
+        mine = hashlib.sha1(engine.CSS_OUT.read_bytes()).hexdigest()
+    except OSError:
+        mine = ""
+    tray = [a.split(":")[1:3] for a in look.get("enabled-applets", []) if ":systray@cinnamon.org:" in a]
+    return f"{theme}|{stamp}|{mine}|{json.dumps(tray)}"
+
+
+def tray_colour_now(look):
+    """The tray's text colour (tray_text_colour) once the new theme and stylesheet are on: known from an earlier time
+    with the same theme, stylesheet and bar, else read after waiting for them (wait_for_look). A switch between light
+    and dark then ends without waiting for Cinnamon to restyle."""
+    key = tray_key(look) if SKIP_SAME else None
+    try:
+        known = json.loads(TRAY_COLOURS.read_text(encoding="utf-8")) if key else {}
+    except (OSError, ValueError):
+        known = {}
+    if key and known.get(key):
+        trace("tray colour known")
+        return known[key]
+    if SKIP_SAME:
+        wait_for_look()
+    else:
+        settle(2)
+    colour = tray_text_colour()
+    if key and colour:
+        known = {k: v for k, v in list(known.items())[-31:]}  # the last 32 kept
+        known[key] = colour
+        TRAY_COLOURS.parent.mkdir(parents=True, exist_ok=True)
+        TRAY_COLOURS.write_text(json.dumps(known), encoding="utf-8")
+    return colour
+
+
+def wait_for_look(longest=3.0):
+    """After the theme and the look's stylesheet changed: until the extension has loaded the stylesheet (its
+    Main.caramosLook, 150 ms after the last change it saw) and Cinnamon has taken in the theme, which a call into
+    Cinnamon waits for (the theme's change reaches Cinnamon on the bus ahead of the call). An extension from before
+    this signal, still running until Cinnamon starts again: the fixed 2 s as before."""
+    if not LIVE:
+        return
+    end = time.monotonic() + longest
+    while True:
+        try:
+            state = cinnamon_eval("const l = imports.ui.main.caramosLook; l ? (l.pending ? 1 : 0) : -1")
+        except Exception:
+            state = -1
+        if state == -1:
+            settle(2)
+            return
+        if state == 0 or time.monotonic() > end:
+            trace("look loaded")
+            return
+        time.sleep(0.05)
 
 
 def shadow_table(focused, unfocused):
@@ -1704,11 +1900,14 @@ def write_setting(applet, key, value):
     uuid, instance = applet
     f = spice_file(uuid, instance)
     d = json.loads(f.read_text())
+    if key in d and "value" in d[key] and d[key]["value"] == value:
+        return False  # as it is: no file write, no call into a busy Cinnamon
     if key not in d:  # a switch the stock applet doesn't have (the look's patched copy adds it)
         d[key] = {"type": "switch", "default": False}
     d[key]["value"] = value
     f.write_text(json.dumps(d, indent=4, ensure_ascii=False))
     dbus("updateSetting", "(ssss)", (uuid, instance, key, json.dumps(value)))
+    return True
 
 
 def first_step(cur, new):
@@ -1837,8 +2036,32 @@ def user_gtk(text):
         USER_GTK.unlink()
 
 
+def restart_nemo_desktop():
+    """nemo-desktop again, to read the look's gtk.css and icon size. "--quit" is asked without waiting on it: a
+    nemo-desktop still busy (one started by the switch just before) kept it waiting 10 s. The old one gets 3 s to go,
+    then SIGTERM: a second nemo-desktop exits at once while the old one is still closing, and the old labels stay."""
+    def gone():
+        return subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "nemo-desktop"],
+                              stdout=subprocess.DEVNULL).returncode != 0
+    if not gone():
+        subprocess.Popen(["nemo-desktop", "--quit"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+        end = time.monotonic() + 3
+        while not gone() and time.monotonic() < end:
+            time.sleep(0.05)
+        if not gone():
+            trace("nemo-desktop did not quit: SIGTERM")
+            subprocess.run(["pkill", "-TERM", "-u", str(os.getuid()), "-x", "nemo-desktop"], check=False)
+            end = time.monotonic() + 2
+            while not gone() and time.monotonic() < end:
+                time.sleep(0.05)
+    subprocess.Popen(["setsid", "nemo-desktop"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL)
+
+
 def apply(look):
     zones = look["zones"]
+    trace("apply")
     # Lotus draws its V once, from the icon theme and the mode it finds then: after a light/dark change it kept the
     # V of the other mode (black on the dark Windows bar) until fcitx5 started again.
     drawn_with = [run("gsettings", "get", *k.split(" ")) for k in LOTUS_DRAWN_WITH]
@@ -1855,31 +2078,39 @@ def apply(look):
         gset("org.cinnamon", "enabled-applets", pre)
         settle(1.5)
         give_back(kept)
-    gset("org.cinnamon", "panels-enabled", look["panels-enabled"])
-    gset("org.cinnamon", "panels-height", look["panels-height"])
-    gset("org.cinnamon", "panels-autohide", look["panels-autohide"])
+    panels = [("panels-enabled", look["panels-enabled"]), ("panels-height", look["panels-height"]),
+              ("panels-autohide", look["panels-autohide"])]
+    moved = not all(gs_same("org.cinnamon", k, v) for k, v in panels)
+    for k, v in panels:
+        gset("org.cinnamon", k, v)
     # Zone icon sizes are clamped to the panel height: let the new height land first (Windows -> macOS left the
     # Dock at the taskbar's 24 px otherwise).
-    settle(1.5)
-    gset("org.cinnamon", "panel-zone-icon-sizes",
-         json.dumps([{"panelId": z[0], "left": z[1], "center": z[2], "right": z[3]} for z in zones]))
-    gset("org.cinnamon", "panel-zone-symbolic-icon-sizes",
-         json.dumps([{"panelId": z[0], "left": z[4], "center": z[5], "right": z[6]} for z in zones]))
-    gset("org.cinnamon", "panel-zone-text-sizes",
-         json.dumps([{"panelId": z[0], "left": 0.0, "center": 0.0, "right": 0.0} for z in zones]))
-    settle(1.5)
+    if moved:
+        settle(1.5)
+    sizes = [("panel-zone-icon-sizes",
+              json.dumps([{"panelId": z[0], "left": z[1], "center": z[2], "right": z[3]} for z in zones])),
+             ("panel-zone-symbolic-icon-sizes",
+              json.dumps([{"panelId": z[0], "left": z[4], "center": z[5], "right": z[6]} for z in zones])),
+             ("panel-zone-text-sizes",
+              json.dumps([{"panelId": z[0], "left": 0.0, "center": 0.0, "right": 0.0} for z in zones]))]
+    resized = not all(gs_same("org.cinnamon", k, v) for k, v in sizes)
+    for k, v in sizes:
+        gset("org.cinnamon", k, v)
+    if moved or resized:
+        settle(1.5)
+    trace("user gtk, nemo-desktop")
     user_gtk(look.get("user-gtk-text"))
     set_desktop_icon_size(look)
-    # The desktop (nemo-desktop) reads those files only when it starts.
-    if LIVE:
-        subprocess.run(["nemo-desktop", "--quit"], check=False)
-        # A second nemo-desktop exits at once while the old one is still closing, and the old labels stay.
-        for _ in range(50):
-            if subprocess.run(["pgrep", "-x", "nemo-desktop"], stdout=subprocess.DEVNULL).returncode != 0:
-                break
-            settle(0.1)
-        subprocess.Popen(["setsid", "nemo-desktop"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL)
+    # The desktop (nemo-desktop) reads those files only when it starts. On engine.py's runs, alongside the rest
+    # (it waits up to seconds for the old one to go); apply() waits for it at the end.
+    nemo = None
+    if LIVE and SKIP_SAME:
+        import threading
+        nemo = threading.Thread(target=restart_nemo_desktop, daemon=True)
+        nemo.start()
+    elif LIVE:
+        restart_nemo_desktop()
+    trace("start menu")
     if "launchers" in look:
         TRASH.write_text(TRASH_TEXT)
     elif TRASH.exists():
@@ -1889,29 +2120,33 @@ def apply(look):
     launcher_options(look.get("winstart-options"), WS_OPTIONS)
     # Swap the Start menu code before the panel changes: reloading it while applets are being added races them
     # (the Dock came back with 24 px icons and no Trash).
-    if start_copy(look["menu"].get(START_KEY, False), look["menu"].get(LP_KEY, False),
-                  look["menu"].get(WS_KEY, False), look["menu"].get(LN_KEY, False)):
+    if copy_changed(CMENU_USER, lambda: start_copy(look["menu"].get(START_KEY, False), look["menu"].get(LP_KEY, False),
+                                                   look["menu"].get(WS_KEY, False), look["menu"].get(LN_KEY, False))):
         dbus("ReloadXlet", "(ss)", (MENU[0], "APPLET"))
         settle(2.5)
+    trace("today, calendar, control center")
     xlet_names()  # before the applets load: Cinnamon reads an applet's catalog once
     old = TODAY_OPTIONS.read_text(encoding="utf-8") if TODAY_OPTIONS.exists() else None
     today_options(look.get("today-options"))
     new = TODAY_OPTIONS.read_text(encoding="utf-8") if TODAY_OPTIONS.exists() else None
     today_on = any(":caramos-today@caramos:" in a for a in look["enabled-applets"])
-    if today_copy(today_on) or (today_on and old != new):
+    if copy_changed(TODAY_USER, lambda: today_copy(today_on)) or (today_on and old != new):
         dbus("ReloadXlet", "(ss)", ("caramos-today@caramos", "APPLET"))
-    if cal_copy(look.get("cal-lunar", False)) or look.get("cal-lunar"):
+    if copy_changed(CAL_USER, lambda: cal_copy(look.get("cal-lunar", False)) or look.get("cal-lunar")):
         dbus("ReloadXlet", "(ss)", (CAL[0], "APPLET"))
-    if cc_copy(look.get("cc-copy"), look.get("cc-tiles", ()), look.get("cc-status")):
+    if copy_changed(CC_USER, lambda: cc_copy(look.get("cc-copy"), look.get("cc-tiles", ()), look.get("cc-status"))):
         dbus("ReloadXlet", "(ss)", ("caramos-control-center@caramos", "APPLET"))
         settle(2)
     # After the Control Center has settled: reloaded right behind another applet, it did not come back (VM, 16/12).
-    if notif_copy(look.get("notify")) or look.get("notify"):
+    if copy_changed(NOTIF_USER, lambda: notif_copy(look.get("notify")) or look.get("notify")):
         dbus("ReloadXlet", "(ss)", ("notifications@cinnamon.org", "APPLET"))
         settle(1.5)
-    gset("org.cinnamon", "enabled-applets", look["enabled-applets"])
+    trace("enabled-applets")
+    if not (SKIP_SAME and LIVE and look["enabled-applets"] == cur):
+        gset("org.cinnamon", "enabled-applets", look["enabled-applets"])
+        settle(2.5)
     next_id_above(look["enabled-applets"])
-    settle(2.5)
+    trace("applet settings")
     if "launchers" in look:
         write_setting(LAUNCHERS, "launcherList", look["launchers"])
     for k, v in look["menu"].items():
@@ -1929,14 +2164,17 @@ def apply(look):
         write_setting(WS, "display-type", "buttons")  # buttons, the look's CSS draws them as dots or numbers
     # The taskbar ignores pinned-apps changes until it is reloaded (which keeps its settings file). None on any bar
     # ("Ứng dụng trên thanh" off): Cinnamon has no instance to write to, its settings wait for a look that has one.
-    gwl_copy("gs" not in look)
+    trace("window list")
+    gwl_new = copy_changed(GWL_USER, lambda: gwl_copy("gs" not in look) or True)
     if any(f":{GWL[0]}:{GWL[1]}" in a for a in look["enabled-applets"]):
-        write_setting(GWL, "pinned-apps", look["pins"])
+        changed = write_setting(GWL, "pinned-apps", look["pins"]) is not False
         for k, v in look.get("gwl", {}).items():
             if v is not None:  # a key the applet's settings file did not have
-                write_setting(GWL, k, v)
-        dbus("ReloadXlet", "(ss)", (GWL[0], "APPLET"))
-        settle(2)
+                changed = (write_setting(GWL, k, v) is not False) or changed
+        if changed or gwl_new or not SKIP_SAME:
+            dbus("ReloadXlet", "(ss)", (GWL[0], "APPLET"))
+            settle(2)
+    trace("themes")
     i = "org.cinnamon.desktop.interface"
     # "Viền cửa sổ", "Góc cửa sổ", "Thanh tiêu đề": Muffin draws the frames with the GTK theme, so a copy of it
     # with the frame's CSS is the GTK and the window theme (frames.gtk); the theme itself when it cannot be made.
@@ -1994,6 +2232,7 @@ def apply(look):
             for sch, key in MAC_NEMO:
                 orig_v = save_orig()["gs"][f"{sch} {key}"]
                 subprocess.run(["gsettings", "set", sch, key, orig_v], check=False)
+    trace("fonts, desktop, follow settings")
     set_font(look.get("font"))
     set_mono_font(look.get("mono-font"))
     set_desktop(look)
@@ -2001,17 +2240,22 @@ def apply(look):
     set_hot_corners(look)
     set_notify_place(look)
     set_files(look.get("files"))
+    trace("shadows")
     if "shadows" in look and LIVE:
         set_shadows({k: list(v) for k, v in look["shadows"].items()})
-    settle(2)
     if "gs" in look:
+        settle(2)
         lotus = save_orig().get("lotus-icons", "Auto")
     else:
-        colour = tray_text_colour()
+        colour = tray_colour_now(look)
         # Before the desktop starts there is no bar to ask: the V of the mode (CaramOS's look, engine.first_login,
         # has the mode's text on its bar).
         lotus = lotus_icons_for(colour, look["scheme"]) if colour else lotus_icons() if LIVE else "Auto"
     redraw = drawn_with != [run("gsettings", "get", *k.split(" ")) for k in LOTUS_DRAWN_WITH]
-    input_method_back_in_tray(look["enabled-applets"], restart=set_lotus_icons(lotus, own="gs" in look) or redraw)
+    input_method_back_in_tray(look["enabled-applets"], restart=set_lotus_icons(lotus, own="gs" in look) or redraw,
+                              moved=not (SKIP_SAME and look["enabled-applets"] == cur))
+    if nemo:
+        nemo.join(10)
+    trace("done")
 
 
