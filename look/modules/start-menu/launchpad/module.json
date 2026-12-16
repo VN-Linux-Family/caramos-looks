@@ -10,6 +10,10 @@
     "vi": "Lưới ứng dụng toàn màn hình trên nền mờ, như macOS",
     "en": "A full-screen grid of apps over a blurred background, as in macOS"
   },
+  "description_xfce": {
+    "vi": "Menu Whisker xếp lưới biểu tượng, không phủ toàn màn hình",
+    "en": "The Whisker menu as a grid of icons, not full screen"
+  },
   "hooks": [
     "launchpad"
   ],

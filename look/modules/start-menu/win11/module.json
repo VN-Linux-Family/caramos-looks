@@ -10,6 +10,10 @@
     "vi": "Ô tìm trên cùng, ứng dụng ghim, đề xuất, nút nguồn ở đáy",
     "en": "Search at the top, pinned apps, recommendations, power at the bottom"
   },
+  "description_xfce": {
+    "vi": "Menu Whisker xếp lưới biểu tượng, không có ghim hay đề xuất",
+    "en": "The Whisker menu as a grid of icons, with no pins or recommendations"
+  },
   "hooks": [
     "winstart"
   ],

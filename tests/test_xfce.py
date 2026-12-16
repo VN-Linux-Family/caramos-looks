@@ -1340,6 +1340,38 @@ def test_the_control_center_page_on_xfce_names_its_tiles(monkeypatch):
     assert summary({"use": "quick", "tiles": ["wifi"]}) == customize.pick(MODS["control-center"]["quick"]["name"])
 
 
+def test_the_sidebar_names_each_part_by_what_is_picked(monkeypatch):
+    """Round 3 of the checks (gap doc 15.1): the top bar by its style (not where its clock sits), Hôm nay by whether
+    it shows the lunar date (not the sample "Thứ Tư"), Khay và trạng thái "Đã chỉnh" once an option is changed; on Xfce
+    Launchpad and Windows 11 Start say they are Whisker's grid there."""
+    gi = pytest.importorskip("gi")
+    try:
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        import customize
+    except (ValueError, ImportError):
+        pytest.skip("no GTK 4 or libadwaita")
+    me = type("W", (), {"mods": MODS})()
+    summary = lambda slot, chosen: customize.Window._summary(me, slot, chosen)
+    for variant in ("light", "dark"):
+        for preset in ("mac-light", "unity-light"):
+            sel = engine.resolve(MODS, engine.load_preset(preset)["modules"], variant)
+            style = next(o for o in MODS["topbar"]["menubar"]["options"] if o["key"] == "style")
+            want = next(c for c in style["choices"] if c["value"] == sel["topbar"].get("style", style["default"]))
+            assert summary("topbar", sel["topbar"]) == customize.pick(want["label"])
+    assert summary("topbar", {"use": "menubar", "style": "islands", "clock_place": "center"}) == \
+        customize.pick(next(c for c in style["choices"] if c["value"] == "islands")["label"])
+    assert summary("today", {"use": "today", "lunar": True, "weekday": "short"}) == customize.tr("Có")
+    assert summary("today", {"use": "today", "lunar": False}) == customize.tr("Không âm lịch")
+    assert summary("today", {"use": "none"}) == customize.pick(MODS["today"]["none"]["name"])
+    status = {o["key"]: o["default"] for o in MODS["status"]["caramos"]["options"]}
+    assert summary("status", {"use": "caramos", **status}) == customize.pick(MODS["status"]["caramos"]["name"])
+    assert summary("status", {"use": "caramos"}) == customize.pick(MODS["status"]["caramos"]["name"])
+    assert summary("status", {"use": "caramos", **status, "battery_charging": "bolt"}) == customize.tr("Đã chỉnh")
+    for mid in ("launchpad", "win11"):
+        assert MODS["start-menu"][mid]["description_xfce"]["vi"].startswith("Menu Whisker xếp lưới")
+
+
 def test_the_control_center_tiles_come_to_xfce_with_the_plugin(xf, monkeypatch):
     """"Ô trong bảng" on Xfce once xfce4-caramos-plugin has cc-tiles: the page shows it, and the Control Center gets
     the tiles shown as its "tiles" (in the plugin's order; [] for none, the sliders stay). Every tile on, another look

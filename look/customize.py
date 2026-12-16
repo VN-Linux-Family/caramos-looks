@@ -617,6 +617,14 @@ class Window(Adw.ApplicationWindow):
                 on = [c for c in o["choices"] if c["value"] in (chosen.get(o["key"]) or [])]
                 return tr("Như CaramOS") if len(on) == len(o["choices"]) else \
                     tr("{on}/{all} ô").format(on=len(on), all=len(o["choices"]))
+        if slot == "today" and chosen["use"] != "none":  # its only words are samples ("Thứ Tư"): on, and how
+            return tr("Có") if chosen.get("lunar", True) else tr("Không âm lịch")
+        if slot == "status" and any(chosen.get(o["key"], o.get("default")) != o.get("default") for o in opts):
+            return tr("Đã chỉnh")  # "Như CaramOS" no more once an option is changed
+        if m.get("summary"):  # the option that names the part (the top bar's style, not where its clock sits)
+            o = next(o for o in opts if o["key"] == m["summary"])
+            value = chosen.get(o["key"], o.get("default"))
+            return next((pick(c["label"]) for c in o["choices"] if c["value"] == value), name)
         if name.lower() != SLOT_INFO[slot][0].lower() and not any(o["type"] == "image" for o in opts):
             return name
         for o in sorted(opts, key=lambda o: o["type"] != "image"):
@@ -786,7 +794,9 @@ class Window(Adw.ApplicationWindow):
             for mid, m in mods.items():
                 check = Gtk.CheckButton(group=first, valign=Gtk.Align.CENTER, active=mid == sel["use"])
                 first = first or check
-                row = Adw.ActionRow(title=pick(m["name"]), subtitle=pick(m.get("description", "")),
+                # "description_xfce": what the style is on Xfce, where it is not what its name says (Whisker's grid)
+                about = m.get("description_xfce") if XFCE and m.get("description_xfce") else m.get("description", "")
+                row = Adw.ActionRow(title=pick(m["name"]), subtitle=pick(about),
                                     activatable_widget=check)
                 row.add_prefix(check)
                 if slot in ("icons", "cursor", "windows"):
