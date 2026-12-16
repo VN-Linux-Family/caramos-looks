@@ -325,15 +325,17 @@ def follow_setting(name, want, now, write):
 
 
 def set_desktop(look):
-    """Cinnamon: "Cách đặt ảnh" (picture-options) and "Biểu tượng trên màn hình nền" (Nemo's desktop)."""
+    """Cinnamon: "Cách đặt ảnh" (picture-options) and "Biểu tượng trên màn hình nền" (Nemo's desktop-layout)."""
     import engine
     bg, nemo = "org.cinnamon.desktop.background", "org.nemo.desktop"
     follow_setting("fit", engine.FIT[look["fit"]][0] if look.get("fit") else None,
                    lambda: run("gsettings", "get", bg, "picture-options").strip("'"),
                    lambda v: gset(bg, "picture-options", v))
-    follow_setting("desktop-icons", "false" if look.get("desktop-icons") is False else None,
-                   lambda: run("gsettings", "get", nemo, "show-desktop-icons"),
-                   lambda v: gset(nemo, "show-desktop-icons", v))
+    # Nemo 6 draws the desktop's icons by desktop-layout ("on the main screen::on the others"); show-desktop-icons is
+    # no longer read (VM 1.5.4, 16/12).
+    follow_setting("desktop-icons", "false::false" if look.get("desktop-icons") is False else None,
+                   lambda: run("gsettings", "get", nemo, "desktop-layout").strip("'"),
+                   lambda v: gset(nemo, "desktop-layout", v))
 
 
 MONO = "org.gnome.desktop.interface monospace-font-name"  # Cài đặt > Phông chữ "Phông chữ đều" writes this one too

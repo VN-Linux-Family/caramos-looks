@@ -555,6 +555,7 @@ def test_wallpaper_position_and_desktop_icons_on_xfce(xf, monkeypatch):
     styles = [p.rsplit("/", 1)[0] + "/image-style" for p in xfce.props("xfce4-desktop", "/backdrop")
               if p.endswith("/last-image")]  # next to each picture xfdesktop shows
     assert styles
+    xfce.put("xfce4-desktop", styles[0], "int", 4)  # one screen of its own: it gets it back
     before = {p: xf.value("xfce4-desktop", p) for p in styles}
     icons = xf.value("xfce4-desktop", "/desktop-icons/style")
     xfce.apply({**look, "fit": "centered", "desktop-icons": False}, orig)

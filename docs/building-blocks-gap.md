@@ -506,7 +506,7 @@ diện không đụng tới cài đặt của tài khoản cho tới khi ngườ
 **Cinnamon:**
 - `fit`: `org.cinnamon.desktop.background picture-options`;
 - trình chiếu: `org.cinnamon.desktop.background.slideshow`;
-- `icons`: `org.nemo.desktop show-desktop-icons`.
+- `icons`: `org.nemo.desktop desktop-layout` (`false::false`); Nemo 6 không đọc `show-desktop-icons` nữa.
 
 ---
 

@@ -829,19 +829,19 @@ def test_wallpaper_position_and_desktop_icons(tmp_path, monkeypatch):
     assert {k: v for k, v in engine.xfce_look(MODS, sel, "light", orig, "", None).items()
             if k in ("fit", "desktop-icons")} == {"fit": "scaled", "desktop-icons": False}
     monkeypatch.setattr(apply, "LOOK_SET", tmp_path / "look-set.json")
-    gs = {"picture-options": "'zoom'", "show-desktop-icons": "true"}
+    gs = {"picture-options": "'zoom'", "desktop-layout": "'true::false'"}  # icons on the main screen only
     monkeypatch.setattr(apply, "run", lambda *a: gs[a[-1]])
-    monkeypatch.setattr(apply, "gset", lambda s, k, v: gs.__setitem__(k, f"'{v}'" if k == "picture-options" else v))
+    monkeypatch.setattr(apply, "gset", lambda s, k, v: gs.__setitem__(k, f"'{v}'"))
     apply.set_desktop(look)
-    assert gs == {"picture-options": "'scaled'", "show-desktop-icons": "false"}
+    assert gs == {"picture-options": "'scaled'", "desktop-layout": "'false::false'"}
     apply.set_desktop({"fit": "spanned"})
-    assert gs == {"picture-options": "'spanned'", "show-desktop-icons": "true"}
+    assert gs == {"picture-options": "'spanned'", "desktop-layout": "'true::false'"}
     apply.set_desktop({})
-    assert gs == {"picture-options": "'zoom'", "show-desktop-icons": "true"} and not apply.LOOK_SET.exists()
+    assert gs == {"picture-options": "'zoom'", "desktop-layout": "'true::false'"} and not apply.LOOK_SET.exists()
     apply.set_desktop(look)
     gs["picture-options"] = "'centered'"  # changed in Cài đặt > Hình nền since: the account's own now
     apply.set_desktop({})
-    assert gs == {"picture-options": "'centered'", "show-desktop-icons": "true"}
+    assert gs == {"picture-options": "'centered'", "desktop-layout": "'true::false'"}
 
 
 # The window options of building-blocks-gap 9 (Cửa sổ): left out of a look, they are their defaults.

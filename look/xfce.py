@@ -407,14 +407,15 @@ def set_desktop(look):
             found.extend(p for p in have if p.endswith("/image-style") and p not in found)
         return found
 
-    def fit(value):
-        for p in styles():
-            if value is None:
+    def fit(values):  # {property: value, None to unset}: each screen and workspace gets back its own
+        for p, v in values.items():
+            if v is None:
                 reset("xfce4-desktop", p)
             else:
-                put("xfce4-desktop", p, "int", int(value))
-    cinnamon.follow_setting("xfce-fit", str(engine.FIT[look["fit"]][1]) if look.get("fit") else None,
-                            lambda: get("xfce4-desktop", styles()[0]) if styles() else None, fit)
+                put("xfce4-desktop", p, "int", int(v))
+    style = str(engine.FIT[look["fit"]][1]) if look.get("fit") else None
+    cinnamon.follow_setting("xfce-fit", {p: style for p in styles()} if style else None,
+                            lambda: {p: get("xfce4-desktop", p) for p in styles()}, fit)
 
     def icons(value):
         if value is None:
