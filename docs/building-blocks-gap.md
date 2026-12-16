@@ -360,6 +360,10 @@ trên phải.
   ngay sau khi Control Center nạp lại lúc đổi sang tối. Không có core, không có OOM, cinnamon-launcher không ghi mã
   thoát. Chạy lại đúng đường đó 32 lần (16 lần bật thẻ, 16 lần tắt) không lặp lại. Sẽ chạy lại đường đổi sang tối trên
   máy thật ở vòng cuối.
+  - **Nguyên nhân có lẽ đã rõ (16/12, #192):** trong 20 lần đổi sáng/tối liền, Cinnamon tự khởi động lại đúng như vậy
+    (không core, không mã thoát), ngay sau khi `fcitx5` khởi động lại để vẽ lại chữ V của Lotus, lúc Cinnamon còn đang
+    nạp theme mới. #192 cho `fcitx5` chờ Cinnamon rảnh (`apply.wait_cinnamon_idle`); sau đó 40 lần đổi và áp liền không
+    lặp lại.
 - **Đổi sáng/tối nhanh hơn (16/12).** Trên máy ảo Cinnamon (llvmpipe), một lần đổi mất 19,9 s: 14,1 s là các lần chờ cố
   định (`settle`), phần còn lại là 28 lời gọi D-Bus tới Cinnamon, 24 lần chạy `gsettings` và nạp lại các applet. Giờ khi
   `engine.py` chạy (`apply.SKIP_SAME`):
@@ -385,8 +389,10 @@ trên phải.
     Bộ biểu tượng nào của mình cũng có `icon-theme.cache` mới.
   - Phần `engine.py` thêm vào: CSS của giao diện nạp hai lần (một lần với theme cũ khi tệp đổi, một lần khi theme mới
     vào). Giờ lúc đổi sáng/tối (`engine.run(css_late)`), CSS được ghi ngay sau theme Cinnamon nên chỉ nạp một lần.
-    `nemo-desktop` cũng khởi động lại sau các theme, nên vào thẳng theme mới. Nó vẫn phải khởi động lại vì màu chữ
-    dưới biểu tượng màn hình nền theo hình nền (chữ tối trên hình sáng), mà nó chỉ đọc `gtk.css` lúc khởi động.
+    `nemo-desktop` cũng khởi động lại sau các theme, nên vào thẳng theme mới. Nó vẫn phải khởi động lại khi hình nền đổi,
+    vì màu chữ dưới biểu tượng màn hình nền theo hình nền (chữ tối trên hình sáng), mà nó chỉ đọc `gtk.css` lúc khởi
+    động. Khi sáng và tối dùng cùng hình nền thì không khởi động lại: `apply.desktop_css` bỏ qua các luật chỉ dành cho
+    Control Center (`.caramos-cc-*`), vốn đổi theo sáng/tối.
   - Cinnamon hết bận sau 9,5–14,7 s (trung vị 10,9 s), trước vòng này khoảng 12,3 s, Cinnamon gốc khoảng 6,2 s.
   - **Cinnamon tự khởi động lại một lần** trong 20 lần đổi liền: không có core, ngay sau khi `fcitx5` khởi động lại
     (chữ V của Lotus) lúc Cinnamon còn đang nạp theme mới. Giờ `fcitx5` chỉ khởi động lại khi Cinnamon trả lời ngay 4 lần

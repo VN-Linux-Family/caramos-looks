@@ -5377,3 +5377,24 @@ def test_light_and_dark_keep_the_docks_colours():
             dock = engine.xfce_look(MODS, sel, variant, {"wallpapers": {}}, "", None)["dock"]
             docks.append({k: v for k, v in xfce.docklike_values(dock).items() if "Color" in k})
         assert docks[0] == docks[1], pid  # what docklike's rc gets (#rrggbb only)
+
+
+def test_nemo_desktop_starts_again_only_for_its_own_rules():
+    """A light/dark switch keeping the wallpaper (so the colour of the desktop's labels) does not start nemo-desktop
+    again: the rules only Control Center's widgets match change with light and dark, the desktop's do not."""
+    import apply
+    mods = engine.load_modules()
+    for pid in ("caramos", "caramos-classic", "mac-light", "win-dark"):
+        p = engine.load_preset(pid)
+        css = {}
+        for v in ("light", "dark"):
+            sel = engine.for_mode(engine.resolve(mods, p["modules"], v), v)
+            css[v] = apply.desktop_css(engine.compose(mods, sel, v, build=False, labels="light")[1])
+        assert css["light"] == css["dark"], pid
+        sel = engine.for_mode(engine.resolve(mods, p["modules"], "light"), "light")
+        tones = [apply.desktop_css(engine.compose(mods, sel, "light", build=False, labels=t)[1]) for t in ("light", "dark")]
+        assert tones[0] != tones[1], pid  # another wallpaper tone: its labels change, it starts again
+    assert apply.desktop_css("/* a, b */ .caramos-cc-card, .dark .caramos-cc-x { color: red; } label { color: blue; }"
+                             ).strip() == "label { color: blue; }"
+    assert apply.desktop_css(".caramos-cc-card, label { color: red; }") == ".caramos-cc-card, label { color: red; }"
+    assert apply.desktop_css(None) is None
