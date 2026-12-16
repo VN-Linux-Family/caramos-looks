@@ -1608,3 +1608,32 @@ def test_the_right_side_pills_come_to_xfce_with_status_2(xf):
     assert xf.own[("xfce4-panel", "/plugins/plugin-5/chunks")] == "groups"
     xfce.write_status(None)
     assert ("xfce4-panel", "/plugins/plugin-5/chunks") not in xf.own
+
+
+def test_today_starts_the_windows_bar_with_the_plugin(xf):
+    """"Hôm nay" on Xfce once xfce4-caramos-plugin has today-1: its caramos-today (engine.XFCE_TODAY) at the start of
+    the Windows bar, before Start and the apps, as on Cinnamon; with "Căn trái" at the start of the right side. Without
+    today-1, or with "Không có", the bar is as before."""
+    def bar(preset="win-light", today="today", **changes):
+        modules = json.loads(json.dumps(engine.load_preset(preset)["modules"]))
+        modules["taskbar"].update(changes)
+        modules["today"] = {"use": today}
+        sel = engine.resolve(MODS, modules, "light")
+        return sel, next(p for p in engine.xfce_layout(MODS, sel) if p["slot"] == "taskbar")
+    sel, panel = bar()
+    assert engine.XFCE_TODAY not in panel["plugins"]
+    assert engine.XFCE_TODAY not in [i for i, _, _ in panel.get("own", [])]
+    engine.PLUGIN_FEATURES.write_text("clock-1\ntoday-1\n")
+    sel, panel = bar()
+    assert panel["plugins"][0] == engine.XFCE_TODAY
+    assert panel["plugins"].index(engine.XFCE_TODAY) < panel["plugins"].index(engine.XFCE_ITEMS["start"])
+    assert [engine.XFCE_TODAY, "caramos-today", {}] in panel["own"]
+    sel, panel = bar(align="left")
+    right = panel["plugins"][panel["plugins"].index(engine.XFCE_TODAY):]
+    assert engine.XFCE_ITEMS["tray"] in right and engine.XFCE_ITEMS["start"] not in right
+    sel, panel = bar(today="none")
+    assert engine.XFCE_TODAY not in panel["plugins"]
+    sel, panel = bar("caramos")  # the shelf has no "Hôm nay" in its layout
+    assert engine.XFCE_TODAY not in panel["plugins"]
+    xfce.write_own([{"own": [[engine.XFCE_TODAY, "caramos-today", {}]]}])
+    assert xf.own[("xfce4-panel", "/plugins/plugin-270")] == "caramos-today"
