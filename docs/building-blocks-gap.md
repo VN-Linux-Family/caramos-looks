@@ -504,14 +504,17 @@ lần đổi thì xoá ảnh cũ. Ảnh 4K làm mờ mất khoảng 1–2 giây;
 
 Tắt `icons` thì Thùng rác và App Center trên màn hình nền cũng ẩn. Chữ phụ nói rõ điều này.
 
-Đã làm (16/12): `dark_file` (mặc định `""`, ô "Như ảnh trên"; công tắc sáng/tối của Control Center chạy lại giao diện
+Đã làm (16/12): `slideshow` (một khoá, gộp `slideshow_every`: `off`, 5, 15, 60, 1440 phút; đổi giữa các ảnh trong
+thư mục của ảnh đang chọn; khi bật thì làm mờ và làm tối không áp dụng vì màn hình nền hiện chính các ảnh gốc; ảnh do
+trình chiếu đổi không bị coi là người dùng tự đổi), `dark_file` (mặc định `""`, ô "Như ảnh trên"; công tắc sáng/tối của Control Center chạy lại giao diện
 nên đổi ảnh theo), `blur`, `dim` (`look/wallimg.py`: ảnh dựng một lần vào `~/.config/caramos/look/build/wall`, cao 1080 px
 khi làm mờ; cùng thông số lần sau chỉ kiểm tệp có đó), `fit` và `icons`. `fit` có thêm giá trị mặc định `system` (như trong cài đặt), giống "Phông chữ": giao
 diện không đụng tới cài đặt của tài khoản cho tới khi người dùng chọn, bỏ chọn thì trả lại (`apply.follow_setting`).
 
 **Cinnamon:**
 - `fit`: `org.cinnamon.desktop.background picture-options`;
-- trình chiếu: `org.cinnamon.desktop.background.slideshow`;
+- trình chiếu: `org.cinnamon.desktop.background.slideshow` (`image-source` = `directory://` thư mục của ảnh, `delay`,
+  `slideshow-enabled`); Xfce: `backdrop-cycle-enable`, `backdrop-cycle-period` 1 (phút), `backdrop-cycle-timer`;
 - `icons`: `org.nemo.desktop desktop-layout` (`false::false`); Nemo 6 không đọc `show-desktop-icons` nữa.
 
 ---

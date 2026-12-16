@@ -425,6 +425,23 @@ def set_desktop(look):
     cinnamon.follow_setting("xfce-desktop-icons", "0" if look.get("desktop-icons") is False else None,
                             lambda: get("xfce4-desktop", "/desktop-icons/style"), icons)
 
+    # "Đổi ảnh trong cùng thư mục": xfdesktop goes through the folder of each screen's picture (last-image), every
+    # backdrop-cycle-timer minutes (backdrop-cycle-period 1). One mark for each of the three: a timer changed by hand
+    # stays, and the slideshow still goes off.
+    every = look.get("slideshow")
+    for kind, typ, want in (("enable", "bool", "true"), ("period", "int", "1"), ("timer", "uint", str(every))):
+        def cycles(kind=kind):
+            return [p.rsplit("/", 1)[0] + "/backdrop-cycle-" + kind for p in styles()]
+
+        def cycle(values, typ=typ):
+            for p, v in values.items():
+                if v is None:
+                    reset("xfce4-desktop", p)
+                else:
+                    put("xfce4-desktop", p, typ, v == "true" if typ == "bool" else int(v))
+        cinnamon.follow_setting(f"xfce-slideshow-{kind}", {p: want for p in cycles()} if every else None,
+                                lambda cycles=cycles: {p: get("xfce4-desktop", p) for p in cycles()}, cycle)
+
 
 def terminal_follows(on):
     """Xfce's Terminal keeps its own font (Monospace 10) unless "Dùng phông chữ hệ thống" is on: on while the look

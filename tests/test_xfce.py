@@ -566,6 +566,29 @@ def test_wallpaper_position_and_desktop_icons_on_xfce(xf, monkeypatch):
     assert xf.value("xfce4-desktop", "/desktop-icons/style") == icons
 
 
+def test_slideshow_on_xfce(xf, monkeypatch):
+    """"Đổi ảnh trong cùng thư mục": xfdesktop's backdrop-cycle-* on every screen and workspace (every N minutes),
+    each as it was once nothing is picked."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    look, orig = look_for("win-light")
+    xfce.apply(look, orig)
+    screens = [p.rsplit("/", 1)[0] for p in xfce.props("xfce4-desktop", "/backdrop") if p.endswith("/last-image")]
+    assert screens
+    xfce.put("xfce4-desktop", screens[0] + "/backdrop-cycle-timer", "uint", 30)  # one screen's own, from before
+    xfce.apply({**look, "slideshow": 15}, orig)
+    for s in screens:
+        assert [xf.value("xfce4-desktop", f"{s}/backdrop-cycle-{k}") for k in ("enable", "period", "timer")] == \
+            ["true", "1", "15"]
+    xfce.apply(look, orig)
+    assert xf.value("xfce4-desktop", screens[0] + "/backdrop-cycle-timer") == "30"
+    assert not any(("xfce4-desktop", f"{s}/backdrop-cycle-enable") in xf.own for s in screens)
+    xfce.apply({**look, "slideshow": 5}, orig)
+    xfce.put("xfce4-desktop", screens[0] + "/backdrop-cycle-timer", "uint", 1)  # by hand meanwhile: it stays
+    xfce.apply(look, orig)
+    assert xf.value("xfce4-desktop", screens[0] + "/backdrop-cycle-timer") == "1"
+    assert not any(("xfce4-desktop", f"{s}/backdrop-cycle-enable") in xf.own for s in screens)  # still goes off
+
+
 def test_xfce_terminal_takes_the_monospace_font_while_one_is_picked(xf, monkeypatch, tmp_path):
     """Xfce's Terminal keeps its own font unless "Dùng phông chữ hệ thống" is on (VM 16/12: JetBrains Mono picked, the
     Terminal stayed Monospace 10). On while "Phông chữ đều" picks a font, then as it was."""
