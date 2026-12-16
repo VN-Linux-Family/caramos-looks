@@ -35,6 +35,20 @@
   padding: 0 8px;
   spacing: 0;
 }
+/*@if position != 'bottom'@*/
+/* On top the bar's text stands on the wallpaper as at the bottom: the themes give their top bar its own text colour
+   (white in MacTahoe light, seen on the VM). Every panel box carries it: the tray takes its icons' colour from there. */
+#panel.panel-@{ position }@,
+#panel.panel-@{ position }@ #panelLeft,
+#panel.panel-@{ position }@ #panelCenter,
+#panel.panel-@{ position }@ #panelRight,
+.panel-@{ position }@ .applet-box,
+.panel-@{ position }@ .applet-label,
+.panel-@{ position }@ .applet-icon,
+.panel-@{ position }@ .system-status-icon {
+  color: @TEXT@;
+}
+/*@end@*/
 /* Trash after a thin line, like the Dock. */
 .panel-@{ position }@ .applet-separator {
   padding: @{ icon // 4 + 1 }@px 6px;
