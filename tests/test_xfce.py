@@ -1466,3 +1466,24 @@ def test_the_status_icons_come_to_xfce_with_the_plugin(xf):
                                                            "status": {"use": "caramos", "battery_low": "red"}},
                                                     "light"), "light")
     assert "#caramos-cc-indicator .caramos-cc-battery-critical label" in css and "#e5484d" in css
+
+
+def test_the_start_button_words_come_to_xfce_with_launcher_2(xf):
+    """"Chữ trên nút" on Xfce once xfce4-caramos-plugin has launcher-2: caramos-launcher gets button-title and
+    button-style icon-text, Whisker button-title and show-button-title; none unsets them (the plugin's own)."""
+    def look(pid, label):
+        modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
+        modules["start-button"]["label"] = label
+        return engine.xfce_look(MODS, engine.resolve(MODS, modules, "light"), "light", {}, "")
+    assert "start-label" not in look("win-light", "start")
+    engine.PLUGIN_FEATURES.write_text("launcher-1\nlauncher-2\n")
+    assert look("win-light", "start")["start-label"] == "Bắt đầu" and "start-label" not in look("win-light", "none")
+    at = "/plugins/plugin-1"
+    xfce.write_start_label("Ứng dụng", xfce.LAUNCHER)
+    assert xf.own[("xfce4-panel", f"{at}/button-title")] == "Ứng dụng"
+    assert xf.own[("xfce4-panel", f"{at}/button-style")] == "icon-text"
+    xfce.write_start_label("Bắt đầu", "whiskermenu")
+    assert ("xfce4-panel", f"{at}/button-style") not in xf.own
+    assert str(xf.own[("xfce4-panel", f"{at}/show-button-title")]).lower() == "true"
+    xfce.write_start_label(None, "whiskermenu")
+    assert not [k for k in xf.own if k[1] in (f"{at}/button-title", f"{at}/show-button-title", f"{at}/button-style")]

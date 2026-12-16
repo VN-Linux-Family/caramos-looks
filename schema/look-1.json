@@ -561,6 +561,13 @@
        "properties": {
         "use": {
          "const": "caramos"
+        },
+        "label": {
+         "enum": [
+          "none",
+          "start",
+          "apps"
+         ]
         }
        }
       },
@@ -596,6 +603,13 @@
          "type": "integer",
          "minimum": 14,
          "maximum": 40
+        },
+        "label": {
+         "enum": [
+          "none",
+          "start",
+          "apps"
+         ]
         }
        }
       }

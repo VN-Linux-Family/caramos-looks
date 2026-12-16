@@ -354,6 +354,12 @@ Hôm nay chỉ module `khe` có lựa chọn: hình (14 kiểu và ảnh riêng)
 
 Cinnamon: thiết lập `menu-label` của Cinnamenu.
 
+**Đã làm (16/12):** `label` ("Chữ trên nút": Không có chữ, Bắt đầu, Ứng dụng) ở `khe` và `caramos`, chữ theo ngôn ngữ
+của máy. Cinnamon: `menu-label` của Cinnamenu. `apply.MENU_KEYS` giữ chữ của tài khoản, "Không có chữ" trả lại chữ
+đó. Xfce: khi plugin có `launcher-2`; caramos-launcher nhận `button-title` và `button-style` = `icon-text`, Whisker nhận
+`button-title` và `show-button-title` (`xfce.write_start_label`). Chưa làm: `custom`, `label_text` (chưa có kiểu lựa
+chọn chữ), `plate`.
+
 ---
 
 ## 7. Menu Start
