@@ -1,8 +1,13 @@
 /* Taskbar "Dock" on Xfce: a see-through panel as long as what it holds, in the middle of the bottom edge
    (engine.xfce_layout); the dock plugin paints the glass shelf, like macOS. */
 #docklike-plugin {
+/*@if position == 'bottom'@*/
   margin: 4px 0 @float@px;
   padding: 0 8px 2px;
+/*@else@*/
+  margin: @float@px 0 4px;
+  padding: 2px 8px 0;
+/*@end@*/
   border: 1px solid @{ rgba('#ffffff', 0.6 if VARIANT == 'light' else 0.14) }@;
   border-radius: @radius@px;
   background-color: @{ rgba(color, 1 - transparency / 100) }@;

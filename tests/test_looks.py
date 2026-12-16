@@ -2249,8 +2249,8 @@ def test_see_through_surfaces_keep_text_readable():
               "taskbar/shelf/style.css"):
         css = (LOOK / "modules" / f).read_text(encoding="utf-8")
         for shadow in re.findall(r"box-shadow:([^;]*);", css):
-            # a ring (0 0 0 Npx) or a line along the top edge (inset 0 Npx 0 0): no blur either way
-            assert shadow.strip() == "none" or re.match(r"\s*(inset )?0 0 0 \d+px |\s*inset 0 \d+px 0 0 ", shadow), \
+            # a ring (0 0 0 Npx) or a line along the top or bottom edge (inset 0 ±Npx 0 0): no blur either way
+            assert shadow.strip() == "none" or re.match(r"\s*(inset )?0 0 0 \d+px |\s*inset 0 -?\d+px 0 0 ", shadow), \
                 (f, shadow)
 
 
@@ -3218,7 +3218,7 @@ def test_launcher_is_the_new_looks_bubble():
     assert "this._prepId = GLib.idle_add(GLib.PRIORITY_LOW," in js  # built before the first opening
     assert "this.applet.actor.add_style_pseudo_class('checked');" in js
     shelf = (LOOK / "modules/taskbar/shelf/style.css").read_text(encoding="utf-8")
-    ring = re.search(r"\.panel-bottom \.panelLeft \.applet-box:hover,\n\.panel-bottom \.panelLeft \.applet-box:checked \{[^}]*\}",
+    ring = re.search(r"\.panel-@\{ position \}@ \.panelLeft \.applet-box:hover,\n\.panel-@\{ position \}@ \.panelLeft \.applet-box:checked \{[^}]*\}",
                      shelf.split("while the launcher is open")[1])[0]
     assert "box-shadow: 0 0 0 4px" in ring  # no blur
     # Two-line names kept clear of the next row's icons (review of #96): 112 px cells, the two lines close together.
@@ -3657,3 +3657,39 @@ def test_the_date_pill_stays_round_while_its_popup_is_open_on_xfce():
     assert "#clock-button:checked" in flat and "background-color: transparent;" in flat
     lit = xcss[xcss.index("#caramos-cc-indicator:hover > box,"):].split("{")[0]
     assert "#caramos-cc-indicator:checked > box" in lit and "#clock-button:checked label" in lit
+
+
+def test_every_horizontal_taskbar_goes_on_top():
+    """Step 1.4 of docs/building-blocks-gap.md: "Vị trí" for the shelf, the islands and the dock, as the Windows bar has
+    it. On top a taskbar takes the top bar's place (engine.resolve), its marks go to the screen's side, its line and
+    corners to the other one; on Xfce the panels sit along the top edge."""
+    for mid in ("shelf", "islands", "dock"):
+        opt = next(o for o in MODS["taskbar"][mid]["options"] if o["key"] == "position")
+        assert opt["default"] == "bottom" and [c["value"] for c in opt["choices"]] == ["bottom", "top"]
+    css, xcss = bar_css({"position": "top", "radius": 12, "border": "accent"}, "light")
+    shelf = css[css.index("taskbar: shelf"):].split("/* =====")[0]
+    assert ".panel-bottom" not in shelf and "#panel.panel-top {" in shelf
+    panel = shelf[shelf.index("#panel.panel-top {"):].split("}")[0]
+    assert "border-radius: 0 0 12px 12px;" in panel and "inset 0 -1px 0 0" in panel
+    assert "inset 0 -1px 0 0" in xcss
+    mark = drawn({"position": "top"}, "caramos", "focus")
+    assert 'y="5"' in mark and 'y="0" width="14"' in mark  # the plate a little lower, the line at the screen's edge
+    assert 'y="0" width="4"' in drawn({"position": "top"}, "caramos", "run")
+    css, xcss = bar_css({"position": "top", "float": 12}, "light", "mac-light")
+    assert "margin-top: 12px;" in css and "margin-bottom: 4px;" in css and "3px;" in css.split("dot.svg")[1].split("\n")[1]
+    assert "margin: 12px 0 4px;" in xcss
+    css, _ = bar_css({"position": "top"}, "light", "caramos-classic")
+    assert ".panel-top" in css[css.index("taskbar: islands"):] or "panel-" not in css[css.index("taskbar: islands"):]
+
+    def xpanels(pid, **taskbar):
+        modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
+        modules["taskbar"].update(taskbar)
+        return engine.xfce_layout(MODS, engine.resolve(MODS, modules, engine.load_preset(pid)["variant"]))
+    assert [p["position"] for p in xpanels("caramos-classic")] == [8, 10, 4]
+    assert [p["position"] for p in xpanels("caramos-classic", position="top")] == [6, 9, 2]
+    assert [p["position"] for p in xpanels("caramos", position="top")] == [11]
+    assert [p["position"] for p in xpanels("mac-light", position="top")][0] == 9
+    sel = engine.resolve(MODS, {**engine.load_preset("mac-light")["modules"],
+                                "taskbar": {**engine.load_preset("mac-light")["modules"]["taskbar"], "position": "top"}},
+                         "light")
+    assert sel["topbar"]["use"] == "none" and sel["topbar"]["under"]["use"] == "menubar"
