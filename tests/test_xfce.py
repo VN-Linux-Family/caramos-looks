@@ -1072,3 +1072,20 @@ def test_the_dock_fits_between_its_corners():
     out, fit = xfce.fitted(panels, dock)
     assert fit["icon"] == icon and [p["size"] for p in out] == [84 - (60 - icon)] * 3
     assert xfce.fitted(panels[:1], dock) == (panels[:1], dock)
+def test_the_start_button_takes_its_size_on_xfce():
+    """"Cỡ" of the Start button "Khế" on Xfce as on Cinnamon (owner 16/12: both editions alike): Whisker draws the
+    picture at the icon size of its panel, the look scales it to the size picked. CaramOS classic has no Khế: as it
+    was."""
+    def start_css(pid, **changes):
+        p = engine.load_preset(pid)
+        modules = json.loads(json.dumps(p["modules"]))
+        modules["start-button"].update(changes)
+        sel = engine.resolve(MODS, modules, p["variant"])
+        engine.compose(MODS, sel, p["variant"], build=False)
+        css = engine.compose_xfce(MODS, sel, p["variant"])
+        return css[css.index("start-button: khe"):] if "start-button: khe" in css else ""
+    assert "-gtk-icon-transform: scale(1.125);" in start_css("mac-light")  # 18 px on the top bar's 16
+    assert "-gtk-icon-transform: scale(0.666667);" in start_css("unity-light")  # 32 px on Unity's 48
+    assert "-gtk-icon-transform: scale(1.5);" in start_css("mac-light", size=24)
+    assert start_css("caramos-classic") == ""
+    assert "xfce" not in {o["key"]: o for o in MODS["start-button"]["khe"]["options"]}["size"]

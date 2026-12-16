@@ -23,6 +23,10 @@ Mỗi dòng ghi:
 ## Quy tắc chung
 
 - **Giá trị mặc định giữ nguyên mọi kiểu chọn nhanh hôm nay, từng điểm ảnh.**
+  - Trên Cinnamon: CSS, bố cục và thiết lập của mọi preset giống hệt, từng byte.
+  - Trên Xfce: preset được đổi để giống Cinnamon hơn, khi một phần trước kia tắt nay làm được (chủ dự án, 16/12). Lý
+    do: CaramOS Looks ra mắt cùng CaramOS 1.6.0, nên chưa máy Xfce nào dùng các preset này. Riêng CaramOS cổ điển giữ
+    y nguyên trên cả hai bản. Mỗi PR như vậy ghi rõ preset nào đổi, kèm ảnh trước và sau.
   - Không lựa chọn mới nào có trong preset.
   - `make test` có thêm một test: mọi preset dựng ra đúng CSS, bố cục panel và thiết lập như trước. So với bản chụp
     lấy từ aa69075.
@@ -529,7 +533,7 @@ diện không đụng tới cài đặt của tài khoản cho tới khi ngườ
 | Phần Đồng hồ | XML (plugin clock của Xfce) | ngày âm cần C (khối 5) |
 | Phần Hôm nay | C | đặc tả riêng (khối 11) |
 | Phần Control Center | CSS cho màu, bo góc, độ trong; C cho ô và thứ tự | khối 8 |
-| Cỡ nút Start (`start-button.size`) | CSS (`-gtk-icon-transform`, shelf đã dùng) | bỏ `"xfce": false` |
+| Cỡ nút Start (`start-button.size`) | Đã làm (16/12): CSS (`-gtk-icon-transform` theo cỡ icon của panel giữ nút Start) | Preset Xfce đổi theo Cinnamon: mac 16 → 18 px, unity 48 → 32 px; win và caramos không đổi |
 | `bar.float` | Thử: nền panel trong suốt, khung vẽ bên trong bằng `margin` | |
 | `glass` (kính mờ) | Không: xfwm4 không làm mờ | giữ tắt |
 | `dock.trash`, `unity.trash` | XML: thêm plugin launcher trỏ `caramos-trash.desktop`, id riêng | biểu tượng đầy, rỗng không tự đổi |
