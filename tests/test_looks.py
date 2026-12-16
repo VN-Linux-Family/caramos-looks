@@ -4086,3 +4086,35 @@ def test_no_comment_inside_a_selector_list():
            for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), start=1)
            if re.search(r",\s*/\*", line)]
     assert bad == []
+
+
+def test_the_workspaces_can_be_on_the_bar():
+    """"Không gian làm việc" (gap doc 3.3): Cinnamon's switcher (as buttons, apply.WS) next to the Start button or
+    before the tray, drawn as dots or numbers; Xfce's pager (engine.XFCE_PAGER) in the same place. One switcher: a top
+    bar that holds one keeps the taskbar's from adding another."""
+    def look(pid, **topbar_or_taskbar):
+        modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
+        for slot, o in topbar_or_taskbar.items():
+            modules[slot] = {**modules.get(slot, {}), **o}
+        sel = engine.resolve(MODS, modules, "light")
+        return sel, {m["slot"]: lay for _, m, _, lay in engine.bars(MODS, sel)}
+    sel, lay = look("win-light", taskbar={"workspaces_place": "left"})
+    assert lay["taskbar"]["center"][:2] == ["start", "workspaces"]
+    assert "panel1:center:1:workspace-switcher@cinnamon.org:25" in engine.layout(MODS, sel)["enabled-applets"]
+    panel = engine.xfce_layout(MODS, sel)[0]
+    assert panel["plugins"][panel["plugins"].index(1) + 1] == engine.XFCE_PAGER and [engine.XFCE_PAGER, "pager", {"rows": ["uint", 1],
+                                                       "miniature-view": ["bool", False]}] in panel["own"]
+    sel, lay = look("caramos", taskbar={"workspaces_place": "right"})
+    assert lay["taskbar"]["right"][:2] == ["workspaces", "tray"]
+    sel, lay = look("mac-light", topbar={"workspaces_place": "left"}, taskbar={"workspaces_place": "left"})
+    assert lay["topbar"]["left"][:2] == ["start", "workspaces"] and "workspaces" not in sum(lay["taskbar"].values(), [])
+    for kind in ("dots", "numbers"):
+        sel, _ = look("caramos", taskbar={"workspaces_place": "left", "workspaces": kind})
+        css = engine.compose(MODS, sel, "light", build=False)
+        css = css if isinstance(css, str) else css[0]
+        assert (".workspace-button:outlined" in css) and (("width: 20px;" in css) == (kind == "dots"))
+        assert "#pager-250 button:checked" in engine.compose_xfce(MODS, sel, "light")
+    assert [c["value"] for c in engine.xfce_option(next(o for o in MODS["taskbar"]["bar"]["options"]
+                                                        if o["key"] == "workspaces"))["choices"]] == ["dots"]
+    sel, lay = look("caramos")
+    assert "workspaces" not in sum(lay["taskbar"].values(), [])

@@ -157,6 +157,7 @@ ITEMS = {
     "separator": ("separator@cinnamon.org", 21),
     "launchers": ("panel-launchers@cinnamon.org", 22),
     "today": ("caramos-today@caramos", 23),
+    "workspaces": ("workspace-switcher@cinnamon.org", 25),
 }
 # What every look has (the tests check every combination of parts): a bar with the Start button and the window list.
 # Without one of them the desktop is broken, not changed by hand.
@@ -750,6 +751,17 @@ def bars(mods, sel):
             lay = {z: [i for i in items if i != "clock"] for z, items in lay.items()}
             lay["left"] += lay["center"]
             lay["center"] = ["clock"]
+        ws = o.get("workspaces_place", "none") if "workspaces" not in claimed else "none"  # one switcher, the top bar's
+        if ws == "left" and any("start" in z for z in lay.values()):
+            # "Không gian làm việc: Cạnh nút Start": right after it.
+            z = next(z for z in lay.values() if "start" in z)
+            z.insert(z.index("start") + 1, "workspaces")
+        elif ws == "left":
+            lay["left"].insert(0, "workspaces")
+        elif ws == "right":
+            # "Bên phải": before the tray, in the zone that holds it.
+            z = next((z for z in lay.values() if "tray" in z), lay["right"])
+            z.insert(z.index("tray") if "tray" in z else 0, "workspaces")
         for z in lay.values():
             claimed.update(z)
         zones_of[m["slot"]] = lay
@@ -865,6 +877,9 @@ XFCE_TRASH_FILE = pathlib.Path.home() / ".local/share/applications/caramos-trash
 # "Đồng hồ ở giữa thanh" on Xfce: Xfce's own clock plugin, alone in the middle (the Control Center's clock sits beside
 # its button: it hides itself while a panel holds Xfce's clock, cc-panelclock.c). Xfce's clock has no lunar date.
 XFCE_CLOCK = 240
+# "Không gian làm việc" on Xfce: Xfce's pager, one row of buttons (the look's CSS draws them as dots).
+XFCE_PAGER = 250
+XFCE_PAGER_SETTINGS = {"rows": ["uint", 1], "miniature-view": ["bool", False]}
 TASKLIST_SETTINGS = {"show-labels": ("bool", True), "grouping": ("uint", 0), "flat-buttons": ("bool", True),
                      "show-handle": ("bool", False), "sort-order": ("uint", 1), "include-all-workspaces": ("bool", False)}
 XFCE_EDGES = {"bottom": 12, "top": 11, "left": 5}  # xfce4-panel's snap positions along a whole edge
@@ -969,9 +984,14 @@ def xfce_layout(mods, sel, pins=None):
         if "clock" in lay["center"]:
             own.append([XFCE_CLOCK, "clock", xfce_center_clock(sel)])
 
+        if any("workspaces" in items for items in lay.values()):
+            own.append([XFCE_PAGER, "pager", {k: list(v) for k, v in XFCE_PAGER_SETTINGS.items()}])
+
         def plugins_of(item):
+            if item == "workspaces":
+                return [XFCE_PAGER]
             if item == "tasks" and own and o.get("labels") and side != "left":
-                return [i for i, _, _ in own if i not in (XFCE_TRASH, XFCE_CLOCK)]
+                return [i for i, _, _ in own if i not in (XFCE_TRASH, XFCE_CLOCK, XFCE_PAGER)]
             if item == "launchers":
                 return [i for i, _, _ in own if i == XFCE_TRASH]
             if item == "clock" and "clock" in lay["center"]:
