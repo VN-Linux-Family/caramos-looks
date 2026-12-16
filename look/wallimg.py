@@ -107,10 +107,33 @@ def solid(colour):
     return out
 
 
-def processed(path, blur=0, dim=0, size=None, height=None):
+def pad_dim(lightness):
+    """How dark Launchpad's layer over the blurred wallpaper is (%), by the picture's mean lightness (0-1): 30 on a dark
+    or middling picture, up to 55 on a light one, as launchpad.js's dimForLightness."""
+    light = max(0.0, min(1.0, (lightness - 0.45) / 0.45))
+    return round((0.30 + 0.25 * light) * 100)
+
+
+def launchpad(path):
+    """Launchpad's backdrop on Xfce (xfce4-caramos-plugin's pad-background): the wallpaper path blurred as the release
+    set's blur/ copies are (36 px at 720 high) and dimmed as launchpad.js dims them. -> a JPEG in CACHE, None when it
+    cannot be made."""
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            small = im.convert("RGB").resize((16, 16))
+        px = list(small.getdata())
+    except (ImportError, OSError, ValueError):
+        return None
+    lightness = sum(0.2126 * r + 0.7152 * g + 0.0722 * b for r, g, b in px) / len(px) / 255
+    return processed(path, blur=36, dim=pad_dim(lightness), height=720, kind="pad")
+
+
+def processed(path, blur=0, dim=0, size=None, height=None, kind="wall"):
     """The wallpaper path with a Gaussian blur of radius blur (px, at the size made) and dim (0-100 %, towards black);
     size (w, h): made at that size first ("zoom"); height: made that high first, its shape kept (a blurred picture
-    needs no 4K, and blurring it is quicker). -> a JPEG in CACHE, path itself when nothing changes it, None when it
+    needs no 4K, and blurring it is quicker). kind: the name's first word; only the newest picture of a kind is kept
+    for a source, so the desktop's ("wall") and Launchpad's ("pad") do not take each other's place. -> a JPEG in CACHE, path itself when nothing changes it, None when it
     cannot be made."""
     if not blur and not dim and not size and not height:
         return pathlib.Path(path)
@@ -118,7 +141,7 @@ def processed(path, blur=0, dim=0, size=None, height=None):
         source = _source_key(path)
     except OSError:
         return None
-    name, prefix = _name("wall", source, blur, dim, tuple(size) if size else None, *([height] if height else []),
+    name, prefix = _name(kind, source, blur, dim, tuple(size) if size else None, *([height] if height else []),
                          ext="jpg")
     out = CACHE / name
     if out.is_file():

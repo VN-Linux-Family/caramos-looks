@@ -851,6 +851,8 @@ LAUNCHER_PROPS = {"view": "string", "columns": "uint", "icon-size": "uint", "pla
                   "show-recent": "bool", "groups": "string", "opacity": "uint"}
 # launcher-2's (engine.launcher2_options): written only when the plugin has launcher-2.
 LAUNCHER2_PROPS = {"select": "string", "border": "string", "select-color": "string", "font": "string"}
+# launchpad-1's (engine.launchpad_xfce): Launchpad, written only when the plugin has launchpad-1.
+LAUNCHPAD_PROPS = {"layout": "string", "pad-columns": "uint", "pad-rows": "uint", "pad-background": "string"}
 
 
 def write_start_label(label, start):
@@ -880,9 +882,11 @@ def write_launcher(options, start):
     import engine
     on = start == LAUNCHER and "launcher-1" in engine.plugin_features()
     on2 = start == LAUNCHER and "launcher-2" in engine.plugin_features()
+    pad = start == LAUNCHER and "launchpad-1" in engine.plugin_features()
     have = set(props(PANEL, WHISKER))
-    for key, typ in {**LAUNCHER_PROPS, **LAUNCHER2_PROPS}.items():
-        value = (options or {}).get(key) if (on2 if key in LAUNCHER2_PROPS else on) else None
+    for key, typ in {**LAUNCHER_PROPS, **LAUNCHER2_PROPS, **LAUNCHPAD_PROPS}.items():
+        value = (options or {}).get(key) if (pad if key in LAUNCHPAD_PROPS else on2 if key in LAUNCHER2_PROPS
+                                             else on) else None
         if value is None:
             if f"{WHISKER}/{key}" in have:
                 reset(PANEL, f"{WHISKER}/{key}")

@@ -3358,6 +3358,29 @@ def test_launchpad_darkens_a_light_wallpaper_more():
     assert json.loads(r.stdout) == [0.3, 0.3, 0.3, 0.43, 0.51, 0.55, 0.55]
     assert "dim.style = `background-color: rgba(0, 0, 0, ${dimFor(blur)});`;" in js
     assert "GdkPixbuf.Pixbuf.new_from_file_at_scale(blur, 16, 16, false)" in js
+    # Xfce's Launchpad (wallimg.launchpad, pad-background) dims its own copy the same way.
+    import wallimg
+    assert [wallimg.pad_dim(x) for x in (0, 0.2, 0.45, 0.675, 0.83, 0.9, 1)] == [30, 30, 30, 43, 51, 55, 55]
+
+
+def test_launchpad_search_finds_settings_panes_its_grid_leaves_out():
+    """Launchpad's grid leaves Cinnamon's settings panes in System Settings (folders and "Bỏ nhóm" alike), as a Mac
+    does, but its search finds them, as xfce4-caramos-plugin's Launchpad does on Xfce."""
+    js = (LOOK / "launchpad.js").read_text(encoding="utf-8")
+    assert "get_all().filter(findable)" in js
+    assert "this.root = FLAT ? this.allApps.filter(listed) : menuGroups(listed);" in js
+    assert "for (const app of this.allApps)" in js  # the search
+    start = js.index("function findable(")
+    body = js[start:js.index("\n}\n", js.index("function listed(")) + 3]
+    check = body + """
+const app = (id, nodisplay = false) => ({get_id: () => id, get_nodisplay: () => nodisplay,
+                                         get_app_info: () => ({should_show: () => true})});
+console.log(JSON.stringify([findable(app('cinnamon-settings-display.desktop')),
+                            listed(app('cinnamon-settings-display.desktop')), listed(app('firefox.desktop')),
+                            findable(app('x.desktop', true))]));"""
+    r = subprocess.run(["node", "-e", check], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [True, False, True, False]
 
 
 # ---------------------------------------------------------------- Start logos (design 7.9)
@@ -4032,7 +4055,8 @@ def test_an_option_whose_default_follows_another():
 def test_launchpad_and_windows_start_options(copies):
     """Launchpad: "Số cột", "Số hàng", "Bỏ nhóm" (Nâng cao); Start kiểu Windows 11: "Số hàng ứng dụng ghim", mục "Đề
     xuất" (6, 4, 2 tệp or none). Only those not at their default reach the look, each Start's own file for its JS
-    (read at each opening), none for the menus as they were; Cinnamon's alone (Whisker stands in for them on Xfce)."""
+    (read at each opening), none for the menus as they were. On Xfce Launchpad's come with launchpad-1, the Windows 11
+    Start's not (Whisker stands in for it)."""
     apply = copies
 
     def look(use, **changes):
@@ -4042,7 +4066,8 @@ def test_launchpad_and_windows_start_options(copies):
         return engine.build_look(MODS, sel, "light", orig, None)
     for use, key in (("launchpad", "launchpad-options"), ("win11", "winstart-options")):
         assert key not in look(use)
-        assert all(o["xfce"] is False for o in MODS["start-menu"][use]["options"])
+        assert all(o["xfce"] == {"launchpad": "launchpad-1", "win11": False}[use]
+                   for o in MODS["start-menu"][use]["options"])  # Launchpad: caramos-launcher with launchpad-1
     assert look("launchpad", columns=9, rows=4, flat=True)["launchpad-options"] == {"columns": 9, "rows": 4,
                                                                                     "groups": "flat"}
     assert look("launchpad", columns=7, rows=6)["launchpad-options"] == {"rows": 6}
@@ -4177,7 +4202,7 @@ def test_every_menu_keeps_the_classic_groups(copies):
     assert ".caramos-ln-folder {" in css and "width: 48px;" in css and ".caramos-ln-back" in css
     lp = (LOOK / "launchpad.js").read_text(encoding="utf-8")
     # The groups unless "Bỏ nhóm" (Nâng cao) is on.
-    assert "this.root = FLAT ? this.allApps : menuGroups(listed);" in lp and "apps.length === 1" not in lp
+    assert "this.root = FLAT ? this.allApps.filter(listed) : menuGroups(listed);" in lp and "apps.length === 1" not in lp
     assert "else if (this.folder) this._openFolder(null);" in lp and "this.shown = this.folder ? this.folder.apps : this.root;" in lp
     ws = (LOOK / "winstart.js").read_text(encoding="utf-8")
     assert "for (const group of menuGroups(listed))" in ws and "letterOf" not in ws

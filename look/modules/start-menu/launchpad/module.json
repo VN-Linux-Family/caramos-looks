@@ -12,7 +12,8 @@
   },
   "description_xfce": {
     "vi": "Menu Whisker xếp lưới biểu tượng, không phủ toàn màn hình",
-    "en": "The Whisker menu as a grid of icons, not full screen"
+    "en": "The Whisker menu as a grid of icons, not full screen",
+    "until": "launchpad-1"
   },
   "hooks": [
     "launchpad"
@@ -29,7 +30,7 @@
       "default": 7,
       "min": 5,
       "max": 9,
-      "xfce": false
+      "xfce": "launchpad-1"
     },
     {
       "key": "rows",
@@ -41,7 +42,7 @@
       "default": 5,
       "min": 3,
       "max": 6,
-      "xfce": false
+      "xfce": "launchpad-1"
     },
     {
       "key": "flat",
@@ -52,7 +53,7 @@
       },
       "default": false,
       "advanced": true,
-      "xfce": false
+      "xfce": "launchpad-1"
     }
   ]
 }
