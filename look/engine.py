@@ -848,8 +848,20 @@ XFCE_SLOTS_OFF = ("control-center", "today", "clock")
 
 
 def xfce_options(m, o, variant="light"):
-    """A module's selected options as Xfce has them: those marked "xfce": false at their defaults."""
-    return {**o, **{x["key"]: clean(x, None, variant) for x in m.get("options", []) if x.get("xfce") is False}}
+    """A module's selected options as Xfce has them: those marked "xfce": false at their defaults, and so a choice
+    picked among those marked "xfce": false (xfce_option: Xfce does not show them; a default is never one)."""
+    def hidden(x):
+        return x.get("xfce") is False or o.get(x["key"]) in [c["value"] for c in x.get("choices", []) if c.get("xfce") is False]
+    off = {x["key"]: clean(x, None, variant) for x in m.get("options", []) if hidden(x)}
+    return {**o, **off}
+
+
+def xfce_option(o):
+    """An option as Xfce shows it: without its choices marked "xfce": false (a Thanh trên in "Một dải nổi" is only
+    Cinnamon's). The same option when it has none."""
+    if not any(c.get("xfce") is False for c in o.get("choices", [])):
+        return o
+    return {**o, "choices": [c for c in o["choices"] if c.get("xfce") is not False]}
 
 
 def xfce_part(m, o, key, default):
