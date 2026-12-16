@@ -450,6 +450,18 @@ def set_desktop(look):
     cinnamon.follow_setting("xfce-desktop-icons", "0" if look.get("desktop-icons") is False else None,
                             lambda: get("xfce4-desktop", "/desktop-icons/style"), icons)
 
+    items = look.get("desktop-items") or {}
+    for item, (_nemo, name) in engine.DESKTOP_ITEMS.items():  # "Mục trên màn hình nền"
+        at = f"/desktop-icons/file-icons/{name}"
+
+        def shown(value, at=at):
+            if value is None:
+                reset("xfce4-desktop", at)
+            else:
+                put("xfce4-desktop", at, "bool", value == "true")
+        cinnamon.follow_setting(f"xfce-desktop-{item}", None if item not in items else
+                                "true" if items[item] else "false", lambda at=at: get("xfce4-desktop", at), shown)
+
     def icon_size(value):  # "Cỡ biểu tượng trên màn hình nền": px
         if value is None:
             reset("xfce4-desktop", "/desktop-icons/icon-size")

@@ -417,6 +417,11 @@ def set_desktop(look):
     follow_setting("desktop-icons", "false::false" if look.get("desktop-icons") is False else None,
                    lambda: run("gsettings", "get", nemo, "desktop-layout").strip("'"),
                    lambda v: gset(nemo, "desktop-layout", v))
+    # "Mục trên màn hình nền": Nemo's own keys, each while the items are picked.
+    items = look.get("desktop-items") or {}
+    for item, (key, _xfce) in engine.DESKTOP_ITEMS.items():
+        follow_setting(f"desktop-{item}", None if item not in items else "true" if items[item] else "false",
+                       lambda key=key: run("gsettings", "get", nemo, key), lambda v, key=key: gset(nemo, key, v))
     # "Đổi ảnh trong cùng thư mục": Cinnamon's slideshow over the folder of the picture just set (picture-uri).
     show = "org.cinnamon.desktop.background.slideshow"
     every = look.get("slideshow")

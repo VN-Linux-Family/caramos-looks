@@ -875,6 +875,32 @@ def test_scroll_bars(tmp_path, monkeypatch):
     assert gs == {"gtk-overlay-scrollbars": "true"} and not apply.LOOK_SET.exists()
 
 
+def test_what_the_desktop_shows(tmp_path, monkeypatch):
+    """Hình nền, "Mục trên màn hình nền" (gap doc 15.2): CaramOS shows only the Trash; another pick writes all four of
+    Nemo's keys, so the desktop matches the ticks, and the account's own come back once it is the Trash alone again."""
+    import apply
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
+    for pid in PRESETS:
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        assert "desktop-items" not in engine.build_look(MODS, sel, "light", orig, None), pid
+    sel = engine.resolve(MODS, active_look("win-light", wallpaper={"desktop_items": ["home", "trash"]})["modules"],
+                         "light")
+    look = engine.build_look(MODS, sel, "light", orig, None)
+    assert look["desktop-items"] == {"home": True, "trash": True, "computer": False, "drives": False}
+    assert engine.xfce_look(MODS, sel, "light", orig, "", None)["desktop-items"] == look["desktop-items"]
+    monkeypatch.setattr(apply, "LOOK_SET", tmp_path / "look-set.json")
+    gs = {"picture-options": "'zoom'", "desktop-layout": "'true::false'", "home-icon-visible": "false",
+          "trash-icon-visible": "true", "computer-icon-visible": "true", "volumes-visible": "false"}
+    before = dict(gs)
+    monkeypatch.setattr(apply, "run", lambda *a: gs[a[-1]])
+    monkeypatch.setattr(apply, "gset", lambda s, k, v: gs.__setitem__(k, v if k.endswith("visible") else f"'{v}'"))
+    apply.set_desktop(look)
+    assert (gs["home-icon-visible"], gs["trash-icon-visible"], gs["computer-icon-visible"],
+            gs["volumes-visible"]) == ("true", "true", "false", "false")
+    apply.set_desktop({})
+    assert gs == before and not apply.LOOK_SET.exists()
+
+
 def test_wallpaper_position_and_desktop_icons(tmp_path, monkeypatch):
     """Hình nền: "Cách đặt ảnh" (Cinnamon's picture-options) and "Biểu tượng trên màn hình nền" (Nemo's desktop): the
     account's own until picked, and back as it was once the pick goes, unless changed by hand meanwhile."""
