@@ -1659,7 +1659,7 @@ def looks(tmp_path, monkeypatch):
     ran, said = [], []
 
     def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=engine.HAND,
-            partial=False):
+            partial=False, css_late=False):
         run.partial = partial
         new = {"schema": 1, "preset": preset_id, "restore": restore, "variant": variant, "modules": chosen,
                **({"pins": pins} if pins else {})}
@@ -2747,7 +2747,8 @@ def test_before_the_desktop_starts_nothing_waits_for_or_starts_a_part_of_it(tmp_
     body = text[text.index("def apply(look):"):]
     body = body.split("\ndef ")[0]
     assert "time.sleep(" not in body.replace("            time.sleep(0.1)", "")  # only the nemo-desktop wait, live
-    assert "    if LIVE and SKIP_SAME:\n" in body and "    elif LIVE:\n        restart_nemo_desktop()" in body
+    assert "    elif LIVE and SKIP_SAME:\n        nemo_due = True" in body
+    assert "    elif LIVE:\n        restart_nemo_desktop()" in body
     assert 'if "shadows" in look and LIVE:' in body
     assert not xfce.live()
     stops = []
@@ -5257,3 +5258,57 @@ def test_xfconf_in_process_answers_as_xfconf_query(monkeypatch):
     assert xfce.props("xfce4-panel") == ["/panels"]
     assert xfce.query_dbus(("-c", "x", "-p", "/d")) is None  # a double: xfconf-query prints it
     assert xfce.query_dbus(("-c", "xfce4-panel", "-l", "-v")) is None  # another form
+
+
+def test_a_light_dark_switch_loads_the_stylesheet_once(tmp_path, monkeypatch):
+    """engine.run(css_late), the light/dark switch: the look's stylesheet is written right after Cinnamon's theme, so
+    the extension loads it once with the new theme (each load restyles the whole shell); written all the same when
+    apply() stops before. nemo-desktop starts again only when what it reads at start changed."""
+    import apply
+    order = []
+    monkeypatch.setattr(apply, "gset", lambda s, k, v: order.append(f"{s} {k}"))
+    apply.BEFORE_THEMES = lambda: order.append("css")
+    text = (LOOK / "apply.py").read_text(encoding="utf-8")
+    body = text[text.index("def apply(look):"):]
+    assert body.index('gset("org.cinnamon.theme", "name"') < body.index("if BEFORE_THEMES:") < body.index(
+        'gset("org.cinnamon.desktop.wm.preferences", "theme"')
+    assert body.index("if nemo_due:") > body.index('gset("org.cinnamon.theme", "name"')
+    assert "desktop_files() == desktop_before and nemo_desktop_running()" in body
+    apply.BEFORE_THEMES = None
+    eng = (LOOK / "engine.py").read_text(encoding="utf-8")
+    assert "partial=True, css_late=True)" in eng[eng.index("def switch_variant"):eng.index("def apply_look")]
+    run_body = eng[eng.index("def run(chosen"):]
+    assert "apply.BEFORE_THEMES = lambda: write_css(css)" in run_body
+    assert "finally:\n                if apply.BEFORE_THEMES:" in run_body
+    monkeypatch.setattr(apply, "USER_GTK", tmp_path / "gtk.css")
+    monkeypatch.setattr(apply, "desktop_zooms", lambda: {})
+    before = apply.desktop_files()
+    assert apply.desktop_files() == before
+    (tmp_path / "gtk.css").write_text("x")
+    assert apply.desktop_files() != before
+
+
+def test_fcitx5_starts_again_only_once_cinnamon_is_quiet(monkeypatch):
+    """The V docks again only once Cinnamon answers at once again (it ended once when fcitx5 started again while it
+    restyled for the new theme): four quick answers in a row, a slow one starts the count again, at most 20 s."""
+    import apply
+    monkeypatch.setattr(apply, "LIVE", True)
+    monkeypatch.setattr(apply, "SKIP_SAME", True)
+    clock = [0.0]
+    answers = iter([1.0, 0.01, 0.01, 2.0, 0.01, 0.01, 0.01, 0.01, 5.0])
+    asked = []
+
+    def eval_(js):
+        asked.append(js)
+        clock[0] += next(answers)
+    monkeypatch.setattr(apply, "cinnamon_eval", eval_)
+    monkeypatch.setattr(apply.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(apply.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    apply.wait_cinnamon_idle()
+    assert len(asked) == 8
+    monkeypatch.setattr(apply, "cinnamon_eval", lambda js: (_ for _ in ()).throw(RuntimeError("no Cinnamon")))
+    apply.wait_cinnamon_idle()  # Xfce: nothing to wait for
+    monkeypatch.setattr(apply, "SKIP_SAME", False)
+    monkeypatch.setattr(apply, "cinnamon_eval", lambda js: asked.append(js))
+    apply.wait_cinnamon_idle()
+    assert len(asked) == 8  # apply.py on its own: as before

@@ -19,6 +19,15 @@ def no_caramos_plugin(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def apply_as_on_its_own(monkeypatch):
+    """apply.SKIP_SAME off, as for code calling apply.py on its own: engine.main() turns it on for the rest of the
+    process, and a test calling it must not change the next tests. A test wanting engine.py's runs sets it itself."""
+    import apply
+    monkeypatch.setattr(apply, "SKIP_SAME", False)
+    monkeypatch.setattr(apply, "BEFORE_THEMES", None)
+
+
+@pytest.fixture(autouse=True)
 def frame_themes(tmp_path, monkeypatch):
     """frames.py makes and deletes themes in a folder of the test's, never in the account's ~/.local/share/themes."""
     import frames
