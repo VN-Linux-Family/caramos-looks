@@ -620,6 +620,7 @@ def apply(look, orig):
     write_clock(look.get("clock"))
     write_launcher(look.get("launcher-options"), start)
     write_cc_tiles(look.get("cc-tiles"))
+    write_status(look.get("cc-status"))
     write_workspace_names(look.get("workspace-numbers"))
     use_start_button(start)
     gset("org.x.apps.portal", "color-scheme", "prefer-dark" if look.get("dark") else "default")
@@ -778,6 +779,19 @@ def write_launcher(options, start):
                 reset(PANEL, f"{WHISKER}/{key}")
         else:
             put(PANEL, f"{WHISKER}/{key}", typ, value)
+
+
+def write_status(status):
+    """"Khay và trạng thái" on the Control Center of xfce4-caramos-plugin with status-1 (engine.status_xfce): its
+    properties, the others unset (the plugin's defaults, the button as CaramOS has it)."""
+    import engine
+    at = f"/plugins/plugin-{engine.XFCE_ITEMS['control-center']}"
+    have = set(props(PANEL, at))
+    for prop in engine.XFCE_STATUS_PROPS:
+        if status and prop in status:
+            put(PANEL, f"{at}/{prop}", *status[prop])
+        elif f"{at}/{prop}" in have:
+            reset(PANEL, f"{at}/{prop}")
 
 
 def write_cc_tiles(tiles):

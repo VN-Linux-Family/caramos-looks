@@ -705,6 +705,65 @@
       }
      ]
     },
+    "status": {
+     "oneOf": [
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "caramos"
+        },
+        "icons": {
+         "type": "array",
+         "uniqueItems": true,
+         "items": {
+          "enum": [
+           "network",
+           "volume",
+           "vpn",
+           "mic"
+          ]
+         }
+        },
+        "volume_percent": {
+         "type": "boolean"
+        },
+        "battery_percent": {
+         "enum": [
+          "always",
+          "low",
+          "never",
+          "only"
+         ]
+        },
+        "battery_charging": {
+         "enum": [
+          "icon",
+          "green",
+          "bolt",
+          "green_bolt"
+         ]
+        },
+        "battery_low": {
+         "enum": [
+          "none",
+          "orange",
+          "red"
+         ]
+        },
+        "battery_low_at": {
+         "type": "integer",
+         "minimum": 10,
+         "maximum": 40
+        }
+       }
+      }
+     ]
+    },
     "taskbar": {
      "oneOf": [
       {

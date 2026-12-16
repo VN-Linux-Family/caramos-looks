@@ -1220,7 +1220,8 @@ def fake_system(root, mark):
                                      f"{apply.GWL_WIDTH}\n// {mark}\n")
     cc = root / "caramos-control-center@caramos"
     cc.mkdir()
-    anchors = dict.fromkeys(a for a, _ in apply.CC_APPLET + getattr(apply, "CC_QUICK", []))  # each once
+    anchors = dict.fromkeys([a for a, _ in apply.CC_APPLET + getattr(apply, "CC_QUICK", [])
+                             + getattr(apply, "CC_STATUS_PATCHES", [])] + ["        this.actor.add_child(box);\n"])
     (cc / "applet.js").write_text("\n".join(anchors) + f"\n// {mark}\n")
     (cc / "stylesheet.css").write_text(f"/* {mark} */\n")
     cal = root / "calendar@cinnamon.org"
@@ -4525,3 +4526,46 @@ def test_the_bar_can_go_without_its_apps(applet_dirs, monkeypatch, tmp_path):
     assert "const NO_TASKS = GLib.build_filenamev([DIR, 'no-tasks']);" in js and "!(i === 1 && noTasks)" in js
     o = next(o for o in MODS["taskbar"]["bar"]["options"] if o["key"] == "tasks")
     assert o["default"] is True and o["advanced"] and "Alt + Tab" in o["off_hint"]["vi"]
+
+
+def test_the_status_icons_a_look_changes(copies, tmp_path, monkeypatch):
+    """"Khay và trạng thái" (slot status, gap doc 4.1 and 4.2): CaramOS's own choices change nothing (no copy of the
+    Control Center, the presets as before); others go to the Control Center's copy as one call, on top of the quick or
+    Tahoe patch and the tiles, kept by a refresh after an update; the colours go to the copy's stylesheet, the bolt
+    to the account's icons."""
+    apply = copies
+    monkeypatch.setattr(apply, "CC_BOLT_USER", tmp_path / "icons" / "caramos-cc-bolt-symbolic.svg")
+    m = MODS["status"]["caramos"]
+    assert engine.SLOTS[-1] == "status" and list(MODS["status"]) == ["caramos"]
+    assert [o["key"] for o in m["options"]] == ["icons", "volume_percent", "battery_percent", "battery_charging",
+                                                "battery_low", "battery_low_at"]
+    for pid in PRESETS:
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        assert engine.status_choices(MODS, sel) == {}, pid
+        assert "cc-status" not in engine.build_look(MODS, sel, "light", {"menu": {}, "pins": [], "calendar": {},
+                                                                          "gs": {}}, None), pid
+
+    def look(**o):
+        sel = engine.resolve(MODS, active_look("win-light", status={"use": "caramos", **o})["modules"], "light")
+        return engine.build_look(MODS, sel, "light", {"menu": {}, "pins": [], "calendar": {}, "gs": {}}, None)
+    status = look(icons=["volume", "network"], battery_charging="green_bolt", battery_low_at=15)["cc-status"]
+    assert status == {"icons": ["network", "volume"], "battery_charging": "green_bolt", "battery_low_at": 15}
+    assert apply.cc_copy(None, (), {}) is False and not apply.CC_USER.exists()
+    assert apply.cc_copy(None, (), status) is True
+    js = (apply.CC_USER / "applet.js").read_text()
+    call = '        this._caramosStatus({"battery_charging": "green_bolt", "battery_low_at": 15, "icons": ["network", "volume"]});\n'
+    assert "        this.actor.add_child(box);\n" + call in js
+    assert "    _caramosStatus(s) {" in js and "    _caramosBattery(battery) {" in js and "_caramosTiles" not in js
+    assert "percent, charging,  // CaramOS Looks" in js and "if (this._caramosStatusSet) this._caramosBattery(battery);" in js
+    assert apply.cc_status(apply.CC_USER) == status and apply.cc_kind(apply.CC_USER) is None
+    assert ".caramos-cc-battery-charging .caramos-cc-panel-icon" in (apply.CC_USER / "stylesheet.css").read_text()
+    assert apply.CC_BOLT_USER.read_bytes() == apply.CC_BOLT.read_bytes()
+    assert apply.refresh_copies() == [] and apply.cc_status(apply.CC_USER) == status
+    for kind in ("quick", "tahoe"):
+        apply.cc_copy(kind, ["vpn"], {"volume_percent": True})
+        assert apply.cc_kind(apply.CC_USER) == kind and apply.cc_tiles(apply.CC_USER) == ["vpn"], kind
+        assert apply.refresh_copies() == [] and apply.cc_status(apply.CC_USER) == {"volume_percent": True}, kind
+    apply.cc_copy("quick")
+    assert apply.cc_status(apply.CC_USER) == {} and "_caramosStatus" not in (apply.CC_USER / "applet.js").read_text()
+    # An icon switched off stays off when the Control Center shows it again (a VPN connects).
+    assert "actor.connect('notify::visible', a => { if (a.visible) a.hide(); });" in apply.CC_STATUS_METHODS
