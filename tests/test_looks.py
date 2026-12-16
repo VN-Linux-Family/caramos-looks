@@ -1055,7 +1055,9 @@ def test_the_look_keeps_only_small_wallpapers():
     assert [f.name for f in small] == sorted(f.name for f in (full / "blur").glob("*.jpg"))
     assert all(f.stat().st_size < 60_000 for f in small)
     assert not (LOOK / "blur").exists()
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file()) < 2_000_000
+    # The look as tools/build.py makes it: the tests' own __pycache__ (Python writes it when they import the look's
+    # modules) is not in it.
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_000_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
