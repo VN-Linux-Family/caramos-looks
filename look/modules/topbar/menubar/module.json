@@ -122,6 +122,12 @@
         "vi": "Kiểu không gian làm việc",
         "en": "Workspaces as"
       },
+      "applies": {
+        "workspaces_place": [
+          "left",
+          "right"
+        ]
+      },
       "default": "dots",
       "choices": [
         {
@@ -243,8 +249,14 @@
       "key": "float",
       "type": "int",
       "label": {
-        "vi": "Đảo, dải nổi: cách mép màn hình",
-        "en": "Islands, floating strip: gap from the screen edge"
+        "vi": "Cách mép màn hình",
+        "en": "Gap from the screen edge"
+      },
+      "applies": {
+        "style": [
+          "islands",
+          "floating"
+        ]
       },
       "default": 4,
       "min": 0,
@@ -255,8 +267,13 @@
       "key": "radius",
       "type": "int",
       "label": {
-        "vi": "Dải nổi: bo góc",
-        "en": "Floating strip: rounded corners"
+        "vi": "Bo góc",
+        "en": "Rounded corners"
+      },
+      "applies": {
+        "style": [
+          "floating"
+        ]
       },
       "default": 10,
       "min": 0,

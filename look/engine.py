@@ -1033,6 +1033,12 @@ def xfce_off(x, have=None):
     return v is False or (isinstance(v, str) and v not in (plugin_features() if have is None else have))
 
 
+def not_applying(o, chosen):
+    """An option's "applies" ({option: [values]}: "Bo góc" only for "Một dải nổi") that the part's chosen options do
+    not meet: {option: [values]}, {} when it applies. CaramOS Looks greys such an option out (it changes nothing)."""
+    return {k: v for k, v in o.get("applies", {}).items() if chosen.get(k) not in v}
+
+
 def xfce_options(m, o, variant="light"):
     """A module's selected options as Xfce has them: those marked "xfce": false at their defaults, and so a choice
     picked among those marked "xfce": false (xfce_option: Xfce does not show them; a default is never one)."""

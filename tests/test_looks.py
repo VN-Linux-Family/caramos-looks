@@ -3960,6 +3960,42 @@ def test_launcher_options(copies):
     assert "o.columns = o.view === 'list' ? 1 : 5;" in js
 
 
+def test_options_that_apply_only_with_some_values():
+    """"applies" (module.json, gap doc 15.1 #5): an option that changes nothing with the part as it is, such as "Bo góc"
+    of the top bar in "Một dải liền", names the option and values it needs; CaramOS Looks greys it out and says so.
+    Each names an option of its part and values that option has."""
+    for slot, mid in all_modules():
+        opts = {o["key"]: o for o in MODS[slot][mid].get("options", [])}
+        for o in opts.values():
+            for key, values in o.get("applies", {}).items():
+                assert key in opts and key != o["key"], (mid, o["key"])
+                assert set(values) <= {c["value"] for c in opts[key]["choices"]}, (mid, o["key"])
+    menubar = {o["key"]: o for o in MODS["topbar"]["menubar"]["options"]}
+    assert engine.not_applying(menubar["radius"], {"style": "strip"}) == {"style": ["floating"]}
+    assert engine.not_applying(menubar["radius"], {"style": "floating"}) == {}
+    assert engine.not_applying(menubar["float"], {"style": "islands"}) == {}
+    assert engine.not_applying(menubar["transparency"], {"style": "strip"}) == {}
+    shelf = {o["key"]: o for o in MODS["taskbar"]["shelf"]["options"]}
+    assert engine.not_applying(shelf["border_color"], {"border": "auto"}) == {"border": ["custom"]}
+    assert engine.not_applying(shelf["workspaces"], {"workspaces_place": "none"})
+    gi = pytest.importorskip("gi")
+    try:
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        import customize
+        from gi.repository import Adw, Gtk
+    except (ValueError, ImportError):
+        pytest.skip("no GTK 4 or libadwaita")
+    if not Gtk.init_check():
+        pytest.skip("no display")
+    Adw.init()
+    opts = list(menubar.values())
+    row = customize.Window._applying(Adw.ActionRow(title="Bo góc"), menubar["radius"], opts, {"style": "strip"})
+    assert not row.get_sensitive() and row.get_subtitle() == "Chỉ dùng khi chọn Kiểu: Một dải nổi"
+    row = customize.Window._applying(Adw.ActionRow(title="Bo góc"), menubar["radius"], opts, {"style": "floating"})
+    assert row.get_sensitive() and not row.get_subtitle()
+
+
 def test_an_option_whose_default_follows_another():
     """"default_by" (module.json): Số cột of the CaramOS launcher is 5 for a grid, 1 for a list, until picked by hand.
     CaramOS Looks moves it with Kiểu bảng while it is at the default it had (customize._set), so a look saved with

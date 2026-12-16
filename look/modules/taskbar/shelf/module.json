@@ -155,6 +155,12 @@
         "vi": "Kiểu không gian làm việc",
         "en": "Workspaces as"
       },
+      "applies": {
+        "workspaces_place": [
+          "left",
+          "right"
+        ]
+      },
       "default": "dots",
       "choices": [
         {
@@ -296,8 +302,13 @@
       "key": "radius",
       "type": "int",
       "label": {
-        "vi": "Bo góc kệ liền",
-        "en": "Rounded corners (one strip)"
+        "vi": "Bo góc",
+        "en": "Rounded corners"
+      },
+      "applies": {
+        "style": [
+          "shelf"
+        ]
       },
       "default": 0,
       "min": 0,
@@ -309,8 +320,13 @@
       "key": "float",
       "type": "int",
       "label": {
-        "vi": "Kệ liền cách mép màn hình",
-        "en": "Gap from the screen edge (one strip)"
+        "vi": "Cách mép màn hình",
+        "en": "Gap from the screen edge"
+      },
+      "applies": {
+        "style": [
+          "shelf"
+        ]
       },
       "default": 0,
       "min": 0,
@@ -445,6 +461,11 @@
       "label": {
         "vi": "Màu viền riêng",
         "en": "Own outline colour"
+      },
+      "applies": {
+        "border": [
+          "custom"
+        ]
       },
       "default": {
         "light": "#2b6a44",
