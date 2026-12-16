@@ -525,6 +525,19 @@
           "center"
          ]
         },
+        "workspaces_place": {
+         "enum": [
+          "none",
+          "left",
+          "right"
+         ]
+        },
+        "workspaces": {
+         "enum": [
+          "dots",
+          "numbers"
+         ]
+        },
         "position": {
          "enum": [
           "bottom",
@@ -697,6 +710,19 @@
           "center"
          ]
         },
+        "workspaces_place": {
+         "enum": [
+          "none",
+          "left",
+          "right"
+         ]
+        },
+        "workspaces": {
+         "enum": [
+          "dots",
+          "numbers"
+         ]
+        },
         "position": {
          "enum": [
           "bottom",
@@ -781,6 +807,19 @@
          "enum": [
           "right",
           "center"
+         ]
+        },
+        "workspaces_place": {
+         "enum": [
+          "none",
+          "left",
+          "right"
+         ]
+        },
+        "workspaces": {
+         "enum": [
+          "dots",
+          "numbers"
          ]
         },
         "position": {
@@ -975,6 +1014,19 @@
          "enum": [
           "right",
           "center"
+         ]
+        },
+        "workspaces_place": {
+         "enum": [
+          "none",
+          "left",
+          "right"
+         ]
+        },
+        "workspaces": {
+         "enum": [
+          "dots",
+          "numbers"
          ]
         },
         "style": {

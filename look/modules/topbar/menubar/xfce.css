@@ -183,3 +183,36 @@
   color: @fg@;
 }
 /*@end@*/
+/*@if workspaces_place != 'none'@*/
+
+/* "Không gian làm việc": Xfce's pager (engine.XFCE_PAGER) as dots, the one in use filled. Not longer, as on Cinnamon:
+   the pager lays its buttons out all as wide as the widest. Only dots: its buttons show the workspaces' names
+   ("Workspace 1"), so "Số" is Cinnamon's alone. */
+#pager-250 button {
+  border: none;
+  box-shadow: none;
+  background-image: none;
+  padding: 0;
+  min-width: 8px;
+  min-height: 8px;
+  margin: @{ max(0, (height - 8) // 2 - 2) }@px 3px;
+  border-radius: 4px;
+  background-color: @{ rgba(fg, 0.35) }@;
+}
+
+#pager-250 button label {
+  font-size: 1px;
+  color: transparent;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+#pager-250 button:hover {
+  background-color: @{ rgba(fg, 0.55) }@;
+}
+
+#pager-250 button:checked {
+  background-color: @{ fg }@;
+}
+/*@end@*/

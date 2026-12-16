@@ -153,6 +153,7 @@ RIGHT = [
 MENU = ("Cinnamenu@json", "0")
 GWL = ("grouped-window-list@cinnamon.org", "1")
 CAL = ("calendar@cinnamon.org", "7")
+WS = ("workspace-switcher@cinnamon.org", "25")  # "Không gian làm việc" (engine.ITEMS["workspaces"])
 # The taskbar's button labels: "Hiện tên cửa sổ" (taskbar "Dải liền") sets them, other looks give back the user's.
 GWL_KEYS = ("title-display", "group-apps")
 GWL_NAMES = {"title-display": 3, "group-apps": False}  # the window's title, one button per window
@@ -1437,6 +1438,8 @@ def apply(look):
         write_setting(CAL, "custom-format", look["clock"])
         if look.get("clock-tip"):
             write_setting(CAL, "custom-tooltip-format", look["clock-tip"])
+    if any(f":{WS[0]}:{WS[1]}" in a for a in look["enabled-applets"]):
+        write_setting(WS, "display-type", "buttons")  # buttons, the look's CSS draws them as dots or numbers
     # The taskbar ignores pinned-apps changes until it is reloaded (which keeps its settings file).
     gwl_copy("gs" not in look)
     write_setting(GWL, "pinned-apps", look["pins"])
