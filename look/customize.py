@@ -1134,6 +1134,8 @@ class Window(Adw.ApplicationWindow):
 
         def good(text):
             text = text.strip()
+            if not text and o.get("empty"):  # "empty": an empty row is a value of its own (Lời nhắn: none)
+                return True
             return bool(text) and len(text) <= o.get("max", 80) and (not clock or engine.strftime_ok(text))
 
         def changed(r):

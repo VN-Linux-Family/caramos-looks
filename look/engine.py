@@ -420,6 +420,8 @@ def clean(o, value, variant):
             return value if value in [c["value"] for c in o["choices"]] else default
         if t == "text":  # one line, at most "max" long; "check": "strftime" a clock format GLib takes
             v = str(value).strip()
+            if not v and o.get("empty"):  # "empty": nothing is a value of its own (Lời nhắn: none)
+                return ""
             if not v or len(v) > o.get("max", 80) or any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in v):
                 return default
             return v if o.get("check") != "strftime" or strftime_ok(v) else default
@@ -1695,6 +1697,33 @@ def hot_corner_look(sel):
     return {"hot-corners": "[" + ", ".join(f"'{c}'" for c in corners) + "]"}
 
 
+# The lock screen's date, by LC_TIME: "Thứ Tư, 16 tháng 12" (Cinnamon's own, "%A %B %-e", reads "Thứ Tư Tháng 12 16")
+LOCK_DATE = {"vi": "%A, %-d tháng %-m", "en": "%A, %B %-e"}
+
+
+def lock_screen_look(sel):
+    """Cinnamon's lock screen (cinnamon-screensaver), from Đồng hồ: {"lock": {gsettings key: value as gsettings prints
+    it}} for what is picked; the account's own stays for the rest (apply.follow_setting). "bar": the bar clock's hours
+    and seconds, the date in Vietnamese; "hide": no clock."""
+    from gi.repository import GLib
+    c = sel["clock"]
+    keys = {}
+    pick = c.get("lock_clock", "system")
+    if pick == "hide":
+        keys["show-clock"] = "false"
+    elif pick == "bar":
+        time = "%-I:%M" if str(c.get("hours", "24")) == "12" else "%H:%M"
+        time += (":%S" if c.get("seconds") else "") + (" %p" if str(c.get("hours", "24")) == "12" else "")
+        keys.update({"show-clock": "true", "use-custom-format": "true",
+                     "time-format": GLib.Variant("s", time).print_(False),
+                     "date-format": GLib.Variant("s", LOCK_DATE[words.TIME_LANG]).print_(False)})
+    if pick != "hide" and c.get("lock_still"):
+        keys["floating-widgets"] = "false"
+    if c.get("lock_message"):
+        keys["default-message"] = GLib.Variant("s", c["lock_message"]).print_(False)  # cinnamon-screensaver escapes it
+    return {"lock": keys} if keys else {}
+
+
 def scrollbars_look(sel):
     """"Thanh cuộn" when picked ({"overlay-scrolling": bool}); the account's own stays otherwise (follow_setting)."""
     pick = sel["windows"].get("scrollbars", "system")
@@ -1856,6 +1885,7 @@ def build_look(mods, sel, variant, orig, pins):
     look["buttons"] = wm_buttons(w)
     look.update(scrollbars_look(sel))
     look.update(hot_corner_look(sel))
+    look.update(lock_screen_look(sel))
     if w.get("mono_font", "system") != "system":
         look["mono-font"] = w["mono_font"]
     if w["title"] != "caramos":

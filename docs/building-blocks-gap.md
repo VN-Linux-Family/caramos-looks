@@ -891,13 +891,25 @@ Ghi chú sau khi làm (16/12):
 | 1 | Cả hai | Biểu tượng | `folder_color` (khối 11): màu thư mục cho Papirus, Tela tròn | Biến thể màu là bộ icon riêng, phải thêm vào bộ tải về | nhiều |
 | 2 | Cả hai | Sáng hay tối | `auto`: tự tối khi trời tối, theo giờ | macOS, KDE có. Cần một timer chạy nền đổi lớp sáng tối | xong (`autodark.py`) |
 | 3 | Cinnamon | Cửa sổ | góc nóng (hot corner): rê chuột vào góc thì mở Launchpad hay xem mọi cửa sổ | macOS, GNOME có; Cinnamon có sẵn (`org.cinnamon hotcorner-layout`). Xfce không có cách sẵn | xong (`hot_corner`, `hot_corner_place`) |
-| 4 | Cả hai | Màn hình khoá | ảnh riêng cho màn hình khoá và màn hình đăng nhập | Windows 11, macOS có. cinnamon-screensaver dùng hình nền; ảnh màn hình đăng nhập cần quyền root | nhiều |
+| 4 | Cả hai | Màn hình khoá | ảnh riêng cho màn hình khoá và màn hình đăng nhập | Windows 11, macOS có. cinnamon-screensaver dùng hình nền; ảnh màn hình đăng nhập cần quyền root | Cinnamon: đồng hồ, lời nhắn xong (`lock_clock`, `lock_still`, `lock_message`) |
 | 5 | Xfce | Control Center | đổi thứ tự ô | macOS, Windows 11 có. Plugin xếp ô theo thứ tự cố định | nhiều (C) |
 | 6 | Cả hai | Hôm nay | `moon` bật tắt hình trăng | Ít người cần; plugin C phải thêm thuộc tính | xong (plugin 2.13.0, `today-2`) |
 
 Ghi chú (16/12): mục 6 xong, "Hình trăng" có ở cả hai bản (Xfce cần plugin có `today-2`). Mục 2 (tự tối theo giờ),
 mục 3 (góc nóng, chỉ Cinnamon) và một phần mục 4 (màn hình khoá: dạng giờ, hiện tên, ảnh nền theo hình nền) đã được
 chọn làm. Mục 1 (màu thư mục) và mục 5 (thứ tự ô) không làm.
+
+Mục 4, phần làm được (16/12), ở phần Đồng hồ, chỉ Cinnamon (`engine.lock_screen_look`, `apply.set_lock_screen`):
+- "Đồng hồ trên màn hình khoá": Như trong cài đặt (mặc định), Như đồng hồ trên thanh (24 hay 12 giờ, có giây hay không,
+  ngày dạng "Thứ tư, 16 tháng 12", theo LC_TIME), hay Ẩn. "Đồng hồ đứng yên" (`floating-widgets`). "Lời nhắn trên màn
+  hình khoá" (`default-message`, một dòng, tối đa 80 ký tự, để trống là không có; cinnamon-screensaver tự escape).
+  Mỗi khoá chỉ ghi khi được chọn, bỏ chọn thì tài khoản lấy lại cài đặt cũ (`follow_setting`).
+- Không làm được ở mức tài khoản: ảnh riêng hay làm mờ (cinnamon-screensaver luôn dùng `org.cinnamon.desktop.background`),
+  ẩn tên (hộp mở khoá luôn hiện tên thật).
+- Xfce: light-locker khoá bằng slick-greeter, cấu hình là của hệ thống (`/etc/lightdm/slick-greeter.conf`,
+  `draw-user-backgrounds=false`). Chờ chủ dự án quyết có cho màn hình đăng nhập và màn hình khoá hiện hình nền của từng
+  người (AccountsService `BackgroundFile`) hay không.
+
 
 Mục 2 làm xong (16/12), ở `look/autodark.py`:
 

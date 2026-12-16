@@ -484,6 +484,18 @@ def set_hot_corners(look):
                    lambda v: gset("org.cinnamon", "hotcorner-layout", v))
 
 
+LOCK_KEYS = ("show-clock", "use-custom-format", "time-format", "date-format", "floating-widgets", "default-message")
+
+
+def set_lock_screen(look):
+    """Cinnamon: the lock screen's settings Đồng hồ picks (engine.lock_screen_look), each only while picked."""
+    schema = "org.cinnamon.desktop.screensaver"
+    picked = look.get("lock") or {}
+    for key in LOCK_KEYS:
+        follow_setting(f"lock {key}", picked.get(key), lambda key=key: run("gsettings", "get", schema, key),
+                       lambda v, key=key: gset(schema, key, v))
+
+
 def set_notify_place(look):
     """Cinnamon: "Thông báo hiện ở" (Khay và trạng thái), the corner of Cinnamon's notifications, only while picked."""
     import engine
@@ -2304,6 +2316,7 @@ def apply(look):
     set_desktop(look)
     set_scrollbars(look)
     set_hot_corners(look)
+    set_lock_screen(look)
     set_notify_place(look)
     set_files(look.get("files"))
     trace("shadows")

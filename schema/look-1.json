@@ -88,6 +88,22 @@
         },
         "seconds": {
          "type": "boolean"
+        },
+        "lock_clock": {
+         "enum": [
+          "system",
+          "bar",
+          "hide"
+         ]
+        },
+        "lock_still": {
+         "type": "boolean"
+        },
+        "lock_message": {
+         "type": "string",
+         "minLength": 0,
+         "maxLength": 80,
+         "pattern": "^[^\\u0000-\\u001f]*$"
         }
        }
       }
