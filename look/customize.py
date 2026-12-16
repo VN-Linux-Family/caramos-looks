@@ -75,6 +75,7 @@ def window_size(screens):
     return min(WINDOW_SIZE[0], width - 48), min(WINDOW_SIZE[1], height - 64)
 LOOK_FILE = ".caramos-look"
 OTHER_PICTURE = "\x00other"  # the value of the "Ảnh khác…" tile on the Hình nền page: never a file's name
+OTHER_SOLID = "\x00solid"  # the value of its "Màu khác…" tile ("Màu trơn")
 KINDS = {"themes": tr("cửa sổ"), "icons": tr("icon và con trỏ chuột")}
 # CaramOS's root helper for "Mọi tài khoản": engine.py system set|clear, with its own polkit message. From a checkout, the
 # engine itself through pkexec.
@@ -609,6 +610,8 @@ class Window(Adw.ApplicationWindow):
         m = self.mods[slot][chosen["use"]]
         name = pick(m["name"])
         if slot == "wallpaper":
+            if engine.solid_colour(chosen.get("file")):
+                return tr("Màu trơn")
             return "CaramOS" if chosen.get("file") == "caramos" else tr(pathlib.Path(chosen.get("file", "")).stem)
         opts = m.get("options", [])
         if XFCE and slot in engine.XFCE_NO_STYLES:  # no style to name there: how many tiles of the set are on
@@ -1230,26 +1233,77 @@ class Window(Adw.ApplicationWindow):
             frames.append(self._picture_tile(f, shown, f.name, f.name == value))
         if isinstance(value, str) and value.startswith("/"):  # a picture of the user's own, picked with "Ảnh khác…"
             frames.append(self._picture_tile(pathlib.Path(value), pathlib.Path(value).stem, value, True))
-        frames = [f for f in frames if f]
         other = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, css_classes=["thumb-frame"])
         tile = Gtk.Box(css_classes=["other-picture"], width_request=200, height_request=113, halign=Gtk.Align.CENTER)
         tile.append(Gtk.Image(icon_name="folder-pictures-symbolic", pixel_size=32, hexpand=True))
         other.append(tile)
         other.append(Gtk.Label(label=tr("Ảnh khác…"), css_classes=["caption"]))
         frames.append((other, OTHER_PICTURE, tr("Ảnh khác…"), False))
+        # "Màu trơn": a few colours, the one picked with "Màu khác…" after them
+        names = {"solid:#2f4a3a": tr("Xanh rêu"), "solid:#1f2a38": tr("Xanh đêm"), "solid:#2b2b2b": tr("Xám than"),
+                 "solid:#d9dee2": tr("Xám sương"), "solid:#e9e4d8": tr("Kem")}
+        for v in engine.SOLIDS:
+            frames.append(self._colour_tile(v, names.get(v, engine.solid_colour(v)), v == value))
+        if engine.solid_colour(value) and value not in engine.SOLIDS:
+            frames.append(self._colour_tile(value, engine.solid_colour(value), True))
+        more = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, css_classes=["thumb-frame"])
+        tile = Gtk.Box(css_classes=["other-picture"], width_request=200, height_request=113, halign=Gtk.Align.CENTER)
+        tile.append(Gtk.Image(icon_name="color-select-symbolic", pixel_size=32, hexpand=True))
+        more.append(tile)
+        more.append(Gtk.Label(label=tr("Màu khác…"), css_classes=["caption"]))
+        frames.append((more, OTHER_SOLID, tr("Màu khác…"), False))
+        frames = [f for f in frames if f]
 
         def picked(v):
-            if v == OTHER_PICTURE:
+            if v in (OTHER_PICTURE, OTHER_SOLID):
                 at = 0
-                while flow.get_child_at_index(at).pick_value != OTHER_PICTURE:
+                while flow.get_child_at_index(at).pick_value != v:
                     at += 1
-                self._choose_picture(slot, o["key"], tiles, at)  # before "Ảnh khác…", which stays last
+                if v == OTHER_SOLID:
+                    self._choose_colour(slot, o["key"], tiles, at)  # before "Màu khác…"
+                else:
+                    self._choose_picture(slot, o["key"], tiles, at)  # before "Ảnh khác…", which stays last
             else:
                 self._set(slot, o["key"], v)
         tiles = pick_flow(flow, frames, picked)
         box.append(flow)
         row.set_child(box)
         return row
+
+    @staticmethod
+    def _colour_tile(value, shown, picked):
+        """A "Màu trơn" tile for pick_flow: the colour, as big as a picture's tile, with its name under it."""
+        rgba = Gdk.RGBA()
+        if not rgba.parse(engine.solid_colour(value) or ""):
+            return None
+        pb = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 200, 113)
+        pb.fill((round(rgba.red * 255) << 24) | (round(rgba.green * 255) << 16) | (round(rgba.blue * 255) << 8) | 255)
+        pic = Gtk.Picture.new_for_paintable(Gdk.Texture.new_for_pixbuf(pb))
+        pic.add_css_class("thumb")
+        pic.set_size_request(200, 113)
+        frame = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, css_classes=["thumb-frame"])
+        frame.append(pic)
+        frame.append(Gtk.Label(label=shown, css_classes=["caption"]))
+        return frame, value, shown, picked
+
+    def _choose_colour(self, slot, key, tiles, at):
+        """"Màu khác…": any colour for "Màu trơn"; its tile goes at `at`, before "Màu khác…"."""
+        add, show = tiles
+        dialog = Gtk.ColorDialog(title=tr("Chọn màu làm hình nền"), modal=True, with_alpha=False)
+
+        def chosen(d, result):
+            try:
+                rgba = d.choose_rgba_finish(result)
+            except GLib.Error:
+                show(self._sel()[slot][key])  # closed without a colour: the tile picked before
+                return
+            hexa = "#{:02x}{:02x}{:02x}".format(*(round(c * 255) for c in (rgba.red, rgba.green, rgba.blue)))
+            value = "solid:" + hexa
+            tile = self._colour_tile(value, hexa, True)
+            add(*tile[:3], position=at)
+            show(value)
+            self._set(slot, key, value)
+        dialog.choose_rgba(self, None, None, chosen)
 
     @staticmethod
     def _picture_tile(path, shown, value, picked):

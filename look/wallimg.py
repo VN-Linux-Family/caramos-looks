@@ -8,6 +8,7 @@ Pillow. Make them when a look is applied, never at login: a warm cache costs one
 
     processed(path, blur=0, dim=0, size=None) -> the picture to show (path itself when nothing changes it)
     region(path, screen_size, rect, blur=0, tint=None, fit="zoom") -> the piece of the screen's wallpaper under rect
+    solid(colour) -> a plain picture of that colour ("Màu trơn")
 
 Both return None when the source cannot be read or Pillow is missing: the caller keeps the plain picture then.
 """
@@ -90,6 +91,20 @@ def _effects(img, blur, dim, tint=None):
         layer = Image.new("RGBA", img.size, (r, g, b, a))
         img = Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
     return img
+
+
+def solid(colour):
+    """A plain picture of one colour ("#rrggbb", Hình nền's "Màu trơn"): a small PNG in CACHE, which every way of
+    placing a wallpaper fills the screen with. -> its path, None when it cannot be made (no Pillow)."""
+    out = CACHE / f"solid-{colour.lstrip('#').lower()}.png"
+    if out.is_file():
+        return out
+    try:
+        from PIL import Image
+        _save(Image.new("RGB", (64, 36), colour), out, "PNG")
+    except (ImportError, OSError, ValueError):
+        return None
+    return out
 
 
 def processed(path, blur=0, dim=0, size=None, height=None):
