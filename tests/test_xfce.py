@@ -1268,7 +1268,8 @@ def test_the_launcher_options_come_to_xfce_with_the_plugin(xf):
     shown = lambda: [o["key"] for o in menu["options"] if not engine.xfce_off(o)]
     assert shown() == []
     engine.PLUGIN_FEATURES.write_text("clock-1\nlauncher-1\n")
-    assert shown() == [o["key"] for o in menu["options"]]
+    # "Mục đang chọn", "Viền bảng", "Phông chữ" wait for properties of the plugin (CSS cannot reach its launcher.css).
+    assert shown() == [o["key"] for o in menu["options"] if o["key"] not in ("select", "border", "font")]
     p = engine.load_preset("caramos-dark")
     modules = json.loads(json.dumps(p["modules"]))
     modules["start-menu"].update(columns=4, place="center", transparency=10, recent=False)

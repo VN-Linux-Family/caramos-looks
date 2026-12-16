@@ -3674,6 +3674,31 @@ def test_launcher_switch_in_the_menu_copy(copies):
     assert classic["start-menu"]["use"] != "launcher"
 
 
+def test_launcher_select_border_and_font(copies):
+    """Block 7 on the launcher: "Mục đang chọn" (filled, or a CaramOS green outline), "Viền bảng" (none, hairline as
+    today, green) and "Phông chữ" (Nâng cao). CSS only, none of it in launcher.json; at the defaults the CSS is as
+    before. Never orange: that is the khế's."""
+    def css(**changes):
+        sel = engine.resolve(MODS, active_look("caramos", **{"start-menu": {"use": "launcher", **changes}})["modules"],
+                             "light")
+        assert engine.launcher_options(sel) == {}
+        return engine.compose(MODS, sel, "light")[0]
+    plain = css()
+    assert "@LNMARK@" not in plain and "#2b6a44" not in plain.split("start-menu: launcher")[1].split("=====")[0]
+    assert css(select="fill", border="hairline", font="system") == plain
+    out = css(select="outline")
+    assert ".caramos-ln-tile:selected:hover,\n.caramos-look .caramos-ln-group:checked {\n  background-color: transparent;\n" \
+        "  border: 1px solid #2b6a44;" in out
+    assert "border: none;" in css(border="none") and ".caramos-ln { border: 1px solid #2b6a44; }" in css(border="accent")
+    assert '.caramos-ln { font-family: "Noto Sans"; }' in css(font="Noto Sans")
+    menu = {o["key"]: o for o in MODS["start-menu"]["launcher"]["options"]}
+    assert [c["value"] for c in menu["border"]["choices"]] == ["none", "hairline", "accent"]
+    assert menu["border"]["default"] == "hairline" and menu["select"]["default"] == "fill"
+    assert all("Mono" not in c["value"] for c in menu["font"]["choices"])
+    for v in ("light", "dark"):
+        assert MODS["start-menu"]["launcher"]["vars"][v]["LNMARK"] not in ("#e8772e", "#f08a3c")
+
+
 def test_launcher_options(copies):
     """Block 7: the launcher's options in "Menu Start" (Kiểu bảng, Số cột, Cỡ biểu tượng, Chỗ mở, Cỡ bảng, "Mở gần đây",
     Nhóm ứng dụng, Độ trong suốt; "Bỏ nhóm" under Nâng cao) as xfce4-caramos-plugin's launcher-1 names them. Only
@@ -3696,8 +3721,12 @@ def test_launcher_options(copies):
     assert look(icon_size="32")[1]["launcher-options"] == {"icon-size": 32}
     assert look(flat=True, groups="sidebar")[1]["launcher-options"] == {"groups": "flat"}
     menu = MODS["start-menu"]["launcher"]
-    assert [o["key"] for o in menu["options"] if o.get("advanced")] == ["flat"]
-    assert all(o["xfce"] == "launcher-1" for o in menu["options"])
+    assert [o["key"] for o in menu["options"] if o.get("advanced")] == ["flat", "font"]
+    # "Mục đang chọn", "Viền bảng", "Phông chữ": CSS, which xfce4-caramos-plugin's launcher.css (above the look's
+    # gtk.css) would override on Xfce, so not there yet.
+    css_only = ("select", "border", "font")
+    assert all(o["xfce"] == "launcher-1" for o in menu["options"] if o["key"] not in css_only)
+    assert all(o["xfce"] is False for o in menu["options"] if o["key"] in css_only)
     # Only the CaramOS look's launcher has them.
     assert engine.launcher_options(engine.resolve(MODS, engine.load_preset("win-light")["modules"], "light")) == {}
     apply.launcher_options(made["launcher-options"])
