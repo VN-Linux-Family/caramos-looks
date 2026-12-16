@@ -1334,3 +1334,28 @@ def test_the_middle_clock_is_caramos_clock_with_the_plugin(xf):
     assert props["clock-format"] == ["string", "%A %H:%M, %-d tháng %-m"] and props["clock-lunar"] == ["string", "none"]
     (kind, props), _ = middle("win-light", seconds=True)
     assert props["clock-seconds"] == ["bool", True] and props["clock-format"][1].endswith(":%S")
+
+
+def test_caramos_classic_gets_back_the_accounts_dock_pins(xf, monkeypatch):
+    """CaramOS cổ điển has no pins of its own: the dock gets the account's from before the first look (orig "pins"),
+    never those the look before left (seen 16/12: mac, then classic kept mac's nine pins). The same from every look."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    apps = xf.system.parent / "applications"
+    apps.mkdir()
+    for name in ("nemo.desktop", "firefox.desktop", "caramos-app-center.desktop", "xfce-settings-manager.desktop",
+                 "org.x.editor.desktop", "org.gnome.Calculator.desktop", "xfce4-terminal.desktop"):
+        (apps / name).write_text("")
+    monkeypatch.setattr(engine, "APP_DIRS", (apps,))
+    own = "firefox;nemo;caramos-app-center;xfce-settings-manager;"
+    xfce.write_rc(xfce.DOCKLIKE, {**xfce.read_rc(xfce.DOCKLIKE_DEFAULTS), "pinned": own})
+    orig = xfce.save_orig()
+    assert engine.xfce_own_pins(orig) == ["firefox.desktop", "nemo.desktop", "caramos-app-center.desktop",
+                                          "xfce-settings-manager.desktop"]
+    classic = engine.load_preset("caramos-classic")
+    for before in ("mac-light", "win-light", "unity-light", "caramos"):
+        p = engine.load_preset(before)
+        sel = engine.resolve(MODS, p["modules"], p.get("variant", "light"))
+        xfce.apply(engine.xfce_look(MODS, sel, "light", orig, "/* modules */\n", p.get("pins")), orig)
+        sel = engine.resolve(MODS, classic["modules"], "light")
+        xfce.apply(engine.xfce_look(MODS, sel, "light", orig, "/* modules */\n", classic.get("pins")), orig)
+        assert xfce.read_rc(xfce.DOCKLIKE)["pinned"] == own, before
