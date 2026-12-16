@@ -630,10 +630,11 @@ def test_window_names_on_the_solid_bar(tmp_path, monkeypatch):
 
 def test_a_look_sets_the_pointer_size_only_when_one_is_picked():
     """Cỡ con trỏ (design 7.6, Nâng cao): "Như trong cài đặt Chuột" leaves the account's size alone, so a look never
-    undoes a bigger pointer someone needs; every pointer set offers the same sizes."""
+    undoes a bigger pointer someone needs; every pointer set offers the same sizes up to 48, and 64, 96 where it
+    draws them."""
     import apply
-    sizes = {json.dumps(next(o for o in m["options"] if o["key"] == "size"), sort_keys=True)
-             for m in MODS["cursor"].values()}
+    sizes = {json.dumps({**(o := next(o for o in m["options"] if o["key"] == "size")), "choices": o["choices"][:4]},
+                        sort_keys=True) for m in MODS["cursor"].values()}
     assert len(sizes) == 1
     p = engine.load_preset("win-light")
     sel = engine.resolve(MODS, p["modules"], "light")
@@ -644,6 +645,15 @@ def test_a_look_sets_the_pointer_size_only_when_one_is_picked():
     assert engine.build_look(MODS, sel, "light", orig, None)["cursor-size"] == 48
     sel["cursor"] = engine.resolve(MODS, {"cursor": {"use": "bibata", "size": "40"}}, "light")["cursor"]
     assert sel["cursor"]["size"] == "mouse"  # not one of the sizes: the default
+    # 64 and 96 px for people who see poorly (gap doc 15.2), only on the sets that draw them: Xcursor takes the
+    # nearest size a set has, so DMZ (24 to 48) or Fluent (to 48) would not grow.
+    sizes = {mid: [c["value"] for c in m["options"][0]["choices"]] for mid, m in MODS["cursor"].items()}
+    assert sizes["bibata"][-2:] == ["64", "96"] and sizes["googledot"][-2:] == ["64", "96"]
+    assert sizes["mactahoe"][-1] == "64" and sizes["dmz"][-1] == "48" and sizes["fluent"][-1] == "48"
+    sel["cursor"] = engine.resolve(MODS, {"cursor": {"use": "bibata", "size": "96"}}, "light")["cursor"]
+    assert engine.build_look(MODS, sel, "light", orig, None)["cursor-size"] == 96
+    sel["cursor"] = engine.resolve(MODS, {"cursor": {"use": "dmz", "size": "96"}}, "light")["cursor"]
+    assert sel["cursor"]["size"] == "mouse"
 
 
 @pytest.mark.parametrize("installed", [True, False])
