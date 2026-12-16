@@ -405,6 +405,16 @@ def set_scrollbars(look):
                    lambda v: gset(key, "gtk-overlay-scrollbars", v))
 
 
+def set_notify_place(look):
+    """Cinnamon: "Thông báo hiện ở" (Khay và trạng thái), the corner of Cinnamon's notifications, only while picked."""
+    import engine
+    key = "org.cinnamon.desktop.notifications"
+    place = engine.NOTIFY_PLACE.get(look.get("notify-place"))
+    follow_setting("notify-place", place[0] if place else None,
+                   lambda: run("gsettings", "get", key, "bottom-notifications"),
+                   lambda v: gset(key, "bottom-notifications", v))
+
+
 def set_desktop(look):
     """Cinnamon: "Cách đặt ảnh" (picture-options) and "Biểu tượng trên màn hình nền" (Nemo's desktop-layout)."""
     import engine
@@ -1246,6 +1256,86 @@ def cal_copy(on):
     return existed
 
 
+NOTIF_JS = pathlib.Path("/usr/share/cinnamon/applets/notifications@cinnamon.org/applet.js")
+NOTIF_USER = HOME / ".local/share/cinnamon/applets/notifications@cinnamon.org"
+# "Thông báo mới trên thanh" (status notify_count) other than the bell with its count: a patched copy of Cinnamon's notifications
+# applet. "pill": the words "3 thông báo mới" in a pill instead of the bell and the count; "bell": the bell alone.
+# The choice and the words (in the desktop's language, engine.notify_choice) sit in the copy as NOTIF_MARK's line.
+NOTIF_MARK = "const CARAMOS_NOTIFY = "
+NOTIF_PATCHES = [
+    ('const PANEL_EDIT_MODE_KEY = "panel-edit-mode";\n',
+     'const PANEL_EDIT_MODE_KEY = "panel-edit-mode";\n' + NOTIF_MARK + "{};\n"),
+    ("            this.menu_label.label.set_text(stringify(count));\n",
+     "            this._caramosNotify(count);  // CaramOS Looks: notify_count\n"
+     "            this.menu_label.label.set_text(stringify(count));\n"),
+    ("    _clear_all() {",
+     """    // CaramOS Looks: notify_count: "pill" shows the words in a pill (.caramos-notify-pill, stylesheet.css) instead of
+    // the bell and the count; "bell" the bell alone.
+    _caramosNotify(count) {
+        const pill = CARAMOS_NOTIFY.mode === 'pill' && count > 0;
+        if (pill) {
+            this.actor.add_style_class_name('caramos-notify-pill');
+            this.set_applet_label(CARAMOS_NOTIFY.words.replace('%d', String(count)));
+            this._applet_icon_box.hide();
+            return;
+        }
+        this.actor.remove_style_class_name('caramos-notify-pill');
+        this._applet_icon_box.show();
+        if (CARAMOS_NOTIFY.mode === 'bell')
+            this.set_applet_label('');
+    }
+
+    _clear_all() {"""),
+]
+NOTIF_CSS = """/* CaramOS Looks: notify_count "pill", the count in words in a pill; #panel outweighs the look's bar rules. */
+#panel .applet-box.caramos-notify-pill {
+  margin: 6px 2px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background-color: rgba(58, 156, 91, 0.18);
+}
+
+#panel .applet-box.caramos-notify-pill:hover,
+#panel .applet-box.caramos-notify-pill:checked {
+  background-color: rgba(58, 156, 91, 0.28);
+}
+
+#panel .applet-box.caramos-notify-pill .applet-label {
+  font-weight: 600;
+}
+"""
+
+
+def notif_copy(choice):
+    """"Thông báo mới trên thanh": a patched copy of Cinnamon's notifications applet in the user's applet folder (it shadows the
+    system one) for choice {"mode": "pill" or "bell", "words": "%d …"}; None: no copy, the bell with its count.
+    Returns True when an applet that was running from there changed."""
+    existed = NOTIF_USER.exists()
+    if existed:
+        remove_tree(NOTIF_USER)
+    if not choice:
+        return existed
+    text = NOTIF_JS.read_text()
+    if not all(text.count(a) == 1 for a, _ in NOTIF_PATCHES):
+        return existed
+    copy_in(NOTIF_JS.parent, NOTIF_USER)
+    for a, b in NOTIF_PATCHES:
+        text = text.replace(a, b)
+    text = text.replace(NOTIF_MARK + "{};", NOTIF_MARK + json.dumps(choice, ensure_ascii=False, sort_keys=True) + ";")
+    (NOTIF_USER / "applet.js").write_text(text)
+    css = NOTIF_USER / "stylesheet.css"
+    css.write_text((css.read_text() + "\n" if css.exists() else "") + NOTIF_CSS)
+    return existed
+
+
+def notif_choice(path):
+    """The choice a copy of the notifications applet was made with (notif_copy), None when it holds none."""
+    for line in (path / "applet.js").read_text().splitlines():
+        if line.startswith(NOTIF_MARK):
+            return json.loads(line[len(NOTIF_MARK):].rstrip(";")) or None
+    return None
+
+
 TODAY_OPTIONS = HOME / ".config/caramos/look/today.json"
 
 
@@ -1699,6 +1789,14 @@ def refresh_copies():
         again(CC_USER, lambda: cc_copy(kind, hidden, status))
     if TODAY_USER.exists():
         again(TODAY_USER, lambda: today_copy(True))
+    if NOTIF_USER.exists():
+        choice = notif_choice(NOTIF_USER)
+
+        def notif():
+            notif_copy(choice)
+            if not NOTIF_USER.exists():
+                raise RuntimeError("the notifications patch no longer fits")
+        again(NOTIF_USER, notif)
     if CAL_USER.exists():
         def calendar():
             cal_copy(True)
@@ -1801,6 +1899,10 @@ def apply(look):
     if cc_copy(look.get("cc-copy"), look.get("cc-tiles", ()), look.get("cc-status")):
         dbus("ReloadXlet", "(ss)", ("caramos-control-center@caramos", "APPLET"))
         settle(2)
+    # After the Control Center has settled: reloaded right behind another applet, it did not come back (VM, 16/12).
+    if notif_copy(look.get("notify")) or look.get("notify"):
+        dbus("ReloadXlet", "(ss)", ("notifications@cinnamon.org", "APPLET"))
+        settle(1.5)
     gset("org.cinnamon", "enabled-applets", look["enabled-applets"])
     next_id_above(look["enabled-applets"])
     settle(2.5)
@@ -1890,6 +1992,7 @@ def apply(look):
     set_mono_font(look.get("mono-font"))
     set_desktop(look)
     set_scrollbars(look)
+    set_notify_place(look)
     set_files(look.get("files"))
     if "shadows" in look and LIVE:
         set_shadows({k: list(v) for k, v in look["shadows"].items()})

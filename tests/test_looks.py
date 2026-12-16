@@ -901,6 +901,30 @@ def test_what_the_desktop_shows(tmp_path, monkeypatch):
     assert gs == before and not apply.LOOK_SET.exists()
 
 
+def test_where_notifications_appear(tmp_path, monkeypatch):
+    """Khay và trạng thái, "Thông báo hiện ở": Cinnamon's bottom-notifications while picked, the account's own back
+    once the pick goes; not a Control Center choice (no copy of it for that alone)."""
+    import apply
+    sel = engine.resolve(MODS, active_look("win-light", status={"notify_place": "bottom"})["modules"], "light")
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
+    look = engine.build_look(MODS, sel, "light", orig, None)
+    assert look["notify-place"] == "bottom" and "cc-status" not in look
+    assert engine.status_choices(MODS, sel) == {}
+    assert engine.xfce_look(MODS, sel, "light", orig, "", None)["notify-place"] == "bottom"
+    plain = engine.resolve(MODS, active_look("win-light")["modules"], "light")
+    assert "notify-place" not in engine.build_look(MODS, plain, "light", orig, None)
+    monkeypatch.setattr(apply, "LOOK_SET", tmp_path / "look-set.json")
+    gs = {"bottom-notifications": "false"}
+    monkeypatch.setattr(apply, "run", lambda *a: gs[a[-1]])
+    monkeypatch.setattr(apply, "gset", lambda s, k, v: gs.__setitem__(k, v))
+    apply.set_notify_place(look)
+    assert gs == {"bottom-notifications": "true"}
+    apply.set_notify_place({"notify-place": "top"})
+    assert gs == {"bottom-notifications": "false"}
+    apply.set_notify_place({})
+    assert gs == {"bottom-notifications": "false"} and not apply.LOOK_SET.exists()
+
+
 def test_wallpaper_position_and_desktop_icons(tmp_path, monkeypatch):
     """Hình nền: "Cách đặt ảnh" (Cinnamon's picture-options) and "Biểu tượng trên màn hình nền" (Nemo's desktop): the
     account's own until picked, and back as it was once the pick goes, unless changed by hand meanwhile."""
@@ -1339,6 +1363,9 @@ def fake_system(root, mark):
     anchors = dict.fromkeys([apply.START_APPLET[0]] + [a for a, _ in apply.LP_APPLET])  # each once
     (menu / "applet.js").write_text("\n".join(anchors) + f"\n// {mark}\n")
     (menu / "settings-schema.json").write_text(json.dumps({"layout": {"type": "section", "keys": ["sidebar-placement"]}}))
+    notif = root / "notifications@cinnamon.org"
+    notif.mkdir()
+    (notif / "applet.js").write_text("\n".join(a for a, _ in getattr(apply, "NOTIF_PATCHES", [])) + f"\n// {mark}\n")
     return gwl, cc, cal / "calendar.js", root / "Cinnamenu@json"
 
 
@@ -1350,6 +1377,8 @@ def copies(tmp_path, monkeypatch):
     for name, value in (("GWL_SYS", gwl), ("CC_SYS", cc), ("CAL_JS", cal), ("CMENU_SYS", menu),
                         ("GWL_USER", user / gwl.name), ("CC_USER", user / cc.name), ("CMENU_USER", user / menu.name),
                         ("TODAY_USER", user / "caramos-today@caramos"), ("CAL_USER", user / cal.parent.name),
+                        ("NOTIF_JS", tmp_path / "sys" / "notifications@cinnamon.org" / "applet.js"),
+                        ("NOTIF_USER", user / "notifications@cinnamon.org"),
                         ("STATE", tmp_path / "home" / "state"),
                         ("TRASH", tmp_path / "home" / "applications" / "caramos-trash.desktop"),
                         ("LOCALE", tmp_path / "home" / "locale")):
@@ -4707,7 +4736,7 @@ def test_the_status_icons_a_look_changes(copies, tmp_path, monkeypatch):
     m = MODS["status"]["caramos"]
     assert engine.SLOTS[-1] == "status" and list(MODS["status"]) == ["caramos"]
     assert [o["key"] for o in m["options"]] == ["icons", "volume_percent", "battery_percent", "battery_charging",
-                                                "battery_low", "battery_low_at"]
+                                                "battery_low", "battery_low_at", "notify_count", "notify_place"]
     for pid in PRESETS:
         sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
         assert engine.status_choices(MODS, sel) == {}, pid
@@ -4794,3 +4823,39 @@ def test_the_right_side_can_be_pills(copies):
     js = (apply.CC_USER / "applet.js").read_text()
     assert "    _caramosChunks(mode) {" in js and "if (s.chunks) this._caramosChunks(s.chunks);" in js
     assert apply.cc_status(apply.CC_USER) == {"chunks": "each", "volume_percent": True}
+
+
+def test_new_notifications_can_show_as_words_or_a_bell(copies):
+    """"Thông báo mới trên thanh" (status notify_count): "Như CaramOS" and "Chuông có số" leave Cinnamon's
+    notifications applet as it is (no copy, every preset); "pill" and "bell" make a patched copy that shows "3 thông
+    báo mới" in a pill, or the bell alone, its choice kept by a refresh after an update."""
+    apply = copies
+    m = MODS["status"]["caramos"]
+    opt = next(o for o in m["options"] if o["key"] == "notify_count")
+    assert opt["default"] == "system" and [c["value"] for c in opt["choices"]] == ["system", "number", "pill", "bell"]
+    orig = {"menu": {}, "pins": [], "calendar": {}, "gs": {}}
+    for pid in PRESETS:
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        assert engine.notify_choice(sel) is None and "notify" not in engine.build_look(MODS, sel, "light", orig, None)
+
+    def look(count):
+        modules = json.loads(json.dumps(engine.load_preset("caramos")["modules"]))
+        modules.setdefault("status", {"use": "caramos"})["notify_count"] = count
+        sel = engine.resolve(MODS, modules, "light")
+        return engine.build_look(MODS, sel, "light", orig, None)
+    assert "notify" not in look("number") and "cc-status" not in look("pill")
+    choice = look("pill")["notify"]
+    assert choice["mode"] == "pill" and choice["words"] in ("%d thông báo mới", "%d new notifications")
+    assert apply.notif_copy(choice) is False
+    js = (apply.NOTIF_USER / "applet.js").read_text()
+    assert "    _caramosNotify(count) {" in js and "this._caramosNotify(count);" in js
+    assert "caramos-notify-pill" in (apply.NOTIF_USER / "stylesheet.css").read_text()
+    assert apply.notif_choice(apply.NOTIF_USER) == choice
+    apply.NOTIF_JS.write_text(apply.NOTIF_JS.read_text().replace("v1", "v2"))
+    assert apply.refresh_copies() == []
+    assert "v2" in (apply.NOTIF_USER / "applet.js").read_text() and apply.notif_choice(apply.NOTIF_USER) == choice
+    assert apply.notif_copy(look("bell")["notify"]) is True
+    assert apply.notif_choice(apply.NOTIF_USER)["mode"] == "bell"
+    assert apply.notif_copy(None) is True and not apply.NOTIF_USER.exists()
+    apply.NOTIF_JS.write_text("// rewritten\n")  # a patch that no longer fits: the stock applet
+    assert apply.notif_copy(choice) is False and not apply.NOTIF_USER.exists()

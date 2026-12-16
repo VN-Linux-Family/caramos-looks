@@ -416,6 +416,21 @@ def set_mono_font(family):
     terminal_follows(bool(family))
 
 
+def set_notify_place(place):
+    """"Thông báo hiện ở" (Khay và trạng thái): xfce4-notifyd's /notify-location, only while picked (follow_setting;
+    unset when there was none before)."""
+    import engine
+    import apply as cinnamon
+
+    def write(value):
+        if value is None:
+            reset("xfce4-notifyd", "/notify-location")
+        else:
+            put("xfce4-notifyd", "/notify-location", "string", value)
+    want = engine.NOTIFY_PLACE[place][1] if place in engine.NOTIFY_PLACE else None
+    cinnamon.follow_setting("xfce-notify-place", want, lambda: get("xfce4-notifyd", "/notify-location"), write)
+
+
 def set_desktop(look):
     """"Cách đặt ảnh": xfdesktop's image-style of every screen and workspace; "Biểu tượng trên màn hình nền":
     /desktop-icons/style (0: none); "Cỡ biểu tượng trên màn hình nền": /desktop-icons/icon-size. Each the account's own
@@ -626,6 +641,7 @@ def apply(look, orig):
     set_mono_font(look.get("mono-font"))
     set_desktop(look)
     set_scrollbars(look.get("overlay-scrolling"))
+    set_notify_place(look.get("notify-place"))
     set_files(look.get("files"))
     if look.get("shadow") in SHADOW_OPACITY:
         put("xfwm4", "/general/shadow_opacity", "int", SHADOW_OPACITY[look["shadow"]])
@@ -677,6 +693,7 @@ def apply(look, orig):
     write_cc_tiles(look.get("cc-tiles"))
     write_today(look.get("today-options"))
     write_status(look.get("cc-status"))
+    write_notify(look.get("cc-status"))
     write_workspace_names(look.get("workspace-numbers"))
     use_start_button(start)
     gset("org.x.apps.portal", "color-scheme", "prefer-dark" if look.get("dark") else "default")
@@ -878,6 +895,17 @@ def write_status(status):
             put(PANEL, f"{at}/{prop}", *status[prop])
         elif f"{at}/{prop}" in have:
             reset(PANEL, f"{at}/{prop}")
+
+
+NOTIFYD = "xfce4-notifyd"
+
+
+def write_notify(status):
+    """"Thông báo mới trên thanh": a count on the bar (status's "notify-count") reads xfce4-notifyd's log, so the log
+    is turned on; it stays (the person's history of notifications, xfce4-notifyd's own setting)."""
+    if status and "notify-count" in status:
+        put(NOTIFYD, "/notification-log", "bool", True)
+        put(NOTIFYD, "/log-level", "string", "always")
 
 
 def write_cc_tiles(tiles):

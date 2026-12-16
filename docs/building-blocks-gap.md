@@ -319,6 +319,18 @@ trên phải.
 - `notify_count`: bản vá nhỏ của applet thông báo (nhãn đã có, chỉ đổi chữ);
 - `notify_summary`: mã mới trong extension của CaramOS Looks (chủ dự án đã chọn làm, phần 13).
 
+**Đã làm (16/12):**
+- `notify_count` ("Thông báo mới trên thanh"): Như CaramOS (mặc định), Chuông có số, Chữ "3 thông báo mới", Chỉ chuông.
+  - Cinnamon: "Như CaramOS" và "Chuông có số" để applet thông báo như cũ. Hai lựa chọn còn lại dùng bản chép có vá của
+    applet (`apply.notif_copy`). "pill" thay chuông và số bằng chữ trong một viên (`.caramos-notify-pill`); "bell" chỉ
+    còn chuông.
+  - Xfce: "Như CaramOS" là mặc định của plugin (không đếm), nên CaramOS Xfce vẫn như cũ. Lựa chọn khác ghi
+    `notify-count` của plugin và bật nhật ký của xfce4-notifyd (`/notification-log`, `/log-level` = `always`), vì plugin
+    đếm từ nhật ký đó (`xfce.write_notify`).
+- `notify_place` ("Thông báo hiện ở"): Như CaramOS (Cinnamon góc trên, Xfce góc dưới, migration 20261126200100), Góc
+  trên bên phải, Góc dưới bên phải (`apply.set_notify_place`, `xfce.set_notify_place`).
+- Chưa làm: `notify_summary` (PR riêng ngay sau).
+
 ---
 
 ## 5. Đồng hồ
