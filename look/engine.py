@@ -1114,13 +1114,25 @@ def xfce_center_clock(sel):
     if words.TIME_LANG != "vi":
         fmt_ = fmt_.replace(" thg %m", " %b")
     if "clock-2" in plugin_features():
-        if c["format"] == "date-lunar":  # caramos-clock takes the time out of the status pill: it comes here
+        if c["format"] == "date-lunar" and "status-2" not in plugin_features():
+            # caramos-clock takes the time out of the status pill: it comes here (with status-2 it stays there,
+            # xfce_status_time, and the date with the lunar one is here alone, as on Cinnamon)
             fmt_ = clock_time("%H:%M  %-d/%-m", c.get("hours", "24"), c.get("seconds", False))
         return "caramos-clock", {"clock-format": ["string", fmt_], "clock-seconds": ["bool", bool(c.get("seconds", False))],
                                  "clock-lunar": ["string", "short" if c["format"] == "date-lunar" else "none"]}
     return "clock", {"mode": ["uint", 2], "digital-layout": ["uint", 3], "digital-time-format": ["string", fmt_],
                      "digital-time-font": ["string", "Be Vietnam Pro Bold 10"],  # the Control Center's clock (its style.css)
                      "tooltip-format": ["string", CLOCK_TIP[words.TIME_LANG]]}
+
+
+def xfce_status_time(mods, sel):
+    """The Control Center's "status-time" (status-2) for the look: "keep" while caramos-clock in the middle of the bar is
+    "Ngày và âm lịch", so the time stays in the status pill and the middle clock has the date and the lunar one, as on
+    Cinnamon. None otherwise: the plugin's own (it takes the time out while caramos-clock is on a panel)."""
+    if sel["clock"]["format"] != "date-lunar" or not {"clock-2", "status-2"} <= set(plugin_features()):
+        return None
+    centred = any("clock" in lay["center"] for _, _, _, lay in bars(mods, sel))
+    return "keep" if centred else None
 
 
 # The Control Center's own clock on Xfce (cc_time_label): "Thứ tư 10:09, 23 tháng 12".
@@ -1774,6 +1786,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "nemo": files.get("nemo", {}), **({"files": files_look(sel)} if files_look(sel) else {}),
             "panels": panels, "lotus": xfce_lotus(panels, variant),
             "clock": xfce_clock(sel),
+            "status-time": xfce_status_time(mods, sel),
             "workspace-numbers": any("workspaces" in z and o.get("workspaces") == "numbers"
                                      for _, _, o, lay in bars(mods, sel) for z in lay.values()),
             "dock": {"icon": int(sel["taskbar"].get("icon", 32)), "indicator": sel["taskbar"].get("indicator", "dot"),
