@@ -72,12 +72,14 @@ def query(*args):
 XFCONF_TYPES = {"int": "i", "uint": "u", "bool": "b", "string": "s", "double": "d", "int64": "x", "uint64": "t"}
 
 
-def xfconf_call(method, signature, args):
-    """A call to xfconfd (org.xfce.Xfconf), which D-Bus starts if needed, as for xfconf-query."""
+def xfconf_call(method, signature, args, raw=False):
+    """A call to xfconfd (org.xfce.Xfconf), which D-Bus starts if needed, as for xfconf-query. raw: its answer as a
+    GLib.Variant, types kept."""
     from gi.repository import Gio, GLib
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-    return bus.call_sync("org.xfce.Xfconf", "/org/xfce/Xfconf", "org.xfce.Xfconf", method,
-                         GLib.Variant(signature, args), None, Gio.DBusCallFlags.NONE, 5000, None).unpack()
+    answer = bus.call_sync("org.xfce.Xfconf", "/org/xfce/Xfconf", "org.xfce.Xfconf", method,
+                           GLib.Variant(signature, args), None, Gio.DBusCallFlags.NONE, 5000, None)
+    return answer if raw else answer.unpack()
 
 
 def xfconf_text(value):
@@ -87,6 +89,23 @@ def xfconf_text(value):
     if isinstance(value, (int, str)):
         return str(value)
     return None
+
+
+# engine.py's runs: each channel's values, read once (GetAllProperties), so a value already so is not written again and
+# a read costs no round trip. Not xfce4-panel's: the panel writes its own when it starts again.
+XFCONF_KNOWN = {}
+XFCONF_UNCACHED = {"xfce4-panel"}
+
+
+def xfconf_known(channel):
+    if channel in XFCONF_UNCACHED:
+        return None
+    if channel not in XFCONF_KNOWN:  # {property: its GLib.Variant, types kept (an int is not a uint)}
+        values = xfconf_call("GetAllProperties", "(ss)", (channel, "/"), raw=True).get_child_value(0)
+        XFCONF_KNOWN[channel] = {values.get_child_value(i).get_child_value(0).get_string():
+                                 values.get_child_value(i).get_child_value(1).get_variant()
+                                 for i in range(values.n_children())}
+    return XFCONF_KNOWN[channel]
 
 
 def query_dbus(args):
@@ -103,11 +122,17 @@ def query_dbus(args):
         if len(a) < 4 or a[0] != "-c" or a[2] != "-p":
             return None
         channel, prop, rest = a[1], a[3], a[4:]
+        known = xfconf_known(channel)
         if not rest:
-            try:
-                value = xfconf_call("GetProperty", "(ss)", (channel, prop))[0]
-            except GLib.Error:
-                return done(1)  # no such property
+            if known is not None:
+                if prop not in known:
+                    return done(1)
+                value = known[prop].unpack()
+            else:
+                try:
+                    value = xfconf_call("GetProperty", "(ss)", (channel, prop))[0]
+                except GLib.Error:
+                    return done(1)  # no such property
             items = value if isinstance(value, list) else None
             texts = [xfconf_text(v) for v in (items if items is not None else [value])]
             if None in texts:
@@ -116,6 +141,13 @@ def query_dbus(args):
                 return done(out=f"Value is an array with {len(texts)} items:\n\n" + "".join(f"{t}\n" for t in texts))
             return done(out=texts[0] + "\n")
         if rest in (["-r"], ["-r", "-R"]):
+            if known is not None:
+                under = prop.rstrip("/") + "/"
+                gone = [k for k in known if k == prop or (rest == ["-r", "-R"] and k.startswith(under))]
+                if not gone:
+                    return done()  # nothing to drop
+                for k in gone:
+                    del known[k]
             try:
                 xfconf_call("ResetProperty", "(ssb)", (channel, prop, rest == ["-r", "-R"]))
             except GLib.Error:
@@ -137,7 +169,11 @@ def query_dbus(args):
             v = text == "true" if code == "b" else float(text) if code == "d" else text if code == "s" else int(text)
             values.append(GLib.Variant(code, v))
         value = GLib.Variant("av", values) if array else values[0]
+        if known is not None and prop in known and known[prop].equal(value):
+            return done()  # already so, type included
         xfconf_call("SetProperty", "(ssv)", (channel, prop, value))
+        if known is not None:
+            known[prop] = value
         return done()
     except Exception:
         return None
