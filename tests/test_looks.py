@@ -4696,3 +4696,35 @@ def test_the_start_button_can_have_words():
     assert menu("win-light", label="start")["menu-label"] == " Bắt đầu"
     assert menu("caramos-classic", label="apps")["menu-label"] == " Ứng dụng"
     assert menu("win-light", {"menu-label": "Menu"})["menu-label"] == "Menu"
+
+
+def test_the_right_side_can_be_pills(copies):
+    """"Viên ở góc phải" (right_split, gap doc 3.2) on bar, shelf, islands and menubar: "one" as every preset has it
+    (nothing changes); "groups" and "each" make every applet at the right a pill with no island round them, and the
+    Control Center's copy splits its button into chunks (the time, the status icons, the battery; or every icon)."""
+    apply = copies
+    for slot, m in (("taskbar", "bar"), ("taskbar", "shelf"), ("taskbar", "islands"), ("topbar", "menubar")):
+        opt = next(o for o in MODS[slot][m]["options"] if o["key"] == "right_split")
+        assert opt["default"] == "one" and [c["value"] for c in opt["choices"]] == ["one", "groups", "each"], m
+        assert opt["xfce"] == "status-2"
+    for pid in PRESETS:
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        assert engine.right_split_css(MODS, sel, "light") == "", pid
+
+    def sel_of(pid, slot, **o):
+        modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
+        modules[slot].update(o)
+        return engine.resolve(MODS, modules, "light")
+    sel = sel_of("caramos", "taskbar", right_split="groups")
+    css = engine.compose(MODS, sel, "light", build=False)[0]
+    assert ".panel-bottom .panelRight .applet-box.caramos-cc-panel-button" in css and ".caramos-cc-chunk" in css
+    look = engine.build_look(MODS, sel, "light", {"menu": {}, "pins": [], "calendar": {}, "gs": {}}, None)
+    assert look["cc-status"] == {"chunks": "groups"}
+    sel = sel_of("caramos-classic", "taskbar", right_split="groups")  # on the wallpaper: the islands' colour
+    assert "background-color: rgba(247, 243, 233, 0.82);" in engine.right_split_css(MODS, sel, "light")
+    sel = sel_of("mac-light", "topbar", right_split="each")
+    assert ".panel-top .panelRight" in engine.right_split_css(MODS, sel, "light")
+    apply.cc_copy("quick", (), {"chunks": "each", "volume_percent": True})
+    js = (apply.CC_USER / "applet.js").read_text()
+    assert "    _caramosChunks(mode) {" in js and "if (s.chunks) this._caramosChunks(s.chunks);" in js
+    assert apply.cc_status(apply.CC_USER) == {"chunks": "each", "volume_percent": True}

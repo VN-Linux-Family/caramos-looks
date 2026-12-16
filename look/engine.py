@@ -596,6 +596,8 @@ def compose(mods, sel, variant, build=True, labels=None):
             css_parts.append(f"/* ===== {slot}: {m['id']} ===== */\n{css}")
         if "gtk" in m:
             gtk_parts.append(render((m["dir"] / m["gtk"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/gtk"))
+    if right_split_css(mods, sel, variant):  # after the bars' own, so it paints over their islands and pills
+        css_parts.append(over_theme(right_split_css(mods, sel, variant)))
     return "\n".join(css_parts), "\n".join(gtk_parts)
 
 
@@ -653,6 +655,8 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # bar's colour, as see-through as the bar; the C Control Center (2.0) has no such window and gets nothing.
         r, g, b, a = holder["fill"]
         parts.append(XFCE_CC_PLUG_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
+    if right_split_xfce_css(mods, sel, variant):
+        parts.append(right_split_xfce_css(mods, sel, variant))
     return "\n".join(parts)
 
 
@@ -945,7 +949,7 @@ XFCE_SLOT_FEATURES = {"clock": "clock-1", "status": "status-1", "control-center"
 # Center there is the plugin's own (its tiles: cc-tiles), not one of the restyled Cinnamon applets.
 XFCE_NO_STYLES = ("control-center",)
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
-XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2")
+XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2", "status-2")
 
 
 def plugin_features():
@@ -1243,6 +1247,145 @@ def cc_hidden_tiles(m, o):
     return [c["value"] for c in opt["choices"] if c["value"] not in o.get("tiles", opt["default"])]
 
 
+def right_split(mods, sel):
+    """"Viên ở góc phải" (option right_split) of the bar that holds the Control Center: (its side, its options, "one",
+    "groups" or "each", its module); None when no bar holds it."""
+    for side, m, o, lay in bars(mods, sel):
+        if any("control-center" in z for z in lay.values()):
+            return side, o, o.get("right_split", "one"), m
+    return None
+
+
+def pill_tones(m, o, variant):
+    """The pills of "Viên ở góc phải" on a bar (module m, options o): (colour, colour pointed at, margin above and
+    below in px). The islands' colour (islands: the pills sit on the wallpaper), the bar's own pill colour (shelf),
+    else a shade of its text over the bar; as tall as the shelf's pills."""
+    colour = o.get("color", AUTO)
+    light = light_colour(colour) if str(colour).startswith("#") else variant == "light"
+    own = o.get("pill_color", AUTO)
+    island = by_variant(m.get("vars", {}), variant).get("ISLAND")
+    if island:
+        base = colour if str(colour).startswith("#") else island
+        r, g, b = (int(base[i:i + 2], 16) for i in (1, 3, 5))
+        alpha = 1 - int(o.get("transparency", 0)) / 100
+        pill = f"rgba({r}, {g}, {b}, {alpha:g})"
+        hover = f"rgba({r}, {g}, {b}, {min(1, alpha + 0.12):g})"
+    elif str(own).startswith("#"):
+        pill, hover = own, own
+    elif light:
+        pill, hover = "rgba(0, 0, 0, 0.07)", "rgba(0, 0, 0, 0.13)"
+    else:
+        pill, hover = "rgba(255, 255, 255, 0.12)", "rgba(255, 255, 255, 0.2)"
+    height = int(o["height"]) if "height" in o else int(o.get("icon", 32)) + 16
+    return pill, hover, max(2, (height - min(32, height - 8)) // 2)
+
+
+def right_split_css(mods, sel, variant):
+    """Cinnamon's CSS of "Viên ở góc phải" other than "one" (the bars as CaramOS has them): every applet at the right a
+    pill, the Control Center's chunks too (its copy, apply._caramosChunks), no island round them. "" for "one"."""
+    split = right_split(mods, sel)
+    if not split or split[2] == "one":
+        return ""
+    side, o, _, m = split
+    pill, hover, margin = pill_tones(m, o, variant)
+    p = f".panel-{side}"
+    return f"""/* ===== right_split: {split[2]} ===== */
+{p} .panelRight {{
+  background-color: transparent;
+  box-shadow: none;
+  spacing: 4px;
+}}
+{p} .panelRight .applet-box,
+{p} .panelRight .applet-box.caramos-pill {{
+  margin: {margin}px 0;
+  padding: 0 10px;
+  border-radius: 999px;
+  background-color: {pill};
+}}
+{p} .panelRight .applet-box:hover,
+{p} .panelRight .applet-box:checked,
+{p} .panelRight .applet-box.caramos-pill:hover,
+{p} .panelRight .applet-box.caramos-pill:checked {{
+  background-color: {hover};
+}}
+{p} .panelRight .applet-box.caramos-cc-panel-button,
+{p} .panelRight .applet-box.caramos-cc-panel-button:hover,
+{p} .panelRight .applet-box.caramos-cc-panel-button:checked {{
+  padding: 0;
+  background-color: transparent;
+}}
+{p} .caramos-cc-indicator {{
+  spacing: 4px;
+}}
+{p} .caramos-cc-chunk {{
+  padding: 0 10px;
+  border-radius: 999px;
+  background-color: {pill};
+}}
+{p} .caramos-cc-chunk-box {{
+  spacing: 8px;
+}}
+{p} .caramos-cc-chunk:hover,
+{p} .applet-box.caramos-cc-panel-button:checked .caramos-cc-chunk {{
+  background-color: {hover};
+}}
+"""
+
+
+def right_split_xfce_css(mods, sel, variant):
+    """Xfce's CSS of "Viên ở góc phải" other than "one", with the plugin's status-2 (chunks): its pills
+    (.caramos-cc-chunk), the clock's and Feedback & Help's as pills. Not the tray: its icons are sockets and buttons
+    sized from the plugin's height, a pill round them squeezed them (seen on the VM)."""
+    split = right_split(mods, sel)
+    if not split or split[2] == "one" or "status-2" not in plugin_features():
+        return ""
+    _side, o, mode, m = split
+    pill, hover, margin = pill_tones(m, o, variant)
+    return f"""/* ===== right_split: {mode} ===== */
+#caramos-cc-indicator.caramos-cc-chunks-{mode},
+#caramos-cc-indicator.caramos-cc-chunks-{mode}:hover,
+#caramos-cc-indicator.caramos-cc-chunks-{mode}:checked {{
+  background: none;
+  box-shadow: none;
+  border: none;
+  padding: 0;
+}}
+#caramos-cc-indicator.caramos-cc-chunks-{mode} > box,
+#caramos-cc-indicator.caramos-cc-chunks-{mode}:hover > box,
+#caramos-cc-indicator.caramos-cc-chunks-{mode}:checked > box {{
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+  border-spacing: 4px;
+}}
+#caramos-cc-indicator .caramos-cc-chunk,
+#clock-button label,
+#launcher-6 button {{
+  margin: {margin}px 2px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 999px;
+  background-color: {pill};
+  background-image: none;
+  box-shadow: none;
+}}
+#clock-button,
+#clock-button:hover,
+#clock-button:checked {{
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}}
+#caramos-cc-indicator .caramos-cc-chunk-hover,
+#clock-button:hover label,
+#clock-button:checked label,
+#launcher-6 button:hover {{
+  background-color: {hover};
+}}
+"""
+
+
 def status_choices(mods, sel):
     """"Khay và trạng thái" (slot status): {key: value} of the options the look has otherwise than CaramOS, {} for none
     (the Control Center as it is: no copy on Cinnamon, the plugin's defaults on Xfce)."""
@@ -1262,7 +1405,7 @@ XFCE_STATUS = {
     "battery_low": [("battery-low", "string", str)],
     "battery_low_at": [("battery-low-at", "uint", int)],
 }
-XFCE_STATUS_PROPS = [p for props in XFCE_STATUS.values() for p, _t, _f in props]
+XFCE_STATUS_PROPS = [p for props in XFCE_STATUS.values() for p, _t, _f in props] + ["chunks"]
 
 
 def status_xfce(mods, sel):
@@ -1271,6 +1414,9 @@ def status_xfce(mods, sel):
     if "status-1" not in plugin_features():
         return {}
     props = {p: (typ, f(v)) for k, v in status_choices(mods, sel).items() for p, typ, f in XFCE_STATUS.get(k, [])}
+    split = right_split(mods, sel)
+    if split and split[2] != "one" and "status-2" in plugin_features():  # "Viên ở góc phải"
+        props["chunks"] = ("string", split[2])
     return {"cc-status": props} if props else {}
 
 
@@ -1420,8 +1566,10 @@ def build_look(mods, sel, variant, orig, pins):
     hidden = cc_hidden_tiles(cc, sel["control-center"])
     if hidden:  # "Ô trong bảng": the tiles switched off, which the Control Center's copy leaves out
         look["cc-tiles"] = hidden
-    if status_choices(mods, sel):  # "Khay và trạng thái": the Control Center's copy draws the icons the look's way
-        look["cc-status"] = status_choices(mods, sel)
+    split = right_split(mods, sel)
+    chunks = {"chunks": split[2]} if split and split[2] != "one" else {}
+    if status_choices(mods, sel) or chunks:  # "Khay và trạng thái", "Viên ở góc phải": the Control Center's copy
+        look["cc-status"] = {**status_choices(mods, sel), **chunks}
     # No accent: the person's own stays, also one picked while a look is in use. On "auto" (the default) Control
     # Center takes the look's (cc["accent"]) itself. CaramOS's own look gives back the one from before (apply.GS).
     fmt_ = sel["clock"]["format"]
