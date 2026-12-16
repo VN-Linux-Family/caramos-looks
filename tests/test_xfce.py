@@ -1864,8 +1864,11 @@ def test_the_right_side_pills_come_to_xfce_with_status_2(xf):
     got, css = look("each")
     assert got["cc-status"] == {"chunks": ("string", "each")}
     assert "#caramos-cc-indicator.caramos-cc-chunks-each > box" in css and "#launcher-6 button" in css
+    # The tray's StatusNotifier buttons, each a pill as Cinnamon's tray icons, in both modes.
+    for split in ("each", "groups"):
+        assert "#systray-3 button {\n  min-width: 36px;" in look(split)[1]
     got, css = look("one")
-    assert "cc-status" not in got and "caramos-cc-chunk" not in css
+    assert "cc-status" not in got and "caramos-cc-chunk" not in css and "#systray-3 button {\n  min-width" not in css
     xfce.write_status({"chunks": ("string", "groups")})
     assert xf.own[("xfce4-panel", "/plugins/plugin-5/chunks")] == "groups"
     xfce.write_status(None)

@@ -1463,8 +1463,10 @@ def right_split_css(mods, sel, variant):
 
 def right_split_xfce_css(mods, sel, variant):
     """Xfce's CSS of "Viên ở góc phải" other than "one", with the plugin's status-2 (chunks): its pills
-    (.caramos-cc-chunk), the clock's and Feedback & Help's as pills. Not the tray: its icons are sockets and buttons
-    sized from the plugin's height, a pill round them squeezed them (seen on the VM)."""
+    (.caramos-cc-chunk), the clock's and Feedback & Help's as pills, and each icon of the tray that is a button
+    (StatusNotifier: Lotus, most apps today), as Cinnamon makes every tray icon a pill in both modes. Not the old
+    XEmbed icons (sockets: no CSS reaches them), nor one pill round the whole tray: it squeezed the icons (seen on the
+    VM). The buttons are as wide as the chunks, their icon at Cinnamon's tray size (16 px of the tray's 20)."""
     split = right_split(mods, sel)
     if not split or split[2] == "one" or "status-2" not in plugin_features():
         return ""
@@ -1490,7 +1492,8 @@ def right_split_xfce_css(mods, sel, variant):
 }}
 #caramos-cc-indicator .caramos-cc-chunk,
 #clock-button label,
-#launcher-6 button {{
+#launcher-6 button,
+#systray-3 button {{
   margin: {margin}px 2px;
   padding: 0 10px;
   border: none;
@@ -1498,6 +1501,13 @@ def right_split_xfce_css(mods, sel, variant):
   background-color: {pill};
   background-image: none;
   box-shadow: none;
+}}
+#systray-3 button {{
+  min-width: 36px;
+  min-height: 0;
+}}
+#systray-3 button image {{
+  -gtk-icon-transform: scale(0.8);
 }}
 #clock-button,
 #clock-button:hover,
@@ -1509,7 +1519,8 @@ def right_split_xfce_css(mods, sel, variant):
 #caramos-cc-indicator .caramos-cc-chunk-hover,
 #clock-button:hover label,
 #clock-button:checked label,
-#launcher-6 button:hover {{
+#launcher-6 button:hover,
+#systray-3 button:hover {{
   background-color: {hover};
 }}
 """
