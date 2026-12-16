@@ -20,11 +20,19 @@
 // picked: the words, and whether the look is dark. Clicking the card opens the applet. It hides with nothing new,
 // while the applet is open, while a notification is on screen and while notifications are off. Only while it shows,
 // a check every 2 seconds catches notifications closed from their banners.
+//
+// "Ẩn thanh tiêu đề khi phóng to" (topbar max_titleless): while the engine's titleless mark is there, a window
+// maximised both ways loses its title bar, as Spices' Maximus does it: _MOTIF_WM_HINTS say "no decorations" (xprop).
+// It gets its frame back once it is no longer maximised. The top bar's app name (caramos-appname@caramos) shows the
+// window's buttons meanwhile, so only on a monitor whose bar has it (bareMonitors). Only frames Muffin draws: a window
+// that draws its own (a GTK header bar) stays as it is, and so does one that had no frame before. The windows it took a frame from are kept in the bare-windows mark, so a
+// restarted or reloaded Cinnamon takes them over; off, or the extension off, every one of them gets its frame back.
 const Clutter = imports.gi.Clutter;
 const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;
 const St = imports.gi.St;
 const Main = imports.ui.main;
+const Meta = imports.gi.Meta;
 
 const DIR = GLib.build_filenamev([GLib.get_user_config_dir(), 'caramos', 'look']);
 const SOURCE = GLib.build_filenamev([DIR, 'cinnamon.css']);
@@ -46,6 +54,10 @@ const SPIN_MS = 300;
 const SUMMARY = GLib.build_filenamev([DIR, 'notify-summary']);  // engine.NOTIFY_SUMMARY
 const NOTIFICATIONS = 'notifications@cinnamon.org';
 const SUMMARY_GAP = 8;  // px between the card and the bar, and the screen's edge
+const TITLELESS = GLib.build_filenamev([DIR, 'titleless']);  // engine.TITLELESS
+const BARE = GLib.build_filenamev([DIR, 'bare-windows']);  // the X ids of the windows without their frame now
+const MOTIF_BARE = '2, 0, 0, 0, 0';  // _MOTIF_WM_HINTS: decorations given (flag 2), none
+const MOTIF_FRAMED = '2, 0, 1, 0, 0';  // all of them
 
 let monitor = null;
 let monitorId = 0;
@@ -62,6 +74,7 @@ let appletsId = 0;
 let iface = null;       // org.cinnamon.desktop.interface: its gtk-theme
 let gtkThemeId = 0;
 let framesTimer = 0;
+let bare = null;  // {on, monitor(Id), createdId, monitorsId, barsIds, pruneId, windows: Map(window -> [ids]), xids}
 let summary = null;     // {conf, monitor, monitorId, card, label, applet, menuId, trayId, seen, timer, idle, notif}
 
 function restyle() {
@@ -412,6 +425,170 @@ function summaryDisable() {
     summary = null;
 }
 
+function bareSave() {
+    try {
+        if (bare.xids.size) GLib.file_set_contents(BARE, JSON.stringify([...bare.xids]));
+        else Gio.File.new_for_path(BARE).delete(null);
+    } catch (e) { /* nothing kept: nothing to give back */ }
+}
+
+// One xprop at a time for a window, the last state asked for last: two at once may land the wrong way round.
+const bareWanted = new Map();  // X id -> framed, waiting for the xprop before it
+const bareBusy = new Set();    // X ids with an xprop running
+
+function bareFrame(xid, framed) {
+    bareWanted.set(xid, framed);
+    if (!bareBusy.has(xid)) bareNext(xid);
+}
+
+function bareNext(xid) {
+    if (!bareWanted.has(xid)) return;
+    const framed = bareWanted.get(xid);
+    bareWanted.delete(xid);
+    try {
+        const [, pid] = GLib.spawn_async(null, ['xprop', '-id', String(xid), '-f', '_MOTIF_WM_HINTS', '32c', '-set',
+                                                '_MOTIF_WM_HINTS', framed ? MOTIF_FRAMED : MOTIF_BARE],
+                                         null, GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.DO_NOT_REAP_CHILD, null);
+        bareBusy.add(xid);
+        GLib.child_watch_add(GLib.PRIORITY_DEFAULT, pid, () => {
+            GLib.spawn_close_pid(pid);
+            bareBusy.delete(xid);
+            bareNext(xid);
+        });
+    } catch (e) {
+        global.logError('caramos-look: ' + e);
+    }
+}
+
+// The monitors whose bars hold the app name, which shows the window's buttons: a window maximised on another monitor
+// (a second screen with no top bar) keeps its frame.
+function bareMonitors() {
+    const panels = new Map(global.settings.get_strv('panels-enabled').map(p => p.split(':')).map(p => [p[0], +p[1]]));
+    return new Set(global.settings.get_strv('enabled-applets').map(a => a.split(':'))
+        .filter(a => a[3] === 'caramos-appname@caramos' && panels.has(a[0].replace(/^panel/, '')))
+        .map(a => panels.get(a[0].replace(/^panel/, ''))));
+}
+
+function bareWants(w) {
+    return bare.on && w.get_window_type() === Meta.WindowType.NORMAL && w.maximized_horizontally &&
+        w.maximized_vertically && !w.is_fullscreen() && !w.is_client_decorated() &&
+        bareMonitors().has(w.get_monitor());
+}
+
+function bareCheck(w) {
+    let xid = 0;
+    try { xid = w.get_xwindow(); } catch (e) { return; /* gone */ }
+    if (!xid) return;
+    const has = bare.xids.has(xid);
+    if (bareWants(w)) {
+        if (!has && w.decorated) {  // a window with no frame of its own choosing stays so
+            bare.xids.add(xid);
+            bareFrame(xid, false);
+            bareSave();
+        }
+    } else if (has) {
+        bare.xids.delete(xid);
+        bareFrame(xid, true);
+        bareSave();
+    }
+}
+
+function bareWatch(w) {
+    if (bare.windows.has(w) || w.get_window_type() !== Meta.WindowType.NORMAL) return;
+    // Maximised both ways: both notifications come; look once they have.
+    const later = () => GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+        if (bare) bareCheck(w);
+        return GLib.SOURCE_REMOVE;
+    });
+    bare.windows.set(w, [w.connect('notify::maximized-horizontally', later),
+                         w.connect('notify::maximized-vertically', later),
+                         w.connect('notify::fullscreen', later),
+                         w.connect('unmanaged', () => {
+                             let xid = 0;
+                             try { xid = w.get_xwindow(); } catch (e) { /* gone */ }
+                             bare.windows.delete(w);
+                             // Later: a Cinnamon going away (restarting) unmanages every window and never gets there,
+                             // so the next one still has the list.
+                             GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                                 if (bare && bare.xids.delete(xid)) bareSave();
+                                 return GLib.SOURCE_REMOVE;
+                             });
+                         })]);
+    later();
+}
+
+function bareAll() {
+    for (const a of global.get_window_actors()) bareWatch(a.meta_window);
+    for (const w of bare.windows.keys()) bareCheck(w);
+}
+
+// The listed windows that closed while no Cinnamon watched them. Not at once: a Cinnamon starting manages its windows
+// after the extensions are on (window-created).
+function barePrune() {
+    bare.pruneId = 0;
+    const live = new Set();
+    for (const w of bare.windows.keys()) {
+        try { live.add(w.get_xwindow()); } catch (e) { /* gone */ }
+    }
+    const before = bare.xids.size;
+    [...bare.xids].filter(x => !live.has(x)).forEach(x => bare.xids.delete(x));
+    if (bare.xids.size !== before) bareSave();
+    return GLib.SOURCE_REMOVE;
+}
+
+function bareRead() {
+    bare.on = GLib.file_test(TITLELESS, GLib.FileTest.EXISTS);
+    bareAll();
+}
+
+function bareEnable() {
+    bare = {on: false, monitor: null, monitorId: 0, createdId: 0, monitorsId: 0, barsIds: [], pruneId: 0,
+            windows: new Map(), xids: new Set()};
+    try {  // the windows a Cinnamon before this one took the frame from: theirs to give back
+        JSON.parse(readText(BARE) || '[]').filter(x => Number.isInteger(x)).forEach(x => bare.xids.add(x));
+    } catch (e) { /* none */ }
+    bare.monitor = Gio.File.new_for_path(TITLELESS).monitor_file(Gio.FileMonitorFlags.NONE, null);
+    bare.monitorId = bare.monitor.connect('changed', (m, file, other, event) => {
+        if (event === Gio.FileMonitorEvent.CREATED || event === Gio.FileMonitorEvent.DELETED) bareRead();
+    });
+    // A new window: maximised from the start, it is so before it shows.
+    bare.createdId = global.display.connect('window-created', (d, w) => bareWatch(w));
+    // Moved to another monitor (Super + Shift + arrow), or the bars changed: its buttons are there or not any more.
+    bare.monitorsId = global.display.connect('window-entered-monitor', (d, i, w) => {
+        if (bare.windows.has(w)) bareCheck(w);
+    });
+    bare.barsIds = ['changed::enabled-applets', 'changed::panels-enabled']
+        .map(s => global.settings.connect(s, bareAll));
+    bareRead();
+    bare.pruneId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 10, barePrune);
+}
+
+function bareDisable() {
+    if (!bare) return;
+    for (const [w, ids] of bare.windows) {
+        try { ids.forEach(id => w.disconnect(id)); } catch (e) { /* gone */ }
+    }
+    // Still on in the settings, with the mark there: a reload (CaramOS Looks updated) or Cinnamon going away. The
+    // windows keep their state and the list, which the next enable() takes over: a frame given back and taken away
+    // again at once makes Muffin unmaximise the window.
+    const reload = GLib.file_test(TITLELESS, GLib.FileTest.EXISTS) &&
+        global.settings.get_strv('enabled-extensions').includes('caramos-look@caramos');
+    if (!reload) {
+        for (const xid of bare.xids) bareFrame(xid, true);
+        bare.xids.clear();
+    }
+    bareSave();
+    if (bare.createdId) global.display.disconnect(bare.createdId);
+    if (bare.monitorsId) global.display.disconnect(bare.monitorsId);
+    bare.barsIds.forEach(id => global.settings.disconnect(id));
+    if (bare.pruneId) GLib.source_remove(bare.pruneId);
+    if (bare.monitor) {
+        bare.monitor.disconnect(bare.monitorId);
+        bare.monitor.cancel();
+    }
+    bare = null;
+}
+
 function init(meta) {}
 
 function enable() {
@@ -440,9 +617,11 @@ function enable() {
         framesTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, framesUnused);
     });
     summaryEnable();
+    bareEnable();
 }
 
 function disable() {
+    bareDisable();
     summaryDisable();
     if (timer) GLib.source_remove(timer);
     timer = 0;

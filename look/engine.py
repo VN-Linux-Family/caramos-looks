@@ -125,6 +125,9 @@ NO_TASKS = CONF / "no-tasks"
 # "Thẻ nhỏ báo thông báo mới" (status notify_summary) on Cinnamon: the extension shows its card while this is there, with
 # the words and whether the look is dark (notify_summary()).
 NOTIFY_SUMMARY = CONF / "notify-summary"
+# "Ẩn thanh tiêu đề khi phóng to" (topbar max_titleless) on Cinnamon: while this is there, the extension takes the title
+# bar from maximised windows and the top bar's app name shows their buttons (max_titleless()).
+TITLELESS = CONF / "titleless"
 CARAMOS_LOGO = "/usr/share/pixmaps/caramos-logo.png"  # CaramOS's own Start logo: a khế too, it turns as well
 OWN_LOGO = HOME / ".local/share/caramos/look"  # logo-custom-<hash>.png: the person's own Start logo (Ảnh của bạn)
 OWN_LOGO_MAX = 1 << 20  # bytes of the picture they pick (design 7.9)
@@ -998,7 +1001,7 @@ XFCE_SLOT_FEATURES = {"clock": "clock-1", "status": "status-1", "control-center"
 XFCE_NO_STYLES = ("control-center",)
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
 XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2", "status-2", "today-2",
-                 "launchpad-1", "launcher-3")
+                 "launchpad-1", "launcher-3", "appname-2")
 
 
 def plugin_features():
@@ -1110,7 +1113,12 @@ def xfce_layout(mods, sel, pins=None):
                 own.append([XFCE_PAGER, "pager", {k: list(v) for k, v in XFCE_PAGER_SETTINGS.items()}])
 
         if any("appname" in items for items in lay.values()) and "appname-1" in plugin_features():
-            own.append([XFCE_APPNAME, "caramos-appname", {"bold": ["bool", bool(o.get("bold", True))]}])
+            appname = {"bold": ["bool", bool(o.get("bold", True))]}
+            if "appname-2" in plugin_features():  # "Ẩn thanh tiêu đề khi phóng to": the window's buttons, left
+                bare = max_titleless(mods, sel)
+                appname.update({"buttons": ["string", "all" if bare else "none"],
+                                "buttons-when": ["string", "maximised"], "buttons-side": ["string", "left"]})
+            own.append([XFCE_APPNAME, "caramos-appname", appname])
 
         if any("today" in items for items in lay.values()) and "today-1" in plugin_features():
             # "Hôm nay": its options are xfce.write_today's (look["today-options"]), none here
@@ -1535,6 +1543,12 @@ def notify_choice(sel):
     return None if mode in ("system", "number") else {"mode": mode, "words": tr("%d thông báo mới")}
 
 
+def max_titleless(mods, sel):
+    """"Ẩn thanh tiêu đề khi phóng to": on, and a top bar with the app name to hold the window's buttons."""
+    return bool(sel["topbar"].get("max_titleless", False)) and any(
+        "appname" in items for _side, _m, _o, lay in bars(mods, sel) for items in lay.values())
+
+
 def notify_summary(sel, variant):
     """"Thẻ nhỏ báo thông báo mới" on Cinnamon, for the extension (NOTIFY_SUMMARY): {"words": "%d thông báo mới" in the
     desktop's language, "dark": bool}; None when it is off."""
@@ -1806,6 +1820,8 @@ def build_look(mods, sel, variant, orig, pins):
         look["cc-status"] = {**status_choices(mods, sel), **chunks}
     if notify_choice(sel):  # "Thông báo mới trên thanh": the notifications applet's copy
         look["notify"] = notify_choice(sel)
+    if max_titleless(mods, sel):  # "Ẩn thanh tiêu đề khi phóng to": the extension and the app name (TITLELESS)
+        look["titleless"] = True
     if notify_summary(sel, variant):  # "Thẻ nhỏ báo thông báo mới": the extension's card (NOTIFY_SUMMARY)
         look["notify-summary"] = notify_summary(sel, variant)
     # No accent: the person's own stays, also one picked while a look is in use. On "auto" (the default) Control
@@ -2294,6 +2310,8 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "panels": panels, "lotus": xfce_lotus(panels, variant),
             "clock": xfce_clock(sel),
             "status-time": xfce_status_time(mods, sel),
+            # "Ẩn thanh tiêu đề khi phóng to": xfwm4's titleless_maximize, with caramos-appname's buttons (appname-2)
+            **({"titleless": True} if "appname-2" in plugin_features() and max_titleless(mods, sel) else {}),
             # The pager shows the workspaces' names: "Số" names them; caramos-workspaces draws its numbers itself.
             "workspace-numbers": "workspaces-1" not in plugin_features() and any(
                 "workspaces" in z and o.get("workspaces") == "numbers" for _, _, o, lay in bars(mods, sel)
@@ -3022,6 +3040,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     CONF.mkdir(parents=True, exist_ok=True)
     spin = False
     summary = None
+    titleless = False
     if xf:
         look = (xfce.caramos_look(own_set(variant == "dark"), variant == "dark") if restore else
                 xfce_look(mods, shown, variant, orig,
@@ -3030,6 +3049,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         look = build_look(mods, shown, variant, orig, pins)
         spin = look.pop("spin")  # the Start logo turns on hover: the extension reads SPIN
         summary = look.pop("notify-summary", None)  # the extension reads NOTIFY_SUMMARY
+        titleless = look.pop("titleless", False)  # the extension and the app name read TITLELESS
         own_bg = own_half_uri(shown, orig, pic) if "wallpaper" not in kept else None
         if own_bg:
             look["own-bg"] = own_bg
@@ -3080,6 +3100,10 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
             NOTIFY_SUMMARY.write_text(json.dumps(summary, ensure_ascii=False), encoding="utf-8")
         else:
             NOTIFY_SUMMARY.unlink(missing_ok=True)
+        if titleless and not xf:
+            TITLELESS.touch()
+        else:  # the extension gives every window it took the title bar from its frame back
+            TITLELESS.unlink(missing_ok=True)
     finally:
         APPLYING.unlink(missing_ok=True)
     apply.STATE.mkdir(parents=True, exist_ok=True)

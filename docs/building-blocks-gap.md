@@ -889,3 +889,21 @@ Không làm được mà giữ nút cửa sổ:
 Hướng giữ được nút: "Ẩn thanh tiêu đề khi phóng to" (xfwm4 có sẵn `/general/titleless_maximize`), kèm ba nút cửa sổ
 trên Thanh trên cho cửa sổ đang phóng to, như Unity. Ba nút đó thuộc phần bố cục thanh, nên ghi ở đây để làm sau,
 không làm trong vòng này. Lựa chọn `thin` (thấp) đã có ở cả hai bản.
+
+Đã làm (16/12): tùy chọn `max_titleless` của Thanh trên kiểu macOS, "Ẩn thanh tiêu đề khi phóng to cửa sổ", mặc định tắt
+ở cả hai bản, chỉ có tác dụng khi Thanh trên hiện tên ứng dụng.
+- Cinnamon: phần mở rộng CaramOS Looks bỏ khung (`_MOTIF_WM_HINTS`, như Maximus) của cửa sổ đang phóng to cả hai chiều,
+  chỉ với cửa sổ do Muffin vẽ khung; cửa sổ tự vẽ thanh tiêu đề giữ nguyên. Khi cửa sổ thôi phóng to, toàn màn hình, hay
+  tùy chọn tắt, khung về lại; danh sách cửa sổ đã bỏ khung nằm trong `~/.config/caramos/look/bare-windows`, nên Cinnamon
+  khởi động lại vẫn trả khung được. Applet tên ứng dụng hiện ba nút đóng, thu nhỏ, trả về trước tên; bấm đúp vào tên trả
+  cửa sổ về, kéo tên kéo cửa sổ ra như kéo thanh tiêu đề.
+- Xfce: `/general/titleless_maximize` của xfwm4 và nút của `caramos-appname` (`buttons=all`, `buttons-when=maximised`,
+  `buttons-side=left`), cần plugin có `appname-2`.
+- Chỉ bỏ khung trên màn hình có thanh chứa tên ứng dụng: màn hình thứ hai không có Thanh trên thì cửa sổ phóng to ở đó
+  giữ khung và nút của nó.
+- Đã thử trên VM Cinnamon 1920x1080: Nemo, Firefox, Terminal, xed, cửa sổ mở ra đã phóng to, Super + Lên/Xuống,
+  Alt + F10, bấm đúp, kéo, ba nút, bật tắt lại, tải lại phần mở rộng, khởi động lại Cinnamon, phóng to rồi thôi năm lần
+  liền. Calculator (libadwaita) giữ thanh của nó. CPU lúc rảnh không đổi (bật và tắt đều khoảng 30–60 tick/60 s). Trên
+  VM Xfce (plugin 2.18.0): Thunar, Terminal, ba nút, tắt đi trả lại thiết lập xfwm4.
+- Chưa thử: LibreOffice và ONLYOFFICE (VM không cài), màn hình thứ hai (VM có thêm đầu ra thứ hai nhưng không bật
+  được nó khi không có trình xem SPICE).

@@ -33,6 +33,25 @@
   color: @fg@;
   font-weight: @{ 'bold' if bold else 'normal' }@;
 }
+/*@if max_titleless@*/
+
+/* "Ẩn thanh tiêu đề khi phóng to": the maximised window's buttons before the name (appname-2, caramos-appname-button
+   nodes, their look below the theme), as on Cinnamon: the bar's text colour, a patch of it when pointed at, closing
+   red. */
+#caramos-appname .caramos-appname-btn {
+  color: @fg@;
+  border-radius: 999px;
+}
+
+#caramos-appname .caramos-appname-btn:hover {
+  background-color: @{ rgba(fg, 0.12) }@;
+}
+
+#caramos-appname .caramos-appname-close:hover {
+  background-color: #e5484d;
+  color: #ffffff;
+}
+/*@end@*/
 
 /*@end@*/
 /*@if HAS_TRAY or HAS_HELP@*/
