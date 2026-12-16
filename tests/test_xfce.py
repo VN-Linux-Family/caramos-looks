@@ -1256,6 +1256,37 @@ def test_the_app_name_comes_to_xfce_with_the_plugin(xf):
     assert engine.XFCE_APPNAME not in panel["plugins"] and "#caramos-appname" not in engine.compose_xfce(MODS, sel, "light")
 
 
+def test_the_launcher_options_come_to_xfce_with_the_plugin(xf):
+    """The launcher's options (Menu Start of the CaramOS look) on Xfce once xfce4-caramos-plugin has launcher-1
+    (docs/xfce-plugin-spec-launcher.md): the page shows them, and they go on the Start plugin while it is
+    caramos-launcher, those at their default unset. Whisker, or a plugin without launcher-1, gets none."""
+    menu = MODS["start-menu"]["launcher"]
+    shown = lambda: [o["key"] for o in menu["options"] if not engine.xfce_off(o)]
+    assert shown() == []
+    engine.PLUGIN_FEATURES.write_text("clock-1\nlauncher-1\n")
+    assert shown() == [o["key"] for o in menu["options"]]
+    p = engine.load_preset("caramos-dark")
+    modules = json.loads(json.dumps(p["modules"]))
+    modules["start-menu"].update(columns=4, place="center", transparency=10, recent=False)
+    sel = engine.resolve(MODS, modules, "dark")
+    look = engine.xfce_look(MODS, sel, "dark", {}, "")
+    assert look["launcher-options"] == {"columns": 4, "place": "center", "opacity": 90, "show-recent": False}
+    assert "launcher-options" not in look_for("caramos-dark")[0]
+    w = "/plugins/plugin-1"
+    xfce.write_launcher(look["launcher-options"], xfce.LAUNCHER)
+    assert xf.own[("xfce4-panel", f"{w}/columns")] == "4" and xf.own[("xfce4-panel", f"{w}/opacity")] == "90"
+    assert xf.own[("xfce4-panel", f"{w}/place")] == "center" and xf.own[("xfce4-panel", f"{w}/show-recent")] == "false"
+    assert ("xfce4-panel", f"{w}/view") not in xf.own
+    xfce.write_launcher({"columns": 6}, xfce.LAUNCHER)
+    assert xf.own[("xfce4-panel", f"{w}/columns")] == "6"
+    assert not [k for k in xf.own if k[1] in (f"{w}/place", f"{w}/opacity", f"{w}/show-recent")]
+    xfce.write_launcher({"columns": 6}, "whiskermenu")
+    assert not [k for k in xf.own if k[1].startswith(f"{w}/") and k[1][len(w) + 1:] in xfce.LAUNCHER_PROPS]
+    engine.PLUGIN_FEATURES.write_text("clock-1\n")
+    xfce.write_launcher({"columns": 6}, xfce.LAUNCHER)
+    assert ("xfce4-panel", f"{w}/columns") not in xf.own
+
+
 def test_the_workspaces_have_numbers_on_xfce(xf):
     """"Không gian làm việc: Số" on Xfce: the pager shows the workspaces' names, so the look names them "1", "2"...
     (as many as there are) and gives the account's own names back with "Chấm", another look or CaramOS's own."""

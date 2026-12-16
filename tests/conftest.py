@@ -26,3 +26,10 @@ def frame_themes(tmp_path, monkeypatch):
     monkeypatch.setattr(frames, "THEMES", themes)
     monkeypatch.setattr(frames, "BASES", (themes, tmp_path / "frame-system-themes"))
     return themes
+
+
+@pytest.fixture(autouse=True)
+def launcher_options_file(tmp_path, monkeypatch):
+    """apply.LN_OPTIONS (launcher.js's options) in a folder of the test's, never the account's ~/.config."""
+    import apply
+    monkeypatch.setattr(apply, "LN_OPTIONS", tmp_path / "launcher.json")

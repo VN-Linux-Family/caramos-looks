@@ -3505,6 +3505,41 @@ def test_launcher_switch_in_the_menu_copy(copies):
     assert classic["start-menu"]["use"] != "launcher"
 
 
+def test_launcher_options(copies):
+    """Block 7: the launcher's options in "Menu Start" (Kiểu bảng, Số cột, Cỡ biểu tượng, Chỗ mở, Cỡ bảng, "Mở gần đây",
+    Nhóm ứng dụng, Độ trong suốt; "Bỏ nhóm" under Nâng cao) as xfce4-caramos-plugin's launcher-1 names them. Only
+    those not at their default reach the look, so the launcher as it was has none and no file for launcher.js."""
+    apply = copies
+
+    def look(**changes):
+        sel = engine.resolve(MODS, active_look("caramos", **{"start-menu": {"use": "launcher", **changes}})["modules"],
+                             "light")
+        orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+        return sel, engine.build_look(MODS, sel, "light", orig, None)
+    sel, plain = look()
+    assert "launcher-options" not in plain and engine.launcher_options(sel) == {}
+    assert ".caramos-ln {\n  background-color: rgba(247, 249, 247, 0.94);" in engine.compose(MODS, sel, "light")[0]
+    sel, made = look(view="list", columns=1, icon_size="none", place="center", size="large", recent=False,
+                     groups="sidebar", transparency=20)
+    assert made["launcher-options"] == {"view": "list", "columns": 1, "icon-size": 0, "place": "center",
+                                        "size": "large", "show-recent": False, "groups": "sidebar", "opacity": 80}
+    assert "background-color: rgba(247, 249, 247, 0.752);" in engine.compose(MODS, sel, "light")[0]
+    assert look(icon_size="32")[1]["launcher-options"] == {"icon-size": 32}
+    assert look(flat=True, groups="sidebar")[1]["launcher-options"] == {"groups": "flat"}
+    menu = MODS["start-menu"]["launcher"]
+    assert [o["key"] for o in menu["options"] if o.get("advanced")] == ["flat"]
+    assert all(o["xfce"] == "launcher-1" for o in menu["options"])
+    # Only the CaramOS look's launcher has them.
+    assert engine.launcher_options(engine.resolve(MODS, engine.load_preset("win-light")["modules"], "light")) == {}
+    apply.launcher_options(made["launcher-options"])
+    assert json.loads(apply.LN_OPTIONS.read_text())["columns"] == 1
+    apply.launcher_options(None)
+    assert not apply.LN_OPTIONS.exists()
+    apply.launcher_options(None)  # nothing there: nothing to do
+    js = (LOOK / "launcher.js").read_text(encoding="utf-8")
+    assert "'.config', 'caramos', 'look', 'launcher.json'" in js
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 def test_recently_opened_is_never_empty():
     """The owner (15/12): "Mở gần đây" is never empty. A new account sees Tệp, App Center, the web browser (the default
@@ -3563,10 +3598,10 @@ def test_launcher_is_the_new_looks_bubble():
         assert root.get("width") == root.get("height") == "208"
         assert f'fill-opacity="{env["MENUSHADOW"]}"' in svg
     js = (LOOK / "launcher.js").read_text(encoding="utf-8")
-    for want in ("const WIDTH = 624;", "const HEIGHT = 656;", "const COLS = 5;", "const RECENT = 5;", "const GAP = 8;",
+    for want in ("const WIDTH = 624;", "const HEIGHT = 656;", "columns: 5,", "const RECENT = 5;", "const GAP = 8;",
                  "Cinnamon.AppUsage.get_default()", "'update-preedit-text'", "Main.pushModal(this._modalActor)",
                  # perfbench menu-open: 1.7 s with every tile built before the first frame; the first rows now
-                 "const FIRST = COLS * 4;", "GLib.PRIORITY_DEFAULT_IDLE, this._rest", "this._startRest();",
+                 "const FIRST = 4;", "FIRST * this.cols", "GLib.PRIORITY_DEFAULT_IDLE, this._rest", "this._startRest();",
                  "FITS.get(text)"):
         assert want in js, want
     assert "shutdown" not in js and "suspend" not in js and "GLib.timeout_add" not in js
@@ -3584,11 +3619,12 @@ def test_launcher_is_the_new_looks_bubble():
                      shelf.split("while the launcher is open")[1])[0]
     assert "box-shadow: 0 0 0 4px" in ring  # no blur
     # Two-line names kept clear of the next row's icons (review of #96): 112 px cells, the two lines close together.
-    assert "const CELL_H = 112;" in js
+    assert ": this.icon + 64;" in js and "this.list ? 24 : 48;" in js
     css = (LOOK / "modules/start-menu/launcher/style.css").read_text(encoding="utf-8")
     assert ".caramos-ln-tile-box { padding-top: 10px; spacing: 0; }" in css
     assert ".caramos-ln-tile-box StIcon { margin-bottom: 8px; }" in css
-    assert "border-radius: 24px" in css and "background-color: @LNBG@;" in css
+    assert "border-radius: 24px" in css
+    assert "background-color: @{ rgba(LNBG_HEX, 0.94 * (100 - transparency) / 100) }@;" in css  # LNBG at 0 %
     assert MODS["start-menu"]["launcher"]["vars"]["light"]["LNBG"] == "rgba(247, 249, 247, 0.94)"
     assert MODS["start-menu"]["launcher"]["vars"]["dark"]["LNBG"] == "rgba(30, 35, 32, 0.94)"
 
@@ -3612,9 +3648,10 @@ def test_every_menu_keeps_the_classic_groups(copies):
     assert "this._gridSoon(this.groups || []);" in ln and "apps.length === 1" not in ln
     # The first opening after login: the bubble is built and styled while Cinnamon is idle (review of #100: 2-2.7 s).
     assert "this._warmSoon();" in ln and "todo.splice(0, WARM_STEP).forEach(w => w.get_stage() && w.ensure_style());" in ln
-    assert "app.apps ? this._folderTile(app) : this._tile(app)" in ln and "this._gridSoon(group.apps);" in ln
+    assert "app.apps ? this._folderTile(app) : this.list ? this._line(app) : this._tile(app)" in ln
+    assert "this._gridSoon(group.apps);" in ln
     assert "else if (this.view === 'folder') this._home();" in ln
-    assert "const FOLDER_ICON = 20;" in ln
+    assert "Math.round(20 * k)" in ln and "const k = this.icon / 48;" in ln  # 20 on the 48 px plate
     css = (LOOK / "modules/start-menu/launcher/style.css").read_text(encoding="utf-8")
     assert ".caramos-ln-folder {" in css and "width: 48px;" in css and ".caramos-ln-back" in css
     lp = (LOOK / "launchpad.js").read_text(encoding="utf-8")

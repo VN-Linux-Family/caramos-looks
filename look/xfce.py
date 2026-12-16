@@ -576,6 +576,7 @@ def apply(look, orig):
     else:
         caramos_panels(orig.get("pins"), start)
     write_clock(look.get("clock"))
+    write_launcher(look.get("launcher-options"), start)
     write_workspace_names(look.get("workspace-numbers"))
     use_start_button(start)
     gset("org.x.apps.portal", "color-scheme", "prefer-dark" if look.get("dark") else "default")
@@ -715,6 +716,25 @@ def write_clock(clock):
             put(PANEL, f"{at}/{key}", *clock[key])
         else:
             reset(PANEL, f"{at}/{key}")
+
+
+LAUNCHER_PROPS = {"view": "string", "columns": "uint", "icon-size": "uint", "place": "string", "size": "string",
+                  "show-recent": "bool", "groups": "string", "opacity": "uint"}
+
+
+def write_launcher(options, start):
+    """The launcher's options (engine.launcher_options) on the Start plugin, while it is caramos-launcher with
+    launcher-1: the plugin follows them while it runs. The others back to its defaults (unset)."""
+    import engine
+    on = start == LAUNCHER and "launcher-1" in engine.plugin_features()
+    have = set(props(PANEL, WHISKER))
+    for key, typ in LAUNCHER_PROPS.items():
+        value = (options or {}).get(key) if on else None
+        if value is None:
+            if f"{WHISKER}/{key}" in have:
+                reset(PANEL, f"{WHISKER}/{key}")
+        else:
+            put(PANEL, f"{WHISKER}/{key}", typ, value)
 
 
 def write_own(panels):

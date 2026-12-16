@@ -660,11 +660,22 @@ WS_APPLET = [(a, b.replace("{Launchpad} = require('./launchpad')", "{WinStart} =
 
 
 LN_KEY = "caramos-launcher"
+# The launcher's options (engine.launcher_options), for launcher.js: none for the launcher as it was.
+LN_OPTIONS = HOME / ".config/caramos/look/launcher.json"
 LN_APPLET = [(a, b.replace("{Launchpad} = require('./launchpad')", "{Launcher} = require('./launcher')")
                   .replace("this.launchpad = new Launchpad(this)", "this.launcher = new Launcher(this)")
                   .replace("this.launchpad", "this.launcher").replace("caramosLaunchpad", "caramosLauncher")
                   .replace("caramos-launchpad", "caramos-launcher"))
              for a, b in LP_APPLET]
+
+
+def launcher_options(options):
+    """LN_OPTIONS for launcher.js: the launcher's options not at their default, no file when there are none."""
+    if options:
+        LN_OPTIONS.parent.mkdir(parents=True, exist_ok=True)
+        LN_OPTIONS.write_text(json.dumps(options, sort_keys=True), encoding="utf-8")
+    else:
+        LN_OPTIONS.unlink(missing_ok=True)
 
 
 def start_copy(start, launchpad, winstart=False, launcher=False):
@@ -1481,6 +1492,7 @@ def apply(look):
         TRASH.write_text(TRASH_TEXT)
     elif TRASH.exists():
         TRASH.unlink()
+    launcher_options(look.get("launcher-options"))  # read when the launcher is made: before the menu reloads
     # Swap the Start menu code before the panel changes: reloading it while applets are being added races them
     # (the Dock came back with 24 px icons and no Trash).
     if start_copy(look["menu"].get(START_KEY, False), look["menu"].get(LP_KEY, False),

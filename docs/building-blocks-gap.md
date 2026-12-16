@@ -374,6 +374,22 @@ Chủ dự án (15/12) muốn mọi menu giữ ứng dụng theo nhóm. Vì vậ
 - Whisker (kiểu cổ điển và các kiểu khác): XML;
 - bảng ứng dụng C (PR #199): đặc tả `docs/xfce-plugin-spec-launcher.md`.
 
+**Đã làm (16/12) ở `launcher` (Bảng ứng dụng CaramOS), kiểm trên máy ảo 1.5.4 cả hai bản:** `view`, `columns`,
+`icon_size` (`auto` = theo kiểu bảng: 48 ở lưới, 24 ở danh sách; `none` chỉ ở danh sách), `place`, `size` (0,85 và 1,2
+lần 624 x 656), `recent`, `groups` (`folders`, `sidebar`), `transparency` (0–40 %) và `flat` ("Bỏ nhóm", ở "Nâng cao",
+thắng `groups`). Chỉ những khoá khác mặc định tới máy (`engine.launcher_options`), nên bảng như hôm nay không có gì mới
+và preset không đổi.
+- Cinnamon: engine ghi `~/.config/caramos/look/launcher.json` (`apply.LN_OPTIONS`), `launcher.js` đọc khi dựng bảng
+  (áp dụng kiểu thì menu nạp lại). Cột, ô và biểu tượng tính như `ln_layout_compute()` của plugin C; tấm thư mục co
+  theo cỡ biểu tượng. Độ trong suốt nằm trong CSS: 0,94 x (100 − %).
+- Xfce: các khoá launcher-1 (`view`, `columns`, `icon-size`, `place`, `size`, `show-recent`, `groups`, `opacity` =
+  100 − %) ghi ở `/plugins/plugin-1` khi nút Start là `caramos-launcher` và plugin có `launcher-1`
+  (`xfce.write_launcher`), khoá về mặc định thì xoá. Không có `launcher-1` hay đang là Whisker: lựa chọn ẩn, không ghi
+  gì.
+- Plugin 2.7.0 (`launcher-1`): `groups` = `sidebar` với `show-recent` tắt thì nhóm đầu (CaramOS) không hiện ứng dụng,
+  bấm lại cũng vậy; các nhóm khác hiện đúng. Lỗi ở plugin C, chưa sửa.
+- Chưa làm: `select`, `border`, `font`; lựa chọn của `cinnamenu`, `launchpad`, `win11`.
+
 ---
 
 ## 8. Control Center
