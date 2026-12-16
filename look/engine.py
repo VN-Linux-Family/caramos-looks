@@ -40,6 +40,8 @@ Usage:
                                          button or no window list), with a notice that can undo it (the extension
                                          runs it when Cinnamon starts and sees one of these)
   engine.py repair-undo                  back to the bars from before the last repair; no repair until the next look
+  engine.py frames-unused                deletes the window frame themes but the GTK theme in use (the extension
+                                         runs it when the GTK theme changes: picked in Cài đặt > Giao diện)
   engine.py session                      Xfce, at the start of a session: undo --pending, else repair (what the
                                          extension does on Cinnamon)
 
@@ -2096,17 +2098,23 @@ def back(pending, quiet=False):
 
 # Parts people change outside CaramOS Looks (Cài đặt, the desktop's menu). A look keeps what they set there while other
 # parts change (Control Center's dark mode, another taskbar), until they pick that part again in CaramOS Looks.
-HAND = ("icons", "cursor", "wallpaper")
+HAND = ("icons", "cursor", "wallpaper", "windows")  # "windows": the GTK theme, on Cinnamon (Cài đặt > Giao diện)
 
 
 def look_parts(look):
     """{part: value} of HAND as the look (build_look(), xfce_look()) sets it, as live_parts() reads it; None: the
     look leaves that part as it is."""
     import apply
+    import frames
     bg = look.get("bg")
     if bg and desktop() != "xfce":
         bg = (apply.wallpapers() / bg).as_uri()
-    return {"icons": look.get("icons"), "cursor": look.get("cursor"), "wallpaper": bg or None}
+    # The GTK theme, Cinnamon's only: Xfce's is a layer of the look's own (xfce.LAYERS). With a frame, one of the
+    # frame's copies (frames.gtk): <theme>-CaramOS-Looks-*.
+    theme = look.get("theme") if desktop() != "xfce" else None
+    if theme and look.get("frame"):
+        theme += frames.MARK + "*"
+    return {"icons": look.get("icons"), "cursor": look.get("cursor"), "wallpaper": bg or None, "windows": theme}
 
 
 def live_parts():
@@ -2123,7 +2131,7 @@ def live_parts():
         return r.stdout.strip().strip("'") if r.returncode == 0 else None
     i = "org.cinnamon.desktop.interface"
     return {"icons": get(i, "icon-theme"), "cursor": get(i, "cursor-theme"),
-            "wallpaper": get("org.cinnamon.desktop.background", "picture-uri")}
+            "wallpaper": get("org.cinnamon.desktop.background", "picture-uri"), "windows": get(i, "gtk-theme")}
 
 
 def applying():
@@ -2152,11 +2160,13 @@ def by_hand(a=None):
     if not want:
         return {}
     import apply
+    import frames
     now = live_parts()
     shows = slideshow({"wallpaper": (a.get("modules") or {}).get("wallpaper") or {}})
     return {p: now[p] for p, v in want.items()
             if now.get(p) and now[p] != v and not (p == "cursor" and apply.same_cursor(now[p], v))
-            and not (p == "wallpaper" and shows and same_folder(now[p], v))}
+            and not (p == "wallpaper" and shows and same_folder(now[p], v))
+            and not (p == "windows" and frames.is_copy_of(now[p], v))}
 
 
 def same_folder(now, was):
@@ -2187,6 +2197,8 @@ def keep_by_hand(look, kept):
     if "wallpaper" in kept:
         look["bg"] = None
         look["keep-bg"] = True
+    if "windows" in kept:  # the GTK theme picked in Cài đặt > Giao diện, without the look's frame
+        look["keep-theme"] = kept["windows"]
     return look
 
 
@@ -2457,6 +2469,22 @@ def commands(argv):
             sys.exit(NOT_A_LOOK)
     elif cmd == "system":
         system_command(argv[1:])
+    elif cmd == "frames-unused":
+        import frames
+
+        def unused():
+            import apply
+            now = apply.run("gsettings", "get", "org.cinnamon.desktop.interface", "gtk-theme").strip("'")
+            if not now:
+                return
+            frames.unused(now)
+            # The window theme named the copy (Cài đặt changes only gtk-theme): the GTK theme's name again, as a look
+            # sets it.
+            wm = "org.cinnamon.desktop.wm.preferences"
+            was = apply.run("gsettings", "get", wm, "theme").strip("'")
+            if was != now and frames.MARK in was and not (frames.THEMES / was).is_dir():
+                apply.gset(wm, "theme", now)
+        locked(unused)()
     elif cmd == "repair":
         locked(repair)()
     elif cmd == "session":

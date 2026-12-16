@@ -252,6 +252,21 @@ def xfwm4(theme, spec, now=None):
     return made
 
 
+def is_copy_of(name, want):
+    """Whether the GTK theme name is what engine.look_parts() wants: the theme, or with a frame ("<theme>" MARK "*")
+    one of its two copies; the theme itself too when no copy can be made of it (no gtk-3.0)."""
+    if not want.endswith(MARK + "*"):
+        return name == want
+    theme = want[:-len(MARK + "*")]
+    return name in (theme + MARK + "1", theme + MARK + "2") or (name == theme and find(theme, "gtk-3.0") is None)
+
+
+def unused(now):
+    """Delete the frame themes but the GTK theme in use (now): one picked in Cài đặt > Giao diện over a look's frame
+    leaves its copy unused (the look's extension calls this, engine.py frames-unused)."""
+    prune(keep=now if now and (THEMES / now / STAMP).is_file() else None)
+
+
 def prune(keep=None):
     """Delete the frame themes but keep (None: all of them, when the look picks no frame)."""
     if not THEMES.is_dir():
