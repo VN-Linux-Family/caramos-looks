@@ -838,6 +838,33 @@ def test_a_blurred_or_darkened_wallpaper_is_made_once(tmp_path, build_dir):
     assert engine.wallpaper_with_effects(sel, None) is None
 
 
+def test_scroll_bars(tmp_path, monkeypatch):
+    """Cửa sổ, "Thanh cuộn": Cinnamon's gtk-overlay-scrollbars while picked, the account's own back once the pick
+    goes; the same pick on every style of window."""
+    import apply
+    for mid, m in MODS["windows"].items():
+        assert next(o for o in m["options"] if o["key"] == "scrollbars")["default"] == "system", mid
+    sel = engine.resolve(MODS, active_look("win-light", windows={"scrollbars": "always"})["modules"], "light")
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
+    look = engine.build_look(MODS, sel, "light", orig, None)
+    assert look["overlay-scrolling"] is False
+    assert engine.xfce_look(MODS, sel, "light", orig, "", None)["overlay-scrolling"] is False
+    for pid in PRESETS:
+        plain = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        assert "overlay-scrolling" not in engine.build_look(MODS, plain, "light", orig, None), pid
+    monkeypatch.setattr(apply, "LOOK_SET", tmp_path / "look-set.json")
+    gs = {"gtk-overlay-scrollbars": "true"}
+    monkeypatch.setattr(apply, "run", lambda *a: gs[a[-1]])
+    monkeypatch.setattr(apply, "gset", lambda s, k, v: gs.__setitem__(k, v))
+    apply.set_scrollbars(look)
+    assert gs == {"gtk-overlay-scrollbars": "false"}
+    apply.set_scrollbars({"overlay-scrolling": True})
+    assert gs == {"gtk-overlay-scrollbars": "true"}
+    apply.set_scrollbars(look)
+    apply.set_scrollbars({})
+    assert gs == {"gtk-overlay-scrollbars": "true"} and not apply.LOOK_SET.exists()
+
+
 def test_wallpaper_position_and_desktop_icons(tmp_path, monkeypatch):
     """Hình nền: "Cách đặt ảnh" (Cinnamon's picture-options) and "Biểu tượng trên màn hình nền" (Nemo's desktop): the
     account's own until picked, and back as it was once the pick goes, unless changed by hand meanwhile."""

@@ -267,6 +267,38 @@
       ]
     },
     {
+      "key": "scrollbars",
+      "type": "choice",
+      "label": {
+        "vi": "Thanh cuộn",
+        "en": "Scroll bars"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "overlay",
+          "label": {
+            "vi": "Chỉ hiện khi cuộn",
+            "en": "Only while scrolling"
+          }
+        },
+        {
+          "value": "always",
+          "label": {
+            "vi": "Luôn hiện",
+            "en": "Always"
+          }
+        }
+      ]
+    },
+    {
       "key": "font",
       "type": "choice",
       "label": {

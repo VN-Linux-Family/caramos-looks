@@ -1466,6 +1466,17 @@ def today_options(sel):
     return {k: t[k] for k, v in TODAY_DEFAULTS.items() if k in t and t[k] != v}
 
 
+# "Thanh cuộn" (Cửa sổ): GTK's overlay scrolling, true while the bar shows only when scrolling (Cinnamon's
+# gtk-overlay-scrollbars, Xfce's xsettings /Gtk/OverlayScrolling).
+OVERLAY_SCROLLING = {"overlay": True, "always": False}
+
+
+def scrollbars_look(sel):
+    """"Thanh cuộn" when picked ({"overlay-scrolling": bool}); the account's own stays otherwise (follow_setting)."""
+    pick = sel["windows"].get("scrollbars", "system")
+    return {"overlay-scrolling": OVERLAY_SCROLLING[pick]} if pick in OVERLAY_SCROLLING else {}
+
+
 def desktop_look(sel):
     """What Hình nền picks besides the picture: "fit" (FIT's key), "desktop-icons" False and "desktop-icon-size"
     (DESKTOP_ICON_SIZE's key), only when picked; the account's own stays otherwise (apply.follow_setting)."""
@@ -1595,6 +1606,7 @@ def build_look(mods, sel, variant, orig, pins):
         look["clock-tip"] = CLOCK_TIP[words.TIME_LANG]
     w = sel["windows"]
     look["buttons"] = wm_buttons(w)
+    look.update(scrollbars_look(sel))
     if w.get("mono_font", "system") != "system":
         look["mono-font"] = w["mono_font"]
     if w["title"] != "caramos":
@@ -1989,7 +2001,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
             **({"title-buttons": w["title_buttons"]} if w.get("title_buttons", "all") != "all" else {}),
             **({"mono-font": w["mono_font"]} if w.get("mono_font", "system") != "system" else {}),
-            **desktop_look(sel), **frame_look(mods, sel, variant),
+            **desktop_look(sel), **scrollbars_look(sel), **frame_look(mods, sel, variant),
             "shadow": None if w["shadow"] == "caramos" else w["shadow"], "dark": variant == "dark",
             "own-theme": own_set(variant == "dark")["theme"],
             "css": css, "islands": variant if xfce_part(tb, sel["taskbar"], "panel", "bar") == "islands" else None,

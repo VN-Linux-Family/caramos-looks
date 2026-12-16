@@ -572,6 +572,20 @@ def test_wallpaper_position_and_desktop_icons_on_xfce(xf, monkeypatch):
     assert xf.value("xfce4-desktop", "/desktop-icons/icon-size") == size
 
 
+def test_scroll_bars_on_xfce(xf, monkeypatch):
+    """"Thanh cuộn": xsettings' /Gtk/OverlayScrolling while picked; unset again after."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    look, orig = look_for("win-light")
+    xfce.apply(look, orig)
+    assert xf.value("xsettings", "/Gtk/OverlayScrolling") is None
+    xfce.apply({**look, "overlay-scrolling": False}, orig)
+    assert xf.value("xsettings", "/Gtk/OverlayScrolling") == "false"
+    xfce.apply({**look, "overlay-scrolling": True}, orig)
+    assert xf.value("xsettings", "/Gtk/OverlayScrolling") == "true"
+    xfce.apply(look, orig)
+    assert xf.value("xsettings", "/Gtk/OverlayScrolling") is None
+
+
 def test_slideshow_on_xfce(xf, monkeypatch):
     """"Đổi ảnh trong cùng thư mục": xfdesktop's backdrop-cycle-* on every screen and workspace (every N minutes),
     each as it was once nothing is picked."""
