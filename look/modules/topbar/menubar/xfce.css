@@ -4,7 +4,7 @@
 /*@if HAS_START@*/
 #whiskermenu-1 button,
 #caramos-launcher-1 button {
-  margin: @{ max(1, (height - 22) // 2) }@px 4px;
+  margin: @{ max(1, (height - 22) // 2) + (float if style == 'floating' else 0) }@px 4px;
   padding: 0 8px;
   min-width: 0;
   min-height: 0;
@@ -62,7 +62,7 @@
 
 #systray-3 button,
 #launcher-6 button {
-  margin: @{ max(1, (height - 22) // 2) }@px 1px;
+  margin: @{ max(1, (height - 22) // 2) + (float if style == 'floating' else 0) }@px 1px;
   padding: 0 4px;
   min-width: 0;
   min-height: 0;
@@ -96,7 +96,7 @@
 
 #caramos-cc-indicator > box,
 #clock-button label {
-  margin: @{ max(1, (height - 22) // 2) }@px 0;
+  margin: @{ max(1, (height - 22) // 2) + (float if style == 'floating' else 0) }@px 0;
   padding: 0 8px;
   border-radius: 6px;
 }
@@ -191,7 +191,7 @@
 /* "Đồng hồ ở giữa thanh": the clock (engine.xfce_center_clock) alone in the middle (engine.XFCE_CLOCK): over the strip, or an island of its
    own as the two others. */
 @MC_BUTTON@ {
-  margin: @{ float if style == 'islands' else 0 }@px 0;
+  margin: @{ float if style != 'strip' else 0 }@px 0;
   padding: 0 @{ height // 4 if style == 'islands' else 8 }@px;
   border-radius: @{ height // 2 if style == 'islands' else 6 }@px;
 /*@if style == 'islands'@*/
@@ -271,13 +271,13 @@
 /*@if workspaces == 'dots'@*/
   min-width: 8px;
   min-height: 8px;
-  margin: @{ max(0, (height - 8) // 2 - 2) }@px 3px;
+  margin: @{ max(0, (height - 8) // 2 - 2) + (float if style == 'floating' else 0) }@px 3px;
   border-radius: 4px;
   background-color: @{ rgba(fg, 0.35) }@;
 /*@else@*/
   min-width: 22px;
   min-height: 18px;
-  margin: @{ max(0, (height - 18) // 2 - 2) }@px 2px;
+  margin: @{ max(0, (height - 18) // 2 - 2) + (float if style == 'floating' else 0) }@px 2px;
   border-radius: 9px;
   background-color: @{ rgba(fg, 0.08) }@;
 /*@end@*/

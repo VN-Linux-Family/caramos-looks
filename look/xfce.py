@@ -1279,6 +1279,9 @@ def write_panels(panels, dock, start=None):
                 put(PANEL, f"{at}/popdown-speed", "uint", int(speeds[n]))
             if p["background"] == "theme":  # the look's CSS paints the panel window
                 put(PANEL, f"{at}/background-style", "uint", 0)
+            elif isinstance(p["background"], dict):  # a picture: a bar's strip (engine.xfce_strips)
+                put(PANEL, f"{at}/background-image", "string", p["background"]["image"])
+                put(PANEL, f"{at}/background-style", "uint", 2)
             else:
                 put(PANEL, f"{at}/background-style", "uint", 1)
                 put(PANEL, f"{at}/background-rgba", "double", [round(float(v), 4) for v in p["background"]])
@@ -1439,6 +1442,11 @@ def plugin_types(values=None):
         if m:
             out[int(m.group(1))] = m.group(2)
     return out
+
+
+def compositing():
+    """Whether xfwm4 composites, as its setting says in xfconf's files (CaramOS: on): a see-through panel needs it."""
+    return xml_channel("xfwm4").get("/general/use_compositing", "true") != "false"
 
 
 def xml_channel(channel):

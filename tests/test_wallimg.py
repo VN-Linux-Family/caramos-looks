@@ -105,3 +105,29 @@ def test_region_is_the_blurred_piece_under_a_bar(tmp_path):
     assert sharp.size == (300, 40) and ImageStat.Stat(sharp.convert("L")).stddev[0] > 100  # not blurred
     wallimg.prune([bar])
     assert bar.exists() and not other.exists()
+
+
+STRIP = """<svg xmlns="http://www.w3.org/2000/svg" width="44" height="64">
+  <rect x="8.5" y="8.5" width="27" height="47" rx="12" fill="#336699" stroke="#000000" stroke-width="1"/>
+</svg>"""
+
+
+def test_a_strip_is_its_drawing_stretched(cache):
+    """A bar's strip on Xfce: the drawing Cinnamon cuts in nine, its ends kept, the middle stretched to the screen's
+    width; its middle column and its two ends for the plugins in a window of their own. Made once."""
+    pytest.importorskip("gi")
+    made = wallimg.strip(STRIP, 1366, 20)
+    if made is None:
+        pytest.skip("no SVG loader for GdkPixbuf")
+    full = Image.open(made["full"])
+    assert full.size == (1366, 64) and Image.open(made["column"]).size == (1, 64)
+    assert Image.open(made["left"]).size == Image.open(made["right"]).size == (wallimg.STRIP_END, 64)
+    assert full.getpixel((2, 32))[3] == 0 and full.getpixel((1363, 32))[3] == 0  # off the screen's edges
+    assert full.getpixel((683, 32))[:3] == (0x33, 0x66, 0x99)
+    assert full.getpixel((683, 32)) == Image.open(made["column"]).getpixel((0, 32))
+    assert full.crop((0, 0, 30, 64)).tobytes() == Image.open(made["left"]).crop((0, 0, 30, 64)).tobytes()
+    mtime = made["full"].stat().st_mtime_ns
+    assert wallimg.strip(STRIP, 1366, 20) == made and made["full"].stat().st_mtime_ns == mtime
+    # Without a display: the pictures of the same drawing, the whole one as made last
+    assert wallimg.strip(STRIP, None, 20) == made
+    assert wallimg.strip("<svg", 1366, 20) is None

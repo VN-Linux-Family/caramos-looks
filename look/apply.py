@@ -2053,10 +2053,12 @@ def next_id_above(applets):
 
 def user_gtk(text):
     """~/.config/gtk-3.0/gtk.css: the look's (a file of ours, starting with MARK), or none for CaramOS's own look.
-    A file of the user's own stays."""
+    A file of the user's own stays; the same text is not written again (open apps read the file when it changes)."""
     if text is not None:
         if USER_GTK.exists() and not USER_GTK.read_text().startswith(MARK):
             sys.exit("~/.config/gtk-3.0/gtk.css is the user's own: not touching it")
+        if USER_GTK.exists() and USER_GTK.read_text() == text:
+            return  # the same: every GTK app open would read it again
         USER_GTK.parent.mkdir(parents=True, exist_ok=True)
         USER_GTK.write_text(text)
     elif USER_GTK.exists() and USER_GTK.read_text().startswith(MARK):

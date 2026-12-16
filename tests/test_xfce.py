@@ -8,6 +8,7 @@ import subprocess
 import sys
 
 import pytest
+from conftest import draws_svg
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LOOK = pathlib.Path(os.environ.get("LOOK_DIR", ROOT / "dist" / "look"))
@@ -1986,3 +1987,63 @@ def test_the_new_notifications_card_comes_to_xfce_with_the_plugin(xf):
     assert "cc-status" not in look(False)
     xfce.write_status(None)
     assert ("xfce4-panel", "/plugins/plugin-5/notify-summary") not in xf.own
+
+
+def test_a_floating_bar_is_a_picture_xfce4_panel_paints(xf, monkeypatch):
+    """"Cách mép màn hình", "Nhấn góc" and "Một dải nổi" on Xfce: Cinnamon draws the bar's strip with its drawing cut in
+    nine, which xfce4-panel does not draw. xfce4-panel paints a picture under the panel instead (background-style 2):
+    the same drawing stretched to the screen's width. The plugins in a window of their own (the tray, the dock, Whisker)
+    get the panel's picture from their own left edge: the look's gtk.css takes it away, and its theme layer paints the
+    strip under them, the middle repeated, or the end at an end of the bar."""
+    Image = pytest.importorskip("PIL.Image")
+    if not draws_svg():
+        pytest.skip("no SVG loader for GdkPixbuf")
+    monkeypatch.setattr(xfce, "screen_width", lambda: 1366)
+
+    def look(slot, **changes):
+        modules = json.loads(json.dumps(engine.load_preset("win-light" if slot == "taskbar" else "mac-light")["modules"]))
+        modules[slot].update(changes)
+        sel = engine.resolve(MODS, modules, "light")
+        return engine.xfce_look(MODS, sel, "light", {}, engine.compose_xfce(MODS, sel, "light"))
+
+    plain = look("taskbar")
+    assert not plain["strips"] and all(not isinstance(p["background"], dict) for p in plain["panels"])
+    assert engine.XFCE_WRAPPER_PLAIN not in engine.xfce_user_gtk("", plain)
+    floating = look("taskbar", float=8, radius=12)
+    bar = next(p for p in floating["panels"] if p["slot"] == "taskbar")
+    picture = Image.open(bar["background"]["image"])
+    assert floating["strips"] and picture.size == (1366, bar["size"]) == (1366, 64)
+    assert picture.getpixel((0, 32))[3] == 0 and picture.getpixel((683, 32))[3] > 200  # off the edge, then the strip
+    assert engine.xfce_user_gtk("", floating).endswith(engine.XFCE_WRAPPER_PLAIN)
+    css = floating["css"]
+    # Whisker is the Start button here (the Windows menu; no "Hôm nay" without the plugin: at the bar's left end): no
+    # box round its button, which paints the strip's end under it in place of its margins (a see-through border, as
+    # far in as the strip), its patch when pointed at over it
+    start = css.split("#whiskermenu-1 button {\n  margin: 0;")[1].split("}")[0]
+    assert "border: 12px solid transparent;\n  border-left-width: 12px;" in start and "clip: border-box;" in start
+    assert "no-repeat;\n  background-position: left top;" in start
+    hover = css.split("#whiskermenu-1 button:checked {")[-1].split("}")[0]
+    assert "background-image: linear-gradient(rgba(" in hover and "clip: padding-box, border-box;" in hover
+    assert "repeat-x;" in css.split("#docklike-2 > * {")[1].split("}")[0]
+    assert "#docklike-plugin button.active_group {\n  background-image: url(" in css  # its marks, inside the strip
+    assert floating["dock"]["indicator"] == floating["dock"]["inactive_indicator"] == "none"
+    assert plain["dock"]["indicator"] != "none"
+    assert "#XfcePanelWindowWrapper {" not in css.split("taskbar: bar")[1].split("/* =====")[0]
+    assert look("taskbar", glass="soft")["strips"]  # "Nhấn góc" alone: the strip at the screen's edges
+    engine.PLUGIN_FEATURES.write_text("today-1\n")  # "Hôm nay" first: Whisker by the apps, the middle under it
+    start = look("taskbar", float=8)["css"].split("#whiskermenu-1 button {\n  margin: 0;")[1].split("}")[0]
+    assert "border-left-width: 1px;" in start and "repeat-x;\n  background-position: left top;" in start
+    engine.PLUGIN_FEATURES.write_text("")
+    assert look("topbar", style="floating")["strips"] and not look("topbar", style="islands")["strips"]
+
+    monkeypatch.setattr(xfce, "compositing", lambda: False)  # no see-through edges: the bar as without the options
+    flat = look("taskbar", float=8, radius=12)
+    assert not flat["strips"] and "#docklike-2 > *" not in flat["css"] and flat["dock"]["indicator"] != "none"
+    monkeypatch.setattr(xfce, "compositing", lambda: True)
+
+    xfce.write_panels(floating["panels"], floating["dock"])
+    n = next(n for n, p in enumerate(floating["panels"], start=1) if p["slot"] == "taskbar")
+    assert xf.own[("xfce4-panel", f"/panels/panel-{n}/background-style")] == "2"
+    assert xf.own[("xfce4-panel", f"/panels/panel-{n}/background-image")] == bar["background"]["image"]
+    xfce.write_panels(plain["panels"], plain["dock"])
+    assert xf.own[("xfce4-panel", f"/panels/panel-{n}/background-style")] == "0"
