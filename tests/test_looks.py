@@ -3647,3 +3647,13 @@ def test_the_clock_has_12_hours_and_seconds(tmp_path, monkeypatch):
     wrote.clear()
     apply.set_clock_gs(plain)
     assert wrote == []  # what the person sets in Cinnamon's settings afterwards stays
+
+
+def test_the_date_pill_stays_round_while_its_popup_is_open_on_xfce():
+    """Xfce's Kệ liền: the date and status buttons draw nothing of their own, also while their popup is open (the
+    theme's button:checked painted a rectangle round the date pill then); only the pill inside lights up."""
+    _, xcss = bar_css({}, "light")
+    flat = xcss[xcss.index("#caramos-cc-indicator:hover,\n#caramos-cc-indicator:active,"):].split("}")[0]
+    assert "#clock-button:checked" in flat and "background-color: transparent;" in flat
+    lit = xcss[xcss.index("#caramos-cc-indicator:hover > box,"):].split("{")[0]
+    assert "#caramos-cc-indicator:checked > box" in lit and "#clock-button:checked label" in lit
