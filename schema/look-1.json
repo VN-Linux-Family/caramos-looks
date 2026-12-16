@@ -519,6 +519,12 @@
           "left"
          ]
         },
+        "clock_place": {
+         "enum": [
+          "right",
+          "center"
+         ]
+        },
         "position": {
          "enum": [
           "bottom",
@@ -685,6 +691,12 @@
           "left"
          ]
         },
+        "clock_place": {
+         "enum": [
+          "right",
+          "center"
+         ]
+        },
         "position": {
          "enum": [
           "bottom",
@@ -763,6 +775,12 @@
          "enum": [
           "center",
           "left"
+         ]
+        },
+        "clock_place": {
+         "enum": [
+          "right",
+          "center"
          ]
         },
         "position": {
@@ -952,6 +970,12 @@
         },
         "tray_here": {
          "type": "boolean"
+        },
+        "clock_place": {
+         "enum": [
+          "right",
+          "center"
+         ]
         },
         "style": {
          "enum": [

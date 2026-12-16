@@ -221,3 +221,25 @@
   border-left-color: @LINE@;
   background-color: @HOVER@;
 }
+/*@if HAS_MIDDLE_CLOCK@*/
+
+/* "Đồng hồ ở giữa thanh": Xfce's clock in a see-through panel over the bar's middle (engine.XFCE_CLOCK), as the
+   clock at the right. */
+#clock-240 button {
+  margin: 4px 0;
+  padding: 0 8px;
+  border-radius: 6px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+#clock-240 button:hover,
+#clock-240 button:checked {
+  background-color: @HOVER@;
+}
+
+#clock-240 label {
+  color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
+}
+/*@end@*/

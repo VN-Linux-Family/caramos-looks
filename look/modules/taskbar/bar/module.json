@@ -82,6 +82,31 @@
       ]
     },
     {
+      "key": "clock_place",
+      "type": "choice",
+      "label": {
+        "vi": "Đồng hồ",
+        "en": "Clock"
+      },
+      "default": "right",
+      "choices": [
+        {
+          "value": "right",
+          "label": {
+            "vi": "Bên phải",
+            "en": "On the right"
+          }
+        },
+        {
+          "value": "center",
+          "label": {
+            "vi": "Ở giữa thanh",
+            "en": "In the middle of the bar"
+          }
+        }
+      ]
+    },
+    {
       "key": "position",
       "type": "choice",
       "label": {

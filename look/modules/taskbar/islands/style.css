@@ -48,3 +48,18 @@
   -caramos-gap: @gap@px;
 }
 /*@end@*/
+/*@if clock_place == 'center'@*/
+/* "Đồng hồ ở giữa thanh": the clock alone in the middle, an island as the theme draws the right one. */
+.panel-@{ position }@ .panelCenter {
+  background-color: @{ rgba(auto(color, ISLAND), 1 - transparency / 100) }@;
+  border-radius: 999px;
+/*@if border == 'none'@*/
+  box-shadow: none;
+/*@else@*/
+  box-shadow: inset 0 0 0 1px @{ LINE if border == 'auto' or border == 'hairline' else ACCENT if border == 'accent' else border_color }@;
+/*@end@*/
+  margin-top: 4px;
+  margin-bottom: 4px;
+  padding: 0 4px;
+}
+/*@end@*/

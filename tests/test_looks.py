@@ -4043,3 +4043,41 @@ def test_the_xfce_dock_with_no_top_bar_has_its_corners():
         assert all(p["background"] == [0.0, 0.0, 0.0, 0.0] for p in panels)
         look = engine.xfce_look(MODS, sel, "light", {}, "")
         assert look["dock"]["fit"] == engine.XFCE_DOCK_SIDE and look["dock"]["gap"] == 16
+
+
+def test_the_clock_can_sit_in_the_middle_of_its_bar():
+    """"Đồng hồ: Ở giữa thanh" (gap doc 3.1, the owner's example): the clock alone in the middle zone of the bar that
+    holds it, what was there (Start and the apps of the Windows bar) at the left after what is there. On Xfce: Xfce's
+    own clock (engine.XFCE_CLOCK), in a see-through panel over a strip's middle, in the middle island of islands; the
+    Control Center's clock hides itself then."""
+    def bars_of(pid, slot):
+        modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
+        modules[slot] = {**modules.get(slot, {}), "clock_place": "center"}
+        sel = engine.resolve(MODS, modules, "light")
+        return sel, {m["slot"]: lay for _, m, _, lay in engine.bars(MODS, sel)}
+    sel, lay = bars_of("win-light", "taskbar")
+    assert lay["taskbar"]["center"] == ["clock"] and lay["taskbar"]["left"] == ["today", "start", "tasks"]
+    z = engine.layout(MODS, sel)["zones"][0]
+    assert z[1] == z[2]  # the apps' icon size at the left now
+    panels = engine.xfce_layout(MODS, sel)
+    assert [p["position"] for p in panels] == [12, 10] and panels[1]["plugins"] == [engine.XFCE_CLOCK]
+    assert panels[1]["struts"] is False and panels[1]["background"] == [0.0, 0.0, 0.0, 0.0]
+    assert engine.XFCE_CLOCK not in panels[0]["plugins"] and 5 in panels[0]["plugins"]
+    assert panels[1]["own"][0][1:] == ["clock", engine.xfce_center_clock(sel)]
+    assert engine.xfce_center_clock(sel)["digital-time-format"] == ["string", "%H:%M"]
+    sel, lay = bars_of("mac-light", "topbar")
+    assert lay["topbar"]["center"] == ["clock"] and "clock" not in lay["topbar"]["right"]
+    sel, lay = bars_of("caramos-classic", "taskbar")
+    assert [p["plugins"] for p in engine.xfce_layout(MODS, sel)] == [[1, 2], [engine.XFCE_CLOCK], [3, 5, 6, 15]]
+    # The clock elsewhere: nothing moves (Unity's bar has no such option, a top bar holding the clock decides).
+    sel, lay = bars_of("mac-light", "taskbar")
+    assert lay["topbar"]["right"][-2:] == ["clock", "help"] and lay["topbar"]["center"] == []
+
+
+def test_no_comment_inside_a_selector_list():
+    """The engine puts .caramos-look before every selector of a list, one a line: a comment after a selector's comma
+    hides the next line from it (seen with the top bar's islands, 16/12), so the rule loses to the theme's."""
+    bad = [f"{f.relative_to(engine.MODULES)}:{n}" for f in sorted(engine.MODULES.glob("*/*/style.css"))
+           for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), start=1)
+           if re.search(r",\s*/\*", line)]
+    assert bad == []

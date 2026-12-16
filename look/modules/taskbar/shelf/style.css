@@ -67,6 +67,9 @@
   border-image: url("file://@ASSETS@/island.svg") @{ (icon + 16) // 2 }@ @{ (icon + 16) // 2 }@ @{ (icon + 16) // 2 }@ @{ (icon + 16) // 2 }@;
   padding: 0 4px;
 }
+/*@if clock_place == 'center'@*/
+.panel-@{ position }@ .panelCenter,
+/*@end@*/
 .panel-@{ position }@ .panelRight {
   background-color: @{ rgba(color, 1 - transparency / 100) }@;
   border-radius: @{ (icon + 12) // 2 }@px;
@@ -118,6 +121,26 @@
 .panel-@{ position }@ .panelRight .applet-box.caramos-pill:checked {
   background-color: @{ auto(pill_color, PILL_PALE_HOVER if light(color) else PILL_DEEP_HOVER) }@;
 }
+/*@if clock_place == 'center'@*/
+/* "Đồng hồ ở giữa thanh" (its island in "3 đảo", above): the date and its pill as at the right. */
+.panel-@{ position }@ .panelCenter .applet-box {
+  margin: @{ (icon + (16 if style == 'shelf' else 12) - 32) // 2 }@px 0;
+  padding: 0 8px;
+  border-radius: 16px;
+}
+.panel-@{ position }@ .panelCenter .applet-box.caramos-pill {
+  background-color: @{ rgba(auto(pill_color, PILL_PALE if light(color) else PILL_DEEP), PILL_PALE_ALPHA if light(color) else PILL_DEEP_ALPHA) }@;
+  padding: 0 12px;
+}
+.panel-@{ position }@ .panelCenter .applet-box:hover,
+.panel-@{ position }@ .panelCenter .applet-box:checked {
+  background-color: @HOVER@;
+}
+.panel-@{ position }@ .panelCenter .applet-box.caramos-pill:hover,
+.panel-@{ position }@ .panelCenter .applet-box.caramos-pill:checked {
+  background-color: @{ auto(pill_color, PILL_PALE_HOVER if light(color) else PILL_DEEP_HOVER) }@;
+}
+/*@end@*/
 .panel-@{ position }@ .applet-label {
   font-weight: 500;
 }

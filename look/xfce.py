@@ -858,6 +858,8 @@ def write_panels(panels, dock, start=None):
             put(PANEL, f"{at}/size", "uint", p["size"])
             put(PANEL, f"{at}/icon-size", "uint", p["icon"])
             put(PANEL, f"{at}/autohide-behavior", "uint", p["autohide"])
+            if p.get("struts") is False:  # over another bar (the clock in the middle): it takes no room of its own
+                put(PANEL, f"{at}/disable-struts", "bool", True)
             if n in speeds:
                 put(PANEL, f"{at}/popdown-speed", "uint", int(speeds[n]))
             if p["background"] == "theme":  # the look's CSS paints the panel window

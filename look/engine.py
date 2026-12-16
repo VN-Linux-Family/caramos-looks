@@ -610,7 +610,7 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # (launcher-201), never by their kind. QUICK: the pins' selectors, each with a comma after it: every number a pin
         # can have, as refresh_layer() writes the CSS again from the apps installed then, the panel keeps its plugins.
         quick = range(XFCE_QUICK, XFCE_QUICK + XFCE_QUICK_MAX) if XFCE_TASKLIST in held else ()
-        has.update(HAS_TASKLIST=XFCE_TASKLIST in held, HAS_TRASH=XFCE_TRASH in held, QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
+        has.update(HAS_TASKLIST=XFCE_TASKLIST in held, HAS_MIDDLE_CLOCK=XFCE_CLOCK in held, HAS_TRASH=XFCE_TRASH in held, QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
                    QUICK_HOVER="".join(f"#launcher-{i} button:hover,\n" for i in quick))
         # The drawings compose() made; at login (refresh_layer) the folder it made when the look was applied.
         drawn = ASSETS_NOW.get((slot, m["id"])) or build_assets(slot, m, {
@@ -744,6 +744,12 @@ def bars(mods, sel):
             lay["right"] = [i for i in lay["left"] if i == "today"] + lay["right"]
             lay["left"] = [i for i in lay["left"] if i != "today"] + lay["center"]
             lay["center"] = []
+        if o.get("clock_place") == "center" and any("clock" in z for z in lay.values()):
+            # "Đồng hồ ở giữa thanh": the clock alone in the middle; what was there (Start and the apps of a Windows
+            # bar) goes to the left, after what is there.
+            lay = {z: [i for i in items if i != "clock"] for z, items in lay.items()}
+            lay["left"] += lay["center"]
+            lay["center"] = ["clock"]
         for z in lay.values():
             claimed.update(z)
         zones_of[m["slot"]] = lay
@@ -758,7 +764,10 @@ def layout(mods, sel):
         h = panel_expr([m["panel"]["height"]], env)[0]
         heights.append(f"{n}:{h}")
         hide.append(f"{n}:{o.get('autohide', 'false')}")
-        zones.append((n, *panel_expr(m["panel"]["zones"], env)))
+        z = panel_expr(m["panel"]["zones"], env)
+        if o.get("clock_place") == "center" and lay["center"] == ["clock"] and len(z) == 6:
+            z[0], z[3] = z[1], z[4]  # the apps came to the left (bars()): their icon size with them
+        zones.append((n, *z))
         for z, items in lay.items():
             for order, item in enumerate(items):
                 uuid, inst = ITEMS[item]
@@ -853,6 +862,9 @@ XFCE_QUICK_MAX = 20
 # in the place of Cinnamon's panel launchers ("launchers" in the layout).
 XFCE_TRASH = 230
 XFCE_TRASH_FILE = pathlib.Path.home() / ".local/share/applications/caramos-trash-xfce.desktop"
+# "Đồng hồ ở giữa thanh" on Xfce: Xfce's own clock plugin, alone in the middle (the Control Center's clock sits beside
+# its button: it hides itself while a panel holds Xfce's clock, cc-panelclock.c). Xfce's clock has no lunar date.
+XFCE_CLOCK = 240
 TASKLIST_SETTINGS = {"show-labels": ("bool", True), "grouping": ("uint", 0), "flat-buttons": ("bool", True),
                      "show-handle": ("bool", False), "sort-order": ("uint", 1), "include-all-workspaces": ("bool", False)}
 XFCE_EDGES = {"bottom": 12, "top": 11, "left": 5}  # xfce4-panel's snap positions along a whole edge
@@ -954,11 +966,16 @@ def xfce_layout(mods, sel, pins=None):
         if o.get("trash") and any("launchers" in items for items in lay.values()):
             own.append([XFCE_TRASH, "launcher", {"items": ["string", [str(XFCE_TRASH_FILE)]]}])
 
+        if "clock" in lay["center"]:
+            own.append([XFCE_CLOCK, "clock", xfce_center_clock(sel)])
+
         def plugins_of(item):
             if item == "tasks" and own and o.get("labels") and side != "left":
-                return [i for i, _, _ in own if i != XFCE_TRASH]
+                return [i for i, _, _ in own if i not in (XFCE_TRASH, XFCE_CLOCK)]
             if item == "launchers":
                 return [i for i, _, _ in own if i == XFCE_TRASH]
+            if item == "clock" and "clock" in lay["center"]:
+                return [XFCE_CLOCK]
             return [XFCE_ITEMS[item]] if item in XFCE_ITEMS else []
         ids = {z: list(dict.fromkeys(i for item in items for i in plugins_of(item))) for z, items in lay.items()}
         base = {"slot": m["slot"], "module": m["id"], "size": panel_expr([m["panel"]["height"]], env)[0],
@@ -994,12 +1011,39 @@ def xfce_layout(mods, sel, pins=None):
         else:
             # Expanding separators push the zones apart; with one on each side the middle zone sits near the middle
             # (xfce4-panel has no centred zone: it is off by half the difference of the two sides' widths).
+            # The clock in the middle (clock_place) is a see-through panel of its own over the bar, in the middle of
+            # its edge: in the bar it would sit off the middle as the zones do.
+            middle = ids["center"] == [XFCE_CLOCK] and side in ("bottom", "top")
             plugins = list(ids["left"])
-            for z in ("center", "right"):
+            for z in ("center", "right") if not middle else ("right",):
                 if ids[z]:
                     plugins += [next(seps)] + ids[z]
             panels.append({**base, "position": XFCE_EDGES[side], "length": 100, "plugins": plugins})
+            if middle:
+                panels.append({**base, "position": {"bottom": 10, "top": 9}[side], "length": 1, "plugins": [XFCE_CLOCK],
+                               "background": [0.0, 0.0, 0.0, 0.0], "fill": [0.0, 0.0, 0.0, 0.0], "struts": False,
+                               "own": [x for x in own if x[0] == XFCE_CLOCK]})
+                panels[-2]["own"] = [x for x in own if x[0] != XFCE_CLOCK]
+                if not panels[-2]["own"]:
+                    del panels[-2]["own"]
     return panels
+
+
+def xfce_center_clock(sel):
+    """The settings of Xfce's clock plugin for "Đồng hồ ở giữa thanh" (XFCE_CLOCK): the time only, in the look's format
+    ("Như CaramOS" as the Control Center writes it, "Ngày và âm lịch" the date without the lunar one, which it has not; the time is in the status pill then)."""
+    c = sel["clock"]
+    fmt_ = {"caramos": CLOCK_CARAMOS[words.TIME_LANG], "date-lunar": "%-d/%-m"}.get(c["format"], c["format"])
+    fmt_ = clock_time(fmt_, c.get("hours", "24"), c.get("seconds", False))
+    if words.TIME_LANG != "vi":
+        fmt_ = fmt_.replace(" thg %m", " %b")
+    return {"mode": ["uint", 2], "digital-layout": ["uint", 3], "digital-time-format": ["string", fmt_],
+            "digital-time-font": ["string", "Be Vietnam Pro Bold 10"],  # the Control Center's clock (its style.css)
+            "tooltip-format": ["string", CLOCK_TIP[words.TIME_LANG]]}
+
+
+# The Control Center's own clock on Xfce (cc_time_label): "Thứ tư 10:09, 23 tháng 12".
+CLOCK_CARAMOS = {"vi": "%A %H:%M, %-d tháng %-m", "en": "%A %H:%M, %-d %B"}
 
 
 def font_pick(sel):

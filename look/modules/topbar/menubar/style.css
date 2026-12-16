@@ -37,6 +37,9 @@
    off the screen's edge; the bar between them is see-through. An island all see-through ("Độ trong suốt" 100, the
    strip's macOS default) would not be seen: it is then 85 % opaque. */
 .panel-top .panelLeft,
+/*@if clock_place == 'center'@*/
+.panel-top .panelCenter,
+/*@end@*/
 .panel-top .panelRight {
   background-color: @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@;
   border-radius: @{ height // 2 }@px;
