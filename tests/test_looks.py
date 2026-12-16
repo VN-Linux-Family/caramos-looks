@@ -102,7 +102,7 @@ def test_module_json(slot, mid):
                 for stem in {c.get("picture"), c.get("dark_bar"), c.get("light_bar")} - {None} or {c["value"]}:
                     assert list((LOOK / o["folder"]).glob(stem + ".*")), f"no file for {c['value']}"
         if o["type"] == "file":
-            assert (LOOK / o["folder"] / o["default"]).is_file()
+            assert (LOOK / o["folder"] / o["default"]).is_file() or (o["default"] == "" and o.get("same"))
 
 
 @pytest.mark.parametrize("slot,mid", [(s, i) for s, i in all_modules() if "layout" in MODS[s][i]])
@@ -810,7 +810,7 @@ def test_new_wallpaper_options_change_no_preset(pid):
     for variant in VARIANTS:
         sel = engine.resolve(MODS, p["modules"], variant)
         old = json.loads(json.dumps(sel))
-        for key in ("fit", "icons", "blur", "dim"):
+        for key in ("fit", "icons", "blur", "dim", "dark_file"):
             del old["wallpaper"][key]
         assert engine.build_look(MODS, sel, variant, orig, p.get("pins")) == \
             engine.build_look(MODS, old, variant, orig, p.get("pins"))
@@ -1873,6 +1873,29 @@ def test_a_picture_of_the_users_own_is_the_wallpaper(tmp_path):
     assert engine.wallpaper_tone(pic) in ({"dark"} if have_gdkpixbuf() else {None})  # the desktop labels: white
     import download
     assert not any(w.startswith("wallpapers/") for w in download.wanted(MODS, sel))  # nothing to download for it
+
+
+def test_a_picture_of_its_own_in_dark_mode(tmp_path):
+    """"Ảnh khi dùng chế độ tối" (Hình nền): the desktop shows it in dark mode (Control Center's switch runs the look
+    again in the other mode), the picture above in light mode; "Như ảnh trên" ("") and a picture that is gone: the
+    picture above in both. Only that option may be ""."""
+    import download
+    pic = own_jpg(tmp_path)
+    sel = engine.resolve(MODS, active_look("win-light")["modules"], "light")
+    light = sel["wallpaper"]["file"]
+    assert sel["wallpaper"]["dark_file"] == "" and engine.for_mode(sel, "dark") is sel
+    sel["wallpaper"]["dark_file"] = str(pic)
+    assert engine.for_mode(sel, "light") is sel
+    dark = engine.for_mode(sel, "dark")
+    assert dark["wallpaper"]["file"] == str(pic) and sel["wallpaper"]["file"] == light  # sel left as it was
+    assert dark["wallpaper"]["blur"] == sel["wallpaper"]["blur"]
+    pic.rename(pic.with_suffix(".bak"))
+    assert engine.for_mode(sel, "dark") is sel
+    opts = {o["key"]: o for o in MODS["wallpaper"][sel["wallpaper"]["use"]]["options"]}
+    assert engine.clean(opts["dark_file"], "", "dark") == ""
+    assert engine.clean(opts["file"], "", "dark") == opts["file"]["default"]
+    sel["wallpaper"].update(file="caramos", dark_file=light)  # a look's picture in dark mode only: still downloaded
+    assert "wallpapers/caramos-wallpapers" in download.wanted(MODS, sel)
 
 
 def test_a_picture_of_the_users_own_that_is_gone(tmp_path):

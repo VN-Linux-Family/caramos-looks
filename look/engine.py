@@ -244,6 +244,16 @@ def own_wallpaper_in(path, dark):
     return other if other and other.exists() else path
 
 
+def for_mode(sel, variant):
+    """sel with "Ảnh khi dùng chế độ tối" (Hình nền) in place of the picture in dark mode: the rest of the look reads
+    sel["wallpaper"]["file"] only. A picture of the user's own that is gone counts as none."""
+    wp = sel.get("wallpaper") or {}
+    dark = str(wp.get("dark_file") or "")
+    if variant != "dark" or not dark or (dark.startswith("/") and not own_picture(dark)):
+        return sel
+    return {**sel, "wallpaper": {**wp, "file": dark}}
+
+
 def wallpaper_path(sel, orig, variant=None):
     """The picture the look puts on the desktop: one of the looks' wallpapers, or the user's own (the one from
     before the first look, "caramos", or one picked with "Ảnh khác…"). With a variant, CaramOS's own wallpaper is
@@ -354,6 +364,8 @@ def clean(o, value, variant):
             return value if re.fullmatch(r"#[0-9a-fA-F]{6}", str(value)) else default
         if t == "file":
             v = str(value)
+            if v == "":  # "Như ảnh trên": the picture of the option before it
+                return v if o.get("same") else default
             if "/" not in v:
                 return v
             return v if own_picture(v) else default
@@ -1575,8 +1587,8 @@ def read_look_json(raw, mods):
     for slot, chosen in sel.items():  # a picture not among the looks' (one of the sender's own) is not in the file
         for o in mods[slot][chosen["use"]].get("options", []):
             v = chosen[o["key"]]
-            if o["type"] == "file" and v != "caramos" and (not isinstance(v, str) or "/" in v or v.startswith(".") or
-                                                            not (HERE / o["folder"] / v).is_file()):
+            if o["type"] == "file" and v != "caramos" and not (v == "" and o.get("same")) and (
+                    not isinstance(v, str) or "/" in v or v.startswith(".") or not (HERE / o["folder"] / v).is_file()):
                 sel[slot] = own[slot]
                 dropped.append(slot)
                 break
@@ -2048,7 +2060,7 @@ def without_missing_sets(mods, sel, variant):
              if not all(download.here(k) for k in keys)]
     for slot in parts:
         if slot == "wallpaper":
-            out["wallpaper"] = {**out["wallpaper"], "file": "caramos"}
+            out["wallpaper"] = {**out["wallpaper"], "file": "caramos", "dark_file": ""}
         elif slot == "fonts":  # the window style stays; a font not downloaded yet is the account's own meanwhile
             for key, k in download.font_sets(mods, sel).items():
                 if not download.here(k):
@@ -2104,7 +2116,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         # and resolve() would fill each with its first module (Dải liền, Thanh trên, Sóng sáng) for CaramOS Looks to show.
         chosen = load_preset(CLASSIC)["modules"]
     sel = resolve(mods, chosen, variant)
-    shown, missing = sel, []
+    shown, missing = for_mode(sel, variant), []
     if not dry and not restore:
         # Before anything changes: without its sets a look would come out half applied.
         try:
@@ -2113,6 +2125,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
             if not partial:
                 raise
             shown, missing = without_missing_sets(mods, sel, variant)
+            shown = for_mode(shown, variant)
             if not missing:
                 raise
             print(f"download-error {e}", file=sys.stderr)

@@ -1027,6 +1027,18 @@
          "maxLength": 255,
          "pattern": "^[^/.][^/]*$"
         },
+        "dark_file": {
+         "anyOf": [
+          {
+           "type": "string",
+           "maxLength": 255,
+           "pattern": "^[^/.][^/]*$"
+          },
+          {
+           "const": ""
+          }
+         ]
+        },
         "blur": {
          "enum": [
           "none",
