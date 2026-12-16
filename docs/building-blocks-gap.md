@@ -417,7 +417,17 @@ và preset không đổi.
   - `font` (string): tên họ phông, rỗng là phông của hệ thống.
   Khi có `launcher-2`, ba lựa chọn đổi `"xfce"` thành `"launcher-2"` và `xfce.write_launcher` ghi thêm các thuộc tính
   này.
-- Chưa làm: lựa chọn của `cinnamenu`, `launchpad`, `win11`.
+- **Đã làm (16/12) ở `cinnamenu` (Menu CaramOS):** "Kiểu menu" (lưới, danh sách), "Cỡ biểu tượng", "Cỡ menu" (nhỏ,
+  vừa, lớn), "Nhóm Gần đây" (hiện, ẩn), mặc định "Như trong cài đặt", và "Bỏ nhóm" ở "Nâng cao", mặc định tắt. Preset
+  không đặt sẵn lựa chọn nào. Mỗi lựa chọn là một cài đặt có sẵn của menu, chỉ đặt khi được chọn; bỏ chọn thì cài đặt
+  cũ của tài khoản quay lại, trừ khi người dùng đã tự đổi trong cài đặt của menu (`follow_setting`).
+  - Cinnamon (Cinnamenu): `applications-view-mode`, `apps-list-icon-size` 16/24/32 và `apps-grid-icon-size` 48/64/80,
+    `custom-menu-width` × `custom-menu-height` 680×450, 800×530, 960×640, `show-recents-category`, `show-categories`.
+  - Xfce (Whisker): "Kiểu menu" là `/view-mode`; `/launcher-icon-size` 1/2/3 (24, 32, 48 px); `/menu-width` ×
+    `/menu-height` 400×440, 450×500, 560×620. "Nhóm Gần đây" và "Bỏ nhóm" ẩn (`"xfce": false`): Whisker chỉ ẩn "Recently
+    Used" bằng `/recent-items-max` 0, cách này xóa luôn danh sách đã lưu; Whisker cũng không có cài đặt bỏ nhóm.
+- Chưa làm: lựa chọn của `launchpad`, `win11`. Hai kiểu này không có cài đặt riêng, nên cần thêm tệp lựa chọn cho
+  `launchpad.js`, `winstart.js` (như `launcher.json`).
 
 ---
 

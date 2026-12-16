@@ -519,6 +519,31 @@ def set_files(files):
                                 lambda prop=prop: get("thunar", prop), write(prop))
 
 
+# "Menu CaramOS" on Xfce (engine.cinnamenu_options): Whisker's setting for each pick ("Kiểu menu" is /view-mode, set
+# with the look's view). Icon sizes are Whisker's steps (1: 24 px, 2: 32 px, its own default, 3: 48 px); its own menu
+# is 450 x 500. "Nhóm Gần đây" and "Bỏ nhóm" are not here: Whisker hides "Recently Used" only with
+# /recent-items-max 0, which empties the list kept, and it has no setting that drops its groups. Values as
+# xfconf-query prints them, so that follow_setting sees its own write again.
+MENU_WHISKER = (
+    ("icon_size", "launcher-icon-size", {"small": "1", "normal": "2", "large": "3"}),
+    ("size", "menu-width", {"small": "400", "normal": "450", "large": "560"}),
+    ("size", "menu-height", {"small": "440", "normal": "500", "large": "620"}),
+)
+
+
+def set_menu_options(options):
+    """"Menu CaramOS" on Whisker: each setting only while picked, the account's own again after (follow_setting)."""
+    import apply as cinnamon
+    options = options or {}
+
+    def write(prop):
+        return lambda v: reset(PANEL, prop) if v is None else put(PANEL, prop, "int", int(v))
+    for opt, key, values in MENU_WHISKER:
+        prop = f"{WHISKER}/{key}"
+        cinnamon.follow_setting(f"menu whisker {key}", values.get(options.get(opt)),
+                                lambda prop=prop: get(PANEL, prop), write(prop))
+
+
 def gget(schema, key):
     r = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else None
@@ -611,6 +636,7 @@ def apply(look, orig):
             put("xfce4-panel", f"{WHISKER}/view-mode", "int", look["view"])
         elif not back:  # put back as it was just now otherwise
             reset("xfce4-panel", f"{WHISKER}/view-mode")
+    set_menu_options(look.get("menu-options"))
     # CaramOS first and Settings last: Whisker standing in reads it (sort-categories off), caramos-launcher too.
     menu_order(start == LAUNCHER or whisker.get("sort-categories") is False)
     if look.get("panels"):

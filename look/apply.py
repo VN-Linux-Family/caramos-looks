@@ -1512,6 +1512,35 @@ def shadow_table(focused, unfocused):
     return {f"{c}:{'true' if foc else 'false'}": (focused if foc else unfocused) for c in SHADOW_CLASSES for foc in (True, False)}
 
 
+# "Menu CaramOS" (engine.cinnamenu_options): Cinnamenu's setting for each pick. Sizes by view: list icons are smaller.
+MENU_OPTIONS = (
+    ("view", "applications-view-mode", {"grid": 1, "list": 0}),
+    ("icon_size", "apps-list-icon-size", {"small": 16, "normal": 24, "large": 32}),
+    ("icon_size", "apps-grid-icon-size", {"small": 48, "normal": 64, "large": 80}),
+    ("size", "custom-menu-width", {"small": 680, "normal": 800, "large": 960}),
+    ("size", "custom-menu-height", {"small": 450, "normal": 530, "large": 640}),
+    ("recent", "show-recents-category", {"show": True, "hide": False}),
+    ("flat", "show-categories", {True: False}),
+)
+
+
+def read_setting(applet, key):
+    """The value of an applet's setting in its settings file; None when it has none."""
+    try:
+        return json.loads(spice_file(*applet).read_text()).get(key, {}).get("value")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def set_menu_options(options):
+    """"Menu CaramOS" ({option: pick}) on Cinnamenu: each setting only while picked, the account's own again after,
+    unless changed in the menu's settings since (follow_setting)."""
+    options = options or {}
+    for opt, key, values in MENU_OPTIONS:
+        follow_setting(f"menu {key}", values.get(options.get(opt)), lambda key=key: read_setting(MENU, key),
+                       lambda v, key=key: write_setting(MENU, key, v))
+
+
 def write_setting(applet, key, value):
     """Write the value into the applet's JSON file and ask Cinnamon to re-read it.
 
@@ -1718,6 +1747,7 @@ def apply(look):
         write_setting(LAUNCHERS, "launcherList", look["launchers"])
     for k, v in look["menu"].items():
         write_setting(MENU, k, v)
+    set_menu_options(look.get("menu-options"))
     if "calendar" in look:
         for k, v in look["calendar"].items():
             write_setting(CAL, k, v)

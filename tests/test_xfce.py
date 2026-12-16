@@ -1343,6 +1343,21 @@ def test_files_view_options_on_xfce(xf, tmp_path, monkeypatch):
     assert th("/last-side-pane") is None and th("/last-view") == "ThunarDetailsView" and nemo[-1] is None
 
 
+def test_menu_caramos_options_on_xfce(xf):
+    """Menu CaramOS on Xfce is Whisker: "Cỡ biểu tượng" and "Cỡ menu" are its own settings, only while picked; the
+    account's own after, unless changed in Whisker's settings meanwhile ("Kiểu menu" is the look's view)."""
+    wk = lambda k: xf.own.get(("xfce4-panel", f"/plugins/plugin-1/{k}"))
+    xf.own[("xfce4-panel", "/plugins/plugin-1/menu-width")] = "500"
+    xfce.set_menu_options({"icon_size": "large", "size": "large"})
+    assert [wk(k) for k in ("launcher-icon-size", "menu-width", "menu-height")] == ["3", "560", "620"]
+    xf.own[("xfce4-panel", "/plugins/plugin-1/menu-height")] = "600"  # Whisker's settings since: stays so
+    xfce.set_menu_options({"icon_size": "small"})
+    assert [wk(k) for k in ("launcher-icon-size", "menu-width", "menu-height")] == ["1", "500", "600"]
+    xfce.set_menu_options(None)
+    assert [wk(k) for k in ("launcher-icon-size", "menu-width", "menu-height")] == [None, "500", "600"]
+    assert not apply.LOOK_SET.exists()
+
+
 def test_the_workspaces_have_numbers_on_xfce(xf):
     """"Không gian làm việc: Số" on Xfce: the pager shows the workspaces' names, so the look names them "1", "2"...
     (as many as there are) and gives the account's own names back with "Chấm", another look or CaramOS's own."""

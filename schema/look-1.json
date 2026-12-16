@@ -612,6 +612,39 @@
        "properties": {
         "use": {
          "const": "cinnamenu"
+        },
+        "view": {
+         "enum": [
+          "system",
+          "grid",
+          "list"
+         ]
+        },
+        "icon_size": {
+         "enum": [
+          "system",
+          "small",
+          "normal",
+          "large"
+         ]
+        },
+        "size": {
+         "enum": [
+          "system",
+          "small",
+          "normal",
+          "large"
+         ]
+        },
+        "recent": {
+         "enum": [
+          "system",
+          "show",
+          "hide"
+         ]
+        },
+        "flat": {
+         "type": "boolean"
         }
        }
       },
