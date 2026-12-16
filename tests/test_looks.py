@@ -3888,6 +3888,12 @@ def test_launcher_options(copies):
                                         "size": "large", "show-recent": False, "groups": "sidebar", "opacity": 80}
     assert "background-color: rgba(247, 249, 247, 0.752);" in engine.compose(MODS, sel, "light")[0]
     assert look(icon_size="32")[1]["launcher-options"] == {"icon-size": 32}
+    # A list has one column unless more are picked (default_by), and its columns always reach the look: launcher-1's
+    # plugin takes 5 when none is written (launcher-3: 1 for a list, docs/xfce-plugin-spec-launcher.md).
+    assert look(view="list")[0]["start-menu"]["columns"] == 1
+    assert look(view="list")[1]["launcher-options"] == {"view": "list", "columns": 1}
+    assert look(view="list", columns=5)[1]["launcher-options"] == {"view": "list", "columns": 5}
+    assert look(view="grid")[0]["start-menu"]["columns"] == 5 and look(columns=3)[1]["launcher-options"] == {"columns": 3}
     assert look(flat=True, groups="sidebar")[1]["launcher-options"] == {"groups": "flat"}
     menu = MODS["start-menu"]["launcher"]
     assert [o["key"] for o in menu["options"] if o.get("advanced")] == ["flat", "font"]
@@ -3905,6 +3911,40 @@ def test_launcher_options(copies):
     apply.launcher_options(None)  # nothing there: nothing to do
     js = (LOOK / "launcher.js").read_text(encoding="utf-8")
     assert "'.config', 'caramos', 'look', 'launcher.json'" in js
+    assert "o.columns = o.view === 'list' ? 1 : 5;" in js
+
+
+def test_an_option_whose_default_follows_another():
+    """"default_by" (module.json): Số cột of the CaramOS launcher is 5 for a grid, 1 for a list, until picked by hand.
+    CaramOS Looks moves it with Kiểu bảng while it is at the default it had (customize._set), so a look saved with
+    every value (active.json) follows too; one picked stays."""
+    gi = pytest.importorskip("gi")
+    try:
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        import customize
+    except (ValueError, ImportError):
+        pytest.skip("no GTK 4 or libadwaita")
+    sel = engine.resolve(MODS, {"start-menu": {"use": "launcher"}}, "light")
+
+    class Win:
+        mods = MODS
+        state = {"modules": {"start-menu": dict(sel["start-menu"])}}
+        _changed = lambda self: None  # noqa: E731
+        _rerender = lambda self: False  # noqa: E731
+
+        def _sel(self):
+            return engine.resolve(MODS, self.state["modules"], "light")
+    w = Win()
+    customize.Window._set(w, "start-menu", "view", "list")
+    assert w.state["modules"]["start-menu"]["columns"] == 1
+    customize.Window._set(w, "start-menu", "columns", 3)
+    customize.Window._set(w, "start-menu", "view", "grid")
+    assert w.state["modules"]["start-menu"]["columns"] == 3
+    customize.Window._set(w, "start-menu", "columns", 1)
+    customize.Window._set(w, "start-menu", "view", "list")
+    customize.Window._set(w, "start-menu", "view", "grid")
+    assert w.state["modules"]["start-menu"]["columns"] == 5
 
 
 def test_launchpad_and_windows_start_options(copies):
@@ -3997,7 +4037,7 @@ def test_launcher_is_the_new_looks_bubble():
         assert root.get("width") == root.get("height") == "208"
         assert f'fill-opacity="{env["MENUSHADOW"]}"' in svg
     js = (LOOK / "launcher.js").read_text(encoding="utf-8")
-    for want in ("const WIDTH = 624;", "const HEIGHT = 656;", "columns: 5,", "const RECENT = 5;", "const GAP = 8;",
+    for want in ("const WIDTH = 624;", "const HEIGHT = 656;", "const RECENT = 5;", "const GAP = 8;",
                  "Cinnamon.AppUsage.get_default()", "'update-preedit-text'", "Main.pushModal(this._modalActor)",
                  # perfbench menu-open: 1.7 s with every tile built before the first frame; the first rows now
                  "const FIRST = 4;", "FIRST * this.cols", "GLib.PRIORITY_DEFAULT_IDLE, this._rest", "this._startRest();",
