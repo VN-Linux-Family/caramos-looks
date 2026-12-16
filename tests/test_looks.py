@@ -1003,11 +1003,12 @@ def test_menu_caramos_options(tmp_path, monkeypatch):
     grid), only while picked: the account's own comes back after, unless changed in the menu's settings meanwhile."""
     import apply
     opts = {o["key"]: o for o in MODS["start-menu"]["cinnamenu"]["options"]}
-    assert list(opts) == ["view", "icon_size", "size", "recent", "flat"]
+    assert list(opts) == ["view", "icon_size", "size", "recent", "flat", "xfce_menu"]  # the last hidden (Xfce)
     assert all(opts[k]["default"] == "system" and opts[k]["choices"][0]["value"] == "system"
                for k in ("view", "icon_size", "size", "recent"))
     assert opts["flat"]["default"] is False and opts["flat"]["advanced"]
-    assert [k for k, o in opts.items() if o.get("xfce") is False] == ["recent", "flat"]  # Whisker: xfce.MENU_WHISKER
+    # Whisker (xfce.MENU_WHISKER) has neither; caramos-launcher with launcher-3 has both
+    assert [k for k, o in opts.items() if o.get("xfce") == "launcher-3"] == ["recent", "flat"]
     orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
     sel = engine.resolve(MODS, active_look("caramos-classic")["modules"], "light")
     assert sel["start-menu"]["use"] == "cinnamenu"

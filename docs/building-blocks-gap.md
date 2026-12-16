@@ -443,6 +443,11 @@ Chủ dự án (15/12) muốn mọi menu giữ ứng dụng theo nhóm. Vì vậ
 **Xfce:**
 - Whisker (kiểu cổ điển và các kiểu khác): XML;
 - bảng ứng dụng C (PR #199): đặc tả `docs/xfce-plugin-spec-launcher.md`.
+- `cinnamenu` (Menu CaramOS), từ plugin 2.16.0 (`launcher-3`, CaramOS #215): caramos-launcher với `groups` = `sidebar`,
+  4 cột, `group-icons`, `start-group` = `all`, `power-buttons` (`engine.cinnamenu_xfce`). Kiểu menu, Cỡ biểu tượng, Cỡ
+  menu, "Gần đây" (`show-recent`) và "Bỏ nhóm" (`groups` = `flat`) ghi thành thiết lập của bảng. Plugin cũ hơn: Whisker
+  như trước. CaramOS cổ điển giữ Whisker (lựa chọn ẩn `xfce_menu` = `whisker` trong preset): kiểu khôi phục phải cho
+  người dùng Xfce đúng như hôm nay.
 
 **Đã làm (16/12) ở `launcher` (Bảng ứng dụng CaramOS), kiểm trên máy ảo 1.5.4 cả hai bản:** `view`, `columns`,
 `icon_size` (`auto` = theo kiểu bảng: 48 ở lưới, 24 ở danh sách; `none` chỉ ở danh sách), `place`, `size` (0,85 và 1,2

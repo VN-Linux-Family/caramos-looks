@@ -1572,6 +1572,47 @@ def test_menu_caramos_options_on_xfce(xf):
     assert not apply.LOOK_SET.exists()
 
 
+def test_menu_caramos_is_the_caramos_launcher_with_launcher_3(xf):
+    """"Menu CaramOS" on Xfce once xfce4-caramos-plugin has launcher-3 (2.16.0): caramos-launcher set out like Cinnamenu
+    (groups in a column with their icons, "Tất cả ứng dụng" first, 4 columns, power buttons), its options as the
+    launcher's, "Gần đây" and "Bỏ nhóm" shown. CaramOS cổ điển keeps Whisker (its hidden xfce_menu): its look is the
+    same with launcher-3 as without, what Xfce has today. Older plugins: Whisker for every look."""
+    cm = {o["key"]: o for o in MODS["start-menu"]["cinnamenu"]["options"]}
+
+    def look(preset="win-light", **changes):
+        modules = json.loads(json.dumps(engine.load_preset(preset)["modules"]))
+        if preset != "caramos-classic":
+            modules["start-menu"] = {"use": "cinnamenu"}
+        modules["start-menu"].update(changes)
+        return engine.xfce_look(MODS, engine.resolve(MODS, modules, "light"), "light", {}, "")
+    engine.PLUGIN_FEATURES.write_text("launcher-1\nlauncher-2\nlaunchpad-1\n")
+    classic_before = look("caramos-classic")
+    assert look()["launcher"] is False and look(size="large")["menu-options"] == {"size": "large"}
+    assert engine.xfce_off(cm["recent"]) and engine.xfce_off(cm["flat"]) and cm["xfce_menu"]["hidden"]
+    engine.PLUGIN_FEATURES.write_text("launcher-1\nlauncher-2\nlaunchpad-1\nlauncher-3\n")
+    assert not engine.xfce_off(cm["recent"]) and not engine.xfce_off(cm["flat"])
+    made = look()
+    assert made["launcher"] is True and made["launcher-options"] == engine.XFCE_CM_LAUNCHER == {
+        "groups": "sidebar", "columns": 4, "group-icons": True, "start-group": "all", "power-buttons": True}
+    assert look(view="list", icon_size="small", size="large", recent="hide", flat=True)["launcher-options"] == {
+        "groups": "flat", "view": "list", "group-icons": True, "start-group": "all", "power-buttons": True,
+        "icon-size": 16, "size": "large", "show-recent": False}
+    assert look(icon_size="large")["launcher-options"]["icon-size"] == 64
+    assert "menu-options" not in look(size="large")  # Whisker's sizes: not under the launcher
+    # CaramOS cổ điển: Whisker, byte for byte what it was without launcher-3.
+    assert engine.load_preset("caramos-classic")["modules"]["start-menu"]["xfce_menu"] == "whisker"
+    classic = look("caramos-classic")
+    assert classic["launcher"] is False and "launcher-options" not in classic
+    assert json.dumps(classic, sort_keys=True, default=str) == json.dumps(classic_before, sort_keys=True, default=str)
+    w = "/plugins/plugin-1"
+    xfce.write_launcher(made["launcher-options"], xfce.LAUNCHER)
+    assert [xf.own.get(("xfce4-panel", f"{w}/{k}")) for k in ("groups", "columns", "group-icons", "start-group",
+                                                              "power-buttons")] == ["sidebar", "4", "true", "all", "true"]
+    engine.PLUGIN_FEATURES.write_text("launcher-1\nlauncher-2\n")
+    xfce.write_launcher(made["launcher-options"], xfce.LAUNCHER)
+    assert not [k for k in xf.own if k[1][len(w) + 1:] in xfce.LAUNCHER3_PROPS]
+
+
 def test_the_workspaces_have_numbers_on_xfce(xf):
     """"Không gian làm việc: Số" on Xfce: the pager shows the workspaces' names, so the look names them "1", "2"...
     (as many as there are) and gives the account's own names back with "Chấm", another look or CaramOS's own."""

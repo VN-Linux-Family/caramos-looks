@@ -675,6 +675,12 @@
         },
         "flat": {
          "type": "boolean"
+        },
+        "xfce_menu": {
+         "enum": [
+          "launcher",
+          "whisker"
+         ]
         }
        }
       },
