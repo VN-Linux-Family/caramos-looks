@@ -674,8 +674,30 @@
          "minimum": 0,
          "maximum": 40
         },
+        "select": {
+         "enum": [
+          "fill",
+          "outline"
+         ]
+        },
+        "border": {
+         "enum": [
+          "none",
+          "hairline",
+          "accent"
+         ]
+        },
         "flat": {
          "type": "boolean"
+        },
+        "font": {
+         "enum": [
+          "system",
+          "Be Vietnam Pro",
+          "Noto Sans",
+          "DejaVu Sans",
+          "Liberation Sans"
+         ]
         }
        }
       },

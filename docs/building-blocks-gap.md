@@ -400,7 +400,24 @@ và preset không đổi.
 - Plugin 2.7.0 (`launcher-1`): `groups` = `sidebar` với `show-recent` tắt thì nhóm đầu (CaramOS) không hiện ứng dụng;
   bấm sang nhóm khác rồi quay lại cũng vậy. Đã sửa ở plugin 2.9.0 (CaramOS #208). 1.6.0 có 2.9.0 trở lên, nên CaramOS
   Looks không cần chặn gì.
-- Chưa làm: `select`, `border`, `font`; lựa chọn của `cinnamenu`, `launchpad`, `win11`.
+- **Đã làm (16/12) ở `launcher`, Cinnamon:**
+  - `select`: "Mục đang chọn", `fill` (tô nền, như hôm nay) hoặc `outline` (viền 1 px xanh CaramOS);
+  - `border`: "Viền bảng", `none`, `hairline` (như hôm nay) hoặc `accent` (xanh CaramOS);
+  - `font`: "Phông chữ", ở "Nâng cao": `system` hoặc phông không đơn cách của khối 9.2.
+  Cả ba chỉ là CSS (`style.css`, trong khối `@if`), không vào `launcher.json`. Ở mặc định, CSS giống hệt trước. Màu xanh
+  là biến `LNMARK` của module, không bao giờ là cam: cam chỉ dành cho khế.
+- **Xfce, `select`/`border`/`font` còn ẩn (`"xfce": false`).** Plugin nạp `launcher.css` ở mức
+  `GTK_STYLE_PROVIDER_PRIORITY_USER + 1`, cao hơn `gtk.css` của CaramOS Looks (mức USER). Ở GTK 3, mức ưu tiên của
+  provider thắng độ cụ thể của selector, nên CSS của CaramOS Looks không đè được. Để có ba lựa chọn này, plugin cần thêm
+  thuộc tính ở `/plugins/plugin-1` (đề xuất tính năng `launcher-2`):
+  - `select` (string): `fill`, `outline`. `outline` thì ô, dòng và nhóm đang chọn có nền trong suốt và viền 1 px màu
+    `select-color`;
+  - `border` (string): `none`, `hairline`, `accent`. `accent` thì viền bảng 1 px màu `select-color`;
+  - `select-color` (string, `#rrggbb`): CaramOS Looks ghi `#2b6a44` (sáng) hoặc `#4f9a6c` (tối);
+  - `font` (string): tên họ phông, rỗng là phông của hệ thống.
+  Khi có `launcher-2`, ba lựa chọn đổi `"xfce"` thành `"launcher-2"` và `xfce.write_launcher` ghi thêm các thuộc tính
+  này.
+- Chưa làm: lựa chọn của `cinnamenu`, `launchpad`, `win11`.
 
 ---
 
