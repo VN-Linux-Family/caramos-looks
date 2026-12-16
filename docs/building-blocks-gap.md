@@ -773,12 +773,12 @@ nhiều chỗ; **nhiều** là cần bộ tải về mới hay plugin C.
 
 | # | Bản | Phần | Thấy gì | Sửa | Tốn |
 |---|---|---|---|---|---|
-| 1 | Cả hai | Thanh trên | Thanh bên ghi "Bên phải" cho mọi kiểu thanh trên. Đó là giá trị của lựa chọn đầu tiên (vị trí đồng hồ), không phải tên kiểu | Ghi kiểu thanh: "Một dải liền", "Hai đảo", "Một dải nổi" | ít |
-| 2 | Cả hai | Hôm nay | Thanh bên ghi "Thứ Tư" vào mọi ngày. Đó là nhãn mẫu của lựa chọn "Thứ" | Ghi "Có"; tắt ngày âm thì "Không âm lịch" | ít |
-| 3 | Cả hai | Khay và trạng thái | Thanh bên luôn ghi "Như CaramOS", kể cả khi đã đổi số % pin hay biểu tượng | Ghi "Đã chỉnh" khi có lựa chọn khác mặc định | ít |
-| 4 | Xfce | Menu Start | Launchpad và Start kiểu Windows 11 có trong danh sách, chữ phụ nói "toàn màn hình như macOS", "ghim, đề xuất". Trên Xfce cả hai là Whisker xếp lưới | Chữ phụ riêng cho Xfce: "Whisker xếp lưới biểu tượng" | ít |
+| 1 | Cả hai | Thanh trên | Thanh bên ghi "Bên phải" cho mọi kiểu thanh trên. Đó là giá trị của lựa chọn đầu tiên (vị trí đồng hồ), không phải tên kiểu | Ghi kiểu thanh: "Một dải liền", "Hai đảo", "Một dải nổi" | xong (#168) |
+| 2 | Cả hai | Hôm nay | Thanh bên ghi "Thứ Tư" vào mọi ngày. Đó là nhãn mẫu của lựa chọn "Thứ" | Ghi "Có"; tắt ngày âm thì "Không âm lịch" | xong (#168) |
+| 3 | Cả hai | Khay và trạng thái | Thanh bên luôn ghi "Như CaramOS", kể cả khi đã đổi số % pin hay biểu tượng | Ghi "Đã chỉnh" khi có lựa chọn khác mặc định | xong (#168) |
+| 4 | Xfce | Menu Start | Launchpad và Start kiểu Windows 11 có trong danh sách, chữ phụ nói "toàn màn hình như macOS", "ghim, đề xuất". Trên Xfce cả hai là Whisker xếp lưới | Chữ phụ riêng cho Xfce: "Whisker xếp lưới biểu tượng" | xong (#168) |
 | 5 | Cả hai | Thanh trên, Thanh tác vụ | Lựa chọn không dùng cho kiểu đang chọn vẫn hiện như thường, ví dụ "cách mép màn hình", "bo góc" khi Kiểu là "Một dải liền" | Làm mờ lựa chọn đó, kèm chữ phụ "Chỉ dùng cho Hai đảo, Một dải nổi" | vừa (mã chung của các ô; báo điều phối trước) |
-| 6 | Xfce | Hôm nay | Trang ẩn dù plugin đã có `today-1` (2.11.0) | Đã làm trong PR riêng: mở trang, ghi `lunar` và `weekday` vào `caramos-today` (id 270) khi khác mặc định | xong |
+| 6 | Xfce | Hôm nay | Trang ẩn dù plugin đã có `today-1` (2.11.0) | Đã làm trong PR riêng: mở trang, ghi `lunar` và `weekday` vào `caramos-today` (id 270) khi khác mặc định | xong (#166; ô trên thanh: #169) |
 | 7 | Cả hai | Chọn nhanh | Kiểu Unity xưa (sáng) dùng ảnh "Dải lụa tối". Có thể cố ý (thanh trên tối của Unity) | Giữ; ghi lại để chủ dự án xem khi duyệt 1.6.0 | không |
 
 ### 15.2 Còn thiếu: làm được ngoài phần bố cục thanh
@@ -788,14 +788,22 @@ kiểu chọn nhanh không đổi.
 
 | # | Bản | Phần | Lựa chọn, giá trị | Máy khác có | Cinnamon / Xfce | Tốn |
 |---|---|---|---|---|---|---|
-| 1 | Cả hai | Khay và trạng thái | `notify_place` "Thông báo hiện ở": `system`, `top` (góc trên phải), `bottom` (góc dưới phải, trên thanh) | Windows 11 góc dưới phải; macOS góc trên phải; KDE cạnh khay | `org.cinnamon.desktop.notifications bottom-notifications` / `xfce4-notifyd /notify-location` (2 trên phải, 3 dưới phải) | ít |
-| 2 | Cả hai | Cửa sổ | `scrollbars` "Thanh cuộn": `system`, `overlay` (hiện khi cuộn), `always` (luôn hiện) | macOS, GNOME, Windows 11 ("Luôn hiện thanh cuộn") | `org.cinnamon.desktop.interface gtk-overlay-scrollbars` / xsettings `/Gtk/OverlayScrolling` (thử trên máy ảo) | ít |
-| 3 | Cả hai | Hình nền | `desktop_items` "Trên màn hình nền": Thư mục riêng, Thùng rác, Máy tính, Ổ đĩa gắn vào (kiểu `set`) | Windows 11 "Biểu tượng màn hình nền"; GNOME, KDE | `org.nemo.desktop home-icon-visible`, `trash-icon-visible`, `computer-icon-visible`, `volumes-visible` / `xfce4-desktop /desktop-icons/file-icons/show-home`, `show-trash`, `show-filesystem`, `show-removable` | ít |
-| 4 | Cả hai | Con trỏ | `size` thêm `64`, `96` cho người nhìn kém (khối 11 gọi là `accessibility_size`; gộp vào `size`) | GNOME tới 96; Windows 11 thanh trượt 1–15 | bộ nào thiếu cỡ thì Xcursor tự lấy cỡ gần nhất; kiểm từng bộ | ít |
-| 5 | Cả hai | Đồng hồ | `format` thêm `%H:%M  %d/%m/%Y` (giờ và ngày số, như Windows 11) và `%a %d/%m  %H:%M` | Windows 11 giờ và ngày số; macOS bật tắt thứ, ngày | chuỗi strftime như các giá trị cũ; Xfce qua `clock-format` (`clock-1`) | ít |
-| 6 | Cả hai | Hình nền | ô "Màu trơn" trong lưới ảnh: `file` = `color`, kèm `color` | Windows 11, macOS, GNOME, KDE | `picture-options` `none` + `primary-color` / `image-style` 0 + `rgba1` | vừa (ô mới trong lưới ảnh) |
-| 7 | Cả hai | Cửa sổ (hay Chọn nhanh) | `accent` "Màu nhấn": Theo kiểu, xanh CaramOS, xanh dương, tím, hồng, xám (cam để dành cho khế) | macOS, Windows 11, GNOME 47, KDE đều để ở trang Giao diện | dùng đúng cơ chế của ô "Màu nhấn" trong Control Center | vừa |
+| 1 | Cả hai | Khay và trạng thái | `notify_place` "Thông báo hiện ở": `system`, `top` (góc trên phải), `bottom` (góc dưới phải, trên thanh) | Windows 11 góc dưới phải; macOS góc trên phải; KDE cạnh khay | `org.cinnamon.desktop.notifications bottom-notifications` / `xfce4-notifyd /notify-location` (2 trên phải, 3 dưới phải) | xong (#175) |
+| 2 | Cả hai | Cửa sổ | `scrollbars` "Thanh cuộn": `system`, `overlay` (hiện khi cuộn), `always` (luôn hiện) | macOS, GNOME, Windows 11 ("Luôn hiện thanh cuộn") | `org.cinnamon.desktop.interface gtk-overlay-scrollbars` / xsettings `/Gtk/OverlayScrolling` (thử trên máy ảo) | xong (#170) |
+| 3 | Cả hai | Hình nền | `desktop_items` "Trên màn hình nền": Thư mục riêng, Thùng rác, Máy tính, Ổ đĩa gắn vào (kiểu `set`) | Windows 11 "Biểu tượng màn hình nền"; GNOME, KDE | `org.nemo.desktop home-icon-visible`, `trash-icon-visible`, `computer-icon-visible`, `volumes-visible` / `xfce4-desktop /desktop-icons/file-icons/show-home`, `show-trash`, `show-filesystem`, `show-removable` | xong (#174) |
+| 4 | Cả hai | Con trỏ | `size` thêm `64`, `96` cho người nhìn kém (khối 11 gọi là `accessibility_size`; gộp vào `size`) | GNOME tới 96; Windows 11 thanh trượt 1–15 | bộ nào thiếu cỡ thì Xcursor tự lấy cỡ gần nhất; kiểm từng bộ | xong (#171) |
+| 5 | Cả hai | Đồng hồ | `format` thêm `%H:%M  %d/%m/%Y` (giờ và ngày số, như Windows 11) và `%a %d/%m  %H:%M` | Windows 11 giờ và ngày số; macOS bật tắt thứ, ngày | chuỗi strftime như các giá trị cũ; Xfce qua `clock-format` (`clock-1`) | xong (#172) |
+| 6 | Cả hai | Hình nền | ô "Màu trơn" trong lưới ảnh: `file` = `color`, kèm `color` | Windows 11, macOS, GNOME, KDE | `picture-options` `none` + `primary-color` / `image-style` 0 + `rgba1` | xong (#176) |
+| 7 | Cả hai | Cửa sổ (hay Chọn nhanh) | `accent` "Màu nhấn": Theo kiểu, xanh CaramOS, xanh dương, tím, hồng, xám (cam để dành cho khế) | macOS, Windows 11, GNOME 47, KDE đều để ở trang Giao diện | dùng đúng cơ chế của ô "Màu nhấn" trong Control Center | bỏ (xem dưới) |
 | 8 | Cả hai | Đồng hồ | `custom`: chuỗi định dạng tự gõ (đã đề xuất ở khối 5) | KDE, Cinnamon (applet đồng hồ) | cần kiểu ô `text` mới | vừa (mã chung của các ô) |
+
+Ghi chú sau khi làm (16/12):
+
+- Mục 6 "Màu trơn" làm khác dự tính: hình nền lưu `solid:#rrggbb`, CaramOS Looks tạo một ảnh PNG một màu
+  (`wallimg.solid`) rồi dùng như ảnh riêng. Như vậy không cần đụng `picture-options` hay `image-style`, và "Làm tối",
+  ảnh cho chế độ tối, màu chữ trên màn hình nền đều chạy như với ảnh thường.
+- Mục 7 "Màu nhấn": bỏ. Control Center đã có ô "Màu nhấn" làm đúng việc này; thêm vào CaramOS Looks là hai chỗ chỉnh
+  cùng một thứ.
 
 ### 15.3 Còn thiếu: cần plugin C, bộ tải về mới, hay chủ dự án quyết
 
@@ -806,7 +814,11 @@ kiểu chọn nhanh không đổi.
 | 3 | Cinnamon | Cửa sổ | góc nóng (hot corner): rê chuột vào góc thì mở Launchpad hay xem mọi cửa sổ | macOS, GNOME có; Cinnamon có sẵn (`org.cinnamon hotcorner-layout`). Xfce không có cách sẵn | ít trên Cinnamon, Xfce `"xfce": false` |
 | 4 | Cả hai | Màn hình khoá | ảnh riêng cho màn hình khoá và màn hình đăng nhập | Windows 11, macOS có. cinnamon-screensaver dùng hình nền; ảnh màn hình đăng nhập cần quyền root | nhiều |
 | 5 | Xfce | Control Center | đổi thứ tự ô | macOS, Windows 11 có. Plugin xếp ô theo thứ tự cố định | nhiều (C) |
-| 6 | Cả hai | Hôm nay | `moon` bật tắt hình trăng | Ít người cần; plugin C phải thêm thuộc tính | ít, nhưng cần C |
+| 6 | Cả hai | Hôm nay | `moon` bật tắt hình trăng | Ít người cần; plugin C phải thêm thuộc tính | xong (plugin 2.13.0, `today-2`) |
+
+Ghi chú (16/12): mục 6 xong, "Hình trăng" có ở cả hai bản (Xfce cần plugin có `today-2`). Mục 2 (tự tối theo giờ),
+mục 3 (góc nóng, chỉ Cinnamon) và một phần mục 4 (màn hình khoá: dạng giờ, hiện tên, ảnh nền theo hình nền) đã được
+chọn làm. Mục 1 (màu thư mục) và mục 5 (thứ tự ô) không làm.
 
 ### 15.4 "Không thanh tiêu đề" (`titlebar` = `off`)
 

@@ -928,18 +928,20 @@ def write_cc_tiles(tiles):
         put_empty(PANEL, at)
 
 
-TODAY_PROPS = {"lunar": "bool", "weekday": "string"}
+# caramos-today's properties: (type, the plugin feature that brought it).
+TODAY_PROPS = {"lunar": ("bool", "today-1"), "weekday": ("string", "today-1"), "moon": ("bool", "today-2")}
 
 
 def write_today(options):
-    """"Hôm nay" on xfce4-caramos-plugin's caramos-today (today-1): its options not at their default (engine.xfce_look's
-    "today-options"); the others, every one without the plugin's today-1 or without the part, unset (its own)."""
+    """"Hôm nay" on xfce4-caramos-plugin's caramos-today (today-1; "Hình trăng" today-2): its options not at their
+    default (engine.xfce_look's "today-options"); the others, every one the plugin does not have or without the part,
+    unset (its own)."""
     import engine
-    have = "today-1" in engine.plugin_features()
+    have = engine.plugin_features()
     options = options or {}
-    for key, typ in TODAY_PROPS.items():
+    for key, (typ, feature) in TODAY_PROPS.items():
         at = f"/plugins/plugin-{engine.XFCE_TODAY}/{key}"
-        if have and key in options:
+        if feature in have and key in options:
             put(PANEL, at, typ, options[key])
         else:
             reset(PANEL, at)

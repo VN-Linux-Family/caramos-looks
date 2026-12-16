@@ -1386,9 +1386,17 @@ def test_the_today_options_come_to_xfce_with_the_plugin(xf):
     assert xf.own[at("weekday")] == "short" and xf.own[at("lunar")] == "false"
     xfce.write_today({"weekday": "short"})
     assert xf.own[at("weekday")] == "short" and at("lunar") not in xf.own
+    xfce.write_today({"moon": False})  # "Hình trăng" needs today-2 (2.13.0)
+    assert at("moon") not in xf.own
+    engine.PLUGIN_FEATURES.write_text("clock-1\ntoday-1\ntoday-2\n")
+    assert look(moon=False)["today-options"] == {"moon": False} and "today-options" not in look(moon=True)
+    xfce.write_today({"moon": False})
+    assert xf.own[at("moon")] == "false"
+    xfce.write_today({})
+    assert at("moon") not in xf.own
     engine.PLUGIN_FEATURES.write_text("clock-1\n")
-    xfce.write_today({"weekday": "short"})
-    assert at("weekday") not in xf.own
+    xfce.write_today({"weekday": "short", "moon": False})
+    assert at("weekday") not in xf.own and at("moon") not in xf.own
     css = engine.compose_xfce(MODS, engine.resolve(MODS, engine.load_preset("win-light")["modules"], "light"),
                               "light")
     assert "#caramos-today-day {" in css and "#caramos-today-lunar {" in css
