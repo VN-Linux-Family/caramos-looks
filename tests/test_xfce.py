@@ -945,3 +945,21 @@ def test_the_launcher_s_button_has_cinnamon_s_ring():
             assert "#caramos-launcher-1 button {\n  color: transparent;\n}" in css
             calm = css[css.index("#whiskermenu-1 button:hover,"):].split("}")[0]
             assert "#caramos-launcher-1 button:checked" in calm and "background-color: transparent;" in calm
+
+
+def test_gtk_css_is_written_before_the_panel_starts_again(monkeypatch, tmp_path):
+    """xfce.apply() starts the panel again and the new panel reads ~/.config/gtk-3.0/gtk.css once: written after it, the
+    Control Center's card kept the dark mode's colours after dark to light (xfce4-caramos-plugin 2.2.0 tests, #201).
+    A gtk.css of the person's own still stops the look, after the rest of it is in place."""
+    import engine
+    order = []
+    monkeypatch.setattr(apply, "USER_GTK", tmp_path / "gtk.css")
+    monkeypatch.setattr(xfce, "apply", lambda look, orig: order.append(("panel", (tmp_path / "gtk.css").read_text()
+                                                                         if (tmp_path / "gtk.css").exists() else None)))
+    engine.apply_xfce({}, {}, apply.MARK + "\nlight")
+    assert order == [("panel", apply.MARK + "\nlight")]
+    (tmp_path / "gtk.css").write_text("mine")
+    order.clear()
+    with pytest.raises(SystemExit):
+        engine.apply_xfce({}, {}, apply.MARK + "\ndark")
+    assert order == [("panel", "mine")]

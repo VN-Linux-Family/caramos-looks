@@ -1991,6 +1991,21 @@ def missing_parts():
         return []
 
 
+def apply_xfce(look, orig, gtk_text):
+    """The look into the Xfce session, ~/.config/gtk-3.0/gtk.css first: xfce.apply() starts the panel again, and the
+    new panel (the Control Center in it) reads gtk.css once. Written after, the Control Center's card kept the other
+    mode's colours until the panel started again. A gtk.css of the person's own stops the look as before, once the rest
+    of it is in place."""
+    import apply
+    import xfce
+    try:
+        apply.user_gtk(gtk_text)
+    except SystemExit:
+        xfce.apply(look, orig)
+        raise
+    xfce.apply(look, orig)
+
+
 def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=HAND, partial=False):
     """Apply a look. keep: remember the look it replaces, for Hoàn tác (not when going back to one). hand: the parts
     that stay as they are when they were changed outside CaramOS Looks (by_hand()); () when the look sets every part.
@@ -2055,8 +2070,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     APPLYING.write_text(str(os.getpid()), encoding="utf-8")
     try:
         if xf:
-            xfce.apply(look, orig)
-            apply.user_gtk(None if restore else apply.MARK + "\n" + gtk)
+            apply_xfce(look, orig, None if restore else apply.MARK + "\n" + gtk)
         elif restore:
             ensure_extension()
             write_css("")
