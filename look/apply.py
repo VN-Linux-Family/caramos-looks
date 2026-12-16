@@ -92,6 +92,7 @@ TRACE_START = time.monotonic()
 # engine.py's own runs: a gsettings write that changes nothing is left out (Cinnamon may reload its theme for it), and
 # so is the wait after it. Off for code calling apply.py's functions on its own (the tests).
 SKIP_SAME = False
+BEFORE_THEMES = None  # engine.run(css_late): called once, right after Cinnamon's theme is set
 
 
 def tree_files(path):
@@ -110,7 +111,10 @@ def copy_changed(path, make):
         return make()
     before = tree_files(path)
     result = make()
-    return result and tree_files(path) != before
+    changed = bool(result and tree_files(path) != before)
+    if changed:
+        trace(f"reload {pathlib.Path(path).name}")
+    return changed
 
 
 def gs_now(schema, key):
@@ -1739,6 +1743,9 @@ def input_method_back_in_tray(applets, restart=False, moved=True):
         if tray_shows("fcitx"):
             return False
         time.sleep(0.5)
+    # Its V docks again while Cinnamon may still be restyling for the new theme: once (16/12, the light/dark loop)
+    # Cinnamon ended right there. So only once Cinnamon is quiet again.
+    wait_cinnamon_idle()
     try:
         bus.call_sync("org.fcitx.Fcitx5", "/controller", "org.fcitx.Fcitx.Controller1", "Restart", None, None,
                       Gio.DBusCallFlags.NONE, 5000, None)
@@ -1837,6 +1844,25 @@ def tray_colour_now(look):
     return colour
 
 
+def wait_cinnamon_idle(longest=20.0):
+    """Until Cinnamon answers at once again (four calls in a row under 150 ms; a call waits while Cinnamon restyles for
+    a new theme, seconds on a machine without a GPU), at most `longest` seconds. Only on engine.py's runs."""
+    if not (LIVE and SKIP_SAME):
+        return
+    trace("wait for Cinnamon")
+    end = time.monotonic() + longest
+    quick = 0
+    while quick < 4 and time.monotonic() < end:
+        start = time.monotonic()
+        try:
+            cinnamon_eval("1")
+        except Exception:
+            return  # no Cinnamon (Xfce, or it is starting again): nothing to wait for
+        quick = quick + 1 if time.monotonic() - start < 0.15 else 0
+        time.sleep(0.1)
+    trace("Cinnamon quiet")
+
+
 def wait_for_look(longest=3.0):
     """After the theme and the look's stylesheet changed: until the extension has loaded the stylesheet (its
     Main.caramosLook, 150 ms after the last change it saw) and Cinnamon has taken in the theme, which a call into
@@ -1906,6 +1932,7 @@ def write_setting(applet, key, value):
         d[key] = {"type": "switch", "default": False}
     d[key]["value"] = value
     f.write_text(json.dumps(d, indent=4, ensure_ascii=False))
+    trace(f"setting {uuid} {key}")
     dbus("updateSetting", "(ssss)", (uuid, instance, key, json.dumps(value)))
     return True
 
@@ -2036,6 +2063,20 @@ def user_gtk(text):
         USER_GTK.unlink()
 
 
+def desktop_files():
+    """What nemo-desktop reads only when it starts: the account's gtk.css and the desktop's icon sizes."""
+    try:
+        text = USER_GTK.read_text(encoding="utf-8")
+    except OSError:
+        text = None
+    return text, desktop_zooms()
+
+
+def nemo_desktop_running():
+    return subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "nemo-desktop"],
+                          stdout=subprocess.DEVNULL).returncode == 0
+
+
 def restart_nemo_desktop():
     """nemo-desktop again, to read the look's gtk.css and icon size. "--quit" is asked without waiting on it: a
     nemo-desktop still busy (one started by the switch just before) kept it waiting 10 s. The old one gets 3 s to go,
@@ -2099,15 +2140,19 @@ def apply(look):
     if moved or resized:
         settle(1.5)
     trace("user gtk, nemo-desktop")
+    desktop_before = desktop_files()
     user_gtk(look.get("user-gtk-text"))
     set_desktop_icon_size(look)
-    # The desktop (nemo-desktop) reads those files only when it starts. On engine.py's runs, alongside the rest
-    # (it waits up to seconds for the old one to go); apply() waits for it at the end.
+    # The desktop (nemo-desktop) reads those files only when it starts. On engine.py's runs, once the themes are set
+    # (it starts in them, not restyled once more), alongside the rest (it waits up to seconds for the old one to go);
+    # apply() waits for it at the end. Not when they came out as they were and it runs: it takes the GTK theme itself,
+    # and a start costs Cinnamon a second or more.
     nemo = None
-    if LIVE and SKIP_SAME:
-        import threading
-        nemo = threading.Thread(target=restart_nemo_desktop, daemon=True)
-        nemo.start()
+    nemo_due = False
+    if LIVE and SKIP_SAME and desktop_files() == desktop_before and nemo_desktop_running():
+        trace("nemo-desktop as it was")
+    elif LIVE and SKIP_SAME:
+        nemo_due = True
     elif LIVE:
         restart_nemo_desktop()
     trace("start menu")
@@ -2195,6 +2240,13 @@ def apply(look):
     # The font stays the user's own (Cài đặt > Phông chữ), someone who made the text bigger keeps it, unless the look
     # picks one (Cửa sổ, Nâng cao: "Phông chữ", "Cỡ chữ"; set_font(), after the window titles).
     gset("org.cinnamon.theme", "name", look["theme"])
+    if nemo_due:
+        import threading
+        nemo = threading.Thread(target=restart_nemo_desktop, daemon=True)
+        nemo.start()
+    if BEFORE_THEMES:  # engine.run(css_late): the look's stylesheet, loaded once, after Cinnamon's new theme
+        late, globals()["BEFORE_THEMES"] = BEFORE_THEMES, None
+        late()
     gset("org.cinnamon.desktop.wm.preferences", "theme", theme)
     gset("org.cinnamon.desktop.wm.preferences", "button-layout", look["buttons"])
     if "gs" in look:

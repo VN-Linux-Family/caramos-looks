@@ -2028,7 +2028,7 @@ def switch_variant(variant):
         return False
     if a.get("variant") != variant:
         new = with_variant(load_modules(), a, variant)
-        run(new["modules"], variant, new.get("pins"), preset_id=new.get("preset"), partial=True)
+        run(new["modules"], variant, new.get("pins"), preset_id=new.get("preset"), partial=True, css_late=True)
     return True
 
 
@@ -3008,11 +3008,14 @@ def apply_xfce(look, orig, gtk_text):
     xfce.apply(look, orig)
 
 
-def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=HAND, partial=False):
+def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=HAND, partial=False,
+        css_late=False):
     """Apply a look. keep: remember the look it replaces, for Hoàn tác (not when going back to one). hand: the parts
     that stay as they are when they were changed outside CaramOS Looks (by_hand()); () when the look sets every part.
     partial: when its sets cannot be downloaded, apply the rest (without_missing_sets()); active.json then names the
-    parts still "missing", and CaramOS Looks offers to finish (the first login, Control Center, a repair, Hoàn tác)."""
+    parts still "missing", and CaramOS Looks offers to finish (the first login, Control Center, a repair, Hoàn tác).
+    css_late (light/dark, the layout as it was): the look's stylesheet is written right after Cinnamon's theme is set,
+    so the extension loads it once, after Cinnamon's theme, not also once before (each load restyles the shell)."""
     import apply
     import download
     mods = load_modules()
@@ -3101,12 +3104,20 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
             apply.apply(apply.caramos(orig))
         else:
             ensure_extension()
-            write_css(css)
+            if css_late:
+                apply.BEFORE_THEMES = lambda: write_css(css)
+            else:
+                write_css(css)
             if spin:
                 SPIN.touch()
             else:
                 SPIN.unlink(missing_ok=True)
-            apply.apply(look)
+            try:
+                apply.apply(look)
+            finally:
+                if apply.BEFORE_THEMES:  # apply() stopped before the themes: the stylesheet all the same
+                    apply.BEFORE_THEMES = None
+                    write_css(css)
         if summary and not xf:  # after the applets: the extension finds the notifications applet as it is now
             NOTIFY_SUMMARY.write_text(json.dumps(summary, ensure_ascii=False), encoding="utf-8")
         else:

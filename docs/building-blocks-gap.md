@@ -379,6 +379,20 @@ trên phải.
   - **Còn lại trên Cinnamon:** đổi từng thứ một, Cinnamon bận: theme Cinnamon (`org.cinnamon.theme name`) 6–7 s, bộ
     biểu tượng 4 s (một lần 28 s), theme GTK 1,3–2,5 s, `nemo-desktop` 1,3 s. CSS của giao diện, hình nền và
     `color-scheme` gần như không tốn gì.
+- **Đổi sáng/tối, vòng 2 (16/12).**
+  - So với Cinnamon gốc trên cùng máy ảo: đổi Mint-Y-Aqua sang Mint-Y-Dark-Aqua (GTK, Cinnamon, cửa sổ) làm Cinnamon bận
+    5,8–7,4 s. Theme của mình đổi cùng lúc như vậy bận 6,5–10,6 s, gần như nhau, đổi hay giữ bộ biểu tượng cũng thế.
+    Bộ biểu tượng nào của mình cũng có `icon-theme.cache` mới.
+  - Phần `engine.py` thêm vào: CSS của giao diện nạp hai lần (một lần với theme cũ khi tệp đổi, một lần khi theme mới
+    vào). Giờ lúc đổi sáng/tối (`engine.run(css_late)`), CSS được ghi ngay sau theme Cinnamon nên chỉ nạp một lần.
+    `nemo-desktop` cũng khởi động lại sau các theme, nên vào thẳng theme mới. Nó vẫn phải khởi động lại vì màu chữ
+    dưới biểu tượng màn hình nền theo hình nền (chữ tối trên hình sáng), mà nó chỉ đọc `gtk.css` lúc khởi động.
+  - Cinnamon hết bận sau 9,5–14,7 s (trung vị 10,9 s), trước vòng này khoảng 12,3 s, Cinnamon gốc khoảng 6,2 s.
+  - **Cinnamon tự khởi động lại một lần** trong 20 lần đổi liền: không có core, ngay sau khi `fcitx5` khởi động lại
+    (chữ V của Lotus) lúc Cinnamon còn đang nạp theme mới. Giờ `fcitx5` chỉ khởi động lại khi Cinnamon trả lời ngay 4 lần
+    liền (`apply.wait_cinnamon_idle`, tối đa 20 s). Sau đó 20 lần đổi liền cách 3 s và 20 lần áp các kiểu liền nhau:
+    pid không đổi, không có tệp crash. Vì vậy `engine.py` xong khi Cinnamon gần hết bận (3–7 s), và ô "Tối" của
+    Control Center quay đến lúc đó.
   - **Còn lại trên Xfce:** mỗi lần đổi, `xfce.write_panels` dừng rồi chạy lại xfce4-panel (khoảng 1,3 s), vì
     `inactiveColor` trong tệp rc của docklike khác nhau giữa sáng và tối, mà docklike chỉ đọc tệp rc lúc khởi động.
 
