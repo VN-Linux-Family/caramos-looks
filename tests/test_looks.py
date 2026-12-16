@@ -3406,6 +3406,52 @@ def test_like_caramos_turns_when_the_logo_is_caramos_own():
         assert look["spin"] is spin and look["menu"]["menu-icon"] == icon
 
 
+def test_the_new_notifications_card_is_the_extension_s(user_files, monkeypatch):
+    """"Thẻ nhỏ báo thông báo mới" (status notify_summary) on Cinnamon: off in every preset; on, the look carries the
+    words and whether it is dark, and run() leaves them in NOTIFY_SUMMARY for the extension after the applets are set,
+    and takes the mark away for a look without it and for CaramOS's own. The extension has the card and its CSS."""
+    apply = user_files
+    import download
+    m = MODS["status"]["caramos"]
+    opt = next(o for o in m["options"] if o["key"] == "notify_summary")
+    assert opt["type"] == "switch" and opt["default"] is False
+    orig = {"pins": [], "menu": {}, "gs": {}, "calendar": {}}
+    for pid in PRESETS:
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        assert "notify-summary" not in engine.build_look(MODS, sel, "light", orig, None), pid
+    modules = json.loads(json.dumps(engine.load_preset("win-light")["modules"]))
+    modules.setdefault("status", {"use": "caramos"})["notify_summary"] = True
+    sel = engine.resolve(MODS, modules, "dark")
+    assert engine.build_look(MODS, sel, "dark", orig, None)["notify-summary"] == {"words": "%d thông báo mới",
+                                                                                  "dark": True}
+    assert engine.status_choices(MODS, sel) == {}  # not the Control Center's: no copy for it
+    monkeypatch.setattr(engine, "NOTIFY_SUMMARY", engine.CONF / "notify-summary")
+    for name in ("APPLYING", "REPAIR_OFF", "HISTORY", "LOCK", "SPIN"):
+        monkeypatch.setattr(engine, name, engine.CONF / name.lower())
+    monkeypatch.setattr(download, "ensure", lambda keys, progress=None, system=False: None)
+    monkeypatch.setattr(apply, "save_orig", lambda: orig)
+    monkeypatch.setattr(engine, "wallpaper_path", lambda sel, orig, variant=None: None)
+    monkeypatch.setattr(engine, "ensure_extension", lambda: None)
+    looks = [{"spin": False, "notify-summary": {"words": "%d thông báo mới", "dark": False}}, {"spin": False}]
+    monkeypatch.setattr(engine, "build_look", lambda *a: looks.pop(0))
+    monkeypatch.setattr(apply, "caramos", lambda orig: {})
+    applied = []
+    monkeypatch.setattr(apply, "apply", lambda look: applied.append((look, engine.NOTIFY_SUMMARY.exists())))
+    engine.run({}, "light", preset_id="win-light")
+    assert json.loads(engine.NOTIFY_SUMMARY.read_text(encoding="utf-8")) == {"words": "%d thông báo mới", "dark": False}
+    assert "notify-summary" not in applied[-1][0] and applied[-1][1] is False  # written after the applets
+    engine.run({}, "light", preset_id="win-light")
+    assert not engine.NOTIFY_SUMMARY.exists()
+    engine.NOTIFY_SUMMARY.write_text("{}")
+    engine.run({}, "light", restore=True, preset_id=engine.CLASSIC)
+    assert not engine.NOTIFY_SUMMARY.exists()
+    ext = LOOK / "extension" / engine.EXT_UUID
+    js = (ext / "extension.js").read_text(encoding="utf-8")
+    assert "const SUMMARY = GLib.build_filenamev([DIR, 'notify-summary']);" in js and "summaryEnable();" in js
+    assert "summaryDisable();" in js and "'notifications@cinnamon.org'" in js
+    assert ".caramos-notify-summary {" in (ext / "stylesheet.css").read_text(encoding="utf-8")
+
+
 def test_the_moving_logo_is_the_colour_one_and_says_so():
     assert logo_for("win-light", **{"start-button": {"use": "khe", "icon": "khe-spin"}}) == ("khe-color", True)
     assert logo_for("win-light", **{"start-button": {"use": "khe", "icon": "khe-color"}}) == ("khe-color", False)
@@ -4835,7 +4881,7 @@ def test_the_status_icons_a_look_changes(copies, tmp_path, monkeypatch):
     m = MODS["status"]["caramos"]
     assert engine.SLOTS[-1] == "status" and list(MODS["status"]) == ["caramos"]
     assert [o["key"] for o in m["options"]] == ["icons", "volume_percent", "battery_percent", "battery_charging",
-                                                "battery_low", "battery_low_at", "notify_count", "notify_place"]
+                                                "battery_low", "battery_low_at", "notify_count", "notify_summary", "notify_place"]
     for pid in PRESETS:
         sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
         assert engine.status_choices(MODS, sel) == {}, pid

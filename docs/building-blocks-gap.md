@@ -329,7 +329,16 @@ trên phải.
     đếm từ nhật ký đó (`xfce.write_notify`).
 - `notify_place` ("Thông báo hiện ở"): Như CaramOS (Cinnamon góc trên, Xfce góc dưới, migration 20261126200100), Góc
   trên bên phải, Góc dưới bên phải (`apply.set_notify_place`, `xfce.set_notify_place`).
-- Chưa làm: `notify_summary` (PR riêng ngay sau).
+- `notify_summary` ("Thẻ nhỏ báo thông báo mới", mặc định tắt):
+  - Cinnamon: extension của CaramOS Looks dựng một thẻ nhỏ "3 thông báo mới" ngay trên thanh. Mép phải của thẻ thẳng
+    với applet thông báo. Bấm vào thẻ thì mở applet.
+  - Cinnamon không có thông báo "chưa đọc": applet giữ mọi thông báo đến khi xoá. Vì vậy thẻ đếm các thông báo đến sau
+    lần cuối applet được mở.
+  - Thẻ ẩn khi: không có thông báo mới, applet đang mở, một thông báo đang hiện trên màn hình, hoặc thông báo đang tắt.
+  - Engine ghi tệp `~/.config/caramos/look/notify-summary` (chữ, sáng hay tối) sau khi đặt applet
+    (`engine.NOTIFY_SUMMARY`). Tắt lựa chọn hoặc dùng giao diện của CaramOS thì tệp bị xoá.
+  - Extension chỉ kiểm tra lại mỗi 2 giây trong lúc thẻ đang hiện.
+  - Xfce: ghi `notify-summary` của plugin (status-1) và bật nhật ký của xfce4-notifyd như `notify_count`.
 
 ---
 

@@ -1772,3 +1772,24 @@ def test_new_notifications_come_to_xfce_with_the_plugin(xf):
     xfce.write_notify(look().get("cc-status"))
     assert ("xfce4-panel", "/plugins/plugin-5/notify-count") not in xf.own
     assert xf.own[("xfce4-notifyd", "/notification-log")] == "true"
+
+
+
+def test_the_new_notifications_card_comes_to_xfce_with_the_plugin(xf):
+    """"Thẻ nhỏ báo thông báo mới" on Xfce: the plugin's notify-summary (status-1), which reads xfce4-notifyd's log
+    too, so the log is turned on; off unsets it."""
+    def look(on):
+        modules = json.loads(json.dumps(engine.load_preset("win-light")["modules"]))
+        modules.setdefault("status", {"use": "caramos"})["notify_summary"] = on
+        return engine.xfce_look(MODS, engine.resolve(MODS, modules, "light"), "light", {}, "")
+    assert "cc-status" not in look(True)
+    engine.PLUGIN_FEATURES.write_text("status-1\n")
+    got = look(True)
+    assert got["cc-status"] == {"notify-summary": ("bool", True)}
+    xfce.write_status(got["cc-status"])
+    xfce.write_notify(got["cc-status"])
+    assert str(xf.own[("xfce4-panel", "/plugins/plugin-5/notify-summary")]).lower() == "true"
+    assert xf.own[("xfce4-notifyd", "/notification-log")] == "true"
+    assert "cc-status" not in look(False)
+    xfce.write_status(None)
+    assert ("xfce4-panel", "/plugins/plugin-5/notify-summary") not in xf.own

@@ -122,6 +122,9 @@ SPIN = CONF / "start-spin"  # the Start logo turns on hover (the extension reads
 # "Ứng dụng trên thanh" off (gap doc 13.1): the look has no window list, so a bar without one is not broken (broken(),
 # xfce.bars_broken() and the extension read it).
 NO_TASKS = CONF / "no-tasks"
+# "Thẻ nhỏ báo thông báo mới" (status notify_summary) on Cinnamon: the extension shows its card while this is there, with
+# the words and whether the look is dark (notify_summary()).
+NOTIFY_SUMMARY = CONF / "notify-summary"
 CARAMOS_LOGO = "/usr/share/pixmaps/caramos-logo.png"  # CaramOS's own Start logo: a khế too, it turns as well
 OWN_LOGO = HOME / ".local/share/caramos/look"  # logo-custom-<hash>.png: the person's own Start logo (Ảnh của bạn)
 OWN_LOGO_MAX = 1 << 20  # bytes of the picture they pick (design 7.9)
@@ -1461,7 +1464,7 @@ def right_split_xfce_css(mods, sel, variant):
 
 # Options of "Khay và trạng thái" that are not the Control Center's: the desktop's settings (status_look) and the
 # notifications applet's (notify_choice; on Xfce the plugin's "notify-count", status_xfce).
-STATUS_DESKTOP = ("notify_place", "notify_count")
+STATUS_DESKTOP = ("notify_place", "notify_count", "notify_summary")
 # "Thông báo hiện ở": Cinnamon's bottom-notifications (gsettings), xfce4-notifyd's /notify-location.
 NOTIFY_PLACE = {"top": ("false", "top-right"), "bottom": ("true", "bottom-right")}
 
@@ -1487,6 +1490,14 @@ def notify_choice(sel):
     return None if mode in ("system", "number") else {"mode": mode, "words": tr("%d thông báo mới")}
 
 
+def notify_summary(sel, variant):
+    """"Thẻ nhỏ báo thông báo mới" on Cinnamon, for the extension (NOTIFY_SUMMARY): {"words": "%d thông báo mới" in the
+    desktop's language, "dark": bool}; None when it is off."""
+    if not sel["status"].get("notify_summary", False):
+        return None
+    return {"words": tr("%d thông báo mới"), "dark": variant == "dark"}
+
+
 # The plugin's status-1 properties (docs/xfce-plugin-spec-status.md) for status_choices' keys: {key: [(property,
 # type, value of the option -> value of the property)]}.
 XFCE_STATUS = {
@@ -1499,7 +1510,7 @@ XFCE_STATUS = {
     "battery_low": [("battery-low", "string", str)],
     "battery_low_at": [("battery-low-at", "uint", int)],
 }
-XFCE_STATUS_PROPS = [p for props in XFCE_STATUS.values() for p, _t, _f in props] + ["chunks", "notify-count"]
+XFCE_STATUS_PROPS = [p for props in XFCE_STATUS.values() for p, _t, _f in props] + ["chunks", "notify-count", "notify-summary"]
 
 
 def status_xfce(mods, sel):
@@ -1512,6 +1523,8 @@ def status_xfce(mods, sel):
     # count it reads from xfce4-notifyd's log, which xfce.write_notify turns on.
     if sel["status"].get("notify_count", "system") != "system":
         props["notify-count"] = ("string", sel["status"]["notify_count"])
+    if sel["status"].get("notify_summary", False):  # "Thẻ nhỏ báo thông báo mới": the plugin's card, from the same log
+        props["notify-summary"] = ("bool", True)
     split = right_split(mods, sel)
     if split and split[2] != "one" and "status-2" in plugin_features():  # "Viên ở góc phải"
         props["chunks"] = ("string", split[2])
@@ -1699,6 +1712,8 @@ def build_look(mods, sel, variant, orig, pins):
         look["cc-status"] = {**status_choices(mods, sel), **chunks}
     if notify_choice(sel):  # "Thông báo mới trên thanh": the notifications applet's copy
         look["notify"] = notify_choice(sel)
+    if notify_summary(sel, variant):  # "Thẻ nhỏ báo thông báo mới": the extension's card (NOTIFY_SUMMARY)
+        look["notify-summary"] = notify_summary(sel, variant)
     # No accent: the person's own stays, also one picked while a look is in use. On "auto" (the default) Control
     # Center takes the look's (cc["accent"]) itself. CaramOS's own look gives back the one from before (apply.GS).
     fmt_ = clock_format(sel["clock"])
@@ -2860,6 +2875,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         return
     CONF.mkdir(parents=True, exist_ok=True)
     spin = False
+    summary = None
     if xf:
         look = (xfce.caramos_look(own_set(variant == "dark"), variant == "dark") if restore else
                 xfce_look(mods, shown, variant, orig,
@@ -2867,6 +2883,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     elif not restore:
         look = build_look(mods, shown, variant, orig, pins)
         spin = look.pop("spin")  # the Start logo turns on hover: the extension reads SPIN
+        summary = look.pop("notify-summary", None)  # the extension reads NOTIFY_SUMMARY
         own_bg = own_half_uri(shown, orig, pic) if "wallpaper" not in kept else None
         if own_bg:
             look["own-bg"] = own_bg
@@ -2910,6 +2927,10 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
             else:
                 SPIN.unlink(missing_ok=True)
             apply.apply(look)
+        if summary and not xf:  # after the applets: the extension finds the notifications applet as it is now
+            NOTIFY_SUMMARY.write_text(json.dumps(summary, ensure_ascii=False), encoding="utf-8")
+        else:
+            NOTIFY_SUMMARY.unlink(missing_ok=True)
     finally:
         APPLYING.unlink(missing_ok=True)
     apply.STATE.mkdir(parents=True, exist_ok=True)

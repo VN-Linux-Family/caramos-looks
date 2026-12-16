@@ -879,6 +879,9 @@
           "bell"
          ]
         },
+        "notify_summary": {
+         "type": "boolean"
+        },
         "notify_place": {
          "enum": [
           "system",
