@@ -1148,6 +1148,14 @@
         },
         "icons": {
          "type": "boolean"
+        },
+        "icon_size": {
+         "enum": [
+          "system",
+          "small",
+          "normal",
+          "large"
+         ]
         }
        }
       }

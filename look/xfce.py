@@ -394,7 +394,8 @@ def set_mono_font(family):
 
 def set_desktop(look):
     """"Cách đặt ảnh": xfdesktop's image-style of every screen and workspace; "Biểu tượng trên màn hình nền":
-    /desktop-icons/style (0: none). Both the account's own unless picked (apply.follow_setting)."""
+    /desktop-icons/style (0: none); "Cỡ biểu tượng trên màn hình nền": /desktop-icons/icon-size. Each the account's own
+    unless picked (apply.follow_setting)."""
     import apply as cinnamon
     import engine
     found = []
@@ -424,6 +425,15 @@ def set_desktop(look):
             put("xfce4-desktop", "/desktop-icons/style", "int", int(value))
     cinnamon.follow_setting("xfce-desktop-icons", "0" if look.get("desktop-icons") is False else None,
                             lambda: get("xfce4-desktop", "/desktop-icons/style"), icons)
+
+    def icon_size(value):  # "Cỡ biểu tượng trên màn hình nền": px
+        if value is None:
+            reset("xfce4-desktop", "/desktop-icons/icon-size")
+        else:
+            put("xfce4-desktop", "/desktop-icons/icon-size", "uint", int(value))
+    size = engine.DESKTOP_ICON_SIZE.get(look.get("desktop-icon-size"))
+    cinnamon.follow_setting("xfce-desktop-icon-size", str(size[1]) if size else None,
+                            lambda: get("xfce4-desktop", "/desktop-icons/icon-size"), icon_size)
 
     # "Đổi ảnh trong cùng thư mục": xfdesktop goes through the folder of each screen's picture (last-image), every
     # backdrop-cycle-timer minutes (backdrop-cycle-period 1). One mark for each of the three: a timer changed by hand

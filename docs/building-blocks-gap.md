@@ -535,7 +535,7 @@ Hôm nay chỉ có một lựa chọn: tệp ảnh (của CaramOS hoặc ảnh r
 | `slideshow` | choice | `off`; `folder`: đổi ảnh trong một thư mục | `off` | XML (`backdrop-cycle-enable`) |
 | `slideshow_every` | choice | 5 phút, 15 phút, 1 giờ, mỗi ngày | 15 phút | XML |
 | `icons` | switch | biểu tượng trên màn hình nền | bật | XML (`xfce4-desktop /desktop-icons/style`) |
-| `icon_size` | choice | `small`, `normal`, `large` | `normal` | XML |
+| `icon_size` | choice | `system`, `small`, `normal`, `large` | `system` | XML (`/desktop-icons/icon-size`) |
 
 `blur` và `dim`: engine dựng ảnh một lần vào `~/.local/share/caramos/look/wall-<mã>.jpg` (Pillow, đã có trong CaramOS), mỗi
 lần đổi thì xoá ảnh cũ. Ảnh 4K làm mờ mất khoảng 1–2 giây; làm trong luồng phụ.
@@ -554,6 +554,11 @@ diện không đụng tới cài đặt của tài khoản cho tới khi ngườ
 - trình chiếu: `org.cinnamon.desktop.background.slideshow` (`image-source` = `directory://` thư mục của ảnh, `delay`,
   `slideshow-enabled`); Xfce: `backdrop-cycle-enable`, `backdrop-cycle-period` 1 (phút), `backdrop-cycle-timer`;
 - `icons`: `org.nemo.desktop desktop-layout` (`false::false`); Nemo 6 không đọc `show-desktop-icons` nữa.
+- `icon_size` (Đã làm 16/12, "Cỡ biểu tượng trên màn hình nền": Như trong cài đặt, Nhỏ, Vừa, Lớn): Nemo không có
+  gsettings cho cỡ biểu tượng màn hình nền. Menu "Kích thước biểu tượng" của nó ghi `nemo-icon-view-zoom-level` (2, 3,
+  4: 32, 48, 64 px) vào nhóm `[desktop-monitor-N]` của `~/.config/nemo/desktop-metadata`, và nemo-desktop chỉ đọc khi
+  khởi động. Engine sửa đúng dòng đó ở mọi màn hình trước khi chạy lại nemo-desktop (lần áp dụng nào cũng chạy lại),
+  phần còn lại của tệp giữ nguyên. Xfce: `/desktop-icons/icon-size` 32, 48, 64. Cả hai theo `follow_setting`.
 
 ---
 
