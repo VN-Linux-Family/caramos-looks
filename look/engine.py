@@ -436,6 +436,11 @@ def resolve(mods, chosen, variant):
             mid = next(iter(mods[slot]))
         m = mods[slot][mid]
         out[slot] = {"use": mid, **{o["key"]: clean(o, want.get(o["key"]), variant) for o in m.get("options", [])}}
+        for o in m.get("options", []):  # "default_by": {option: {value: default}}, a default that follows another
+            if o.get("default_by") and o["key"] not in want:
+                by = {k: v[out[slot][k]] for k, v in o["default_by"].items() if out[slot].get(k) in v}
+                if by:
+                    out[slot][o["key"]] = clean({**o, "default": next(iter(by.values()))}, None, variant)
     # Cinnamon has one panel an edge: a taskbar on top ("Vị trí") takes the top bar's place. The top bar it took waits
     # in the top bar's "under" (active.json keeps it), back with the taskbar at the bottom.
     under = (chosen.get("topbar") or {}).get("under")
@@ -1257,7 +1262,9 @@ def launcher_options(sel):
            "show-recent": bool(sm.get("recent", True)),
            "groups": "flat" if sm.get("flat") else sm.get("groups", "folders"),
            "opacity": 100 - int(sm.get("transparency", 0))}
-    return {k: v for k, v in out.items() if v != LN_DEFAULTS[k]}
+    # A list: its columns always, as many as picked (1 unless picked, module.json's default_by): launcher-1's plugin
+    # takes 5 when none is written, as a grid has.
+    return {k: v for k, v in out.items() if v != LN_DEFAULTS[k] or (k == "columns" and out["view"] == "list")}
 
 
 def launcher2_options(mods, sel, variant):

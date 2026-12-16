@@ -963,8 +963,23 @@ class Window(Adw.ApplicationWindow):
         GLib.idle_add(self._rerender)
 
     def _set(self, slot, key, value):
-        self.state["modules"].setdefault(slot, {"use": self._sel()[slot]["use"]})[key] = value
+        before = self._sel()[slot]
+        chosen = self.state["modules"].setdefault(slot, {"use": before["use"]})
+        chosen[key] = value
+        # An option whose default follows this one ("default_by": Số cột, 5 for a grid, 1 for a list): still at the
+        # default it had, it takes the new one; one picked by hand stays.
+        follow = False
+        for o in self.mods[slot][before["use"]].get("options", []):
+            by = o.get("default_by", {}).get(key)
+            if by is None:
+                continue
+            was, now = by.get(before.get(key), o["default"]), by.get(value, o["default"])
+            if before.get(o["key"]) == was and was != now:
+                chosen[o["key"]] = now
+                follow = True
         self._changed()
+        if follow:
+            GLib.idle_add(lambda: self._rerender() and False)
 
     def _option_row(self, slot, o, value):
         t = o["type"]

@@ -22,7 +22,7 @@ Plugin đã đọc thiết lập dưới `/plugins/plugin-<id>` (`button-icon`, 
 | Thuộc tính | Kiểu | Giá trị | Mặc định |
 |---|---|---|---|
 | `view` | string | `grid`: lưới biểu tượng; `list`: danh sách chữ | `grid` |
-| `columns` | uint | 1–8 | `5` |
+| `columns` | uint | 1–8 | `5` ở `grid`, `1` ở `list` (từ `launcher-3`; CaramOS Looks luôn ghi số cột của `list`) |
 | `icon-size` | uint | 0 (chỉ chữ, chỉ khi `list`), 16, 24, 32, 48, 64 | `48` ở `grid`, `24` ở `list` |
 | `place` | string | `corner`: cạnh nút Start, cách mép và thanh 8 px; `center`: giữa màn hình | `corner` |
 | `size` | string | `small` (0,85 lần), `normal`, `large` (1,2 lần), so với 624 x 656 | `normal` |
