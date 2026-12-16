@@ -5473,3 +5473,28 @@ def test_the_lock_screen_follows_the_clock(tmp_path, monkeypatch):
     assert store["show-clock"] == "false" and store["default-message"] == "'Gọi 0912'"
     apply.set_lock_screen({})
     assert store == before
+
+
+def test_an_empty_text_is_a_value_only_with_the_empty_flag(tmp_path, monkeypatch):
+    """"empty": true (Lời nhắn trên màn hình khoá): an empty value comes through clean() as "" and gives the account's
+    own message back on apply; a text option without the flag still refuses it (its default instead)."""
+    import apply
+    msg = next(o for o in MODS["clock"]["clock"]["options"] if o["key"] == "lock_message")
+    custom = next(o for o in MODS["clock"]["clock"]["options"] if o["key"] == "custom")
+    assert msg.get("empty") and not custom.get("empty")
+    for value in ("", "   "):
+        assert engine.clean(msg, value, "light") == ""
+        assert engine.clean(custom, value, "light") == custom["default"]
+    assert engine.clean(msg, "Gọi 0912", "light") == "Gọi 0912"
+    assert engine.clean(msg, "x" * 81, "light") == "" and engine.clean(custom, "%H" * 30, "light") == custom["default"]
+    assert engine.clean(msg, "a\tb", "light") == ""  # one line, no control characters
+    # Through a look: picked, then emptied: written, then the account's own back.
+    monkeypatch.setattr(apply, "LOOK_SET", tmp_path / "look-set.json")
+    store = {k: "''" if k == "default-message" else "x" for k in apply.LOCK_KEYS}
+    monkeypatch.setattr(apply, "run", lambda *a: store[a[-1]])
+    monkeypatch.setattr(apply, "gset", lambda schema, key, v: store.__setitem__(key, v))
+    for value, want in (("Gọi 0912", "'Gọi 0912'"), ("", "''")):
+        sel = engine.resolve(MODS, {"clock": {"use": "clock", "lock_message": value}}, "light")
+        assert sel["clock"]["lock_message"] == value
+        apply.set_lock_screen(engine.lock_screen_look(sel))
+        assert store["default-message"] == want
