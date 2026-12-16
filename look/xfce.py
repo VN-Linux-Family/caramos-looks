@@ -620,6 +620,7 @@ def apply(look, orig):
     write_clock(look.get("clock"))
     write_status_time(look.get("status-time"))
     write_launcher(look.get("launcher-options"), start)
+    write_start_label(look.get("start-label"), start)
     write_cc_tiles(look.get("cc-tiles"))
     write_status(look.get("cc-status"))
     write_workspace_names(look.get("workspace-numbers"))
@@ -775,6 +776,23 @@ def write_status_time(value):
 
 LAUNCHER_PROPS = {"view": "string", "columns": "uint", "icon-size": "uint", "place": "string", "size": "string",
                   "show-recent": "bool", "groups": "string", "opacity": "uint"}
+
+
+def write_start_label(label, start):
+    """"Chữ trên nút" (engine.start_label, with launcher-2): the words beside the Start button's icon, on
+    caramos-launcher (button-title, button-style) or Whisker (button-title, show-button-title). None: the plugin's
+    own again (unset)."""
+    keys = {"button-title": "string", "button-style": "string"} if start == LAUNCHER else \
+        {"button-title": "string", "show-button-title": "bool"}
+    have = set(props(PANEL, WHISKER))
+    for key, typ in {"button-title": "string", "button-style": "string", "show-button-title": "bool"}.items():
+        value = None if label is None or key not in keys else \
+            label if key == "button-title" else "icon-text" if key == "button-style" else True
+        if value is None:
+            if f"{WHISKER}/{key}" in have:
+                reset(PANEL, f"{WHISKER}/{key}")
+        else:
+            put(PANEL, f"{WHISKER}/{key}", typ, value)
 
 
 def write_launcher(options, start):

@@ -4598,3 +4598,27 @@ def test_the_status_icons_a_look_changes(copies, tmp_path, monkeypatch):
     assert apply.cc_status(apply.CC_USER) == {} and "_caramosStatus" not in (apply.CC_USER / "applet.js").read_text()
     # An icon switched off stays off when the Control Center shows it again (a VPN connects).
     assert "actor.connect('notify::visible', a => { if (a.visible) a.hide(); });" in apply.CC_STATUS_METHODS
+
+
+def test_the_start_button_can_have_words():
+    """"Chữ trên nút" (start-button option label, gap doc 6): "Bắt đầu" or "Ứng dụng" beside the Start button's icon,
+    Cinnamenu's menu-label. None, as in every preset, gives the account's own words back (MENU_KEYS keeps them), and
+    writes nothing when the account's own were never kept (looks as before)."""
+    import apply
+    assert "menu-label" in apply.MENU_KEYS
+    for m in ("khe", "caramos"):
+        opt = next(o for o in MODS["start-button"][m]["options"] if o["key"] == "label")
+        assert opt["default"] == "none" and [c["value"] for c in opt["choices"]] == ["none", "start", "apps"]
+        assert opt["xfce"] == "launcher-2"
+
+    def menu(pid, orig_menu=None, **sb):
+        modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
+        modules["start-button"].update(sb)
+        sel = engine.resolve(MODS, modules, "light")
+        orig = {"menu": orig_menu or {}, "pins": [], "calendar": {}, "gs": {}}
+        return engine.build_look(MODS, sel, "light", orig, None)["menu"]
+    for pid in PRESETS:
+        assert "menu-label" not in menu(pid), pid
+    assert menu("win-light", label="start")["menu-label"] == " Bắt đầu"
+    assert menu("caramos-classic", label="apps")["menu-label"] == " Ứng dụng"
+    assert menu("win-light", {"menu-label": "Menu"})["menu-label"] == "Menu"

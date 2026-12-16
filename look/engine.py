@@ -939,7 +939,7 @@ XFCE_SLOTS_OFF = ("control-center", "today", "clock", "status")
 PLUGIN_FEATURES = pathlib.Path("/usr/share/xfce4-caramos-plugin/features")
 XFCE_SLOT_FEATURES = {"clock": "clock-1", "status": "status-1"}
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
-XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles")
+XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2")
 
 
 def plugin_features():
@@ -1183,6 +1183,12 @@ LN_DEFAULTS = {"view": "grid", "columns": 5, "icon-size": None, "place": "corner
                "show-recent": True, "groups": "folders", "opacity": 100}
 
 
+def start_label(sel):
+    """The words of "Chữ trên nút" on the Start button (start-button option label), in the language of the desktop;
+    None for none."""
+    return {"start": tr("Bắt đầu"), "apps": tr("Ứng dụng")}.get(sel["start-button"].get("label", "none"))
+
+
 def launcher_options(sel):
     """{launcher-1 property: value} of the launcher's options that are not at their default; {} for another menu."""
     sm = sel["start-menu"]
@@ -1346,6 +1352,13 @@ def build_look(mods, sel, variant, orig, pins):
     sm = sel["start-menu"]["use"]
     menu.update({apply.START_KEY: False, apply.LP_KEY: sm == "launchpad", apply.WS_KEY: sm == "win11",
                  apply.LN_KEY: sm == "launcher"})
+    # "Chữ trên nút": Cinnamenu's menu-label; none gives the account's own back (MENU_KEYS keeps it, for a look file
+    # saved before it came: only when it is in orig).
+    if start_label(sel) is not None:
+        # a space between the icon and the words: Cinnamenu's label sits right against it (the themes give it none)
+        menu["menu-label"] = " " + start_label(sel)
+    elif "menu-label" not in orig["menu"]:
+        menu.pop("menu-label", None)
     look["menu"] = menu
     if launcher_options(sel):
         look["launcher-options"] = launcher_options(sel)
@@ -1779,6 +1792,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "view": XFCE_VIEW.get(sel["start-menu"]["use"]),
             "launcher": sel["start-menu"]["use"] == "launcher",  # the Start button: caramos-launcher, else Whisker
             **({"launcher-options": launcher_options(sel)} if launcher_options(sel) else {}),
+            **({"start-label": start_label(sel)} if start_label(sel) and "launcher-2" in plugin_features() else {}),
             **cc_tiles_xfce(mods, sel),
             **status_xfce(mods, sel),
             "opacity": XFCE_OPACITY.get(sel["start-menu"]["use"]),

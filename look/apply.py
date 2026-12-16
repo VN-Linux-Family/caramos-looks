@@ -161,7 +161,7 @@ GWL_NAMES = {"title-display": 3, "group-apps": False}  # the window's title, one
 CAL_KEYS = ("use-custom-format", "custom-format", "custom-tooltip-format")
 MENU_KEYS = ["show-categories", "apps-grid-icon-size", "custom-menu-width", "custom-menu-height",
              "menu-icon", "menu-icon-size-custom", "menu-icon-size", "description-placement",
-             "sidebar-placement", "all-apps-old-style", "sidebar-icon-size"]
+             "sidebar-placement", "all-apps-old-style", "sidebar-icon-size", "menu-label"]
 GS = [
     ("org.nemo.preferences", "disable-menu-warning"),
     ("org.nemo.window-state", "start-with-menu-bar"),
