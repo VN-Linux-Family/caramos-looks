@@ -5007,7 +5007,14 @@ def test_the_option_rows_are_drawn_as_before(tmp_path):
     got = json.loads(json.dumps(got).replace(str(walls), "WALLS"))
     if os.environ.get("UPDATE_OPTION_ROWS"):
         OPTION_ROWS.write_text(json.dumps(got, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    assert got == json.loads(OPTION_ROWS.read_text(encoding="utf-8"))
+
+    def gtks_own(tree):
+        """Without the size GTK gives the colour button's swatch from the font (17 or 18 px, the fonts installed)."""
+        if isinstance(tree, dict):
+            return {k: gtks_own(v) for k, v in tree.items()
+                    if not (tree.get("kind") == "GtkColorSwatch" and k == "height-request")}
+        return [gtks_own(v) for v in tree] if isinstance(tree, list) else tree
+    assert gtks_own(got) == gtks_own(json.loads(OPTION_ROWS.read_text(encoding="utf-8")))
 
 
 def test_the_right_side_can_take_another_order():
