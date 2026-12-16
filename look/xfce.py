@@ -566,6 +566,7 @@ def apply(look, orig):
     else:
         caramos_panels(orig.get("pins"), start)
     write_clock(look.get("clock"))
+    write_workspace_names(look.get("workspace-numbers"))
     use_start_button(start)
     gset("org.x.apps.portal", "color-scheme", "prefer-dark" if look.get("dark") else "default")
     lotus = look.get("lotus") or orig.get("lotus-icons")  # CaramOS's own look: the account's own colour again
@@ -666,6 +667,32 @@ NoDisplay=true
 
 
 CLOCK_KEYS = ("clock-format", "clock-seconds", "clock-lunar")
+
+
+# "Không gian làm việc: Số" on Xfce: the pager shows the workspaces' names, so the look names them "1", "2"...; the
+# account's own names (None: xfwm4's "Workspace 1"...) are kept here meanwhile and come back with any other choice.
+WS_NAMES = STATE / "workspace-names.json"
+
+
+def write_workspace_names(numbers):
+    if numbers:
+        if not WS_NAMES.exists():
+            WS_NAMES.parent.mkdir(parents=True, exist_ok=True)
+            WS_NAMES.write_text(json.dumps({"names": get("xfwm4", "/general/workspace_names")}, ensure_ascii=False),
+                                encoding="utf-8")
+        count = get("xfwm4", "/general/workspace_count")
+        put("xfwm4", "/general/workspace_names", "string",
+            [str(n) for n in range(1, (int(count) if count and count.isdigit() else 4) + 1)])
+    elif WS_NAMES.exists():
+        try:
+            names = json.loads(WS_NAMES.read_text(encoding="utf-8")).get("names")
+        except ValueError:
+            names = None
+        if isinstance(names, list) and names:
+            put("xfwm4", "/general/workspace_names", "string", names)
+        else:
+            reset("xfwm4", "/general/workspace_names")
+        WS_NAMES.unlink()
 
 
 def write_clock(clock):

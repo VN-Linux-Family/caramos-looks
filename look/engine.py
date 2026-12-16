@@ -1616,6 +1616,8 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "whisker": XFCE_WHISKER.get(sel["start-menu"]["use"]),
             "nemo": files.get("nemo", {}), "panels": panels, "lotus": xfce_lotus(panels, variant),
             "clock": xfce_clock(sel),
+            "workspace-numbers": any("workspaces" in z and o.get("workspaces") == "numbers"
+                                     for _, _, o, lay in bars(mods, sel) for z in lay.values()),
             "dock": {"icon": int(sel["taskbar"].get("icon", 32)), "indicator": sel["taskbar"].get("indicator", "dot"),
                      "color": mods["windows"][sel["windows"]["use"]]["palette"][variant]["ACCENT"],
                      "inactive": mods["windows"][sel["windows"]["use"]]["palette"][variant]["SUBTEXT"],

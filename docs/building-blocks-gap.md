@@ -221,8 +221,9 @@ Thanh trên có thì thanh dưới không thêm cái thứ hai. Chưa làm: `nam
 đặt mỗi nút cao bằng panel, nên chấm (hay viên số) là nhãn `StLabel` bên trong nút; nút đang dùng là `:outlined`.
 
 **Xfce:** plugin `pager` (id 250): `miniature-view` = false, `rows` = 1. CSS `#pager-250 button` vẽ chấm, chấm đang
-dùng (`:checked`) tô đậm. Không dài hơn: pager xếp các nút rộng bằng nhau. Chỉ có `dots`: nút của pager hiện tên không
-gian ("Workspace 1"), nên `numbers` chỉ có trên Cinnamon (`"xfce": false`).
+dùng (`:checked`) tô đậm. Không dài hơn: pager xếp các nút rộng bằng nhau. `numbers`: nút của pager hiện tên không
+gian, nên Tùy biến đặt tên chúng là "1", "2"... (xfwm4 `/general/workspace_names`, `xfce.write_workspace_names`); tên
+cũ của tài khoản được giữ lại và trả về khi bỏ chọn, đổi giao diện khác hay về CaramOS.
 
 ---
 
