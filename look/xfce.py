@@ -740,13 +740,15 @@ def write_panels(panels, dock, start=None):
     finally:
         if restart and running:
             start_panel()
-    edges = {side for side, pos in EDGES.items() for p in panels if p["position"] == pos and not p["autohide"]}
+    edges = {side for side, pos in EDGES.items() for p in panels if p["position"] in pos and not p["autohide"]}
     if edges and running:
         clear_of_bars(edges)
     return restart
 
 
-EDGES = {"top": 11, "left": 5}  # snap positions of a whole top or left edge (engine.XFCE_EDGES)
+# Snap positions along the top or the left edge: the whole edge (engine.XFCE_EDGES), and along the top its left
+# corner, middle and right corner (engine.XFCE_ISLANDS_TOP: the Thanh trên's two islands, a taskbar on top).
+EDGES = {"top": (11, 6, 9, 2), "left": (5,)}
 BARS_WAIT = 4.0  # seconds for the bars to hold their room once the panel is back
 
 
