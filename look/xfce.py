@@ -382,6 +382,20 @@ def set_font(pick):
         put("xfwm4", "/general/title_font", "string", cinnamon.title_font(pick, title))
 
 
+def set_scrollbars(overlay):
+    """"Thanh cuộn" (Cửa sổ): xsettings' /Gtk/OverlayScrolling (GTK's gtk-overlay-scrolling), only while picked
+    (follow_setting; unset again when the account had none)."""
+    import apply as cinnamon
+
+    def write(value):
+        if value is None:
+            reset("xsettings", "/Gtk/OverlayScrolling")
+        else:
+            put("xsettings", "/Gtk/OverlayScrolling", "bool", value == "true")
+    cinnamon.follow_setting("xfce-overlay-scrolling", None if overlay is None else ("true" if overlay else "false"),
+                            lambda: get("xsettings", "/Gtk/OverlayScrolling"), write)
+
+
 def set_mono_font(family):
     """"Phông chữ đều" (apply.set_mono_font): xsettings' monospace font, and GNOME's for GTK 4 apps and Terminal."""
     import apply as cinnamon
@@ -599,6 +613,7 @@ def apply(look, orig):
     set_font(look.get("font"))
     set_mono_font(look.get("mono-font"))
     set_desktop(look)
+    set_scrollbars(look.get("overlay-scrolling"))
     set_files(look.get("files"))
     if look.get("shadow") in SHADOW_OPACITY:
         put("xfwm4", "/general/shadow_opacity", "int", SHADOW_OPACITY[look["shadow"]])

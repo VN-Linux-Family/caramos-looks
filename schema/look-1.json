@@ -1687,6 +1687,13 @@
           "thin"
          ]
         },
+        "scrollbars": {
+         "enum": [
+          "system",
+          "overlay",
+          "always"
+         ]
+        },
         "font": {
          "enum": [
           "system",
@@ -1789,6 +1796,13 @@
          "enum": [
           "on",
           "thin"
+         ]
+        },
+        "scrollbars": {
+         "enum": [
+          "system",
+          "overlay",
+          "always"
          ]
         },
         "font": {
@@ -1895,6 +1909,13 @@
           "thin"
          ]
         },
+        "scrollbars": {
+         "enum": [
+          "system",
+          "overlay",
+          "always"
+         ]
+        },
         "font": {
          "enum": [
           "system",
@@ -1997,6 +2018,13 @@
          "enum": [
           "on",
           "thin"
+         ]
+        },
+        "scrollbars": {
+         "enum": [
+          "system",
+          "overlay",
+          "always"
          ]
         },
         "font": {

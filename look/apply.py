@@ -396,6 +396,15 @@ def set_desktop_icon_size(look):
     follow_setting("desktop-icon-size", want, desktop_zooms, set_desktop_zooms)
 
 
+def set_scrollbars(look):
+    """Cinnamon: "Thanh cuộn" (Cửa sổ), gtk-overlay-scrollbars (xsettings' Gtk/OverlayScrolling), only while picked."""
+    key = "org.cinnamon.desktop.interface"
+    want = look.get("overlay-scrolling")
+    follow_setting("overlay-scrolling", None if want is None else ("true" if want else "false"),
+                   lambda: run("gsettings", "get", key, "gtk-overlay-scrollbars"),
+                   lambda v: gset(key, "gtk-overlay-scrollbars", v))
+
+
 def set_desktop(look):
     """Cinnamon: "Cách đặt ảnh" (picture-options) and "Biểu tượng trên màn hình nền" (Nemo's desktop-layout)."""
     import engine
@@ -1875,6 +1884,7 @@ def apply(look):
     set_font(look.get("font"))
     set_mono_font(look.get("mono-font"))
     set_desktop(look)
+    set_scrollbars(look)
     set_files(look.get("files"))
     if "shadows" in look and LIVE:
         set_shadows({k: list(v) for k, v in look["shadows"].items()})
