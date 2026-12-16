@@ -540,7 +540,7 @@ diện không đụng tới cài đặt của tài khoản cho tới khi ngườ
 | Cỡ nút Start (`start-button.size`) | Đã làm (16/12): CSS (`-gtk-icon-transform` theo cỡ icon của panel giữ nút Start) | Preset Xfce đổi theo Cinnamon: mac 16 → 18 px, unity 48 → 32 px; win và caramos không đổi |
 | `bar.float` | Thử: nền panel trong suốt, khung vẽ bên trong bằng `margin` | |
 | `glass` (kính mờ) | Không: xfwm4 không làm mờ | giữ tắt |
-| `dock.trash`, `unity.trash` | XML: thêm plugin launcher trỏ `caramos-trash.desktop`, id riêng | biểu tượng đầy, rỗng không tự đổi |
+| `dock.trash`, `unity.trash` | Đã làm (16/12): XML, plugin launcher id 230 (`engine.XFCE_TRASH`) mở `caramos-trash-xfce.desktop` (Thunar, `trash:///`) | Biểu tượng không tự đổi giữa thùng đầy và thùng rỗng. Preset mac và unity trên Xfce có Thùng rác như trên Cinnamon. |
 | `menubar.appname` | C (chủ dự án chọn, phần 13) | đặc tả `docs/xfce-plugin-spec-appname.md` |
 | `menubar.bold` | CSS, khi đã có `appname` | |
 | Thanh trên "Một dải nổi" (`menubar.style` = `floating`, `menubar.radius`) | Không: xfce4-panel không vẽ nền CSS cho khung chứa plugin, cũng không vẽ cho separator giãn (đã thử trên máy ảo 16/12) | Không vẽ được một dải liền nằm cách mép màn hình, chạy qua khoảng trống giữa hai vùng. "Hai đảo" thì làm được: mỗi plugin tự vẽ phần đảo của nó, như panel-islands.css. Mục này ẩn trên Xfce (`"xfce": false` của choice). |

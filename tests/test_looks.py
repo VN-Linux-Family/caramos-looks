@@ -3989,7 +3989,7 @@ def test_the_xfce_dock_with_no_top_bar_has_its_corners():
         return engine.xfce_layout(MODS, sel), sel
     start, dock, tray = [engine.XFCE_ITEMS[k] for k in ("start", "tasks", "tray")]
     panels, _ = xpanels()
-    assert (panels[0]["position"], panels[0]["length"], panels[0]["plugins"]) == (10, 1, [dock])  # as before
+    assert (panels[0]["position"], panels[0]["length"], panels[0]["plugins"]) == (10, 1, [dock, engine.XFCE_TRASH])
     assert "fit" not in panels[0]
     for changes, at in (({"topbar": {"use": "none"}}, [8, 10, 4]), ({"taskbar": {"position": "top"}}, [6, 9, 2])):
         panels, sel = xpanels(**changes)
