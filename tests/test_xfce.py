@@ -1140,3 +1140,34 @@ def test_the_dock_has_its_trash_on_xfce(xf):
                                 "taskbar": {**engine.load_preset("mac-light")["modules"]["taskbar"], "trash": False}},
                          "light")
     assert all(engine.XFCE_TRASH not in p["plugins"] for p in engine.xfce_layout(MODS, sel))
+
+
+def test_the_clock_comes_to_xfce_with_the_plugin(xf):
+    """"Đồng hồ" on Xfce once xfce4-caramos-plugin has clock-1 (docs/xfce-plugin-spec-clock.md): the page shows, the
+    look's format goes to the plugin's clock. CaramOS's own clock and the date pill of "Ngày và âm lịch" stay the
+    plugin's own; without clock-1 nothing changes."""
+    def clock(pid, **changes):
+        modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
+        modules["clock"].update(changes)
+        return engine.xfce_clock(engine.resolve(MODS, modules, "light"))
+    assert "clock" in engine.xfce_slots_off() and clock("mac-light") is None
+    engine.PLUGIN_FEATURES.write_text("status-1\nclock-1\n")
+    assert "clock" not in engine.xfce_slots_off() and "today" in engine.xfce_slots_off()
+    assert clock("mac-light") == {"clock-format": ("string", "%a %e thg %m  %H:%M"), "clock-seconds": ("bool", False),
+                                  "clock-lunar": ("string", "none")}
+    assert clock("win-light", hours="12", seconds=True)["clock-format"] == ("string", "%-I:%M:%S %p")
+    assert clock("win-light", seconds=True)["clock-seconds"] == ("bool", True)
+    assert clock("caramos") is None and clock("caramos-classic") is None
+    # The dock with no top bar: the corners take less room with the short clock.
+    sel = engine.resolve(MODS, {**engine.load_preset("mac-light")["modules"], "topbar": {"use": "none"}}, "light")
+    assert [p.get("fit") for p in engine.xfce_layout(MODS, sel)][1] == engine.XFCE_DOCK_SIDE_SHORT
+    at = "/plugins/plugin-5"
+    xfce.write_clock(clock("mac-light"))
+    assert xf.own[("xfce4-panel", f"{at}/clock-format")] == "%a %e thg %m  %H:%M"
+    assert xf.own[("xfce4-panel", f"{at}/clock-seconds")] == "false"
+    xfce.write_clock(None)
+    assert not [k for k in xf.own if k[1].startswith(f"{at}/clock-")]
+    sel = engine.resolve(MODS, {**engine.load_preset("win-light")["modules"], "clock": {"use": "clock", "seconds": True}},
+                         "light")
+    engine.compose(MODS, sel, "light", build=False)
+    assert 'font-feature-settings: "tnum";' in engine.compose_xfce(MODS, sel, "light")

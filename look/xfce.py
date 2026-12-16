@@ -559,6 +559,7 @@ def apply(look, orig):
         write_panels(look["panels"], look.get("dock"), start)
     else:
         caramos_panels(orig.get("pins"), start)
+    write_clock(look.get("clock"))
     use_start_button(start)
     gset("org.x.apps.portal", "color-scheme", "prefer-dark" if look.get("dark") else "default")
     lotus = look.get("lotus") or orig.get("lotus-icons")  # CaramOS's own look: the account's own colour again
@@ -656,6 +657,21 @@ Exec=thunar trash:///
 Icon=user-trash
 NoDisplay=true
 """
+
+
+CLOCK_KEYS = ("clock-format", "clock-seconds", "clock-lunar")
+
+
+def write_clock(clock):
+    """The look's clock in xfce4-caramos-plugin (engine.xfce_clock): the plugin follows its settings while it runs. None:
+    the plugin's own clock again."""
+    import engine
+    at = f"/plugins/plugin-{engine.XFCE_ITEMS['clock']}"
+    for key in CLOCK_KEYS:
+        if clock and key in clock:
+            put(PANEL, f"{at}/{key}", *clock[key])
+        else:
+            reset(PANEL, f"{at}/{key}")
 
 
 def write_own(panels):
