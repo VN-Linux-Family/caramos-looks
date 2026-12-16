@@ -728,3 +728,68 @@ Mỗi khối một PR nhỏ. Mỗi PR có test, CI xanh, ảnh trước và sau 
 
 Sửa vào `engine.py` (bố cục, `bars()`) và `xfce.py` ở bước 1.4 và 2 dễ đụng việc của agent "giao diện mới". Trước khi
 làm hai bước đó sẽ báo điều phối.
+
+---
+
+## 15. Vòng kiểm 3 (16/12)
+
+Đi qua mọi trang của CaramOS Looks như người dùng, trên hai máy ảo: Cinnamon 1.5.4 (kiểu macOS, sáng) và Xfce 1.5.4
+(CaramOS cổ điển, xfce4-caramos-plugin 2.10.0). Ở mỗi phần, hỏi: người muốn chỉnh phần này sẽ tìm gì mà chưa có? So với
+ảnh Hyprland của chủ dự án (chọn từng đảo, số % pin, tia sét khi sạc) và với macOS, Windows 11, KDE, GNOME.
+
+Ba thứ trong ảnh Hyprland: chọn từng đảo thuộc phần bố cục thanh; số % pin và tia sét đã có (`status`, khối 4.2).
+
+Cột "Tốn": **ít** là vài giờ, chỉ module và engine; **vừa** là thêm kiểu ô mới trong giao diện CaramOS Looks hay chạm
+nhiều chỗ; **nhiều** là cần bộ tải về mới hay plugin C.
+
+### 15.1 Lỗi và chỗ hai bản không khớp
+
+| # | Bản | Phần | Thấy gì | Sửa | Tốn |
+|---|---|---|---|---|---|
+| 1 | Cả hai | Thanh trên | Thanh bên ghi "Bên phải" cho mọi kiểu thanh trên. Đó là giá trị của lựa chọn đầu tiên (vị trí đồng hồ), không phải tên kiểu | Ghi kiểu thanh: "Một dải liền", "Hai đảo", "Một dải nổi" | ít |
+| 2 | Cả hai | Hôm nay | Thanh bên ghi "Thứ Tư" vào mọi ngày. Đó là nhãn mẫu của lựa chọn "Thứ" | Ghi "Có"; tắt ngày âm thì "Không âm lịch" | ít |
+| 3 | Cả hai | Khay và trạng thái | Thanh bên luôn ghi "Như CaramOS", kể cả khi đã đổi số % pin hay biểu tượng | Ghi "Đã chỉnh" khi có lựa chọn khác mặc định | ít |
+| 4 | Xfce | Menu Start | Launchpad và Start kiểu Windows 11 có trong danh sách, chữ phụ nói "toàn màn hình như macOS", "ghim, đề xuất". Trên Xfce cả hai là Whisker xếp lưới | Chữ phụ riêng cho Xfce: "Whisker xếp lưới biểu tượng" | ít |
+| 5 | Cả hai | Thanh trên, Thanh tác vụ | Lựa chọn không dùng cho kiểu đang chọn vẫn hiện như thường, ví dụ "cách mép màn hình", "bo góc" khi Kiểu là "Một dải liền" | Làm mờ lựa chọn đó, kèm chữ phụ "Chỉ dùng cho Hai đảo, Một dải nổi" | vừa (mã chung của các ô; báo điều phối trước) |
+| 6 | Xfce | Hôm nay | Trang ẩn dù plugin đã có `today-1` (2.11.0) | Đã làm trong PR riêng: mở trang, ghi `lunar` và `weekday` vào `caramos-today` (id 270) khi khác mặc định | xong |
+| 7 | Cả hai | Chọn nhanh | Kiểu Unity xưa (sáng) dùng ảnh "Dải lụa tối". Có thể cố ý (thanh trên tối của Unity) | Giữ; ghi lại để chủ dự án xem khi duyệt 1.6.0 | không |
+
+### 15.2 Còn thiếu: làm được ngoài phần bố cục thanh
+
+Xếp theo thứ tự sẽ làm. Mọi lựa chọn mới đều có giá trị "Như trong cài đặt" hay mặc định giữ y như hôm nay, nên các
+kiểu chọn nhanh không đổi.
+
+| # | Bản | Phần | Lựa chọn, giá trị | Máy khác có | Cinnamon / Xfce | Tốn |
+|---|---|---|---|---|---|---|
+| 1 | Cả hai | Khay và trạng thái | `notify_place` "Thông báo hiện ở": `system`, `top` (góc trên phải), `bottom` (góc dưới phải, trên thanh) | Windows 11 góc dưới phải; macOS góc trên phải; KDE cạnh khay | `org.cinnamon.desktop.notifications bottom-notifications` / `xfce4-notifyd /notify-location` (2 trên phải, 3 dưới phải) | ít |
+| 2 | Cả hai | Cửa sổ | `scrollbars` "Thanh cuộn": `system`, `overlay` (hiện khi cuộn), `always` (luôn hiện) | macOS, GNOME, Windows 11 ("Luôn hiện thanh cuộn") | `org.cinnamon.desktop.interface gtk-overlay-scrollbars` / xsettings `/Gtk/OverlayScrolling` (thử trên máy ảo) | ít |
+| 3 | Cả hai | Hình nền | `desktop_items` "Trên màn hình nền": Thư mục riêng, Thùng rác, Máy tính, Ổ đĩa gắn vào (kiểu `set`) | Windows 11 "Biểu tượng màn hình nền"; GNOME, KDE | `org.nemo.desktop home-icon-visible`, `trash-icon-visible`, `computer-icon-visible`, `volumes-visible` / `xfce4-desktop /desktop-icons/file-icons/show-home`, `show-trash`, `show-filesystem`, `show-removable` | ít |
+| 4 | Cả hai | Con trỏ | `size` thêm `64`, `96` cho người nhìn kém (khối 11 gọi là `accessibility_size`; gộp vào `size`) | GNOME tới 96; Windows 11 thanh trượt 1–15 | bộ nào thiếu cỡ thì Xcursor tự lấy cỡ gần nhất; kiểm từng bộ | ít |
+| 5 | Cả hai | Đồng hồ | `format` thêm `%H:%M  %d/%m/%Y` (giờ và ngày số, như Windows 11) và `%a %d/%m  %H:%M` | Windows 11 giờ và ngày số; macOS bật tắt thứ, ngày | chuỗi strftime như các giá trị cũ; Xfce qua `clock-format` (`clock-1`) | ít |
+| 6 | Cả hai | Hình nền | ô "Màu trơn" trong lưới ảnh: `file` = `color`, kèm `color` | Windows 11, macOS, GNOME, KDE | `picture-options` `none` + `primary-color` / `image-style` 0 + `rgba1` | vừa (ô mới trong lưới ảnh) |
+| 7 | Cả hai | Cửa sổ (hay Chọn nhanh) | `accent` "Màu nhấn": Theo kiểu, xanh CaramOS, xanh dương, tím, hồng, xám (cam để dành cho khế) | macOS, Windows 11, GNOME 47, KDE đều để ở trang Giao diện | dùng đúng cơ chế của ô "Màu nhấn" trong Control Center | vừa |
+| 8 | Cả hai | Đồng hồ | `custom`: chuỗi định dạng tự gõ (đã đề xuất ở khối 5) | KDE, Cinnamon (applet đồng hồ) | cần kiểu ô `text` mới | vừa (mã chung của các ô) |
+
+### 15.3 Còn thiếu: cần plugin C, bộ tải về mới, hay chủ dự án quyết
+
+| # | Bản | Phần | Lựa chọn | Vì sao chưa làm | Tốn |
+|---|---|---|---|---|---|
+| 1 | Cả hai | Biểu tượng | `folder_color` (khối 11): màu thư mục cho Papirus, Tela tròn | Biến thể màu là bộ icon riêng, phải thêm vào bộ tải về | nhiều |
+| 2 | Cả hai | Sáng hay tối | `auto`: tự tối khi trời tối, theo giờ | macOS, KDE có. Cần một timer chạy nền đổi lớp sáng tối | vừa |
+| 3 | Cinnamon | Cửa sổ | góc nóng (hot corner): rê chuột vào góc thì mở Launchpad hay xem mọi cửa sổ | macOS, GNOME có; Cinnamon có sẵn (`org.cinnamon hotcorner-layout`). Xfce không có cách sẵn | ít trên Cinnamon, Xfce `"xfce": false` |
+| 4 | Cả hai | Màn hình khoá | ảnh riêng cho màn hình khoá và màn hình đăng nhập | Windows 11, macOS có. cinnamon-screensaver dùng hình nền; ảnh màn hình đăng nhập cần quyền root | nhiều |
+| 5 | Xfce | Control Center | đổi thứ tự ô | macOS, Windows 11 có. Plugin xếp ô theo thứ tự cố định | nhiều (C) |
+| 6 | Cả hai | Hôm nay | `moon` bật tắt hình trăng | Ít người cần; plugin C phải thêm thuộc tính | ít, nhưng cần C |
+
+### 15.4 "Không thanh tiêu đề" (`titlebar` = `off`)
+
+Không làm được mà giữ nút cửa sổ:
+- Bỏ thanh tiêu đề do trình quản lý cửa sổ vẽ là mất luôn nút thu nhỏ, phóng to, đóng của các cửa sổ đó. Người dùng
+  chuột không còn cách đóng hay thu nhỏ, chỉ còn phím (Alt + F4, Super + mũi tên).
+- Muffin tính chiều cao thanh từ CSS và phông tiêu đề, nên không hạ về 0 bằng CSS được; xfwm4 cần ảnh thanh tiêu đề cao ít
+  nhất vài px.
+- Ứng dụng tự vẽ thanh tiêu đề (GTK header bar, libadwaita, Chrome) giữ nguyên nút của chúng, nên màn hình sẽ lẫn hai kiểu.
+
+Hướng giữ được nút: "Ẩn thanh tiêu đề khi phóng to" (xfwm4 có sẵn `/general/titleless_maximize`), kèm ba nút cửa sổ
+trên Thanh trên cho cửa sổ đang phóng to, như Unity. Ba nút đó thuộc phần bố cục thanh, nên ghi ở đây để làm sau,
+không làm trong vòng này. Lựa chọn `thin` (thấp) đã có ở cả hai bản.
