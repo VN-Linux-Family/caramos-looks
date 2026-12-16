@@ -810,12 +810,31 @@ def test_new_wallpaper_options_change_no_preset(pid):
     for variant in VARIANTS:
         sel = engine.resolve(MODS, p["modules"], variant)
         old = json.loads(json.dumps(sel))
-        for key in ("fit", "icons"):
+        for key in ("fit", "icons", "blur", "dim"):
             del old["wallpaper"][key]
         assert engine.build_look(MODS, sel, variant, orig, p.get("pins")) == \
             engine.build_look(MODS, old, variant, orig, p.get("pins"))
         assert engine.xfce_look(MODS, sel, variant, orig, "", p.get("pins")) == \
             engine.xfce_look(MODS, old, variant, orig, "", p.get("pins"))
+
+
+def test_a_blurred_or_darkened_wallpaper_is_made_once(tmp_path, build_dir):
+    """"Làm mờ ảnh" and "Làm tối ảnh": a copy of the picture, made once into build/wall (wallimg), 1080 px high when
+    blurred; the picture itself with neither, or when it cannot be read."""
+    from PIL import Image, ImageStat
+    pic = tmp_path / "ảnh.jpg"
+    Image.new("RGB", (2560, 1440), (200, 200, 200)).save(pic)
+    sel = engine.resolve(MODS, active_look("win-light")["modules"], "light")
+    assert engine.wallpaper_with_effects(sel, pic) == pic
+    sel["wallpaper"].update(blur="soft", dim=50)
+    made = engine.wallpaper_with_effects(sel, pic)
+    assert made.parent == build_dir / "wall" and Image.open(made).size == (1920, 1080)
+    assert ImageStat.Stat(Image.open(made).convert("L")).mean[0] == pytest.approx(100, abs=3)
+    assert engine.wallpaper_with_effects(sel, pic) == made
+    sel["wallpaper"].update(blur="none", dim=20)
+    assert Image.open(engine.wallpaper_with_effects(sel, pic)).size == (2560, 1440)  # darkened only: its own size
+    assert engine.wallpaper_with_effects(sel, tmp_path / "không có.jpg") == tmp_path / "không có.jpg"
+    assert engine.wallpaper_with_effects(sel, None) is None
 
 
 def test_wallpaper_position_and_desktop_icons(tmp_path, monkeypatch):

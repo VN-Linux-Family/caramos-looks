@@ -18,6 +18,51 @@
       "folder": "Hình nền giao diện"
     },
     {
+      "key": "blur",
+      "type": "choice",
+      "label": {
+        "vi": "Làm mờ ảnh",
+        "en": "Blur the picture"
+      },
+      "default": "none",
+      "choices": [
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không",
+            "en": "No"
+          }
+        },
+        {
+          "value": "soft",
+          "label": {
+            "vi": "Mờ nhẹ",
+            "en": "Soft"
+          }
+        },
+        {
+          "value": "strong",
+          "label": {
+            "vi": "Mờ nhiều",
+            "en": "Strong"
+          }
+        }
+      ]
+    },
+    {
+      "key": "dim",
+      "type": "int",
+      "label": {
+        "vi": "Làm tối ảnh",
+        "en": "Darken the picture"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 60,
+      "step": 10,
+      "unit": "%"
+    },
+    {
       "key": "fit",
       "type": "choice",
       "label": {

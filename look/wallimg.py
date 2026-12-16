@@ -92,17 +92,19 @@ def _effects(img, blur, dim, tint=None):
     return img
 
 
-def processed(path, blur=0, dim=0, size=None):
-    """The wallpaper path with a Gaussian blur of radius blur (px, at size) and dim (0-100 %, towards black); size
-    (w, h): made at that size first ("zoom"), which also keeps blurring a 4K picture quick. -> a JPEG in CACHE, path
-    itself when nothing changes it, None when it cannot be made."""
-    if not blur and not dim and not size:
+def processed(path, blur=0, dim=0, size=None, height=None):
+    """The wallpaper path with a Gaussian blur of radius blur (px, at the size made) and dim (0-100 %, towards black);
+    size (w, h): made at that size first ("zoom"); height: made that high first, its shape kept (a blurred picture
+    needs no 4K, and blurring it is quicker). -> a JPEG in CACHE, path itself when nothing changes it, None when it
+    cannot be made."""
+    if not blur and not dim and not size and not height:
         return pathlib.Path(path)
     try:
         source = _source_key(path)
     except OSError:
         return None
-    name, prefix = _name("wall", source, blur, dim, tuple(size) if size else None, ext="jpg")
+    name, prefix = _name("wall", source, blur, dim, tuple(size) if size else None, *([height] if height else []),
+                         ext="jpg")
     out = CACHE / name
     if out.is_file():
         return out
@@ -112,6 +114,8 @@ def processed(path, blur=0, dim=0, size=None):
             img = im.convert("RGB")
             if size:
                 img = frame(img, size)
+            elif height and img.height > height:
+                img = img.resize((max(1, round(img.width * height / img.height)), height), Image.LANCZOS)
             img = _effects(img, blur, dim)
         _save(img, out, "JPEG")
     except (ImportError, OSError, ValueError):

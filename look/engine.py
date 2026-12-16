@@ -949,6 +949,24 @@ def font_pick(sel):
     return pick or None
 
 
+# "Làm mờ ảnh": the blur's radius in px, on the picture made 1080 px high (wallimg.processed).
+BLUR = {"soft": 10, "strong": 28}
+BLURRED_HEIGHT = 1080
+
+
+def wallpaper_with_effects(sel, pic):
+    """The picture the desktop shows for "Làm mờ ảnh" and "Làm tối ảnh" (Hình nền): made from pic once
+    (wallimg.processed, kept in build/wall), pic itself with neither, or when it cannot be made."""
+    wp = sel["wallpaper"]
+    blur, dim = BLUR.get(wp.get("blur", "none"), 0), int(wp.get("dim", 0) or 0)
+    if not pic or not (blur or dim):
+        return pic
+    import wallimg
+    wallimg.CACHE = BUILD / "wall"  # with the look's other made files
+    made = wallimg.processed(pic, blur=blur, dim=dim, height=BLURRED_HEIGHT if blur else None)
+    return made or pic
+
+
 # "Cách đặt ảnh" (Hình nền): Cinnamon's picture-options, xfdesktop's image-style for each.
 FIT = {"zoom": ("zoom", 5), "scaled": ("scaled", 4), "centered": ("centered", 1), "stretched": ("stretched", 3),
        "spanned": ("spanned", 6)}
@@ -2119,6 +2137,11 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         if own_bg:
             look["own-bg"] = own_bg
         look["user-gtk-text"] = apply.MARK + "\n" + gtk
+    if not restore and "wallpaper" not in kept:
+        shown_pic = wallpaper_with_effects(shown, pic)
+        if shown_pic != pic:  # the blurred or darkened copy, in place of the picture (or CaramOS's own half)
+            look["bg"] = str(shown_pic)
+            look.pop("own-bg", None)
     new = {"schema": 1, "preset": preset_id, "restore": restore, "variant": variant, "modules": sel, "labels": labels,
            **({"pins": pins} if pins else {}), **({} if restore else {"set": look_parts(look)}),
            **({"missing": missing} if missing else {})}
