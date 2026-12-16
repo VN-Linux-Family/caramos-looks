@@ -757,6 +757,19 @@
        "properties": {
         "use": {
          "const": "launchpad"
+        },
+        "columns": {
+         "type": "integer",
+         "minimum": 5,
+         "maximum": 9
+        },
+        "rows": {
+         "type": "integer",
+         "minimum": 3,
+         "maximum": 6
+        },
+        "flat": {
+         "type": "boolean"
         }
        }
       },
@@ -769,6 +782,19 @@
        "properties": {
         "use": {
          "const": "win11"
+        },
+        "pin_rows": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        },
+        "recommended": {
+         "enum": [
+          "6",
+          "4",
+          "2",
+          "0"
+         ]
         }
        }
       }

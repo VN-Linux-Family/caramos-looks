@@ -13,5 +13,42 @@
   "hooks": [
     "launchpad"
   ],
-  "css": "style.css"
+  "css": "style.css",
+  "options": [
+    {
+      "key": "columns",
+      "type": "int",
+      "label": {
+        "vi": "Số cột",
+        "en": "Columns"
+      },
+      "default": 7,
+      "min": 5,
+      "max": 9,
+      "xfce": false
+    },
+    {
+      "key": "rows",
+      "type": "int",
+      "label": {
+        "vi": "Số hàng",
+        "en": "Rows"
+      },
+      "default": 5,
+      "min": 3,
+      "max": 6,
+      "xfce": false
+    },
+    {
+      "key": "flat",
+      "type": "switch",
+      "label": {
+        "vi": "Bỏ nhóm, mọi ứng dụng xếp theo tên",
+        "en": "No groups, every app by name"
+      },
+      "default": false,
+      "advanced": true,
+      "xfce": false
+    }
+  ]
 }

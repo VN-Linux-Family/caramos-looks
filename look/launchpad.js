@@ -20,9 +20,25 @@ const {menuGroups} = require('./menugroups');
 const VI = GLib.get_language_names()[0].startsWith('vi');
 const tr = (vi, en) => (VI ? vi : en);
 
-const COLS = 7;
-const ROWS = 5;
-const PER_PAGE = COLS * ROWS;
+// The grid's size and its groups: CaramOS Looks' options for Launchpad (Menu Start), written by the engine
+// (apply.LP_OPTIONS) with those not at their default only, read at each opening.
+const OPTIONS = GLib.build_filenamev([GLib.get_home_dir(), '.config', 'caramos', 'look', 'launchpad.json']);
+let COLS = 7;
+let ROWS = 5;
+let PER_PAGE = COLS * ROWS;
+let FLAT = false;
+
+function readOptions() {
+    let o = {};
+    try {
+        const [ok, bytes] = GLib.file_get_contents(OPTIONS);
+        if (ok) o = JSON.parse(imports.byteArray.toString(bytes)) || {};
+    } catch (e) { /* none: Launchpad as it was */ }
+    COLS = o.columns >= 4 && o.columns <= 10 ? o.columns : 7;
+    ROWS = o.rows >= 3 && o.rows <= 7 ? o.rows : 5;
+    PER_PAGE = COLS * ROWS;
+    FLAT = o.groups === 'flat';
+}
 
 // Settings panes stay in System Settings, as on a Mac.
 function listed(app) {
@@ -112,6 +128,7 @@ var Launchpad = class Launchpad {
 
     open() {
         if (this.isOpen) return;
+        readOptions();
         const mon = Main.layoutManager.primaryMonitor;
         this.mon = mon;
         this.page = 0;
@@ -119,7 +136,7 @@ var Launchpad = class Launchpad {
         // The grid holds the classic menu's groups as folders, CaramOS's first, a group of one app too;
         // search looks through every app.
         this.allApps = this._apps();
-        this.root = menuGroups(listed);
+        this.root = FLAT ? this.allApps : menuGroups(listed);
         this.folder = null;
         this.shown = this.root;
 
@@ -137,7 +154,7 @@ var Launchpad = class Launchpad {
         dim.style = `background-color: rgba(0, 0, 0, ${dimFor(blur)});`;
         this.actor.add_child(dim);
 
-        // Grid geometry: Launchpad keeps wide side margins and a 7 x 5 grid.
+        // Grid geometry: Launchpad keeps wide side margins and a 7 x 5 grid (COLS x ROWS: the look's options).
         const gridW = Math.min(Math.round(mon.width * 0.76), 1500);
         const gridH = Math.round(mon.height * 0.70);
         this.cellW = Math.floor(gridW / COLS);

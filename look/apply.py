@@ -693,13 +693,20 @@ LN_APPLET = [(a, b.replace("{Launchpad} = require('./launchpad')", "{Launcher} =
              for a, b in LP_APPLET]
 
 
-def launcher_options(options):
-    """LN_OPTIONS for launcher.js: the launcher's options not at their default, no file when there are none."""
+def launcher_options(options, path=None):
+    """LN_OPTIONS for launcher.js: the launcher's options not at their default, no file when there are none. The same
+    for Launchpad's (LP_OPTIONS) and the Windows 11 Start's (WS_OPTIONS) with path."""
+    path = path or LN_OPTIONS
     if options:
-        LN_OPTIONS.parent.mkdir(parents=True, exist_ok=True)
-        LN_OPTIONS.write_text(json.dumps(options, sort_keys=True), encoding="utf-8")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(options, sort_keys=True), encoding="utf-8")
     else:
-        LN_OPTIONS.unlink(missing_ok=True)
+        path.unlink(missing_ok=True)
+
+
+# Launchpad's and the Windows 11 Start's options (engine.launchpad_options, winstart_options), read at each opening.
+LP_OPTIONS = HOME / ".config/caramos/look/launchpad.json"
+WS_OPTIONS = HOME / ".config/caramos/look/winstart.json"
 
 
 def start_copy(start, launchpad, winstart=False, launcher=False):
@@ -1722,6 +1729,8 @@ def apply(look):
     elif TRASH.exists():
         TRASH.unlink()
     launcher_options(look.get("launcher-options"))  # read when the launcher is made: before the menu reloads
+    launcher_options(look.get("launchpad-options"), LP_OPTIONS)
+    launcher_options(look.get("winstart-options"), WS_OPTIONS)
     # Swap the Start menu code before the panel changes: reloading it while applets are being added races them
     # (the Dock came back with 24 px icons and no Trash).
     if start_copy(look["menu"].get(START_KEY, False), look["menu"].get(LP_KEY, False),
