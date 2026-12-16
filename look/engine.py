@@ -611,7 +611,8 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # (launcher-201), never by their kind. QUICK: the pins' selectors, each with a comma after it: every number a pin
         # can have, as refresh_layer() writes the CSS again from the apps installed then, the panel keeps its plugins.
         quick = range(XFCE_QUICK, XFCE_QUICK + XFCE_QUICK_MAX) if XFCE_TASKLIST in held else ()
-        has.update(HAS_TASKLIST=XFCE_TASKLIST in held, HAS_MIDDLE_CLOCK=XFCE_CLOCK in held, HAS_TRASH=XFCE_TRASH in held, QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
+        has.update(HAS_TASKLIST=XFCE_TASKLIST in held, HAS_MIDDLE_CLOCK=XFCE_CLOCK in held, HAS_TRASH=XFCE_TRASH in held,
+                   HAS_APPNAME=XFCE_APPNAME in held, QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
                    QUICK_HOVER="".join(f"#launcher-{i} button:hover,\n" for i in quick))
         # The drawings compose() made; at login (refresh_layer) the folder it made when the look was applied.
         drawn = ASSETS_NOW.get((slot, m["id"])) or build_assets(slot, m, {
@@ -874,6 +875,9 @@ XFCE_QUICK_MAX = 20
 # in the place of Cinnamon's panel launchers ("launchers" in the layout).
 XFCE_TRASH = 230
 XFCE_TRASH_FILE = pathlib.Path.home() / ".local/share/applications/caramos-trash-xfce.desktop"
+# "Tên ứng dụng đang dùng" of the top bar on Xfce: xfce4-caramos-plugin's caramos-appname (appname-1), its "bold"
+# the option "Tên ứng dụng chữ đậm".
+XFCE_APPNAME = 260
 # "Đồng hồ ở giữa thanh" on Xfce: Xfce's own clock plugin, alone in the middle (the Control Center's clock sits beside
 # its button: it hides itself while a panel holds Xfce's clock, cc-panelclock.c). Xfce's clock has no lunar date.
 XFCE_CLOCK = 240
@@ -902,6 +906,8 @@ XFCE_SLOTS_OFF = ("control-center", "today", "clock")
 # above comes to Xfce once the plugin has it.
 PLUGIN_FEATURES = pathlib.Path("/usr/share/xfce4-caramos-plugin/features")
 XFCE_SLOT_FEATURES = {"clock": "clock-1"}
+# An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
+XFCE_FEATURES = ("clock-1", "appname-1")
 
 
 def plugin_features():
@@ -931,11 +937,19 @@ def xfce_clock(sel):
             "clock-seconds": ("bool", bool(c.get("seconds", False))), "clock-lunar": ("string", "none")}
 
 
+def xfce_off(x, have=None):
+    """An option's or a choice's "xfce": false, or a plugin feature (XFCE_SLOT_FEATURES) the installed plugin lacks."""
+    v = x.get("xfce")
+    return v is False or (isinstance(v, str) and v not in (plugin_features() if have is None else have))
+
+
 def xfce_options(m, o, variant="light"):
     """A module's selected options as Xfce has them: those marked "xfce": false at their defaults, and so a choice
     picked among those marked "xfce": false (xfce_option: Xfce does not show them; a default is never one)."""
+    have = plugin_features()
+
     def hidden(x):
-        return x.get("xfce") is False or o.get(x["key"]) in [c["value"] for c in x.get("choices", []) if c.get("xfce") is False]
+        return xfce_off(x, have) or o.get(x["key"]) in [c["value"] for c in x.get("choices", []) if xfce_off(c, have)]
     off = {x["key"]: clean(x, None, variant) for x in m.get("options", []) if hidden(x)}
     return {**o, **off}
 
@@ -943,9 +957,10 @@ def xfce_options(m, o, variant="light"):
 def xfce_option(o):
     """An option as Xfce shows it: without its choices marked "xfce": false (a Thanh trên in "Một dải nổi" is only
     Cinnamon's). The same option when it has none."""
-    if not any(c.get("xfce") is False for c in o.get("choices", [])):
+    have = plugin_features()
+    if not any(xfce_off(c, have) for c in o.get("choices", [])):
         return o
-    return {**o, "choices": [c for c in o["choices"] if c.get("xfce") is not False]}
+    return {**o, "choices": [c for c in o["choices"] if not xfce_off(c, have)]}
 
 
 def xfce_part(m, o, key, default):
@@ -987,15 +1002,20 @@ def xfce_layout(mods, sel, pins=None):
         if any("workspaces" in items for items in lay.values()):
             own.append([XFCE_PAGER, "pager", {k: list(v) for k, v in XFCE_PAGER_SETTINGS.items()}])
 
+        if any("appname" in items for items in lay.values()) and "appname-1" in plugin_features():
+            own.append([XFCE_APPNAME, "caramos-appname", {"bold": ["bool", bool(o.get("bold", True))]}])
+
         def plugins_of(item):
             if item == "workspaces":
                 return [XFCE_PAGER]
             if item == "tasks" and own and o.get("labels") and side != "left":
-                return [i for i, _, _ in own if i not in (XFCE_TRASH, XFCE_CLOCK, XFCE_PAGER)]
+                return [i for i, _, _ in own if i not in (XFCE_TRASH, XFCE_CLOCK, XFCE_PAGER, XFCE_APPNAME)]
             if item == "launchers":
                 return [i for i, _, _ in own if i == XFCE_TRASH]
             if item == "clock" and "clock" in lay["center"]:
                 return [XFCE_CLOCK]
+            if item == "appname":
+                return [i for i, _, _ in own if i == XFCE_APPNAME]
             return [XFCE_ITEMS[item]] if item in XFCE_ITEMS else []
         ids = {z: list(dict.fromkeys(i for item in items for i in plugins_of(item))) for z, items in lay.items()}
         base = {"slot": m["slot"], "module": m["id"], "size": panel_expr([m["panel"]["height"]], env)[0],

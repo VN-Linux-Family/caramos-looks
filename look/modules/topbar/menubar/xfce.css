@@ -24,6 +24,17 @@
 }
 /*@end@*/
 
+/*@if HAS_APPNAME@*/
+/* "Tên ứng dụng đang dùng" all the same, once xfce4-caramos-plugin has appname-1: its caramos-appname
+   (engine.XFCE_APPNAME), the colour the bar's. The plugin bolds the name itself ("bold"), but the theme's panel labels
+   may be bold already: the weight is written here too. */
+#caramos-appname label {
+  margin: 0 6px;
+  color: @fg@;
+  font-weight: @{ 'bold' if bold else 'normal' }@;
+}
+
+/*@end@*/
 /*@if HAS_TRAY or HAS_HELP@*/
 #systray-3,
 #launcher-6 {

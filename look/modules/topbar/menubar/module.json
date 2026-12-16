@@ -231,7 +231,7 @@
         "en": "Name of the app in use"
       },
       "default": true,
-      "xfce": false
+      "xfce": "appname-1"
     },
     {
       "key": "bold",
@@ -242,7 +242,7 @@
       },
       "default": true,
       "advanced": true,
-      "xfce": false
+      "xfce": "appname-1"
     },
     {
       "key": "color",

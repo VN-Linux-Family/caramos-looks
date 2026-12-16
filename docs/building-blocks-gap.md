@@ -570,8 +570,8 @@ diện không đụng tới cài đặt của tài khoản cho tới khi ngườ
 | `bar.float` | Thử: nền panel trong suốt, khung vẽ bên trong bằng `margin` | |
 | `glass` (kính mờ) | Không: xfwm4 không làm mờ | giữ tắt |
 | `dock.trash`, `unity.trash` | Đã làm (16/12): XML, plugin launcher id 230 (`engine.XFCE_TRASH`) mở `caramos-trash-xfce.desktop` (Thunar, `trash:///`) | Biểu tượng không tự đổi giữa thùng đầy và thùng rỗng. Preset mac và unity trên Xfce có Thùng rác như trên Cinnamon. |
-| `menubar.appname` | C (chủ dự án chọn, phần 13) | đặc tả `docs/xfce-plugin-spec-appname.md` |
-| `menubar.bold` | CSS, khi đã có `appname` | |
+| `menubar.appname` | Đã làm (16/12) khi plugin có `appname-1` (xfce4-caramos-plugin 2.6.0): plugin `caramos-appname` id 260 (`engine.XFCE_APPNAME`) ngay sau nút Start | Không có `appname-1`: hai lựa chọn ẩn, thanh như cũ. Đánh dấu `"xfce": "appname-1"` (`engine.xfce_off`): lựa chọn có trên Xfce khi plugin có tính năng đó |
+| `menubar.bold` | Đã làm (16/12): thuộc tính `bold` của plugin, và `font-weight` trong CSS của Looks | Panel của theme có thể đã cho chữ đậm sẵn, nên CSS ghi rõ độ đậm |
 | Thanh trên "Một dải nổi" (`menubar.style` = `floating`, `menubar.radius`) | Không: xfce4-panel không vẽ nền CSS cho khung chứa plugin, cũng không vẽ cho separator giãn (đã thử trên máy ảo 16/12) | Không vẽ được một dải liền nằm cách mép màn hình, chạy qua khoảng trống giữa hai vùng. "Hai đảo" thì làm được: mỗi plugin tự vẽ phần đảo của nó, như panel-islands.css. Mục này ẩn trên Xfce (`"xfce": false` của choice). |
 | Dock đúng giữa màn hình khi không có Thanh trên | Đã làm (16/12): ba panel như Đảo CaramOS, Dock ở giữa, icon của Dock tự nhỏ lại cho vừa màn hình | Lúc áp giao diện, `xfce.dock_fit` đọc bề rộng màn hình. Nó chừa chỗ cho số pin cộng 6 app đang mở. Khi có thêm app mở, Dock không tự nhỏ lại: đổi cỡ icon cần khởi động lại panel. Ở 1366 px, giờ dài của plugin hôm nay buộc icon nhỏ (24 px). Khi plugin có `clock-1`, khối 5 ghi `clock-format` gọn như Cinnamon, rồi hạ `engine.XFCE_DOCK_SIDE`. |
 

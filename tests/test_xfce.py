@@ -1224,3 +1224,29 @@ def test_the_clock_comes_to_xfce_with_the_plugin(xf):
                          "light")
     engine.compose(MODS, sel, "light", build=False)
     assert 'font-feature-settings: "tnum";' in engine.compose_xfce(MODS, sel, "light")
+
+
+def test_the_app_name_comes_to_xfce_with_the_plugin(xf):
+    """"Tên ứng dụng đang dùng" and "Tên ứng dụng chữ đậm" of the top bar on Xfce once xfce4-caramos-plugin has
+    appname-1: its caramos-appname (engine.XFCE_APPNAME) after the Start button, "bold" from the option, the colour
+    the bar's. Without appname-1 neither option shows and the bar is as before."""
+    menubar = MODS["topbar"]["menubar"]
+    shown = lambda: [o["key"] for o in menubar["options"] if not engine.xfce_off(o)]
+    def top(**changes):
+        modules = json.loads(json.dumps(engine.load_preset("mac-light")["modules"]))
+        modules["topbar"].update(changes)
+        sel = engine.resolve(MODS, modules, "light")
+        return sel, next(p for p in engine.xfce_layout(MODS, sel) if p["slot"] == "topbar")
+    sel, panel = top()
+    assert "appname" not in shown() and "bold" not in shown() and engine.XFCE_APPNAME not in panel["plugins"]
+    assert "#caramos-appname" not in engine.compose_xfce(MODS, sel, "light")
+    engine.PLUGIN_FEATURES.write_text("clock-1\nappname-1\n")
+    assert "appname" in shown() and "bold" in shown()
+    sel, panel = top(bold=False)
+    start = panel["plugins"].index(engine.XFCE_ITEMS["start"])
+    assert panel["plugins"][start + 1] == engine.XFCE_APPNAME
+    assert [engine.XFCE_APPNAME, "caramos-appname", {"bold": ["bool", False]}] in panel["own"]
+    assert "#caramos-appname label {\n  margin: 0 6px;\n  color: #1d1d1f;\n  font-weight: normal;" \
+        in engine.compose_xfce(MODS, sel, "light")
+    sel, panel = top(appname=False)
+    assert engine.XFCE_APPNAME not in panel["plugins"] and "#caramos-appname" not in engine.compose_xfce(MODS, sel, "light")
