@@ -237,6 +237,22 @@ dùng (`:checked`) tô đậm. Không dài hơn: pager xếp các nút rộng b�
 gian, nên Tùy biến đặt tên chúng là "1", "2"... (xfwm4 `/general/workspace_names`, `xfce.write_workspace_names`); tên
 cũ của tài khoản được giữ lại và trả về khi bỏ chọn, đổi giao diện khác hay về CaramOS.
 
+**Xfce với plugin 2.14.0 (`workspaces-1`, 16/12):**
+- Thay cho pager, ở đúng chỗ của nó (id 250), là mục `caramos-workspaces` của xfce4-caramos-plugin, với `style` là
+  `dots` hoặc `numbers`.
+- Mỗi không gian là một nút riêng, nên chấm đang dùng dài hơn (20 px) như trên Cinnamon. Không gian chưa có cửa sổ thì
+  mờ hơn (`.caramos-ws-empty`).
+- "Số" không còn đặt tên cho các không gian, vì plugin tự vẽ số.
+- CSS (`#caramos-workspaces`) nằm trong `/*@if WS_ITEM@*/` ở `bar`, `shelf`, `islands`, `menubar`.
+- Plugin tự vẽ chấm và viên bằng CSS ở ưu tiên ứng dụng. CSS của Looks nằm trong gtk.css của theme, ưu tiên thấp hơn,
+  nên Looks chỉ đặt màu chữ của thanh (chấm theo `currentColor`) và độ mờ của không gian trống.
+- Còn mở: viên số đang dùng mang màu chọn của theme, trong khi Cinnamon tô bằng màu chữ của thanh. Cần plugin hạ ưu
+  tiên CSS của nó xuống dưới theme.
+- Plugin cũ hơn thì vẫn dùng pager, kèm CSS và cách đặt tên như trên.
+- Pager và `caramos-workspaces` dùng chung id. Vì vậy `xfce.write_panels` khởi động lại panel khi một mục của giao diện
+  đổi loại dưới cùng id: xfce4-panel chỉ dựng plugin lúc khởi động.
+- Cinnamon chưa làm mờ không gian trống (`workspace_empty` chưa làm).
+
 ---
 
 ## 4. Khay và trạng thái: một phần mới (`status`)
@@ -339,6 +355,10 @@ trên phải.
     (`engine.NOTIFY_SUMMARY`). Tắt lựa chọn hoặc dùng giao diện của CaramOS thì tệp bị xoá.
   - Extension chỉ kiểm tra lại mỗi 2 giây trong lúc thẻ đang hiện.
   - Xfce: ghi `notify-summary` của plugin (status-1) và bật nhật ký của xfce4-notifyd như `notify_count`.
+- **Còn mở:** lúc chụp ảnh cho `notify_summary` (16/12, máy ảo Cinnamon), Cinnamon tự khởi động lại một lần lúc 18:09:48,
+  ngay sau khi Control Center nạp lại lúc đổi sang tối. Không có core, không có OOM, cinnamon-launcher không ghi mã
+  thoát. Chạy lại đúng đường đó 32 lần (16 lần bật thẻ, 16 lần tắt) không lặp lại. Sẽ chạy lại đường đổi sang tối trên
+  máy thật ở vòng cuối.
 
 ---
 

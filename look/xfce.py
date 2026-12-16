@@ -1109,7 +1109,11 @@ def write_panels(panels, dock, start=None):
     panels, dock = fitted(panels, dock)
     want = {n: p["plugins"] for n, p in enumerate(panels, start=1)}
     rc = docklike_values(dock)
-    restart = want != panels_now() or rc != read_rc(DOCKLIKE)
+    # A plugin of the look's own that changes kind under its id (the pager and caramos-workspaces at 250): xfce4-panel
+    # makes its plugins only when it starts.
+    kinds = {i: kind for p in panels for i, kind, _s in p.get("own", [])}
+    restart = want != panels_now() or rc != read_rc(DOCKLIKE) or any(
+        get(PANEL, f"/plugins/plugin-{i}") not in (None, kind) for i, kind in kinds.items())
     running = live()  # before the desktop starts: written as for a restart, no panel to stop or start
     speeds = motion.bars_written(list(want))  # Hiệu ứng chuyển động Nhẹ or Tắt: autohidden bars show at once
     if restart and running:

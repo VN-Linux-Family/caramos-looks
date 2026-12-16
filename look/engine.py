@@ -673,7 +673,7 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
                    MC_KIND=xfce_center_clock(sel)[0], MC_BUTTON=XFCE_CLOCK_CSS[xfce_center_clock(sel)[0]][0],
                    MC_LABEL=XFCE_CLOCK_CSS[xfce_center_clock(sel)[0]][1], HAS_TRASH=XFCE_TRASH in held,
                    HAS_APPNAME=XFCE_APPNAME in held, HAS_TODAY=XFCE_TODAY in held,
-                   START_LABEL=start_label(sel) is not None and "launcher-2" in plugin_features(), QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
+                   WS_ITEM="workspaces-1" in plugin_features(), START_LABEL=start_label(sel) is not None and "launcher-2" in plugin_features(), QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
                    QUICK_HOVER="".join(f"#launcher-{i} button:hover,\n" for i in quick))
         # The drawings compose() made; at login (refresh_layer) the folder it made when the look was applied.
         drawn = ASSETS_NOW.get((slot, m["id"])) or build_assets(slot, m, {
@@ -1096,7 +1096,10 @@ def xfce_layout(mods, sel, pins=None):
             own.append([XFCE_CLOCK, *xfce_center_clock(sel)])
 
         if any("workspaces" in items for items in lay.values()):
-            own.append([XFCE_PAGER, "pager", {k: list(v) for k, v in XFCE_PAGER_SETTINGS.items()}])
+            if "workspaces-1" in plugin_features():  # caramos-workspaces: the dot in use longer, as on Cinnamon
+                own.append([XFCE_PAGER, "caramos-workspaces", {"style": ["string", o.get("workspaces", "dots")]}])
+            else:
+                own.append([XFCE_PAGER, "pager", {k: list(v) for k, v in XFCE_PAGER_SETTINGS.items()}])
 
         if any("appname" in items for items in lay.values()) and "appname-1" in plugin_features():
             own.append([XFCE_APPNAME, "caramos-appname", {"bold": ["bool", bool(o.get("bold", True))]}])
@@ -2156,8 +2159,10 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "panels": panels, "lotus": xfce_lotus(panels, variant),
             "clock": xfce_clock(sel),
             "status-time": xfce_status_time(mods, sel),
-            "workspace-numbers": any("workspaces" in z and o.get("workspaces") == "numbers"
-                                     for _, _, o, lay in bars(mods, sel) for z in lay.values()),
+            # The pager shows the workspaces' names: "Số" names them; caramos-workspaces draws its numbers itself.
+            "workspace-numbers": "workspaces-1" not in plugin_features() and any(
+                "workspaces" in z and o.get("workspaces") == "numbers" for _, _, o, lay in bars(mods, sel)
+                for z in lay.values()),
             "dock": {"icon": int(sel["taskbar"].get("icon", 32)), "indicator": sel["taskbar"].get("indicator", "dot"),
                      "color": mods["windows"][sel["windows"]["use"]]["palette"][variant]["ACCENT"],
                      "inactive": mods["windows"][sel["windows"]["use"]]["palette"][variant]["SUBTEXT"],
