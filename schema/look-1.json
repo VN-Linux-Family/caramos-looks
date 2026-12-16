@@ -1027,6 +1027,18 @@
          "maxLength": 255,
          "pattern": "^[^/.][^/]*$"
         },
+        "blur": {
+         "enum": [
+          "none",
+          "soft",
+          "strong"
+         ]
+        },
+        "dim": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 60
+        },
         "fit": {
          "enum": [
           "system",
