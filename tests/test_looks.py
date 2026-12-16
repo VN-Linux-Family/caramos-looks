@@ -5436,3 +5436,40 @@ def test_nemo_desktop_starts_again_only_for_its_own_rules():
                              ).strip() == "label { color: blue; }"
     assert apply.desktop_css(".caramos-cc-card, label { color: red; }") == ".caramos-cc-card, label { color: red; }"
     assert apply.desktop_css(None) is None
+
+
+def test_the_lock_screen_follows_the_clock(tmp_path, monkeypatch):
+    """Đồng hồ: Cinnamon's lock screen (cinnamon-screensaver) like the bar's clock, in Vietnamese, still, hidden, with a
+    message; each setting only while picked, the account's own back after (follow_setting)."""
+    import apply
+    import words
+    monkeypatch.setattr(words, "TIME_LANG", "vi")
+    clock = {"use": "clock", "format": "caramos", "hours": "24", "seconds": False, "lock_clock": "system",
+             "lock_still": False, "lock_message": ""}
+    assert engine.lock_screen_look({"clock": clock}) == {}
+    keys = engine.lock_screen_look({"clock": {**clock, "lock_clock": "bar", "hours": "12", "seconds": True}})["lock"]
+    assert keys == {"show-clock": "true", "use-custom-format": "true", "time-format": "'%-I:%M:%S %p'",
+                    "date-format": "'%A, %-d tháng %-m'"}
+    assert engine.lock_screen_look({"clock": {**clock, "lock_clock": "bar"}})["lock"]["time-format"] == "'%H:%M'"
+    assert engine.lock_screen_look({"clock": {**clock, "lock_clock": "hide", "lock_still": True}}) == \
+        {"lock": {"show-clock": "false"}}  # nothing to hold still
+    msg = engine.lock_screen_look({"clock": {**clock, "lock_still": True, "lock_message": "Gọi 0912 'Lan' <3"}})
+    assert msg == {"lock": {"floating-widgets": "false", "default-message": "\"Gọi 0912 'Lan' <3\""}}
+    monkeypatch.setattr(words, "TIME_LANG", "en")
+    assert engine.lock_screen_look({"clock": {**clock, "lock_clock": "bar"}})["lock"]["date-format"] == "'%A, %B %-e'"
+    # The message: one line, at most 80, empty is "none"; the schema the same.
+    o = next(o for o in MODS["clock"]["clock"]["options"] if o["key"] == "lock_message")
+    sel = engine.resolve(MODS, {"clock": {"use": "clock", "lock_message": "  "}}, "light")
+    assert sel["clock"]["lock_message"] == "" and o["empty"] and o["max"] == 80
+    assert engine.resolve(MODS, {"clock": {"use": "clock", "lock_message": "a\nb"}}, "light")["clock"]["lock_message"] == ""
+    # apply: written while picked, the account's own back after.
+    monkeypatch.setattr(apply, "LOOK_SET", tmp_path / "look-set.json")
+    store = {"show-clock": "true", "use-custom-format": "false", "time-format": "'%H:%M'",
+             "date-format": "'%A %B %-e'", "floating-widgets": "true", "default-message": "''"}
+    monkeypatch.setattr(apply, "run", lambda *a: store[a[-1]])
+    monkeypatch.setattr(apply, "gset", lambda schema, key, v: store.__setitem__(key, v))
+    before = dict(store)
+    apply.set_lock_screen({"lock": {"show-clock": "false", "default-message": "'Gọi 0912'"}})
+    assert store["show-clock"] == "false" and store["default-message"] == "'Gọi 0912'"
+    apply.set_lock_screen({})
+    assert store == before

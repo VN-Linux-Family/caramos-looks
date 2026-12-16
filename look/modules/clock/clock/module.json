@@ -118,6 +118,75 @@
         "en": "Show seconds"
       },
       "default": false
+    },
+    {
+      "key": "lock_clock",
+      "type": "choice",
+      "label": {
+        "vi": "Đồng hồ trên màn hình khoá",
+        "en": "Clock on the lock screen"
+      },
+      "default": "system",
+      "xfce": false,
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "bar",
+          "label": {
+            "vi": "Như đồng hồ trên thanh",
+            "en": "As the clock on the bar"
+          }
+        },
+        {
+          "value": "hide",
+          "label": {
+            "vi": "Ẩn",
+            "en": "Hidden"
+          }
+        }
+      ]
+    },
+    {
+      "key": "lock_still",
+      "type": "switch",
+      "label": {
+        "vi": "Đồng hồ đứng yên",
+        "en": "Clock stays still"
+      },
+      "description": {
+        "vi": "Đồng hồ trên màn hình khoá không trôi quanh màn hình",
+        "en": "The lock screen's clock does not drift around the screen"
+      },
+      "default": false,
+      "xfce": false,
+      "applies": {
+        "lock_clock": [
+          "system",
+          "bar"
+        ]
+      }
+    },
+    {
+      "key": "lock_message",
+      "type": "text",
+      "label": {
+        "vi": "Lời nhắn trên màn hình khoá",
+        "en": "Message on the lock screen"
+      },
+      "description": {
+        "vi": "Ví dụ số điện thoại, để ai nhặt được máy gọi lại. Để trống: không có",
+        "en": "A phone number, say, for whoever finds the computer. Empty: none"
+      },
+      "default": "",
+      "max": 80,
+      "empty": true,
+      "xfce": false
     }
   ]
 }
