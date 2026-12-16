@@ -837,6 +837,7 @@ TASKLIST_SETTINGS = {"show-labels": ("bool", True), "grouping": ("uint", 0), "fl
                      "show-handle": ("bool", False), "sort-order": ("uint", 1), "include-all-workspaces": ("bool", False)}
 XFCE_EDGES = {"bottom": 12, "top": 11, "left": 5}  # xfce4-panel's snap positions along a whole edge
 XFCE_ISLANDS = (("left", 8), ("center", 10), ("right", 4))  # bottom left, middle, right: CaramOS's three panels
+XFCE_ISLANDS_TOP = (("left", 6), ("center", 9), ("right", 2))  # the same along the top edge
 XFCE_HIDE = {"false": 0, "intel": 1, "true": 2}  # autohide-behavior: never, when a window covers it, always
 
 
@@ -900,9 +901,9 @@ def xfce_layout(mods, sel, pins=None):
         if kind == "islands":
             # The right island's icons are the tray's, 16 px (CaramOS's panel-3).
             panels += [{**base, "position": pos, "length": 1, "plugins": ids[z], **({"icon": 16} if z == "right" else {})}
-                       for z, pos in XFCE_ISLANDS if ids[z]]
+                       for z, pos in (XFCE_ISLANDS_TOP if side == "top" else XFCE_ISLANDS) if ids[z]]
         elif kind == "dock":
-            panels.append({**base, "position": 10 if side == "bottom" else XFCE_EDGES[side], "length": 1,
+            panels.append({**base, "position": {"bottom": 10, "top": 9}.get(side, XFCE_EDGES[side]), "length": 1,
                            "plugins": ids["left"] + ids["center"] + ids["right"]})
         else:
             # Expanding separators push the zones apart; with one on each side the middle zone sits near the middle

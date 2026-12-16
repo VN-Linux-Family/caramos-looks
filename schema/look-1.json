@@ -601,6 +601,12 @@
          "minimum": 40,
          "maximum": 80
         },
+        "position": {
+         "enum": [
+          "bottom",
+          "top"
+         ]
+        },
         "radius": {
          "type": "integer",
          "minimum": 0,
@@ -679,6 +685,12 @@
           "left"
          ]
         },
+        "position": {
+         "enum": [
+          "bottom",
+          "top"
+         ]
+        },
         "show_desktop": {
          "type": "boolean"
         },
@@ -751,6 +763,12 @@
          "enum": [
           "center",
           "left"
+         ]
+        },
+        "position": {
+         "enum": [
+          "bottom",
+          "top"
          ]
         },
         "color": {
