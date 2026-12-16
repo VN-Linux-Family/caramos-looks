@@ -108,6 +108,7 @@ def xf(tmp_path, monkeypatch):
     monkeypatch.setattr(xfce, "WHISKER_BEFORE", tmp_path / "whisker-before.json")
     monkeypatch.setattr(apply, "FONT_MARK", tmp_path / "font.json")
     monkeypatch.setattr(apply, "MONO_MARK", tmp_path / "mono-font.json")
+    monkeypatch.setattr(apply, "STATE", tmp_path / "state")  # xfce.TERMINAL_MARK, never the account's
     monkeypatch.setattr(motion, "CONF", tmp_path / "look")  # never the motion level of the account running the tests
     monkeypatch.setattr(motion, "STATE", tmp_path / "look" / "motion.json")
     monkeypatch.setattr(xfce, "DOCKLIKE", tmp_path / "panel" / "docklike-2.rc")
@@ -536,6 +537,27 @@ def test_title_bar_buttons_and_the_monospace_font_on_xfce(xf, monkeypatch):
     assert xf.value("xsettings", "/Gtk/MonospaceFontName") == "Noto Sans Mono 11"
     xfce.apply(look, orig)
     assert xf.value("xsettings", "/Gtk/MonospaceFontName") == "Monospace 11" and not apply.MONO_MARK.exists()
+
+
+def test_xfce_terminal_takes_the_monospace_font_while_one_is_picked(xf, monkeypatch, tmp_path):
+    """Xfce's Terminal keeps its own font unless "Dùng phông chữ hệ thống" is on (VM 16/12: JetBrains Mono picked, the
+    Terminal stayed Monospace 10). On while "Phông chữ đều" picks a font, then as it was."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    look, orig = look_for("win-light")
+    xfce.apply({**look, "mono-font": "JetBrains Mono"}, orig)
+    assert xf.value("xfce4-terminal", "/font-use-system") == "true"
+    xfce.apply({**look, "mono-font": "IBM Plex Mono"}, orig)
+    xfce.apply(look, orig)
+    assert ("xfce4-terminal", "/font-use-system") not in xf.own  # unset before, unset again
+    xfce.put("xfce4-terminal", "/font-use-system", "bool", False)  # the account's own choice
+    xfce.apply({**look, "mono-font": "JetBrains Mono"}, orig)
+    xfce.apply(look, orig)
+    assert xf.value("xfce4-terminal", "/font-use-system") == "false"
+    xfce.apply({**look, "mono-font": "JetBrains Mono"}, orig)
+    xfce.put("xfce4-terminal", "/font-use-system", "bool", False)  # turned off by hand meanwhile: stays off
+    xfce.apply(look, orig)
+    assert xf.value("xfce4-terminal", "/font-use-system") == "false"
+    assert not (apply.STATE / xfce.TERMINAL_MARK).exists()
 
 
 def test_a_wallpaper_changed_by_hand_stays_on_xfce(xf, monkeypatch):

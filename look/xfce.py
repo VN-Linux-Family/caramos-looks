@@ -42,6 +42,7 @@ CSS_IMPORT = re.compile(r'@import\s+(["\'])(?![a-zA-Z][a-zA-Z0-9+.-]*:)([^"\']+)
 
 WM_RIGHT = "O|HMC"  # CaramOS Xfce's own (xfwm4.xml): the window menu at the left, the three buttons at the right
 WM_LEFT = "CHM|"     # close, minimise, maximise at the left, as macOS has them
+TERMINAL_MARK = "xfce-terminal-font.json"  # in apply.STATE: Terminal's "Dùng phông chữ hệ thống" before the look's
 # "Nút trên thanh tiêu đề" other than all three: the same layouts without the buttons left out (H minimise, M maximise)
 WM_KEEP = {"min_close": "M", "close": "HM"}
 SHADOW_OPACITY = {"soft": 35, "medium": 60}  # xfwm4's frame shadow; CaramOS's own is 50 (xfwm4.xml)
@@ -385,6 +386,32 @@ def set_mono_font(family):
                            capture_output=True)
     cinnamon.follow_font({"family": family} if family else None, get("xsettings", "/Gtk/MonospaceFontName"), write,
                          cinnamon.MONO_MARK)
+    terminal_follows(bool(family))
+
+
+def terminal_follows(on):
+    """Xfce's Terminal keeps its own font (Monospace 10) unless "Dùng phông chữ hệ thống" is on: on while the look
+    picks "Phông chữ đều", then back as it was (TERMINAL_MARK holds that; changed by hand meanwhile, it stays)."""
+    import apply as cinnamon
+    mark = cinnamon.STATE / TERMINAL_MARK
+    if on:
+        if not mark.exists():
+            mark.parent.mkdir(parents=True, exist_ok=True)
+            mark.write_text(json.dumps({"was": get("xfce4-terminal", "/font-use-system")}), encoding="utf-8")
+        put("xfce4-terminal", "/font-use-system", "bool", True)
+        return
+    if not mark.exists():
+        return
+    try:
+        was = json.loads(mark.read_text(encoding="utf-8")).get("was")
+    except ValueError:
+        was = None
+    if get("xfce4-terminal", "/font-use-system") == "true":  # not turned off by hand since
+        if was is None:
+            reset("xfce4-terminal", "/font-use-system")
+        else:
+            put("xfce4-terminal", "/font-use-system", "bool", was == "true")
+    mark.unlink()
 
 
 def gget(schema, key):
