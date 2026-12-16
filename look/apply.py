@@ -2064,12 +2064,26 @@ def user_gtk(text):
 
 
 def desktop_files():
-    """What nemo-desktop reads only when it starts: the account's gtk.css and the desktop's icon sizes."""
+    """What nemo-desktop reads only when it starts: the account's gtk.css, but for the rules only Control Center's
+    widgets match (.caramos-cc-*, light and dark ones on the caramos look), and the desktop's icon sizes. So a light/
+    dark switch that keeps the wallpaper, and so the colour of the desktop's labels, does not start it again."""
     try:
         text = USER_GTK.read_text(encoding="utf-8")
     except OSError:
         text = None
-    return text, desktop_zooms()
+    return desktop_css(text), desktop_zooms()
+
+
+def desktop_css(text):
+    """gtk.css without the rules every selector of which names a .caramos-cc-* widget."""
+    if text is None:
+        return None
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+
+    def rule(m):
+        selectors = [x.strip() for x in m.group(1).split(",")]
+        return "" if all("caramos-cc" in x for x in selectors if x) else m.group(0)
+    return re.sub(r"([^{}]+)\{[^{}]*\}", rule, text)
 
 
 def nemo_desktop_running():
