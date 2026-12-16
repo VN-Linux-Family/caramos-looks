@@ -1220,6 +1220,26 @@ def launcher_options(sel):
     return {k: v for k, v in out.items() if v != LN_DEFAULTS[k]}
 
 
+def launcher2_options(mods, sel, variant):
+    """The launcher's "Mục đang chọn", "Viền bảng" and "Phông chữ" for caramos-launcher with launcher-2 on Xfce:
+    {property: value} of those not at the plugin's defaults (select fill, border hairline, the theme's selection
+    colour, the system font); "select-color" CaramOS green (LNMARK) when the outline or the border is green, as on
+    Cinnamon (style.css)."""
+    sm = sel["start-menu"]
+    if sm["use"] != "launcher" or "launcher-2" not in plugin_features():
+        return {}
+    out = {}
+    if sm.get("select", "fill") != "fill":
+        out["select"] = sm["select"]
+    if sm.get("border", "hairline") != "hairline":
+        out["border"] = sm["border"]
+    if out.get("select") == "outline" or out.get("border") == "accent":
+        out["select-color"] = by_variant(mods["start-menu"]["launcher"]["vars"], variant)["LNMARK"]
+    if sm.get("font", "system") != "system":
+        out["font"] = sm["font"]
+    return out
+
+
 # Launchpad's and the Windows 11 Start's options, for launchpad.js and winstart.js (apply.LP_OPTIONS, WS_OPTIONS): only
 # those not at their default, so that a look without them leaves no file.
 LP_DEFAULTS = {"columns": 7, "rows": 5, "groups": "folders"}
@@ -2009,7 +2029,8 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "logo": str(start_logo(mods, sel, variant)[0]) if sb["use"] == "khe" else None,  # Whisker: never turns
             "view": XFCE_CM_VIEW.get(cinnamenu_options(sel).get("view"), XFCE_VIEW.get(sel["start-menu"]["use"])),
             "launcher": sel["start-menu"]["use"] == "launcher",  # the Start button: caramos-launcher, else Whisker
-            **({"launcher-options": launcher_options(sel)} if launcher_options(sel) else {}),
+            **({"launcher-options": {**launcher_options(sel), **launcher2_options(mods, sel, variant)}}
+               if launcher_options(sel) or launcher2_options(mods, sel, variant) else {}),
             **({"start-label": start_label(sel)} if start_label(sel) and "launcher-2" in plugin_features() else {}),
             **cc_tiles_xfce(mods, sel),
             **({"today-options": today_options(sel)} if sel["today"]["use"] == "today" and today_options(sel) else {}),
