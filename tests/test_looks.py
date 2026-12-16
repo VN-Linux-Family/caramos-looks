@@ -708,7 +708,8 @@ def test_font_and_text_size_picked_in_advanced(tmp_path, monkeypatch):
             for m in MODS["windows"].values()}
     assert len(opts) == 1
     fonts = [c["value"] for o in json.loads(opts.pop()) if o["key"] == "font" for c in o["choices"]]
-    assert fonts == ["system", "Be Vietnam Pro", "Noto Sans", "Ubuntu Sans", "Ubuntu", "DejaVu Sans", "Liberation Sans"]
+    assert fonts == ["system", "Be Vietnam Pro", "Noto Sans", "Ubuntu Sans", "Ubuntu", "DejaVu Sans", "Liberation Sans",
+                     "Noto Sans Mono", "Liberation Mono"]
     assert apply.split_font("Be Vietnam Pro Bold 10") == ("Be Vietnam Pro", ["Bold"], 10.0)
     assert apply.split_font("Ubuntu Sans 9.5") == ("Ubuntu Sans", [], 9.5)
     assert apply.with_font("Be Vietnam Pro 10", "Noto Sans") == "Noto Sans 10"
@@ -743,6 +744,74 @@ def test_font_and_text_size_picked_in_advanced(tmp_path, monkeypatch):
                              "light")
         assert engine.font_pick(sel) == want
         assert engine.xfce_look(MODS, sel, "light", {"wallpapers": {}}, "", None)["font"] == want
+
+
+# The window options of building-blocks-gap 9 (Cửa sổ): left out of a look, they are their defaults.
+WINDOW_NEW = ("title_buttons", "mono_font")
+
+
+@pytest.mark.parametrize("pid", PRESETS)
+def test_new_window_options_change_no_preset(pid):
+    """Every look the chooser has stays as it was: the new window options at their defaults (all three buttons, the
+    account's monospace font) build the same look as a selection without them (an older .caramos-look)."""
+    p = engine.load_preset(pid)
+    if p.get("restore"):
+        return
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
+    for variant in VARIANTS:
+        sel = engine.resolve(MODS, p["modules"], variant)
+        old = json.loads(json.dumps(sel))
+        for key in WINDOW_NEW:
+            assert key in sel["windows"]
+            del old["windows"][key]
+        assert engine.build_look(MODS, sel, variant, orig, p.get("pins")) == \
+            engine.build_look(MODS, old, variant, orig, p.get("pins"))
+        assert engine.xfce_look(MODS, sel, variant, orig, "", p.get("pins")) == \
+            engine.xfce_look(MODS, old, variant, orig, "", p.get("pins"))
+        assert engine.compose(MODS, sel, variant) == engine.compose(MODS, old, variant)
+
+
+def test_title_bar_buttons_and_the_monospace_font(tmp_path, monkeypatch):
+    """"Nút trên thanh tiêu đề" (all three, minimise and close, close only) on either side, the new title fonts, and
+    "Phông chữ đều" (Terminal, code): the same in every window style."""
+    import apply
+    keys = ("buttons", "title_buttons", "title", "mono_font")
+    opts = {json.dumps([o for o in m["options"] if o["key"] in keys], sort_keys=True) for m in MODS["windows"].values()}
+    assert len(opts) == 1
+    opts = {o["key"]: o for o in json.loads(opts.pop())}
+    assert [c["value"] for c in opts["title_buttons"]["choices"]] == ["all", "min_close", "close"]
+    # Only monospace fonts CaramOS has with every Vietnamese letter (fc-list on 1.5.4): Ubuntu Sans Mono, Ubuntu Mono and
+    # DejaVu Sans Mono lack some (ả, ẳ, ồ...), which then come from another font.
+    assert [c["value"] for c in opts["mono_font"]["choices"]] == ["system", "Noto Sans Mono", "Liberation Mono"]
+    assert opts["mono_font"]["advanced"] and not opts["title_buttons"].get("advanced")
+    titles = [c["value"] for c in opts["title"]["choices"]]
+    assert titles[:3] == ["caramos", "Be Vietnam Pro SemiBold 10", "Be Vietnam Pro 9.5"]
+    assert all(apply.split_font(t)[2] == 10 for t in titles[3:])  # with 10 pt text (apply.TITLE_BASE)
+    for side, which, want in (("right", "all", ":minimize,maximize,close"), ("left", "all", "close,minimize,maximize:"),
+                              ("right", "min_close", ":minimize,close"), ("left", "min_close", "close,minimize:"),
+                              ("right", "close", ":close"), ("left", "close", "close:")):
+        sel = engine.resolve(MODS, active_look("win-light", windows={"buttons": side, "title_buttons": which})[
+            "modules"], "light")
+        orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
+        assert engine.build_look(MODS, sel, "light", orig, None)["buttons"] == want
+        xl = engine.xfce_look(MODS, sel, "light", orig, "", None)
+        assert xl["buttons"] == side and xl.get("title-buttons") == (None if which == "all" else which)
+    sel = engine.resolve(MODS, active_look("win-light", windows={"mono_font": "Noto Sans Mono"})["modules"], "light")
+    assert engine.build_look(MODS, sel, "light", orig, None)["mono-font"] == "Noto Sans Mono"
+    assert engine.xfce_look(MODS, sel, "light", orig, "", None)["mono-font"] == "Noto Sans Mono"
+    # Cinnamon: GNOME's monospace font (Terminal reads it); the size stays the account's, none picked puts it back.
+    monkeypatch.setattr(apply, "MONO_MARK", tmp_path / "mono-font.json")
+    mono = ["'Ubuntu Sans Mono 13'"]
+    monkeypatch.setattr(apply, "run", lambda *a: mono[0])
+    monkeypatch.setattr(apply, "gset", lambda s, k, v: mono.__setitem__(0, f"'{v}'"))
+    apply.set_mono_font("Liberation Mono")
+    assert mono[0] == "'Liberation Mono 13'"
+    apply.set_mono_font("Noto Sans Mono")
+    assert mono[0] == "'Noto Sans Mono 13'"
+    apply.set_mono_font(None)
+    assert mono[0] == "'Ubuntu Sans Mono 13'" and not apply.MONO_MARK.exists()
+    apply.set_mono_font(None)
+    assert mono[0] == "'Ubuntu Sans Mono 13'"
 
 
 def test_next_applet_id_stays_above_the_looks(monkeypatch):

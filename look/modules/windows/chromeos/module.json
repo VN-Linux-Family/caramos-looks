@@ -37,6 +37,38 @@
       ]
     },
     {
+      "key": "title_buttons",
+      "type": "choice",
+      "label": {
+        "vi": "Nút trên thanh tiêu đề",
+        "en": "Title bar buttons"
+      },
+      "default": "all",
+      "choices": [
+        {
+          "value": "all",
+          "label": {
+            "vi": "Thu nhỏ, phóng to, đóng",
+            "en": "Minimize, maximize, close"
+          }
+        },
+        {
+          "value": "min_close",
+          "label": {
+            "vi": "Thu nhỏ và đóng",
+            "en": "Minimize and close"
+          }
+        },
+        {
+          "value": "close",
+          "label": {
+            "vi": "Chỉ nút đóng",
+            "en": "Close only"
+          }
+        }
+      ]
+    },
+    {
       "key": "title",
       "type": "choice",
       "label": {
@@ -64,6 +96,27 @@
           "label": {
             "vi": "Thường, nhỏ",
             "en": "Regular, small"
+          }
+        },
+        {
+          "value": "Be Vietnam Pro Medium 10",
+          "label": {
+            "vi": "Vừa đậm",
+            "en": "Medium"
+          }
+        },
+        {
+          "value": "Noto Sans Bold 10",
+          "label": {
+            "vi": "Noto Sans, đậm",
+            "en": "Noto Sans, bold"
+          }
+        },
+        {
+          "value": "Noto Sans Mono Bold 10",
+          "label": {
+            "vi": "Chữ đều, đậm",
+            "en": "Monospace, bold"
           }
         }
       ]
@@ -158,6 +211,20 @@
             "vi": "Liberation Sans (như Arial)",
             "en": "Liberation Sans (like Arial)"
           }
+        },
+        {
+          "value": "Noto Sans Mono",
+          "label": {
+            "vi": "Noto Sans Mono",
+            "en": "Noto Sans Mono"
+          }
+        },
+        {
+          "value": "Liberation Mono",
+          "label": {
+            "vi": "Liberation Mono",
+            "en": "Liberation Mono"
+          }
         }
       ]
     },
@@ -204,6 +271,39 @@
           "label": {
             "vi": "Rất lớn (12)",
             "en": "Extra large (12)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "mono_font",
+      "type": "choice",
+      "label": {
+        "vi": "Phông chữ đều (Terminal, mã)",
+        "en": "Monospace font (Terminal, code)"
+      },
+      "default": "system",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "Noto Sans Mono",
+          "label": {
+            "vi": "Noto Sans Mono",
+            "en": "Noto Sans Mono"
+          }
+        },
+        {
+          "value": "Liberation Mono",
+          "label": {
+            "vi": "Liberation Mono",
+            "en": "Liberation Mono"
           }
         }
       ]
