@@ -95,6 +95,24 @@
        "properties": {
         "use": {
          "const": "caramos"
+        },
+        "tiles": {
+         "type": "array",
+         "uniqueItems": true,
+         "items": {
+          "enum": [
+           "wired",
+           "wifi",
+           "vpn",
+           "bluetooth",
+           "dark",
+           "night-light",
+           "power-mode",
+           "accent",
+           "dnd",
+           "taskbar"
+          ]
+         }
         }
        }
       },
@@ -107,6 +125,24 @@
        "properties": {
         "use": {
          "const": "quick"
+        },
+        "tiles": {
+         "type": "array",
+         "uniqueItems": true,
+         "items": {
+          "enum": [
+           "wired",
+           "wifi",
+           "vpn",
+           "bluetooth",
+           "dark",
+           "night-light",
+           "power-mode",
+           "accent",
+           "dnd",
+           "taskbar"
+          ]
+         }
         }
        }
       },
@@ -119,6 +155,24 @@
        "properties": {
         "use": {
          "const": "tahoe"
+        },
+        "tiles": {
+         "type": "array",
+         "uniqueItems": true,
+         "items": {
+          "enum": [
+           "wired",
+           "wifi",
+           "vpn",
+           "bluetooth",
+           "dark",
+           "night-light",
+           "power-mode",
+           "accent",
+           "dnd",
+           "taskbar"
+          ]
+         }
         }
        }
       },
@@ -131,6 +185,24 @@
        "properties": {
         "use": {
          "const": "win11"
+        },
+        "tiles": {
+         "type": "array",
+         "uniqueItems": true,
+         "items": {
+          "enum": [
+           "wired",
+           "wifi",
+           "vpn",
+           "bluetooth",
+           "dark",
+           "night-light",
+           "power-mode",
+           "accent",
+           "dnd",
+           "taskbar"
+          ]
+         }
         }
        }
       }

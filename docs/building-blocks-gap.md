@@ -407,6 +407,13 @@ Hôm nay `quick`, `tahoe`, `win11` và `caramos` không có lựa chọn nào. T
 
 `tiles` cần một kiểu lựa chọn mới, `set`: danh sách công tắc, lưu dạng mảng.
 
+**Đã làm (16/12): `tiles` ("Ô trong bảng") ở cả bốn module, kiểm trên máy ảo 1.5.4.**
+- Kiểu lựa chọn `set` đã có: trang hiện một hàng mở ra được, mỗi lựa chọn một công tắc, dòng phụ đếm "8/10 đang bật". Giá trị là mảng các ô đang bật, theo thứ tự của `choices`. Schema: mảng `uniqueItems`. Các kiểu lựa chọn cũ vẫn vẽ y như trước (test so với `tests/option-rows.json`). `right_order` và thứ tự cài đặt nhanh dùng lại được kiểu này.
+- Mã ô giống plugin Xfce (`cc-tiles`): `wired`, `wifi`, `vpn`, `bluetooth`, `dark`, `night-light`, `power-mode`, `accent`, `dnd`, `taskbar`. Thứ tự cố định như hôm nay; mảng chỉ để lọc, không đổi thứ tự.
+- Cinnamon: bản chép Control Center có thêm `_caramosTiles(...)`, cộng với bản vá `quick` hay `tahoe` nếu có. Ô tắt bị ẩn tại chỗ và giữ ẩn khi applet hiện lại (cắm dây mạng). Hàng không còn ô nào thì ẩn luôn. Ô `taskbar` là ô cuối của hàng: CaramOS Looks trong applet mới, Thanh tác vụ trong applet cũ. Bật đủ cả mười ô thì không chép, nên các look có sẵn không đổi.
+- Xfce: plugin có `cc-tiles` thì nhận `/plugins/plugin-5/tiles`, mảng chuỗi các ô đang bật. Mảng rỗng ghi bằng Xfconf qua D-Bus, vì xfconf-query không tạo được mảng rỗng. Bật đủ, hay plugin không có `cc-tiles`, thì bỏ thuộc tính. Trang Control Center vẫn ẩn trên Xfce (`XFCE_SLOTS_OFF`). Khi plugin có `cc-tiles`, cần mở trang ra và chỉ hiện "Ô trong bảng" (các kiểu của Cinnamon không dùng trên Xfce).
+- Chưa làm: `tile_order`, `sliders`, `transparency`, `radius`, `date_footer`; các ô mới (Chụp màn hình, Bàn phím ảo).
+
 **Cinnamon:** bộ vá của bản chép Control Center, như 3.2.
 
 **Xfce:**

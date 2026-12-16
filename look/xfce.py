@@ -182,6 +182,15 @@ def put(channel, prop, typ, value):
         raise OSError(f"xfconf-query {channel} {prop}: {r.stderr.strip()}")
 
 
+def put_empty(channel, prop):
+    """An empty array: xfconf-query makes none (an array needs a value), Xfconf's own call does."""
+    r = subprocess.run(["gdbus", "call", "--session", "--dest", "org.xfce.Xfconf", "--object-path", "/org/xfce/Xfconf",
+                        "--method", "org.xfce.Xfconf.SetProperty", channel, prop, "<@av []>"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise OSError(f"Xfconf {channel} {prop}: {r.stderr.strip()}")
+
+
 def fmt(v):
     if isinstance(v, bool):
         return "true" if v else "false"
@@ -577,6 +586,7 @@ def apply(look, orig):
         caramos_panels(orig.get("pins"), start)
     write_clock(look.get("clock"))
     write_launcher(look.get("launcher-options"), start)
+    write_cc_tiles(look.get("cc-tiles"))
     write_workspace_names(look.get("workspace-numbers"))
     use_start_button(start)
     gset("org.x.apps.portal", "color-scheme", "prefer-dark" if look.get("dark") else "default")
@@ -735,6 +745,20 @@ def write_launcher(options, start):
                 reset(PANEL, f"{WHISKER}/{key}")
         else:
             put(PANEL, f"{WHISKER}/{key}", typ, value)
+
+
+def write_cc_tiles(tiles):
+    """"Ô trong bảng" on the Control Center of xfce4-caramos-plugin with cc-tiles: the tiles it shows (engine.xfce_look's
+    "cc-tiles", in the plugin's order; [] hides them all, the sliders stay). None, or a plugin without cc-tiles: every
+    tile, as the plugin has them by default (unset)."""
+    import engine
+    at = f"/plugins/plugin-{engine.XFCE_ITEMS['control-center']}/tiles"
+    if tiles is None or "cc-tiles" not in engine.plugin_features():
+        reset(PANEL, at)
+    elif tiles:
+        put(PANEL, at, "string", list(tiles))
+    else:
+        put_empty(PANEL, at)
 
 
 def write_own(panels):

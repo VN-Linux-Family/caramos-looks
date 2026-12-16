@@ -1287,6 +1287,37 @@ def test_the_launcher_options_come_to_xfce_with_the_plugin(xf):
     assert ("xfce4-panel", f"{w}/columns") not in xf.own
 
 
+def test_the_control_center_tiles_come_to_xfce_with_the_plugin(xf, monkeypatch):
+    """"Ô trong bảng" on Xfce once xfce4-caramos-plugin has cc-tiles: the page shows it, and the Control Center gets
+    the tiles shown as its "tiles" (in the plugin's order; [] for none, the sliders stay). Every tile on, another look
+    or a plugin without cc-tiles: the property goes (the plugin's own: all)."""
+    opt = next(o for o in MODS["control-center"]["caramos"]["options"] if o["key"] == "tiles")
+    assert engine.xfce_off(opt)
+    engine.PLUGIN_FEATURES.write_text("clock-1\ncc-tiles\n")
+    assert not engine.xfce_off(opt)
+
+    def look(tiles):
+        modules = json.loads(json.dumps(engine.load_preset("caramos-dark")["modules"]))
+        modules["control-center"]["tiles"] = tiles
+        return engine.xfce_look(MODS, engine.resolve(MODS, modules, "dark"), "dark", {}, "")
+    assert "cc-tiles" not in look(opt["default"]) and "cc-tiles" not in look_for("caramos-dark")[0]
+    assert look(["vpn", "wifi", "dnd"])["cc-tiles"] == ["wifi", "vpn", "dnd"]
+    assert look([])["cc-tiles"] == []
+    at = ("xfce4-panel", "/plugins/plugin-5/tiles")
+    xfce.write_cc_tiles(["wifi", "vpn", "dnd"])
+    assert xf.own[at] == ["wifi", "vpn", "dnd"]
+    empty = []
+    monkeypatch.setattr(xfce, "put_empty", lambda channel, prop: empty.append((channel, prop)))
+    xfce.write_cc_tiles([])
+    assert empty == [at]
+    xfce.write_cc_tiles(None)
+    assert at not in xf.own
+    xf.own[at] = ["wifi"]
+    engine.PLUGIN_FEATURES.write_text("clock-1\n")
+    xfce.write_cc_tiles(["wifi"])
+    assert at not in xf.own
+
+
 def test_the_workspaces_have_numbers_on_xfce(xf):
     """"Không gian làm việc: Số" on Xfce: the pager shows the workspaces' names, so the look names them "1", "2"...
     (as many as there are) and gives the account's own names back with "Chấm", another look or CaramOS's own."""

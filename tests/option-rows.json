@@ -1,0 +1,4998 @@
+{
+ "switch": {
+  "kind": "SwitchRow",
+  "title": "Nhãn",
+  "subtitle": "",
+  "active": true,
+  "tooltip-text": null,
+  "css-classes": [
+   "activatable"
+  ],
+  "visible": true,
+  "sensitive": true,
+  "width-request": -1,
+  "height-request": -1,
+  "margin-top": 0,
+  "margin-bottom": 0,
+  "margin-start": 0,
+  "margin-end": 0,
+  "halign": 0,
+  "valign": 0,
+  "hexpand": false,
+  "vexpand": false,
+  "icon-name": null,
+  "activatable": true,
+  "children": [
+   {
+    "kind": "Box",
+    "tooltip-text": null,
+    "css-classes": [
+     "header",
+     "horizontal"
+    ],
+    "visible": true,
+    "sensitive": true,
+    "width-request": -1,
+    "height-request": -1,
+    "margin-top": 0,
+    "margin-bottom": 0,
+    "margin-start": 0,
+    "margin-end": 0,
+    "spacing": 0,
+    "halign": 0,
+    "valign": 3,
+    "hexpand": false,
+    "vexpand": false,
+    "homogeneous": false,
+    "orientation": 0,
+    "children": [
+     {
+      "kind": "Box",
+      "tooltip-text": null,
+      "css-classes": [
+       "horizontal",
+       "prefixes"
+      ],
+      "visible": false,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "spacing": 0,
+      "halign": 0,
+      "valign": 0,
+      "hexpand": false,
+      "vexpand": false,
+      "homogeneous": false,
+      "orientation": 0
+     },
+     {
+      "kind": "Image",
+      "tooltip-text": null,
+      "css-classes": [
+       "icon"
+      ],
+      "visible": false,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "halign": 0,
+      "valign": 3,
+      "hexpand": false,
+      "vexpand": false,
+      "icon-name": null,
+      "pixel-size": -1
+     },
+     {
+      "kind": "Box",
+      "tooltip-text": null,
+      "css-classes": [
+       "title",
+       "vertical"
+      ],
+      "visible": true,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "spacing": 0,
+      "halign": 0,
+      "valign": 3,
+      "hexpand": true,
+      "vexpand": false,
+      "homogeneous": false,
+      "orientation": 1,
+      "children": [
+       {
+        "kind": "Label",
+        "label": "Nhãn",
+        "tooltip-text": null,
+        "css-classes": [
+         "title"
+        ],
+        "xalign": 0.0,
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "ellipsize": 0,
+        "max-width-chars": -1
+       },
+       {
+        "kind": "Label",
+        "label": "",
+        "tooltip-text": null,
+        "css-classes": [
+         "subtitle"
+        ],
+        "xalign": 0.0,
+        "visible": false,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "ellipsize": 0,
+        "max-width-chars": -1
+       }
+      ]
+     },
+     {
+      "kind": "Box",
+      "tooltip-text": null,
+      "css-classes": [
+       "horizontal",
+       "suffixes"
+      ],
+      "visible": true,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "spacing": 0,
+      "halign": 0,
+      "valign": 0,
+      "hexpand": false,
+      "vexpand": false,
+      "homogeneous": false,
+      "orientation": 0,
+      "children": [
+       {
+        "kind": "Switch",
+        "active": true,
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 3,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Image",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "icon-name": "switch-on-symbolic",
+          "pixel-size": -1
+         },
+         {
+          "kind": "Image",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "icon-name": "switch-off-symbolic",
+          "pixel-size": -1
+         },
+         {
+          "kind": "GtkGizmo",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "choice": {
+  "kind": "ComboRow",
+  "title": "Nhãn",
+  "subtitle": "",
+  "selected": 1,
+  "tooltip-text": null,
+  "css-classes": [
+   "combo",
+   "activatable"
+  ],
+  "visible": true,
+  "sensitive": true,
+  "width-request": -1,
+  "height-request": -1,
+  "margin-top": 0,
+  "margin-bottom": 0,
+  "margin-start": 0,
+  "margin-end": 0,
+  "halign": 0,
+  "valign": 0,
+  "hexpand": false,
+  "vexpand": false,
+  "icon-name": null,
+  "activatable": true,
+  "children": [
+   {
+    "kind": "Box",
+    "tooltip-text": null,
+    "css-classes": [
+     "header",
+     "horizontal"
+    ],
+    "visible": true,
+    "sensitive": true,
+    "width-request": -1,
+    "height-request": -1,
+    "margin-top": 0,
+    "margin-bottom": 0,
+    "margin-start": 0,
+    "margin-end": 0,
+    "spacing": 0,
+    "halign": 0,
+    "valign": 3,
+    "hexpand": false,
+    "vexpand": false,
+    "homogeneous": false,
+    "orientation": 0,
+    "children": [
+     {
+      "kind": "Box",
+      "tooltip-text": null,
+      "css-classes": [
+       "horizontal",
+       "prefixes"
+      ],
+      "visible": false,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "spacing": 0,
+      "halign": 0,
+      "valign": 0,
+      "hexpand": false,
+      "vexpand": false,
+      "homogeneous": false,
+      "orientation": 0
+     },
+     {
+      "kind": "Image",
+      "tooltip-text": null,
+      "css-classes": [
+       "icon"
+      ],
+      "visible": false,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "halign": 0,
+      "valign": 3,
+      "hexpand": false,
+      "vexpand": false,
+      "icon-name": null,
+      "pixel-size": -1
+     },
+     {
+      "kind": "Box",
+      "tooltip-text": null,
+      "css-classes": [
+       "title",
+       "vertical"
+      ],
+      "visible": true,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "spacing": 0,
+      "halign": 0,
+      "valign": 3,
+      "hexpand": true,
+      "vexpand": false,
+      "homogeneous": false,
+      "orientation": 1,
+      "children": [
+       {
+        "kind": "Label",
+        "label": "Nhãn",
+        "tooltip-text": null,
+        "css-classes": [
+         "title"
+        ],
+        "xalign": 0.0,
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "ellipsize": 0,
+        "max-width-chars": -1
+       },
+       {
+        "kind": "Label",
+        "label": "",
+        "tooltip-text": null,
+        "css-classes": [
+         "subtitle"
+        ],
+        "xalign": 0.0,
+        "visible": false,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "ellipsize": 0,
+        "max-width-chars": -1
+       }
+      ]
+     },
+     {
+      "kind": "Box",
+      "tooltip-text": null,
+      "css-classes": [
+       "horizontal",
+       "suffixes"
+      ],
+      "visible": true,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "spacing": 0,
+      "halign": 0,
+      "valign": 0,
+      "hexpand": false,
+      "vexpand": false,
+      "homogeneous": false,
+      "orientation": 0,
+      "children": [
+       {
+        "kind": "ListView",
+        "tooltip-text": null,
+        "css-classes": [
+         "view",
+         "inline"
+        ],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 3,
+        "hexpand": false,
+        "vexpand": false,
+        "orientation": 1,
+        "children": [
+         {
+          "kind": "GtkListItemWidget",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false
+         }
+        ]
+       },
+       {
+        "kind": "Box",
+        "tooltip-text": null,
+        "css-classes": [
+         "horizontal"
+        ],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "spacing": 0,
+        "halign": 0,
+        "valign": 3,
+        "hexpand": false,
+        "vexpand": false,
+        "homogeneous": false,
+        "orientation": 0,
+        "children": [
+         {
+          "kind": "Image",
+          "tooltip-text": null,
+          "css-classes": [
+           "dropdown-arrow"
+          ],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "icon-name": "pan-down-symbolic",
+          "pixel-size": -1
+         },
+         {
+          "kind": "Popover",
+          "tooltip-text": null,
+          "css-classes": [
+           "background",
+           "menu"
+          ],
+          "visible": false,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "GtkPopoverContent",
+            "tooltip-text": null,
+            "css-classes": [],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "children": [
+             {
+              "kind": "Box",
+              "tooltip-text": null,
+              "css-classes": [
+               "vertical"
+              ],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "spacing": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "homogeneous": false,
+              "orientation": 1,
+              "children": [
+               {
+                "kind": "SearchEntry",
+                "tooltip-text": null,
+                "css-classes": [
+                 "combo-searchbar",
+                 "search"
+                ],
+                "xalign": 0.0,
+                "visible": false,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 0,
+                "valign": 0,
+                "hexpand": false,
+                "vexpand": false,
+                "max-width-chars": 6,
+                "children": [
+                 {
+                  "kind": "Image",
+                  "tooltip-text": null,
+                  "css-classes": [],
+                  "visible": true,
+                  "sensitive": true,
+                  "width-request": -1,
+                  "height-request": -1,
+                  "margin-top": 0,
+                  "margin-bottom": 0,
+                  "margin-start": 0,
+                  "margin-end": 0,
+                  "halign": 0,
+                  "valign": 0,
+                  "hexpand": false,
+                  "vexpand": false,
+                  "icon-name": "system-search-symbolic",
+                  "pixel-size": -1
+                 },
+                 {
+                  "kind": "Text",
+                  "tooltip-text": null,
+                  "css-classes": [],
+                  "xalign": 0.0,
+                  "visible": true,
+                  "sensitive": true,
+                  "width-request": -1,
+                  "height-request": -1,
+                  "margin-top": 0,
+                  "margin-bottom": 0,
+                  "margin-start": 0,
+                  "margin-end": 0,
+                  "halign": 0,
+                  "valign": 0,
+                  "hexpand": true,
+                  "vexpand": false,
+                  "max-width-chars": 6,
+                  "children": [
+                   {
+                    "kind": "Label",
+                    "label": "Search",
+                    "tooltip-text": null,
+                    "css-classes": [],
+                    "xalign": 0.0,
+                    "visible": true,
+                    "sensitive": true,
+                    "width-request": -1,
+                    "height-request": -1,
+                    "margin-top": 0,
+                    "margin-bottom": 0,
+                    "margin-start": 0,
+                    "margin-end": 0,
+                    "halign": 0,
+                    "valign": 0,
+                    "hexpand": false,
+                    "vexpand": false,
+                    "ellipsize": 3,
+                    "max-width-chars": 3
+                   }
+                  ]
+                 },
+                 {
+                  "kind": "Image",
+                  "tooltip-text": "Clear Entry",
+                  "css-classes": [],
+                  "visible": true,
+                  "sensitive": true,
+                  "width-request": -1,
+                  "height-request": -1,
+                  "margin-top": 0,
+                  "margin-bottom": 0,
+                  "margin-start": 0,
+                  "margin-end": 0,
+                  "halign": 0,
+                  "valign": 0,
+                  "hexpand": false,
+                  "vexpand": false,
+                  "icon-name": "edit-clear-symbolic",
+                  "pixel-size": -1
+                 }
+                ]
+               },
+               {
+                "kind": "ScrolledWindow",
+                "tooltip-text": null,
+                "css-classes": [],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 0,
+                "valign": 0,
+                "hexpand": false,
+                "vexpand": false,
+                "children": [
+                 {
+                  "kind": "ListView",
+                  "tooltip-text": null,
+                  "css-classes": [
+                   "view"
+                  ],
+                  "visible": true,
+                  "sensitive": true,
+                  "width-request": -1,
+                  "height-request": -1,
+                  "margin-top": 0,
+                  "margin-bottom": 0,
+                  "margin-start": 0,
+                  "margin-end": 0,
+                  "halign": 0,
+                  "valign": 0,
+                  "hexpand": false,
+                  "vexpand": false,
+                  "orientation": 1,
+                  "children": [
+                   {
+                    "kind": "GtkListItemWidget",
+                    "tooltip-text": null,
+                    "css-classes": [],
+                    "visible": true,
+                    "sensitive": true,
+                    "width-request": -1,
+                    "height-request": -1,
+                    "margin-top": 0,
+                    "margin-bottom": 0,
+                    "margin-start": 0,
+                    "margin-end": 0,
+                    "halign": 0,
+                    "valign": 0,
+                    "hexpand": false,
+                    "vexpand": false
+                   },
+                   {
+                    "kind": "GtkListItemWidget",
+                    "tooltip-text": null,
+                    "css-classes": [],
+                    "visible": true,
+                    "sensitive": true,
+                    "width-request": -1,
+                    "height-request": -1,
+                    "margin-top": 0,
+                    "margin-bottom": 0,
+                    "margin-start": 0,
+                    "margin-end": 0,
+                    "halign": 0,
+                    "valign": 0,
+                    "hexpand": false,
+                    "vexpand": false
+                   },
+                   {
+                    "kind": "GtkListItemWidget",
+                    "tooltip-text": null,
+                    "css-classes": [],
+                    "visible": true,
+                    "sensitive": true,
+                    "width-request": -1,
+                    "height-request": -1,
+                    "margin-top": 0,
+                    "margin-bottom": 0,
+                    "margin-start": 0,
+                    "margin-end": 0,
+                    "halign": 0,
+                    "valign": 0,
+                    "hexpand": false,
+                    "vexpand": false
+                   }
+                  ]
+                 },
+                 {
+                  "kind": "Scrollbar",
+                  "tooltip-text": null,
+                  "css-classes": [
+                   "bottom",
+                   "horizontal"
+                  ],
+                  "visible": true,
+                  "sensitive": true,
+                  "width-request": -1,
+                  "height-request": -1,
+                  "margin-top": 0,
+                  "margin-bottom": 0,
+                  "margin-start": 0,
+                  "margin-end": 0,
+                  "halign": 0,
+                  "valign": 0,
+                  "hexpand": false,
+                  "vexpand": false,
+                  "orientation": 0,
+                  "children": [
+                   {
+                    "kind": "Range",
+                    "tooltip-text": null,
+                    "css-classes": [
+                     "horizontal"
+                    ],
+                    "visible": true,
+                    "sensitive": true,
+                    "width-request": -1,
+                    "height-request": -1,
+                    "margin-top": 0,
+                    "margin-bottom": 0,
+                    "margin-start": 0,
+                    "margin-end": 0,
+                    "halign": 0,
+                    "valign": 0,
+                    "hexpand": true,
+                    "vexpand": true,
+                    "orientation": 0,
+                    "range": [
+                     0.0,
+                     0.0,
+                     0.0,
+                     0.0
+                    ],
+                    "children": [
+                     {
+                      "kind": "GtkGizmo",
+                      "tooltip-text": null,
+                      "css-classes": [],
+                      "visible": true,
+                      "sensitive": true,
+                      "width-request": -1,
+                      "height-request": -1,
+                      "margin-top": 0,
+                      "margin-bottom": 0,
+                      "margin-start": 0,
+                      "margin-end": 0,
+                      "halign": 0,
+                      "valign": 0,
+                      "hexpand": false,
+                      "vexpand": false,
+                      "children": [
+                       {
+                        "kind": "GtkGizmo",
+                        "tooltip-text": null,
+                        "css-classes": [],
+                        "visible": true,
+                        "sensitive": true,
+                        "width-request": -1,
+                        "height-request": -1,
+                        "margin-top": 0,
+                        "margin-bottom": 0,
+                        "margin-start": 0,
+                        "margin-end": 0,
+                        "halign": 0,
+                        "valign": 0,
+                        "hexpand": false,
+                        "vexpand": false
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "kind": "Scrollbar",
+                  "tooltip-text": null,
+                  "css-classes": [
+                   "vertical",
+                   "right"
+                  ],
+                  "visible": true,
+                  "sensitive": true,
+                  "width-request": -1,
+                  "height-request": -1,
+                  "margin-top": 0,
+                  "margin-bottom": 0,
+                  "margin-start": 0,
+                  "margin-end": 0,
+                  "halign": 0,
+                  "valign": 0,
+                  "hexpand": false,
+                  "vexpand": false,
+                  "orientation": 1,
+                  "children": [
+                   {
+                    "kind": "Range",
+                    "tooltip-text": null,
+                    "css-classes": [
+                     "vertical"
+                    ],
+                    "visible": true,
+                    "sensitive": true,
+                    "width-request": -1,
+                    "height-request": -1,
+                    "margin-top": 0,
+                    "margin-bottom": 0,
+                    "margin-start": 0,
+                    "margin-end": 0,
+                    "halign": 0,
+                    "valign": 0,
+                    "hexpand": true,
+                    "vexpand": true,
+                    "orientation": 1,
+                    "range": [
+                     0.0,
+                     0.0,
+                     0.0,
+                     0.0
+                    ],
+                    "children": [
+                     {
+                      "kind": "GtkGizmo",
+                      "tooltip-text": null,
+                      "css-classes": [],
+                      "visible": true,
+                      "sensitive": true,
+                      "width-request": -1,
+                      "height-request": -1,
+                      "margin-top": 0,
+                      "margin-bottom": 0,
+                      "margin-start": 0,
+                      "margin-end": 0,
+                      "halign": 0,
+                      "valign": 0,
+                      "hexpand": false,
+                      "vexpand": false,
+                      "children": [
+                       {
+                        "kind": "GtkGizmo",
+                        "tooltip-text": null,
+                        "css-classes": [],
+                        "visible": true,
+                        "sensitive": true,
+                        "width-request": -1,
+                        "height-request": -1,
+                        "margin-top": 0,
+                        "margin-bottom": 0,
+                        "margin-start": 0,
+                        "margin-end": 0,
+                        "halign": 0,
+                        "valign": 0,
+                        "hexpand": false,
+                        "vexpand": false
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "int": {
+  "kind": "ActionRow",
+  "title": "Nhãn",
+  "subtitle": "",
+  "tooltip-text": null,
+  "css-classes": [],
+  "visible": true,
+  "sensitive": true,
+  "width-request": -1,
+  "height-request": -1,
+  "margin-top": 0,
+  "margin-bottom": 0,
+  "margin-start": 0,
+  "margin-end": 0,
+  "halign": 0,
+  "valign": 0,
+  "hexpand": false,
+  "vexpand": false,
+  "icon-name": null,
+  "activatable": false,
+  "children": [
+   {
+    "kind": "Box",
+    "tooltip-text": null,
+    "css-classes": [
+     "header",
+     "horizontal"
+    ],
+    "visible": true,
+    "sensitive": true,
+    "width-request": -1,
+    "height-request": -1,
+    "margin-top": 0,
+    "margin-bottom": 0,
+    "margin-start": 0,
+    "margin-end": 0,
+    "spacing": 0,
+    "halign": 0,
+    "valign": 3,
+    "hexpand": false,
+    "vexpand": false,
+    "homogeneous": false,
+    "orientation": 0,
+    "children": [
+     {
+      "kind": "Box",
+      "tooltip-text": null,
+      "css-classes": [
+       "horizontal",
+       "prefixes"
+      ],
+      "visible": false,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "spacing": 0,
+      "halign": 0,
+      "valign": 0,
+      "hexpand": false,
+      "vexpand": false,
+      "homogeneous": false,
+      "orientation": 0
+     },
+     {
+      "kind": "Image",
+      "tooltip-text": null,
+      "css-classes": [
+       "icon"
+      ],
+      "visible": false,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "halign": 0,
+      "valign": 3,
+      "hexpand": false,
+      "vexpand": false,
+      "icon-name": null,
+      "pixel-size": -1
+     },
+     {
+      "kind": "Box",
+      "tooltip-text": null,
+      "css-classes": [
+       "title",
+       "vertical"
+      ],
+      "visible": true,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "spacing": 0,
+      "halign": 0,
+      "valign": 3,
+      "hexpand": true,
+      "vexpand": false,
+      "homogeneous": false,
+      "orientation": 1,
+      "children": [
+       {
+        "kind": "Label",
+        "label": "Nhãn",
+        "tooltip-text": null,
+        "css-classes": [
+         "title"
+        ],
+        "xalign": 0.0,
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "ellipsize": 0,
+        "max-width-chars": -1
+       },
+       {
+        "kind": "Label",
+        "label": "",
+        "tooltip-text": null,
+        "css-classes": [
+         "subtitle"
+        ],
+        "xalign": 0.0,
+        "visible": false,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "ellipsize": 0,
+        "max-width-chars": -1
+       }
+      ]
+     },
+     {
+      "kind": "Box",
+      "tooltip-text": null,
+      "css-classes": [
+       "horizontal",
+       "suffixes"
+      ],
+      "visible": true,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "spacing": 0,
+      "halign": 0,
+      "valign": 0,
+      "hexpand": false,
+      "vexpand": false,
+      "homogeneous": false,
+      "orientation": 0,
+      "children": [
+       {
+        "kind": "Scale",
+        "tooltip-text": null,
+        "css-classes": [
+         "horizontal"
+        ],
+        "visible": true,
+        "sensitive": true,
+        "width-request": 260,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 3,
+        "hexpand": false,
+        "vexpand": false,
+        "orientation": 0,
+        "range": [
+         0.0,
+         40.0,
+         2.0,
+         10.0
+        ],
+        "children": [
+         {
+          "kind": "GtkGizmo",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "GtkGizmo",
+            "tooltip-text": null,
+            "css-classes": [
+             "top"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false
+           },
+           {
+            "kind": "GtkGizmo",
+            "tooltip-text": null,
+            "css-classes": [],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "Label",
+        "label": "10 %",
+        "tooltip-text": null,
+        "css-classes": [
+         "dim-label",
+         "value"
+        ],
+        "xalign": 1.0,
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "ellipsize": 0,
+        "max-width-chars": -1
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "color": {
+  "kind": "ActionRow",
+  "title": "Nhãn",
+  "subtitle": "",
+  "tooltip-text": null,
+  "css-classes": [],
+  "visible": true,
+  "sensitive": true,
+  "width-request": -1,
+  "height-request": -1,
+  "margin-top": 0,
+  "margin-bottom": 0,
+  "margin-start": 0,
+  "margin-end": 0,
+  "halign": 0,
+  "valign": 0,
+  "hexpand": false,
+  "vexpand": false,
+  "icon-name": null,
+  "activatable": false,
+  "children": [
+   {
+    "kind": "Box",
+    "tooltip-text": null,
+    "css-classes": [
+     "header",
+     "horizontal"
+    ],
+    "visible": true,
+    "sensitive": true,
+    "width-request": -1,
+    "height-request": -1,
+    "margin-top": 0,
+    "margin-bottom": 0,
+    "margin-start": 0,
+    "margin-end": 0,
+    "spacing": 0,
+    "halign": 0,
+    "valign": 3,
+    "hexpand": false,
+    "vexpand": false,
+    "homogeneous": false,
+    "orientation": 0,
+    "children": [
+     {
+      "kind": "Box",
+      "tooltip-text": null,
+      "css-classes": [
+       "horizontal",
+       "prefixes"
+      ],
+      "visible": false,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "spacing": 0,
+      "halign": 0,
+      "valign": 0,
+      "hexpand": false,
+      "vexpand": false,
+      "homogeneous": false,
+      "orientation": 0
+     },
+     {
+      "kind": "Image",
+      "tooltip-text": null,
+      "css-classes": [
+       "icon"
+      ],
+      "visible": false,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "halign": 0,
+      "valign": 3,
+      "hexpand": false,
+      "vexpand": false,
+      "icon-name": null,
+      "pixel-size": -1
+     },
+     {
+      "kind": "Box",
+      "tooltip-text": null,
+      "css-classes": [
+       "title",
+       "vertical"
+      ],
+      "visible": true,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "spacing": 0,
+      "halign": 0,
+      "valign": 3,
+      "hexpand": true,
+      "vexpand": false,
+      "homogeneous": false,
+      "orientation": 1,
+      "children": [
+       {
+        "kind": "Label",
+        "label": "Nhãn",
+        "tooltip-text": null,
+        "css-classes": [
+         "title"
+        ],
+        "xalign": 0.0,
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "ellipsize": 0,
+        "max-width-chars": -1
+       },
+       {
+        "kind": "Label",
+        "label": "",
+        "tooltip-text": null,
+        "css-classes": [
+         "subtitle"
+        ],
+        "xalign": 0.0,
+        "visible": false,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "ellipsize": 0,
+        "max-width-chars": -1
+       }
+      ]
+     },
+     {
+      "kind": "Box",
+      "tooltip-text": null,
+      "css-classes": [
+       "horizontal",
+       "suffixes"
+      ],
+      "visible": true,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "spacing": 0,
+      "halign": 0,
+      "valign": 0,
+      "hexpand": false,
+      "vexpand": false,
+      "homogeneous": false,
+      "orientation": 0,
+      "children": [
+       {
+        "kind": "ColorDialogButton",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 3,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Button",
+          "label": null,
+          "tooltip-text": null,
+          "css-classes": [
+           "color"
+          ],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "icon-name": null,
+          "children": [
+           {
+            "kind": "GtkColorSwatch",
+            "tooltip-text": null,
+            "css-classes": [
+             "dark"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": 36,
+            "height-request": 18,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "children": [
+             {
+              "kind": "Image",
+              "tooltip-text": null,
+              "css-classes": [],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "icon-name": null,
+              "pixel-size": -1
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "swatches": {
+  "kind": "PreferencesRow",
+  "title": "",
+  "tooltip-text": null,
+  "css-classes": [],
+  "visible": true,
+  "sensitive": true,
+  "width-request": -1,
+  "height-request": -1,
+  "margin-top": 0,
+  "margin-bottom": 0,
+  "margin-start": 0,
+  "margin-end": 0,
+  "halign": 0,
+  "valign": 0,
+  "hexpand": false,
+  "vexpand": false,
+  "activatable": false,
+  "children": [
+   {
+    "kind": "Box",
+    "tooltip-text": null,
+    "css-classes": [
+     "vertical"
+    ],
+    "visible": true,
+    "sensitive": true,
+    "width-request": -1,
+    "height-request": -1,
+    "margin-top": 12,
+    "margin-bottom": 12,
+    "margin-start": 12,
+    "margin-end": 12,
+    "spacing": 8,
+    "halign": 0,
+    "valign": 0,
+    "hexpand": false,
+    "vexpand": false,
+    "homogeneous": false,
+    "orientation": 1,
+    "children": [
+     {
+      "kind": "Box",
+      "tooltip-text": null,
+      "css-classes": [
+       "horizontal"
+      ],
+      "visible": true,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "spacing": 12,
+      "halign": 0,
+      "valign": 0,
+      "hexpand": false,
+      "vexpand": false,
+      "homogeneous": false,
+      "orientation": 0,
+      "children": [
+       {
+        "kind": "Label",
+        "label": "Nhãn",
+        "tooltip-text": null,
+        "css-classes": [],
+        "xalign": 0.0,
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": true,
+        "vexpand": false,
+        "ellipsize": 0,
+        "max-width-chars": -1
+       },
+       {
+        "kind": "Label",
+        "label": "Xanh lá",
+        "tooltip-text": null,
+        "css-classes": [
+         "dim-label"
+        ],
+        "xalign": 1.0,
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "ellipsize": 0,
+        "max-width-chars": -1
+       }
+      ]
+     },
+     {
+      "kind": "FlowBox",
+      "tooltip-text": null,
+      "css-classes": [
+       "horizontal"
+      ],
+      "visible": true,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "halign": 1,
+      "valign": 0,
+      "hexpand": false,
+      "vexpand": false,
+      "max-children-per-line": 7,
+      "min-children-per-line": 7,
+      "column-spacing": 4,
+      "row-spacing": 4,
+      "homogeneous": false,
+      "selection-mode": 0,
+      "orientation": 0,
+      "children": [
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": "Theo kiểu",
+            "css-classes": [
+             "pick",
+             "swatch"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 0,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 0,
+            "children": [
+             {
+              "kind": "DrawingArea",
+              "tooltip-text": null,
+              "css-classes": [],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "content-width": 34,
+              "content-height": 34
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": "Xanh lá",
+            "css-classes": [
+             "pick",
+             "swatch",
+             "picked"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 0,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 0,
+            "children": [
+             {
+              "kind": "DrawingArea",
+              "tooltip-text": null,
+              "css-classes": [],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "content-width": 34,
+              "content-height": 34
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": "Cam",
+            "css-classes": [
+             "pick",
+             "swatch"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 0,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 0,
+            "children": [
+             {
+              "kind": "DrawingArea",
+              "tooltip-text": null,
+              "css-classes": [],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "content-width": 34,
+              "content-height": 34
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": "Xanh dương",
+            "css-classes": [
+             "pick",
+             "swatch"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 0,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 0,
+            "children": [
+             {
+              "kind": "DrawingArea",
+              "tooltip-text": null,
+              "css-classes": [],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "content-width": 34,
+              "content-height": 34
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": "Hồng",
+            "css-classes": [
+             "pick",
+             "swatch"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 0,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 0,
+            "children": [
+             {
+              "kind": "DrawingArea",
+              "tooltip-text": null,
+              "css-classes": [],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "content-width": 34,
+              "content-height": 34
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": "Xám",
+            "css-classes": [
+             "pick",
+             "swatch"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 0,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 0,
+            "children": [
+             {
+              "kind": "DrawingArea",
+              "tooltip-text": null,
+              "css-classes": [],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "content-width": 34,
+              "content-height": 34
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": "Màu khác…",
+            "css-classes": [
+             "pick",
+             "swatch"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 0,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 0,
+            "children": [
+             {
+              "kind": "Overlay",
+              "tooltip-text": null,
+              "css-classes": [],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "children": [
+               {
+                "kind": "DrawingArea",
+                "tooltip-text": null,
+                "css-classes": [],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 3,
+                "valign": 0,
+                "hexpand": false,
+                "vexpand": false,
+                "content-width": 34,
+                "content-height": 34
+               },
+               {
+                "kind": "Image",
+                "tooltip-text": null,
+                "css-classes": [
+                 "swatch-other"
+                ],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 3,
+                "valign": 3,
+                "hexpand": false,
+                "vexpand": false,
+                "icon-name": "color-select-symbolic",
+                "pixel-size": 16
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "image": {
+  "kind": "PreferencesRow",
+  "title": "",
+  "tooltip-text": null,
+  "css-classes": [],
+  "visible": true,
+  "sensitive": true,
+  "width-request": -1,
+  "height-request": -1,
+  "margin-top": 0,
+  "margin-bottom": 0,
+  "margin-start": 0,
+  "margin-end": 0,
+  "halign": 0,
+  "valign": 0,
+  "hexpand": false,
+  "vexpand": false,
+  "activatable": false,
+  "children": [
+   {
+    "kind": "Box",
+    "tooltip-text": null,
+    "css-classes": [
+     "vertical"
+    ],
+    "visible": true,
+    "sensitive": true,
+    "width-request": -1,
+    "height-request": -1,
+    "margin-top": 12,
+    "margin-bottom": 12,
+    "margin-start": 12,
+    "margin-end": 12,
+    "spacing": 8,
+    "halign": 0,
+    "valign": 0,
+    "hexpand": false,
+    "vexpand": false,
+    "homogeneous": false,
+    "orientation": 1,
+    "children": [
+     {
+      "kind": "Label",
+      "label": "Logo",
+      "tooltip-text": null,
+      "css-classes": [],
+      "xalign": 0.0,
+      "visible": true,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "halign": 0,
+      "valign": 0,
+      "hexpand": false,
+      "vexpand": false,
+      "ellipsize": 0,
+      "max-width-chars": -1
+     },
+     {
+      "kind": "FlowBox",
+      "tooltip-text": null,
+      "css-classes": [
+       "horizontal"
+      ],
+      "visible": true,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "halign": 0,
+      "valign": 0,
+      "hexpand": false,
+      "vexpand": false,
+      "max-children-per-line": 6,
+      "min-children-per-line": 3,
+      "column-spacing": 6,
+      "row-spacing": 6,
+      "homogeneous": true,
+      "selection-mode": 0,
+      "orientation": 0,
+      "children": [
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": "Xoay nhẹ khi rê chuột vào hay bấm",
+            "css-classes": [
+             "pick",
+             "picked"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 4,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 1,
+            "children": [
+             {
+              "kind": "Box",
+              "tooltip-text": null,
+              "css-classes": [
+               "logo-tile"
+              ],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "spacing": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "homogeneous": false,
+              "orientation": 0,
+              "children": [
+               {
+                "kind": "Image",
+                "tooltip-text": null,
+                "css-classes": [],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 0,
+                "valign": 0,
+                "hexpand": false,
+                "vexpand": false,
+                "icon-name": null,
+                "pixel-size": 48
+               }
+              ]
+             },
+             {
+              "kind": "Label",
+              "label": "Khế động",
+              "tooltip-text": null,
+              "css-classes": [
+               "caption"
+              ],
+              "xalign": 0.5,
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "ellipsize": 0,
+              "max-width-chars": -1
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": "Đứng yên",
+            "css-classes": [
+             "pick"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 4,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 1,
+            "children": [
+             {
+              "kind": "Box",
+              "tooltip-text": null,
+              "css-classes": [
+               "logo-tile"
+              ],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "spacing": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "homogeneous": false,
+              "orientation": 0,
+              "children": [
+               {
+                "kind": "Image",
+                "tooltip-text": null,
+                "css-classes": [],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 0,
+                "valign": 0,
+                "hexpand": false,
+                "vexpand": false,
+                "icon-name": null,
+                "pixel-size": 48
+               }
+              ]
+             },
+             {
+              "kind": "Label",
+              "label": "Khế màu",
+              "tooltip-text": null,
+              "css-classes": [
+               "caption"
+              ],
+              "xalign": 0.5,
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "ellipsize": 0,
+              "max-width-chars": -1
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": "Trắng trên thanh tối, xám đậm trên thanh sáng",
+            "css-classes": [
+             "pick"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 4,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 1,
+            "children": [
+             {
+              "kind": "Box",
+              "tooltip-text": null,
+              "css-classes": [
+               "logo-tile"
+              ],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "spacing": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "homogeneous": false,
+              "orientation": 0,
+              "children": [
+               {
+                "kind": "Image",
+                "tooltip-text": null,
+                "css-classes": [],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 0,
+                "valign": 0,
+                "hexpand": false,
+                "vexpand": false,
+                "icon-name": null,
+                "pixel-size": 48
+               }
+              ]
+             },
+             {
+              "kind": "Label",
+              "label": "Khế một màu",
+              "tooltip-text": null,
+              "css-classes": [
+               "caption"
+              ],
+              "xalign": 0.5,
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "ellipsize": 0,
+              "max-width-chars": -1
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": "Trắng trên thanh tối, xám đậm trên thanh sáng",
+            "css-classes": [
+             "pick"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 4,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 1,
+            "children": [
+             {
+              "kind": "Box",
+              "tooltip-text": null,
+              "css-classes": [
+               "logo-tile"
+              ],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "spacing": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "homogeneous": false,
+              "orientation": 0,
+              "children": [
+               {
+                "kind": "Image",
+                "tooltip-text": null,
+                "css-classes": [],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 0,
+                "valign": 0,
+                "hexpand": false,
+                "vexpand": false,
+                "icon-name": null,
+                "pixel-size": 48
+               }
+              ]
+             },
+             {
+              "kind": "Label",
+              "label": "Khế viền",
+              "tooltip-text": null,
+              "css-classes": [
+               "caption"
+              ],
+              "xalign": 0.5,
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "ellipsize": 0,
+              "max-width-chars": -1
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": "Khế cam trong nút tròn, như giao diện CaramOS",
+            "css-classes": [
+             "pick"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 4,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 1,
+            "children": [
+             {
+              "kind": "Box",
+              "tooltip-text": null,
+              "css-classes": [
+               "logo-tile"
+              ],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "spacing": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "homogeneous": false,
+              "orientation": 0,
+              "children": [
+               {
+                "kind": "Image",
+                "tooltip-text": null,
+                "css-classes": [],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 0,
+                "valign": 0,
+                "hexpand": false,
+                "vexpand": false,
+                "icon-name": null,
+                "pixel-size": 48
+               }
+              ]
+             },
+             {
+              "kind": "Label",
+              "label": "Khế tròn",
+              "tooltip-text": null,
+              "css-classes": [
+               "caption"
+              ],
+              "xalign": 0.5,
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "ellipsize": 0,
+              "max-width-chars": -1
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 4,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 1,
+            "children": [
+             {
+              "kind": "Box",
+              "tooltip-text": null,
+              "css-classes": [
+               "logo-tile"
+              ],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "spacing": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "homogeneous": false,
+              "orientation": 0,
+              "children": [
+               {
+                "kind": "Image",
+                "tooltip-text": null,
+                "css-classes": [],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 0,
+                "valign": 0,
+                "hexpand": false,
+                "vexpand": false,
+                "icon-name": null,
+                "pixel-size": 48
+               }
+              ]
+             },
+             {
+              "kind": "Label",
+              "label": "Kính xanh 1",
+              "tooltip-text": null,
+              "css-classes": [
+               "caption"
+              ],
+              "xalign": 0.5,
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "ellipsize": 0,
+              "max-width-chars": -1
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 4,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 1,
+            "children": [
+             {
+              "kind": "Box",
+              "tooltip-text": null,
+              "css-classes": [
+               "logo-tile"
+              ],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "spacing": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "homogeneous": false,
+              "orientation": 0,
+              "children": [
+               {
+                "kind": "Image",
+                "tooltip-text": null,
+                "css-classes": [],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 0,
+                "valign": 0,
+                "hexpand": false,
+                "vexpand": false,
+                "icon-name": null,
+                "pixel-size": 48
+               }
+              ]
+             },
+             {
+              "kind": "Label",
+              "label": "Kính xanh 2",
+              "tooltip-text": null,
+              "css-classes": [
+               "caption"
+              ],
+              "xalign": 0.5,
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "ellipsize": 0,
+              "max-width-chars": -1
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 4,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 1,
+            "children": [
+             {
+              "kind": "Box",
+              "tooltip-text": null,
+              "css-classes": [
+               "logo-tile"
+              ],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "spacing": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "homogeneous": false,
+              "orientation": 0,
+              "children": [
+               {
+                "kind": "Image",
+                "tooltip-text": null,
+                "css-classes": [],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 0,
+                "valign": 0,
+                "hexpand": false,
+                "vexpand": false,
+                "icon-name": null,
+                "pixel-size": 48
+               }
+              ]
+             },
+             {
+              "kind": "Label",
+              "label": "Cam xanh",
+              "tooltip-text": null,
+              "css-classes": [
+               "caption"
+              ],
+              "xalign": 0.5,
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "ellipsize": 0,
+              "max-width-chars": -1
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 4,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 1,
+            "children": [
+             {
+              "kind": "Box",
+              "tooltip-text": null,
+              "css-classes": [
+               "logo-tile"
+              ],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "spacing": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "homogeneous": false,
+              "orientation": 0,
+              "children": [
+               {
+                "kind": "Image",
+                "tooltip-text": null,
+                "css-classes": [],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 0,
+                "valign": 0,
+                "hexpand": false,
+                "vexpand": false,
+                "icon-name": null,
+                "pixel-size": 48
+               }
+              ]
+             },
+             {
+              "kind": "Label",
+              "label": "Vuông cam 1",
+              "tooltip-text": null,
+              "css-classes": [
+               "caption"
+              ],
+              "xalign": 0.5,
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "ellipsize": 0,
+              "max-width-chars": -1
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 4,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 1,
+            "children": [
+             {
+              "kind": "Box",
+              "tooltip-text": null,
+              "css-classes": [
+               "logo-tile"
+              ],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "spacing": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "homogeneous": false,
+              "orientation": 0,
+              "children": [
+               {
+                "kind": "Image",
+                "tooltip-text": null,
+                "css-classes": [],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 0,
+                "valign": 0,
+                "hexpand": false,
+                "vexpand": false,
+                "icon-name": null,
+                "pixel-size": 48
+               }
+              ]
+             },
+             {
+              "kind": "Label",
+              "label": "Vuông cam 2",
+              "tooltip-text": null,
+              "css-classes": [
+               "caption"
+              ],
+              "xalign": 0.5,
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "ellipsize": 0,
+              "max-width-chars": -1
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 4,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 1,
+            "children": [
+             {
+              "kind": "Box",
+              "tooltip-text": null,
+              "css-classes": [
+               "logo-tile"
+              ],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "spacing": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "homogeneous": false,
+              "orientation": 0,
+              "children": [
+               {
+                "kind": "Image",
+                "tooltip-text": null,
+                "css-classes": [],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 0,
+                "valign": 0,
+                "hexpand": false,
+                "vexpand": false,
+                "icon-name": null,
+                "pixel-size": 48
+               }
+              ]
+             },
+             {
+              "kind": "Label",
+              "label": "Vuông cam 3",
+              "tooltip-text": null,
+              "css-classes": [
+               "caption"
+              ],
+              "xalign": 0.5,
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "ellipsize": 0,
+              "max-width-chars": -1
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 4,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 1,
+            "children": [
+             {
+              "kind": "Box",
+              "tooltip-text": null,
+              "css-classes": [
+               "logo-tile"
+              ],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "spacing": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "homogeneous": false,
+              "orientation": 0,
+              "children": [
+               {
+                "kind": "Image",
+                "tooltip-text": null,
+                "css-classes": [],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 0,
+                "valign": 0,
+                "hexpand": false,
+                "vexpand": false,
+                "icon-name": null,
+                "pixel-size": 48
+               }
+              ]
+             },
+             {
+              "kind": "Label",
+              "label": "Vuông tối 1",
+              "tooltip-text": null,
+              "css-classes": [
+               "caption"
+              ],
+              "xalign": 0.5,
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "ellipsize": 0,
+              "max-width-chars": -1
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 4,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 1,
+            "children": [
+             {
+              "kind": "Box",
+              "tooltip-text": null,
+              "css-classes": [
+               "logo-tile"
+              ],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "spacing": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "homogeneous": false,
+              "orientation": 0,
+              "children": [
+               {
+                "kind": "Image",
+                "tooltip-text": null,
+                "css-classes": [],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 0,
+                "valign": 0,
+                "hexpand": false,
+                "vexpand": false,
+                "icon-name": null,
+                "pixel-size": 48
+               }
+              ]
+             },
+             {
+              "kind": "Label",
+              "label": "Vuông tối 2",
+              "tooltip-text": null,
+              "css-classes": [
+               "caption"
+              ],
+              "xalign": 0.5,
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "ellipsize": 0,
+              "max-width-chars": -1
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "file": {
+  "kind": "PreferencesRow",
+  "title": "",
+  "tooltip-text": null,
+  "css-classes": [],
+  "visible": true,
+  "sensitive": true,
+  "width-request": -1,
+  "height-request": -1,
+  "margin-top": 0,
+  "margin-bottom": 0,
+  "margin-start": 0,
+  "margin-end": 0,
+  "halign": 0,
+  "valign": 0,
+  "hexpand": false,
+  "vexpand": false,
+  "activatable": false,
+  "children": [
+   {
+    "kind": "Box",
+    "tooltip-text": null,
+    "css-classes": [
+     "vertical"
+    ],
+    "visible": true,
+    "sensitive": true,
+    "width-request": -1,
+    "height-request": -1,
+    "margin-top": 12,
+    "margin-bottom": 12,
+    "margin-start": 12,
+    "margin-end": 12,
+    "spacing": 8,
+    "halign": 0,
+    "valign": 0,
+    "hexpand": false,
+    "vexpand": false,
+    "homogeneous": false,
+    "orientation": 1,
+    "children": [
+     {
+      "kind": "Label",
+      "label": "Nhãn",
+      "tooltip-text": null,
+      "css-classes": [],
+      "xalign": 0.0,
+      "visible": true,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "halign": 0,
+      "valign": 0,
+      "hexpand": false,
+      "vexpand": false,
+      "ellipsize": 0,
+      "max-width-chars": -1
+     },
+     {
+      "kind": "FlowBox",
+      "tooltip-text": null,
+      "css-classes": [
+       "horizontal"
+      ],
+      "visible": true,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "halign": 0,
+      "valign": 0,
+      "hexpand": false,
+      "vexpand": false,
+      "max-children-per-line": 4,
+      "min-children-per-line": 2,
+      "column-spacing": 6,
+      "row-spacing": 6,
+      "homogeneous": true,
+      "selection-mode": 0,
+      "orientation": 0,
+      "children": [
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": null,
+            "css-classes": [
+             "thumb-frame"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 4,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 1,
+            "children": [
+             {
+              "kind": "Box",
+              "tooltip-text": null,
+              "css-classes": [
+               "other-picture"
+              ],
+              "visible": true,
+              "sensitive": true,
+              "width-request": 200,
+              "height-request": 113,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "spacing": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "homogeneous": false,
+              "orientation": 0,
+              "children": [
+               {
+                "kind": "Image",
+                "tooltip-text": null,
+                "css-classes": [],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 0,
+                "valign": 0,
+                "hexpand": true,
+                "vexpand": false,
+                "icon-name": "go-up-symbolic",
+                "pixel-size": 32
+               }
+              ]
+             },
+             {
+              "kind": "Label",
+              "label": "Như ảnh trên",
+              "tooltip-text": null,
+              "css-classes": [
+               "caption"
+              ],
+              "xalign": 0.5,
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "ellipsize": 0,
+              "max-width-chars": -1
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": null,
+            "css-classes": [
+             "picked",
+             "thumb-frame"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 4,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 1,
+            "children": [
+             {
+              "kind": "Picture",
+              "tooltip-text": null,
+              "css-classes": [
+               "thumb"
+              ],
+              "visible": true,
+              "sensitive": true,
+              "width-request": 200,
+              "height-request": 113,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false
+             },
+             {
+              "kind": "Label",
+              "label": "Hồ Gươm",
+              "tooltip-text": null,
+              "css-classes": [
+               "caption"
+              ],
+              "xalign": 0.5,
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "ellipsize": 2,
+              "max-width-chars": 24
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
+            "tooltip-text": null,
+            "css-classes": [
+             "thumb-frame"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 4,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 1,
+            "children": [
+             {
+              "kind": "Box",
+              "tooltip-text": null,
+              "css-classes": [
+               "other-picture"
+              ],
+              "visible": true,
+              "sensitive": true,
+              "width-request": 200,
+              "height-request": 113,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "spacing": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "homogeneous": false,
+              "orientation": 0,
+              "children": [
+               {
+                "kind": "Image",
+                "tooltip-text": null,
+                "css-classes": [],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 0,
+                "valign": 0,
+                "hexpand": true,
+                "vexpand": false,
+                "icon-name": "folder-pictures-symbolic",
+                "pixel-size": 32
+               }
+              ]
+             },
+             {
+              "kind": "Label",
+              "label": "Ảnh khác…",
+              "tooltip-text": null,
+              "css-classes": [
+               "caption"
+              ],
+              "xalign": 0.5,
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "ellipsize": 0,
+              "max-width-chars": -1
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

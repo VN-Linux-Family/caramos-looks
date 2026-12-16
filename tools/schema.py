@@ -36,6 +36,8 @@ def option(o):
         if o.get("auto"):  # "auto": the look picks the colour (engine.AUTO)
             return {"type": "string", "pattern": "^(#[0-9a-fA-F]{6}|auto)$"}
         return {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}
+    if t == "set":  # the choices switched on (the Control Center's tiles)
+        return {"type": "array", "uniqueItems": True, "items": {"enum": [c["value"] for c in o["choices"]]}}
     if t == "file":
         pic = {"type": "string", "maxLength": 255, "pattern": PICTURE}
         return {"anyOf": [pic, {"const": ""}]} if o.get("same") else pic  # "": "Như ảnh trên"
