@@ -673,10 +673,10 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # can have, as refresh_layer() writes the CSS again from the apps installed then, the panel keeps its plugins.
         quick = range(XFCE_QUICK, XFCE_QUICK + XFCE_QUICK_MAX) if XFCE_TASKLIST in held else ()
         has.update(HAS_TASKLIST=XFCE_TASKLIST in held, HAS_MIDDLE_CLOCK=XFCE_CLOCK in held,
-                   MC_KIND=xfce_center_clock(sel)[0], MC_BUTTON=XFCE_CLOCK_CSS[xfce_center_clock(sel)[0]][0],
+                   MC_KIND=xfce_center_clock(sel)[0], MC_LUNAR=sel["clock"]["format"] == "date-lunar", MC_BUTTON=XFCE_CLOCK_CSS[xfce_center_clock(sel)[0]][0],
                    MC_LABEL=XFCE_CLOCK_CSS[xfce_center_clock(sel)[0]][1], HAS_TRASH=XFCE_TRASH in held,
                    HAS_APPNAME=XFCE_APPNAME in held, HAS_TODAY=XFCE_TODAY in held,
-                   WS_ITEM="workspaces-1" in plugin_features(), START_LABEL=start_label(sel) is not None and "launcher-2" in plugin_features(), QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
+                   WS_ITEM="workspaces-1" in plugin_features(), CSS_FALLBACK="css-fallback" in plugin_features(), START_LABEL=start_label(sel) is not None and "launcher-2" in plugin_features(), QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
                    QUICK_HOVER="".join(f"#launcher-{i} button:hover,\n" for i in quick))
         # The drawings compose() made; at login (refresh_layer) the folder it made when the look was applied.
         drawn = ASSETS_NOW.get((slot, m["id"])) or build_assets(slot, m, {
