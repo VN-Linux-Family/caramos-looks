@@ -22,6 +22,7 @@ from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E4
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import autodark  # noqa: E402
 import download  # noqa: E402
 import engine  # noqa: E402
 import motion  # noqa: E402
@@ -363,11 +364,12 @@ class Window(Adw.ApplicationWindow):
             edited = bool(p) and not p.get("restore") and \
                 engine.resolve(self.mods, p["modules"], variant) != engine.resolve(self.mods, a["modules"], variant)
             return {"preset": a.get("preset"), "variant": variant,
-                    "modules": a["modules"], "pins": a.get("pins"), "edited": edited}
+                    "modules": a["modules"], "pins": a.get("pins"), "edited": edited,
+                    "auto": None if a.get("restore") else autodark.settings(engine.CONF)}
         except (OSError, ValueError, KeyError):
             p = self.presets[engine.CLASSIC]
             return {"preset": engine.CLASSIC, "variant": p["variant"], "modules": engine.own_modules(p["modules"]),
-                    "pins": p.get("pins"), "edited": False}
+                    "pins": p.get("pins"), "edited": False, "auto": None}
 
     def _sel(self):
         return engine.resolve(self.mods, self.state["modules"], self.state["variant"])
@@ -485,6 +487,7 @@ class Window(Adw.ApplicationWindow):
         restore = bool(p.get("restore")) and not self.state["edited"]
         return {"schema": 1, "preset": self.state["preset"], "restore": restore, "variant": self.state["variant"],
                 "modules": self._sel(), **({"pins": self.state["pins"]} if self.state.get("pins") else {}),
+                "auto": None if restore else self.state.get("auto"),
                 "follow": [s for s in engine.HAND if s not in self._kept()]}
 
     def _kept(self):
@@ -543,7 +546,8 @@ class Window(Adw.ApplicationWindow):
         picked with no network, engine.missing_parts) come with Áp dụng."""
         active = self._active_record()
         return bool(self.hand) or engine.picture_gone(active) is not None or bool(active.get("missing")) or \
-            not engine.same_on_screen(self.mods, self._data(), active)
+            not engine.same_on_screen(self.mods, self._data(), active) or \
+            self._data()["auto"] != autodark.settings(engine.CONF)
 
     def _sync_buttons(self):
         self.apply_btn.set_sensitive(self.dirty and not self.applying and not self.locked)
@@ -739,13 +743,28 @@ class Window(Adw.ApplicationWindow):
         page.add(g)
         g2 = Adw.PreferencesGroup(title=tr("Sáng hay tối"))
         first = None
-        for v, name in (("light", tr("Sáng")), ("dark", tr("Tối"))):
-            check = Gtk.CheckButton(group=first, valign=Gtk.Align.CENTER, active=self.state["variant"] == v)
+        auto = self.state.get("auto")
+        restore = bool(self.presets.get(self.state["preset"] or "", {}).get("restore")) and not self.state["edited"]
+        for v, name in (("light", tr("Sáng")), ("dark", tr("Tối")), ("auto", tr("Tự động"))):
+            on = bool(auto) if v == "auto" else not auto and self.state["variant"] == v
+            check = Gtk.CheckButton(group=first, valign=Gtk.Align.CENTER, active=on)
             first = first or check
             row = Adw.ActionRow(title=name, activatable_widget=check)
             row.add_prefix(check)
+            if v == "auto":
+                # CaramOS cổ điển keeps CaramOS's own light and dark (Control Center), with no hours of its own.
+                row.set_sensitive(not restore)
+                row.set_subtitle(tr("Không dùng với CaramOS cổ điển") if restore else self._auto_line(auto))
             check.connect("toggled", self._pick_variant, v)
             g2.add(row)
+        if auto:
+            for key, title, hours, sun in (("dark", tr("Tối từ"), autodark.DARK_HOURS, tr("Khi mặt trời lặn")),
+                                           ("light", tr("Sáng từ"), autodark.LIGHT_HOURS, tr("Khi mặt trời mọc"))):
+                row = Adw.ComboRow(title=title, model=Gtk.StringList.new([sun if h == autodark.SUN else h
+                                                                           for h in hours]))
+                row.set_selected(hours.index(auto[key]))
+                row.connect("notify::selected", lambda r, _p, k=key, hs=hours: self._pick_hour(k, hs[r.get_selected()]))
+                g2.add(row)
         page.add(g2)
         sel = self._sel()
         g3 = Adw.PreferencesGroup(title=tr("Từng phần đang chọn"),
@@ -768,15 +787,44 @@ class Window(Adw.ApplicationWindow):
         pid = engine.preset_for(stem, self.state["variant"]) or stem
         p = self.presets[pid]
         self.state.update(preset=pid, variant=p["variant"], modules=json.loads(json.dumps(p["modules"])), pins=p.get("pins"))
+        if p.get("restore"):
+            self.state["auto"] = None  # CaramOS cổ điển: CaramOS's own light and dark
+        elif self.state.get("auto"):
+            v = autodark.now_and_next(self.state["auto"])[0]
+            if v != self.state["variant"] and engine.preset_for(stem, v):
+                p = self.presets[engine.preset_for(stem, v)]
+                self.state.update(preset=p["id"], variant=v, modules=json.loads(json.dumps(p["modules"])),
+                                  pins=p.get("pins"))
         self._changed()
         self.state["edited"] = False
         self._refresh_sidebar()
         GLib.idle_add(self._rerender)
 
-    def _pick_variant(self, check, v):
-        if not check.get_active() or self.state["variant"] == v:
+    @staticmethod
+    def _auto_line(auto):
+        """"Hôm nay sáng từ 06:12, tối từ 17:41" (autodark.today)."""
+        light, dark = autodark.today(auto or autodark.DEFAULT)
+        return tr("Hôm nay sáng từ {light}, tối từ {dark}").format(light=light, dark=dark)
+
+    def _pick_hour(self, key, hour):
+        if self.state["auto"].get(key) == hour:
             return
-        self.state.update(engine.with_variant(self.mods, self.state, v))
+        self.state["auto"] = {**self.state["auto"], key: hour}
+        self._pick_variant(None, "auto")
+
+    def _pick_variant(self, check, v):
+        """Sáng, Tối, or "Tự động" (autodark.py): the variant the hour wants now, the other one when it turns."""
+        if check is not None and not check.get_active():
+            return
+        auto = (self.state.get("auto") or dict(autodark.DEFAULT)) if v == "auto" else None
+        was = self.state.get("auto")
+        self.state["auto"] = auto
+        if auto:
+            v = autodark.now_and_next(auto)[0]
+        if self.state["variant"] == v and bool(auto) == bool(was) and check is not None:
+            return
+        if self.state["variant"] != v:
+            self.state.update(engine.with_variant(self.mods, self.state, v))
         edited = self.state["edited"]
         self._changed()
         self.state["edited"] = edited
