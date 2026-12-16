@@ -153,7 +153,7 @@ Hôm nay mỗi module có một `layout` cố định (trái, giữa, phải). C
 
 | Khoá | Kiểu | Giá trị | Mặc định | Xfce |
 |---|---|---|---|---|
-| `clock_place` | choice | `right`; `center`: đồng hồ một mình ở vùng giữa (đảo riêng khi thanh là đảo); Start và ứng dụng đang ở giữa thì dời sang trái | `right` | Đã làm (16/12) ở `bar`, `shelf`, `islands`, `menubar`. Xfce: plugin clock của Xfce (id 240), plugin C tự ẩn đồng hồ của nó. Thanh liền: một panel trong suốt riêng đè lên giữa thanh (`disable-struts`); thanh đảo: đảo giữa. Chưa có ngày âm: chờ `caramos-clock` (`clock-2`) của plugin C |
+| `clock_place` | choice | `right`; `center`: đồng hồ một mình ở vùng giữa (đảo riêng khi thanh là đảo); Start và ứng dụng đang ở giữa thì dời sang trái | `right` | Đã làm (16/12) ở `bar`, `shelf`, `islands`, `menubar`. Xfce: plugin có `clock-2` (2.7.0) thì dùng `caramos-clock` (id 240), có ngày âm và lịch như Cinnamon; plugin cũ hơn thì dùng plugin clock của Xfce, không có ngày âm. Control Center tự ẩn đồng hồ của nó. Thanh liền: một panel trong suốt riêng đè lên giữa thanh (`disable-struts`); thanh đảo: đảo giữa. `caramos-clock` bỏ giờ khỏi viên trạng thái, nên "Ngày và âm lịch" ở giữa có thêm giờ phía trước |
 | `workspaces_place` | choice | `none`, `left` (sau nút Start), `right` (trước khay) | `none` | Đã làm (16/12), xem 3.3 |
 | `tray_place` | choice | `right`, `left` | `right` | XML |
 | `right_order` | choice | `caramos`: khay, máy in, thông báo, đồng hồ, Control Center, Góp ý (như hôm nay); `status_first`: trạng thái, pin, khay, thông báo, đồng hồ, Góp ý (như ảnh); `clock_last`: đồng hồ ở cuối, như Windows | `caramos` | XML |

@@ -1279,3 +1279,27 @@ def test_the_workspaces_have_numbers_on_xfce(xf):
     assert names not in xf.own
     css = engine.compose_xfce(MODS, look("numbers"), "light")
     assert "#pager-250 button:checked label" in css and "font-size: 1px;" not in css
+
+
+def test_the_middle_clock_is_caramos_clock_with_the_plugin(xf):
+    """"Đồng hồ ở giữa thanh" on Xfce: caramos-clock once xfce4-caramos-plugin has clock-2 (the Control Center's clock
+    with its lunar date and calendar), as Cinnamon has it; Xfce's clock with an older plugin."""
+    def middle(pid, **clock):
+        modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
+        modules["taskbar"]["clock_place"] = "center"
+        modules["clock"].update(clock)
+        sel = engine.resolve(MODS, modules, "light")
+        engine.compose(MODS, sel, "light", build=False)
+        own = [x for p in engine.xfce_layout(MODS, sel) for x in p.get("own", []) if x[0] == engine.XFCE_CLOCK]
+        return own[0][1:], engine.compose_xfce(MODS, sel, "light")
+    (kind, _), css = middle("win-light")
+    assert kind == "clock" and "#clock-240 button" in css and "caramos-clock" not in css
+    engine.PLUGIN_FEATURES.write_text("clock-1\nclock-2\n")
+    (kind, props), css = middle("caramos")
+    assert kind == "caramos-clock" and props == {"clock-format": ["string", "%H:%M  %-d/%-m"], "clock-seconds": ["bool", False],
+                                                 "clock-lunar": ["string", "short"]}
+    assert "#caramos-clock-240 #clock-button" in css and "#clock-240 button" not in css
+    (kind, props), _ = middle("caramos-classic")
+    assert props["clock-format"] == ["string", "%A %H:%M, %-d tháng %-m"] and props["clock-lunar"] == ["string", "none"]
+    (kind, props), _ = middle("win-light", seconds=True)
+    assert props["clock-seconds"] == ["bool", True] and props["clock-format"][1].endswith(":%S")
