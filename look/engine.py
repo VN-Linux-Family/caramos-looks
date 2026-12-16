@@ -375,6 +375,10 @@ def clean(o, value, variant):
         if t == "image":
             value = next((c["value"] for c in o["choices"] if value in c.get("was", ())), value)
             return value if value in [c["value"] for c in o["choices"]] else default
+        if t == "set":  # the choices switched on, in their order; a list only
+            if not isinstance(value, list):
+                return default
+            return [c["value"] for c in o["choices"] if c["value"] in value]
     except (TypeError, ValueError):
         pass
     return default
@@ -915,7 +919,7 @@ XFCE_SLOTS_OFF = ("control-center", "today", "clock")
 PLUGIN_FEATURES = pathlib.Path("/usr/share/xfce4-caramos-plugin/features")
 XFCE_SLOT_FEATURES = {"clock": "clock-1"}
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
-XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1")
+XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles")
 
 
 def plugin_features():
@@ -1162,6 +1166,23 @@ def launcher_options(sel):
     return {k: v for k, v in out.items() if v != LN_DEFAULTS[k]}
 
 
+def cc_hidden_tiles(m, o):
+    """The Control Center's tiles a look switches off ("Ô trong bảng", option tiles): [] when every one is on."""
+    opt = next((x for x in m.get("options", []) if x["key"] == "tiles"), None)
+    if opt is None:
+        return []
+    return [c["value"] for c in opt["choices"] if c["value"] not in o.get("tiles", opt["default"])]
+
+
+def cc_tiles_xfce(mods, sel):
+    """{"cc-tiles": the tiles shown} for xfce_look when the look switches some off, else {} (the plugin's own: all)."""
+    cc = mods["control-center"][sel["control-center"]["use"]]
+    hidden = cc_hidden_tiles(cc, sel["control-center"])
+    if not hidden:
+        return {}
+    return {"cc-tiles": [c for c in sel["control-center"].get("tiles", []) if c not in hidden]}
+
+
 def desktop_look(sel):
     """What Hình nền picks besides the picture: "fit" (FIT's key), "desktop-icons" False and "desktop-icon-size"
     (DESKTOP_ICON_SIZE's key), only when picked; the account's own stays otherwise (apply.follow_setting)."""
@@ -1250,6 +1271,9 @@ def build_look(mods, sel, variant, orig, pins):
     cc = mods["control-center"][sel["control-center"]["use"]]
     hooks = cc.get("hooks", [])
     look["cc-copy"] = "tahoe" if "cc-tahoe" in hooks else "quick" if "cc-quick" in hooks else None
+    hidden = cc_hidden_tiles(cc, sel["control-center"])
+    if hidden:  # "Ô trong bảng": the tiles switched off, which the Control Center's copy leaves out
+        look["cc-tiles"] = hidden
     # No accent: the person's own stays, also one picked while a look is in use. On "auto" (the default) Control
     # Center takes the look's (cc["accent"]) itself. CaramOS's own look gives back the one from before (apply.GS).
     fmt_ = sel["clock"]["format"]
@@ -1668,6 +1692,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "view": XFCE_VIEW.get(sel["start-menu"]["use"]),
             "launcher": sel["start-menu"]["use"] == "launcher",  # the Start button: caramos-launcher, else Whisker
             **({"launcher-options": launcher_options(sel)} if launcher_options(sel) else {}),
+            **cc_tiles_xfce(mods, sel),
             "opacity": XFCE_OPACITY.get(sel["start-menu"]["use"]),
             "whisker": XFCE_WHISKER.get(sel["start-menu"]["use"]),
             "nemo": files.get("nemo", {}), "panels": panels, "lotus": xfce_lotus(panels, variant),

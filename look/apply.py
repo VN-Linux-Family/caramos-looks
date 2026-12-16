@@ -909,30 +909,77 @@ CC_QUICK = [
 ]
 
 
+# "Ô trong bảng" (control-center option tiles): the tiles a look switches off stay out of the popup, whatever the
+# Control Center does with them later (the wired network shows itself when a cable comes); a row with no tile left
+# goes too. The others keep their rows, so the details still open under the row of their tile.
+CC_TILES_MARK = "        this._caramosTiles("
+CC_TILES_METHOD = r"""    // CaramOS Looks: the tiles of the Control Center the look leaves out ("Ô trong bảng").
+    _caramosTiles(hidden) {
+        // The ids of the plugin's Control Center on Xfce (its "tiles"); the last tile is CaramOS Looks' in this
+        // applet, where the taskbar's was.
+        const tiles = { 'wired': this._ethernetTile, 'wifi': this._wifiTile, 'vpn': this._vpnTile,
+                        'bluetooth': this._bluetoothTile, 'dark': this._darkModeTile, 'night-light': this._nightLightTile,
+                        'power-mode': this._powerModeTile, 'accent': this._accentTile, 'dnd': this._dndTile,
+                        'taskbar': this._lookTile || this._taskbarTile };
+        const rows = [this._networkRow, this._connectionsRow, this._displayRow, this._powerRow, this._notificationsRow];
+        const fit = row => { row.visible = row.get_children().some(a => a.visible); };
+        for (const id of hidden) {
+            const tile = tiles[id];
+            if (!tile || !tile.actor) continue;
+            tile.actor.hide();
+            tile.actor.connect('notify::visible', a => { if (a.visible) a.hide(); });
+        }
+        for (const row of rows) {
+            if (!row) continue;
+            row.get_children().forEach(a => a.connect('notify::visible', () => fit(row)));
+            fit(row);
+        }
+    }
+
+    _buildOverlay() {"""
+
+
 def cc_kind(path):
-    """The kind of Control Center copy at `path` ("tahoe" or "quick"), from what its patch wrote."""
+    """The kind of Control Center copy at `path` ("tahoe", "quick", or None for a copy that only leaves tiles out),
+    from what its patch wrote."""
     t = (path / "applet.js").read_text()
-    return "quick" if "this._caramosQuick();" in t else "tahoe"
+    return "quick" if "this._caramosQuick();" in t else "tahoe" if "this._caramosTahoe();" in t else None
 
 
-def cc_copy(kind):
+def cc_tiles(path):
+    """The tiles the Control Center's copy at `path` leaves out (cc_copy's `hidden`)."""
+    t = (path / "applet.js").read_text()
+    if CC_TILES_MARK not in t:
+        return []
+    start = t.index(CC_TILES_MARK) + len(CC_TILES_MARK)
+    return json.loads(t[start:t.index(");\n", start)])
+
+
+def cc_copy(kind, hidden=()):
     """A patched copy of CaramOS's Control Center in the user's applet folder (it shadows the system one): "tahoe"
     (macOS Tahoe; True, from older callers, means it too), its stylesheet followed by the Tahoe rules, or "quick"
-    (the CaramOS look's quick settings, its rules in the look's CSS); None: no copy. Returns True when the applet
-    changed and needs a reload."""
+    (the CaramOS look's quick settings, its rules in the look's CSS); None: no copy, unless `hidden` names tiles
+    to leave out ("Ô trong bảng"). Returns True when the applet changed and needs a reload."""
     existed = CC_USER.exists()
     if existed:
         remove_tree(CC_USER)
-    if not kind:
+    if not kind and not hidden:
         return existed
     kind = "tahoe" if kind is True else kind
     copy_in(CC_SYS, CC_USER)
     f = CC_USER / "applet.js"
     t = f.read_text()
-    for a, b in (CC_QUICK if kind == "quick" else CC_APPLET):
+    patches = CC_QUICK if kind == "quick" else CC_APPLET if kind == "tahoe" else []
+    if hidden:
+        call = CC_TILES_MARK + json.dumps(list(hidden)) + ");\n"
+        patches = patches + [("        this._container = container;\n", "        this._container = container;\n" + call),
+                             ("    _buildOverlay() {", CC_TILES_METHOD)]
+    for a, b in patches:
         assert t.count(a) == 1, ("cc", a[:60])
         t = t.replace(a, b)
     f.write_text(t)
+    if kind not in ("quick", "tahoe"):
+        return True
     if kind == "quick":
         lunar = CAL_JS.read_text()
         start = lunar.index("// CARAMOS_LUNAR_START")
@@ -1407,8 +1454,8 @@ def refresh_copies():
             start_copy(START_KEY in keys, LP_KEY in keys, WS_KEY in keys, LN_KEY in keys)
         again(CMENU_USER, menu)
     if CC_USER.exists():
-        kind = cc_kind(CC_USER)
-        again(CC_USER, lambda: cc_copy(kind))
+        kind, hidden = cc_kind(CC_USER), cc_tiles(CC_USER)
+        again(CC_USER, lambda: cc_copy(kind, hidden))
     if TODAY_USER.exists():
         again(TODAY_USER, lambda: today_copy(True))
     if CAL_USER.exists():
@@ -1504,7 +1551,7 @@ def apply(look):
         dbus("ReloadXlet", "(ss)", ("caramos-today@caramos", "APPLET"))
     if cal_copy(look.get("cal-lunar", False)) or look.get("cal-lunar"):
         dbus("ReloadXlet", "(ss)", (CAL[0], "APPLET"))
-    if cc_copy(look.get("cc-copy")):
+    if cc_copy(look.get("cc-copy"), look.get("cc-tiles", ())):
         dbus("ReloadXlet", "(ss)", ("caramos-control-center@caramos", "APPLET"))
         settle(2)
     gset("org.cinnamon", "enabled-applets", look["enabled-applets"])

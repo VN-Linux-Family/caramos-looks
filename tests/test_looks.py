@@ -3431,6 +3431,104 @@ def test_quick_patch_applies_to_caramos_cc(copies):
     assert apply.cc_copy(None) is True and not apply.CC_USER.exists()
 
 
+def test_the_control_center_tiles_a_look_leaves_out(copies):
+    """"Ô trong bảng" (control-center option tiles, an option of kind "set"): the tiles switched off. Every one on, as
+    in every preset, changes nothing; switched off, the Control Center's copy leaves them out (a copy also for the
+    looks that had none), on top of the quick or Tahoe patch, and a refresh after an update keeps them out."""
+    apply = copies
+    tiles = [c["value"] for c in next(o for o in MODS["control-center"]["caramos"]["options"]
+                                      if o["key"] == "tiles")["choices"]]
+    # The ids and order of xfce4-caramos-plugin's Control Center (cc-tiles), the same on Cinnamon.
+    assert tiles == ["wired", "wifi", "vpn", "bluetooth", "dark", "night-light", "power-mode", "accent", "dnd", "taskbar"]
+    for cc in ("quick", "tahoe", "caramos", "win11"):
+        opt = next(o for o in MODS["control-center"][cc]["options"] if o["key"] == "tiles")
+        assert opt["type"] == "set" and opt["default"] == tiles and opt["xfce"] == "cc-tiles", cc
+        assert engine.xfce_off(opt) and not engine.xfce_off(opt, {"cc-tiles"}), cc  # Xfce: with the plugin's cc-tiles
+
+    def look(cc, **o):
+        sel = engine.resolve(MODS, active_look("win-light", **{"control-center": {"use": cc, **o}})["modules"],
+                             "light")
+        return engine.build_look(MODS, sel, "light", {"menu": {}, "pins": [], "calendar": {}, "gs": {}}, None)
+    assert "cc-tiles" not in look("caramos") and "cc-tiles" not in look("quick", tiles=tiles)
+    assert look("caramos", tiles=["wifi", "bluetooth"])["cc-tiles"] == [t for t in tiles if t not in ("wifi", "bluetooth")]
+    assert look("win11", tiles=[])["cc-tiles"] == tiles
+    # The values: those of the choices, in their order, once each; anything else is the default.
+    opt = next(o for o in MODS["control-center"]["caramos"]["options"] if o["key"] == "tiles")
+    assert engine.clean(opt, ["vpn", "wifi", "vpn", "nope"], "light") == ["wifi", "vpn"]
+    assert engine.clean(opt, "wifi", "light") == tiles and engine.clean(opt, None, "light") == tiles
+    # No copy for every tile on; a copy that only leaves tiles out for the Control Center as it is.
+    assert apply.cc_copy(None, []) is False and not apply.CC_USER.exists()
+    assert apply.cc_copy(None, ["vpn", "dnd"]) is True
+    js = (apply.CC_USER / "applet.js").read_text()
+    assert '        this._container = container;\n        this._caramosTiles(["vpn", "dnd"]);\n' in js
+    assert "    _caramosTiles(hidden) {" in js and "_caramosQuick" not in js and "_caramosTahoe" not in js
+    assert apply.cc_kind(apply.CC_USER) is None and apply.cc_tiles(apply.CC_USER) == ["vpn", "dnd"]
+    assert apply.refresh_copies() == [] and apply.cc_tiles(apply.CC_USER) == ["vpn", "dnd"]
+    for kind in ("quick", "tahoe"):
+        apply.cc_copy(kind, ["night-light"])
+        js = (apply.CC_USER / "applet.js").read_text()
+        assert apply.cc_kind(apply.CC_USER) == kind and apply.cc_tiles(apply.CC_USER) == ["night-light"], kind
+        assert apply.refresh_copies() == [] and apply.cc_tiles(apply.CC_USER) == ["night-light"], kind
+        assert apply.cc_kind(apply.CC_USER) == kind
+    apply.cc_copy("quick")
+    assert apply.cc_tiles(apply.CC_USER) == [] and "_caramosTiles" not in (apply.CC_USER / "applet.js").read_text()
+    assert apply.cc_copy(None) is True and not apply.CC_USER.exists()
+    # A tile left out stays out when the Control Center shows it again (a cable comes), and a row with no tile left
+    # goes; the other tiles keep their rows (the details open under the row they know).
+    method = apply.CC_TILES_METHOD
+    assert "tile.actor.connect('notify::visible', a => { if (a.visible) a.hide(); });" in method
+    assert "row.visible = row.get_children().some(a => a.visible);" in method
+    assert "remove_child" not in method and "destroy" not in method
+    for name in ("_ethernetTile", "_wifiTile", "_vpnTile", "_bluetoothTile", "_powerModeTile", "_darkModeTile",
+                 "_nightLightTile", "_accentTile", "_dndTile", "_lookTile", "_taskbarTile", "_networkRow", "_connectionsRow",
+                 "_displayRow", "_powerRow", "_notificationsRow"):
+        assert f"this.{name}" in method, name
+
+
+def test_the_set_option_row(tmp_path):
+    """The option kind "set" in CaramOS Looks: a row that folds out a switch for each choice, says how many are on, and
+    gives the list of those on, in the choices' order."""
+    gi = pytest.importorskip("gi")
+    try:
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        import customize
+        from gi.repository import Adw, Gtk
+    except (ValueError, ImportError):
+        pytest.skip("no GTK 4 or libadwaita")
+    if not Gtk.init_check():
+        pytest.skip("no display")
+    Adw.init()
+    opt = next(o for o in MODS["control-center"]["caramos"]["options"] if o["key"] == "tiles")
+
+    class Page:
+        pass
+    for name, f in vars(customize.Window).items():
+        if name.startswith("_") and not name.startswith("__"):
+            setattr(Page, name, f)
+    page, sets = Page(), []
+    page.state = {"variant": "light", "modules": {}}
+    page._set = lambda slot, key, value: sets.append((slot, key, value))
+    row = page._option_row("control-center", opt, ["wifi", "bluetooth"])
+    assert isinstance(row, Adw.ExpanderRow) and row.get_title() == "Ô trong bảng"
+    assert row.get_subtitle() == "2/10 đang bật"
+    switches, todo = [], [row]
+    while todo:
+        w = todo.pop(0)
+        if isinstance(w, Adw.SwitchRow):
+            switches.append(w)
+        child = w.get_first_child()
+        while child is not None:
+            todo.append(child)
+            child = child.get_next_sibling()
+    assert [s.get_title() for s in switches] == [c["label"]["vi"] for c in opt["choices"]]
+    assert [s.get_active() for s in switches] == [c["value"] in ("wifi", "bluetooth") for c in opt["choices"]]
+    switches[0].set_active(True)
+    assert sets[-1] == ("control-center", "tiles", ["wired", "wifi", "bluetooth"])
+    switches[1].set_active(False)
+    assert sets[-1] == ("control-center", "tiles", ["wired", "bluetooth"]) and row.get_subtitle() == "2/10 đang bật"
+
+
 def test_quick_patch_keeps_hidden_rows_hidden(copies):
     """The quick layout only moves the Control Center's own rows: a row that hides itself (no backlight: no
     brightness; no DDC monitor) stays hidden, and the rows the inline panels open under stay the ones they know."""
@@ -4231,3 +4329,84 @@ def test_the_workspaces_can_be_on_the_bar():
                                                         if o["key"] == "workspaces"))["choices"]] == ["dots", "numbers"]
     sel, lay = look("caramos")
     assert "workspaces" not in sum(lay["taskbar"].values(), [])
+
+
+def _widget_tree(w):
+    """A widget and every widget under it, as plain data: its kind and the properties a person sees or that place it."""
+    from gi.repository import GObject, Gtk
+    names = ("title", "subtitle", "label", "active", "selected", "tooltip-text", "css-classes", "xalign", "visible",
+             "sensitive", "width-request", "height-request", "margin-top", "margin-bottom", "margin-start",
+             "margin-end", "spacing", "halign", "valign", "hexpand", "vexpand", "max-children-per-line",
+             "min-children-per-line", "column-spacing", "row-spacing", "homogeneous", "selection-mode", "icon-name",
+             "pixel-size", "ellipsize", "max-width-chars", "content-width", "content-height", "activatable",
+             "expanded", "show-enable-switch", "orientation")
+    out = {"kind": type(w).__name__}
+    for name in names:
+        spec = w.find_property(name)
+        if spec is not None and spec.flags & GObject.ParamFlags.READABLE:
+            v = w.get_property(name)
+            out[name] = v if isinstance(v, (bool, int, float, str, type(None))) else \
+                list(v) if isinstance(v, list) else str(v)
+    if isinstance(w, Gtk.Range):
+        a = w.get_adjustment()
+        out["range"] = [a.get_lower(), a.get_upper(), a.get_step_increment(), a.get_value()]
+    kids, child = [], w.get_first_child()
+    while child is not None:
+        kids.append(_widget_tree(child))
+        child = child.get_next_sibling()
+    if kids:
+        out["children"] = kids
+    return out
+
+
+OPTION_ROWS = ROOT / "tests" / "option-rows.json"
+
+
+def test_the_option_rows_are_drawn_as_before(tmp_path):
+    """CaramOS Looks draws every kind of option (switch, choice, int, colour, swatches, picture, file) exactly as before
+    the kind "set" came (16/12): the widgets of one option of each kind against tests/option-rows.json, which was made
+    by the CaramOS Looks before it (UPDATE_OPTION_ROWS=1 writes it again)."""
+    gi = pytest.importorskip("gi")
+    try:
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        import customize
+        from gi.repository import Adw, Gtk
+    except (ValueError, ImportError):
+        pytest.skip("no GTK 4 or libadwaita")
+    if not Gtk.init_check():
+        pytest.skip("no display")
+    Adw.init()
+    from PIL import Image
+    walls = tmp_path / "walls"
+    walls.mkdir()
+    Image.new("RGB", (64, 36), "#336699").save(walls / "Hồ Gươm.jpg")
+    khe = next(o for o in MODS["start-button"]["khe"]["options"] if o["type"] == "image")
+    label = {"vi": "Nhãn", "en": "Label"}
+    cases = {
+        "switch": ({"key": "a", "type": "switch", "label": label, "default": True}, True),
+        "choice": ({"key": "b", "type": "choice", "label": label, "default": "x",
+                    "choices": [{"value": v, "label": {"vi": v, "en": v}} for v in ("x", "y", "z")]}, "y"),
+        "int": ({"key": "c", "type": "int", "label": label, "default": 6, "min": 0, "max": 40, "step": 2,
+                 "unit": "%"}, 10),
+        "color": ({"key": "d", "type": "color", "label": label, "default": "#336699"}, "#336699"),
+        "swatches": ({"key": "e", "type": "color", "label": label, "default": "#ffffff", "swatches": True},
+                     "#dcebe0"),
+        "image": (khe, khe["default"]),
+        "file": ({"key": "f", "type": "file", "label": label, "default": "", "folder": str(walls),
+                  "same": {"vi": "Như ảnh trên", "en": "As above"}}, "Hồ Gươm.jpg"),
+    }
+
+    class Page:
+        pass
+    for name, f in vars(customize.Window).items():
+        if name.startswith("_") and not name.startswith("__"):
+            setattr(Page, name, f)
+    page = Page()
+    page.state = {"variant": "light", "modules": {}}
+    page._set = lambda *a: None
+    got = {kind: _widget_tree(page._option_row("taskbar", o, v)) for kind, (o, v) in cases.items()}
+    got = json.loads(json.dumps(got).replace(str(walls), "WALLS"))
+    if os.environ.get("UPDATE_OPTION_ROWS"):
+        OPTION_ROWS.write_text(json.dumps(got, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert got == json.loads(OPTION_ROWS.read_text(encoding="utf-8"))
