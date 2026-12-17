@@ -56,6 +56,10 @@ POINTERS = ("left_ptr", "hand2", "xterm", "watch")  # what a cursor module's car
 # Owner (17/12): "Hôm nay" and "Đồng hồ" on one page, "Ngày giờ": the clock first, the date at the bar's left after.
 PAGE_SLOTS = {"clock": ["clock", "today"]}
 PAGE_TITLES = {"clock": tr("Ngày giờ")}
+# CaramOS's own pictures (engine.OS_WALLPAPERS) by the names System Settings > Backgrounds gives them in English
+OS_WALLPAPER_NAMES = {"01-paper-dawn-2k.jpg": tr("Rạng đông"), "02-indigo-night-2k.jpg": tr("Đêm chàm"),
+                      "03-sage-mist-2k.jpg": tr("Sương lá"), "04-terracotta-cutout-2k.jpg": tr("Đất nung"),
+                      "05-glass-aurora-2k.jpg": tr("Cực quang")}
 PAGE_ORDER = ["presets", "taskbar", "start-button", "start-menu", "control-center", "status", "topbar", "clock",
               "icons", "windows", "wallpaper", "cursor", "files"]
 XFCE = engine.desktop() == "xfce"
@@ -671,6 +675,10 @@ class Window(Adw.ApplicationWindow):
         if slot == "wallpaper":
             if engine.solid_colour(chosen.get("file")):
                 return tr("Màu trơn")
+            if chosen.get("file") == engine.DAILY:
+                return tr("Việt Nam mỗi ngày")
+            if any(str(path) == chosen.get("file") for path, _t in engine.os_wallpapers()):
+                return OS_WALLPAPER_NAMES[pathlib.Path(chosen["file"]).name]
             return "CaramOS" if chosen.get("file") == "caramos" else tr(pathlib.Path(chosen.get("file", "")).stem)
         opts = m.get("options", [])
         if XFCE and slot in engine.XFCE_NO_STYLES:  # no style to name there: how many tiles of the set are on
@@ -1465,10 +1473,25 @@ class Window(Adw.ApplicationWindow):
             same.append(tile)
             same.append(Gtk.Label(label=pick(o["same"]), css_classes=["caption"]))
             frames.append((same, "", pick(o["same"]), value == ""))
+        # Owner (17/12): "sao trong hình tối lại có cả những hình sáng". The picture of a light look offers the light
+        # pictures, of a dark look and "Ảnh khi dùng chế độ tối" the dark ones; those with no tone in both, and the one
+        # picked always.
+        want = "dark" if o["key"] == "dark_file" or self.state["variant"] == "dark" else "light"
         for f in sorted(folder.glob("*.jpg")):
+            if engine.picture_tone(f.name) not in (None, want) and f.name != value:
+                continue
             shown = tr(f.stem)  # the wallpapers' names are in en.json
             frames.append(self._picture_tile(f, shown, f.name, f.name == value))
-        if isinstance(value, str) and value.startswith("/"):  # a picture of the user's own, picked with "Ảnh khác…"
+        # CaramOS's own pictures and "Việt Nam mỗi ngày", as System Settings > Backgrounds has them
+        system = engine.os_wallpapers()
+        for path, tone in system:
+            if tone == want or str(path) == value:
+                frames.append(self._picture_tile(path, OS_WALLPAPER_NAMES[path.name], str(path), str(path) == value))
+        daily = engine.daily_picture()
+        if daily:
+            frames.append(self._picture_tile(daily, tr("Việt Nam mỗi ngày"), engine.DAILY, value == engine.DAILY))
+        if isinstance(value, str) and value.startswith("/") and value not in {str(p) for p, _t in system}:
+            # a picture of the user's own, picked with "Ảnh khác…"
             frames.append(self._picture_tile(pathlib.Path(value), pathlib.Path(value).stem, value, True))
         other = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, css_classes=["thumb-frame"])
         tile = Gtk.Box(css_classes=["other-picture"], width_request=200, height_request=113, halign=Gtk.Align.CENTER)
