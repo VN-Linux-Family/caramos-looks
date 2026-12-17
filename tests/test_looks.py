@@ -5807,3 +5807,17 @@ def test_an_island_under_the_pointer_on_xfce_is_a_soft_glow():
     for v in VARIANTS:
         _css, xcss = bar_css({}, v, "caramos-classic")
         assert "@define-color caramos_island_hover mix(@caramos_island, @caramos_island_fg, 0.08);" in xcss, v
+
+
+def test_the_windows_bar_takes_big_icons_and_grows_with_them():
+    """Owner (17/12): on the Windows look the icons stayed small (32 px at most, on a 48 px bar). Now up to 48 px;
+    the bar is then at least the icons and 12 px tall (36 px with the 24 px icons, its lowest)."""
+    mods = engine.load_modules()
+    icon = next(o for o in mods["taskbar"]["bar"]["options"] if o["key"] == "icon")
+    assert icon["max"] == 48
+    sel = engine.resolve(mods, {"taskbar": {"use": "bar", "icon": 48}}, "dark")
+    assert sel["taskbar"]["height"] == 60
+    sel = engine.resolve(mods, {"taskbar": {"use": "bar", "icon": 24, "height": 40}}, "dark")
+    assert sel["taskbar"]["height"] == 40
+    sel = engine.resolve(mods, {"taskbar": {"use": "bar", "icon": 40, "height": 40}}, "dark")
+    assert sel["taskbar"]["height"] == 52

@@ -452,6 +452,10 @@ def resolve(mods, chosen, variant):
                 by = {k: v[out[slot][k]] for k, v in o["default_by"].items() if out[slot].get(k) in v}
                 if by:
                     out[slot][o["key"]] = clean({**o, "default": next(iter(by.values()))}, None, variant)
+        for o in m.get("options", []):  # "at_least": a number that grows with others (the bar's height with its icons)
+            if o.get("at_least"):
+                floor = int(Expr(out[slot]).eval(o["at_least"]))
+                out[slot][o["key"]] = min(o.get("max", floor), max(out[slot][o["key"]], floor))
     # Cinnamon has one panel an edge: a taskbar on top ("Vị trí") takes the top bar's place. The top bar it took waits
     # in the top bar's "under" (active.json keeps it), back with the taskbar at the bottom.
     under = (chosen.get("topbar") or {}).get("under")
