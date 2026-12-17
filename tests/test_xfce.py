@@ -2101,3 +2101,20 @@ def test_a_floating_bar_is_a_picture_xfce4_panel_paints(xf, monkeypatch):
     assert xf.own[("xfce4-panel", f"/panels/panel-{n}/background-image")] == bar["background"]["image"]
     xfce.write_panels(plain["panels"], plain["dock"])
     assert xf.own[("xfce4-panel", f"/panels/panel-{n}/background-style")] == "0"
+
+
+def test_the_trays_icons_are_as_big_as_cinnamons_on_the_same_bar():
+    """Owner (17/12, the macOS look on Xfce): "icon phía trên dày cộm sát". The systray kept CaramOS Xfce's own 20 px
+    icons, Cinnamon's are 16 on the top bar and at the dock's end (the bar's right zone, symbolic). The panel holding the tray says its size, the
+    plugin takes it, and CaramOS's own panels give it back."""
+    import xfce
+    assert xfce.TRAY == engine.XFCE_ITEMS["tray"]
+    for preset in ("mac-dark", "caramos-dark", "win-light"):
+        sel = engine.resolve(MODS, engine.load_preset(preset)["modules"], "dark")
+        held = [p for p in engine.xfce_layout(MODS, sel) if xfce.TRAY in p["plugins"]]
+        sizes = {m: engine.panel_expr(MODS[s][m]["panel"]["zones"], sel[s])[5] for s in ("taskbar", "topbar")
+                 for m in [sel[s]["use"]] if "zones" in MODS[s][m].get("panel", {})}
+        assert held and all(p["tray"] == sizes[p["module"]] <= 18 for p in held), preset
+    src = (LOOK / "xfce.py").read_text(encoding="utf-8")
+    assert 'put(PANEL, f"/plugins/plugin-{TRAY}/icon-size", "uint", p.get("tray", 16))' in src
+    assert 'reset(PANEL, f"/plugins/plugin-{TRAY}/icon-size")' in src

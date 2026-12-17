@@ -1478,6 +1478,8 @@ def xfce_layout(mods, sel, pins=None):
         ids = {z: list(dict.fromkeys(i for item in items for i in plugins_of(item))) for z, items in lay.items()}
         base = {"slot": m["slot"], "module": m["id"], "size": panel_expr([m["panel"]["height"]], env)[0],
                 "icon": int(o.get("icon", 16)), "autohide": XFCE_HIDE[str(o.get("autohide", "false"))],
+                # the tray's icons as Cinnamon's on the same bar: its right zone's symbolic size (zones[5])
+                "tray": panel_expr(m["panel"]["zones"], env)[5] if m["panel"].get("zones") else 16,
                 "vertical": side == "left", **({"own": own} if own else {})}
         kind = xfce_part(m, o, "panel", "bar")
         paint = xfce_part(m, o, "background", "clear")
