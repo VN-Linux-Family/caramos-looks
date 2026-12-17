@@ -3432,13 +3432,42 @@ def test_launchpad_darkens_a_light_wallpaper_more():
     assert [wallimg.pad_dim(x) for x in (0, 0.2, 0.45, 0.675, 0.83, 0.9, 1)] == [30, 30, 30, 43, 51, 55, 55]
 
 
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_the_launchers_search_as_the_start_menu_with_the_app_center():
+    """Owner (17/12): Launchpad found nothing for "any desk", and neither launcher offered apps from the App Center as
+    CaramOS's classic Start Menu does. Both search with its caramosSearch.js (a copy of caramos-ota's
+    start_menu_search, kept the same), copied next to them, and list up to three apps to get from the App Center."""
+    for name in ("launcher.js", "launchpad.js"):
+        js = (LOOK / name).read_text(encoding="utf-8")
+        assert "require('./caramosSearch')" in js and "caramosSearch.appCenterApps(q, " in js, name
+        assert "caramosSearch.rank(q, entries)" in js, name
+    apply_py = (LOOK / "apply.py").read_text(encoding="utf-8")
+    assert 'copy_in(HERE / "caramosSearch.js", d / "caramosSearch.js")' in apply_py
+    check = """
+const s = require(process.argv[1]);
+const catalog = {apps: [{id: 'anydesk', name: 'AnyDesk', install: {flatpak: 'com.anydesk.Anydesk'}},
+                        {id: 'zalo', name: 'Zalo', install: {}}]};
+const out = {};
+for (const q of ['any desk', 'anydesk', 'Any Desk', 'zalo', 'an']) {
+    out[q] = s.suggest(q, catalog, null, () => false).map(r => s.appCenterLink(r));
+}
+out.joined = s.fieldScore(s.words('team viewer'), s.words('Teamviewer')) > 0.9;
+console.log(JSON.stringify(out));"""
+    r = subprocess.run(["node", "-e", check, str(LOOK / "caramosSearch.js")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    for q in ("any desk", "anydesk", "Any Desk"):
+        assert out[q] == ["caramos-app://install/com.anydesk.Anydesk"], q
+    assert out["zalo"] == ["caramos-app://install/zalo"] and out["an"] == [] and out["joined"]
+
+
 def test_launchpad_search_finds_settings_panes_its_grid_leaves_out():
     """Launchpad's grid leaves Cinnamon's settings panes in System Settings (folders and "Bỏ nhóm" alike), as a Mac
     does, but its search finds them, as xfce4-caramos-plugin's Launchpad does on Xfce."""
     js = (LOOK / "launchpad.js").read_text(encoding="utf-8")
     assert "get_all().filter(findable)" in js
     assert "this.root = FLAT ? this.allApps.filter(listed) : menuGroups(listed);" in js
-    assert "for (const app of this.allApps)" in js  # the search
+    assert "this.allApps.map(app => caramosSearch.entryFor(app))" in js  # the search: every app
     start = js.index("function findable(")
     body = js[start:js.index("\n}\n", js.index("function listed(")) + 3]
     check = body + """
