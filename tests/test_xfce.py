@@ -2118,3 +2118,18 @@ def test_the_trays_icons_are_as_big_as_cinnamons_on_the_same_bar():
     src = (LOOK / "xfce.py").read_text(encoding="utf-8")
     assert 'put(PANEL, f"/plugins/plugin-{TRAY}/icon-size", "uint", p.get("tray", 16))' in src
     assert 'reset(PANEL, f"/plugins/plugin-{TRAY}/icon-size")' in src
+
+
+@pytest.mark.parametrize("preset, scheme", [("win-dark", "prefer-dark"), ("mac-dark", "prefer-dark"),
+                                            ("caramos-dark", "prefer-dark"), ("win-light", "default")])
+def test_the_dark_mode_is_said_where_lotus_and_gtk4_read_it(xf, monkeypatch, preset, scheme):
+    """A dark look on Xfce said so only to the portal (org.x.apps.portal): Lotus's "Auto" V reads
+    org.gnome.desktop.interface color-scheme, as GTK 4 and libadwaita apps do, and drew its black V on the dark
+    bar of win-dark and mac-dark (VM, 18/12). Both keys say the same, as on Cinnamon."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    said = []
+    monkeypatch.setattr(xfce, "gset", lambda *a: said.append(a))
+    look, orig = look_for(preset)
+    xfce.apply(look, orig)
+    assert ("org.gnome.desktop.interface", "color-scheme", scheme) in said
+    assert ("org.x.apps.portal", "color-scheme", scheme) in said
