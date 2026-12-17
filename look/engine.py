@@ -3374,6 +3374,10 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
             TITLELESS.unlink(missing_ok=True)
     finally:
         APPLYING.unlink(missing_ok=True)
+    if restore:
+        # Back to CaramOS's own look, which needs none of them: the themes and icons the looks downloaded go, about
+        # 140 MB after the macOS look (owner, 17/12). Hoàn tác to a look downloads them again.
+        download.prune()
     apply.STATE.mkdir(parents=True, exist_ok=True)
     apply.REFRESHED.touch()
 

@@ -48,6 +48,14 @@ def launcher_options_file(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_set_pruning(monkeypatch):
+    """Going back to CaramOS's own look deletes the account's downloaded sets (download.prune): never those of the
+    account running the tests. test_download.py tests the real one (its PRUNE, taken before this)."""
+    import download
+    monkeypatch.setattr(download, "prune", lambda keep=(): [])
+
+
+@pytest.fixture(autouse=True)
 def auto_dark_units(tmp_path, monkeypatch):
     """autodark.py's timer in a folder of the test's, never the account's ~/.config/systemd/user; its systemctl calls
     are only recorded (the list returned)."""
