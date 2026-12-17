@@ -4589,10 +4589,11 @@ def test_the_islands_change_only_what_was_picked():
         css, xcss = bar_css({}, v, "caramos-classic")
         part = css[css.index("taskbar: islands"):css.index("every hover a soft glow")]
         assert "{" not in part, v
-        assert "@define-color" not in xcss[xcss.index("taskbar: islands"):], v
+        assert "@define-color" not in xcss[xcss.index("taskbar: islands"):].replace(
+            "@define-color caramos_island_hover mix(@caramos_island, @caramos_island_fg, 0.08);", ""), v
     css, xcss = bar_css({"color": "#1f3a2b"}, "dark", "caramos-classic")
     assert "background-color: rgba(31, 58, 43, 0.86);" in css and "@define-color caramos_island rgba(31, 58, 43, 0.86);" in xcss
-    assert "box-shadow" not in css[css.index("taskbar: islands"):css.index("every hover a soft glow")] and "caramos_island_fg" not in xcss
+    assert "box-shadow" not in css[css.index("taskbar: islands"):css.index("every hover a soft glow")] and "@define-color caramos_island_fg" not in xcss
     css, xcss = bar_css({"color": "#dcebe0"}, "light", "caramos-classic")
     assert "rgba(220, 235, 224, 0.82)" in css and "rgba(220, 235, 224, 0.86)" in xcss  # each edition's own alpha
     css, xcss = bar_css({"transparency": 50, "fg": "#1b1b1b", "border": "hairline"}, "light", "caramos-classic")
@@ -5799,3 +5800,10 @@ def test_every_hover_is_a_soft_glow():
     m = engine.load_modules()["taskbar"]["islands"]
     pill, hover, _margin = engine.pill_tones(m, {"color": "#1e1e2e", "transparency": 6}, "dark")
     assert pill == "rgba(30, 30, 46, 0.94)" and hover == "rgba(48, 48, 63, 1)"
+
+
+def test_an_island_under_the_pointer_on_xfce_is_a_soft_glow():
+    """Owner (17/12): every hover a soft glow, on Xfce too: the island 8 % towards its text, not a fifth darker."""
+    for v in VARIANTS:
+        _css, xcss = bar_css({}, v, "caramos-classic")
+        assert "@define-color caramos_island_hover mix(@caramos_island, @caramos_island_fg, 0.08);" in xcss, v
