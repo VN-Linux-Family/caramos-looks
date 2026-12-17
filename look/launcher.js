@@ -33,8 +33,8 @@ const SHADE = 56;                               // the shadow picture's room aro
 const FIRST = 4;
 const CHUNK = 4;
 // The launcher's options in CaramOS Looks (Menu Start), as xfce4-caramos-plugin's launcher has them (launcher-1):
-// written by the engine (apply.LN_OPTIONS) with those not at their default only, read when the launcher is made
-// (applying a look reloads the menu). The transparency is in the stylesheet.
+// written by the engine (apply.LN_OPTIONS) with those not at their default only, read at each opening (a change of
+// them alone does not always reload the menu). The transparency is in the stylesheet.
 const OPTIONS = GLib.build_filenamev([GLib.get_home_dir(), '.config', 'caramos', 'look', 'launcher.json']);
 const DEFAULTS = {view: 'grid', 'icon-size': null, place: 'corner', size: 'normal', 'show-recent': true,
                   groups: 'folders'};
@@ -125,7 +125,12 @@ var Launcher = class Launcher {
         const mon = Main.layoutManager.primaryMonitor;
         if (!mon) return false;
         const barH = this._panelHeight();
-        const where = `${mon.x},${mon.y},${mon.width}x${mon.height},${barH},${this._atTop()}`;
+        // The options again at each opening, as Launchpad and the Windows 11 Start read theirs: a look that changes
+        // only them ("Kiểu: Danh sách", "Chỗ mở: Giữa màn hình") may leave this menu as it was, and up to 1.6.0 they
+        // then waited for the next restart of Cinnamon (owner, 17/12).
+        this.o = readOptions();
+        this.list = this.o.view === 'list';
+        const where = `${mon.x},${mon.y},${mon.width}x${mon.height},${barH},${this._atTop()},${JSON.stringify(this.o)}`;
         if (!this.actor || this._where !== where) {
             this._build(mon, barH);
             this._where = where;

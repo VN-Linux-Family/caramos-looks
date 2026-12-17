@@ -5521,3 +5521,14 @@ def test_an_empty_text_is_a_value_only_with_the_empty_flag(tmp_path, monkeypatch
         assert sel["clock"]["lock_message"] == value
         apply.set_lock_screen(engine.lock_screen_look(sel))
         assert store["default-message"] == want
+
+
+def test_the_launcher_reads_its_options_at_each_opening():
+    """Owner (17/12): "Chỗ mở: Giữa màn hình" and "Kiểu: Danh sách" picked for "Bảng ứng dụng CaramOS" did nothing: a look
+    that changes only these options leaves the menu applet as it was, and launcher.js read them once, when it was made.
+    It reads them in _ready() at each opening now (as launchpad.js and winstart.js do), and a change builds the bubble
+    again (the options are part of _where). Seen on caram1.5.4: place, view and size follow engine.py set at once."""
+    js = (LOOK / "launcher.js").read_text(encoding="utf-8")
+    ready = js[js.index("    _ready() {"):js.index("    get isOpen()")]
+    assert "this.o = readOptions();" in ready and "JSON.stringify(this.o)" in ready
+    assert ready.index("this.o = readOptions();") < ready.index("this._build(mon, barH)")
