@@ -2451,6 +2451,40 @@ def test_a_wallpaper_of_one_colour(tmp_path, monkeypatch):
     assert "wallpaper" not in dropped and back["modules"]["wallpaper"]["file"] == "solid:#e9e4d8"
     assert all(engine.solid_colour(v) for v in engine.SOLIDS)
 
+def test_picture_options_grey_out_with_a_colour(tmp_path, monkeypatch):
+    """Owner (17/12): "làm hết, làm kỹ". With "Màu trơn" "Làm mờ ảnh", "Làm tối ảnh", "Đổi ảnh trong cùng thư mục" and
+    "Cách đặt ảnh" did nothing (or what was not asked for: a centred 64 px picture, the next of the made colours):
+    greyed out, "Không dùng khi chọn Ảnh: Màu trơn", and left out of the look, also when set before. A picture in
+    dark mode ("Ảnh khi dùng chế độ tối") takes them: then they stay, for that mode."""
+    pytest.importorskip("PIL")
+    import wallimg
+    monkeypatch.setattr(wallimg, "CACHE", tmp_path / "cache")
+    opts = {o["key"]: o for o in MODS["wallpaper"]["picture"]["options"]}
+    rule = {"file": ["solid:*"], "dark_file": ["", "solid:*"]}
+    for key in ("blur", "dim", "slideshow", "fit"):
+        assert opts[key]["applies_not_all"] == rule
+        o = opts[key]
+        assert engine.not_applying(o, {"file": "solid:#2f4a3a", "dark_file": ""}) == {("not", "file"): ["solid:*"]}
+        assert engine.not_applying(o, {"file": "solid:#2f4a3a", "dark_file": "solid:#1f2a38"}) == {
+            ("not", "file"): ["solid:*"]}
+        assert engine.not_applying(o, {"file": "solid:#2f4a3a", "dark_file": "/home/u/a.jpg"}) == {}
+        assert engine.not_applying(o, {"file": "Sóng sáng.jpg", "dark_file": ""}) == {}
+    for key in ("file", "dark_file", "icons", "desktop_items", "icon_size"):
+        assert "applies_not_all" not in opts[key]
+    assert engine.VALUE_NAMES["solid:*"] == "Màu trơn"
+    set_before = {"file": "solid:#2f4a3a", "blur": "strong", "dim": 30, "slideshow": "15", "fit": "centered"}
+    sel = engine.resolve(MODS, active_look("win-light", wallpaper=set_before)["modules"], "light")
+    assert {k: sel["wallpaper"][k] for k in set_before} == set_before  # kept in the look, for a picture again
+    shown = engine.for_mode(sel, "light")
+    assert engine.wallpaper_with_effects(shown, shown["wallpaper"]["file"]) == shown["wallpaper"]["file"]
+    assert engine.desktop_look(shown) == {} and engine.slideshow(shown) is None
+    sel["wallpaper"]["dark_file"] = str(own_jpg(tmp_path))
+    dark = engine.for_mode(sel, "dark")["wallpaper"]
+    assert (dark["blur"], dark["dim"], dark["fit"]) == ("strong", 30, "centered")
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert "[engine.VALUE_NAMES[v] for v in values if v in engine.VALUE_NAMES]" in src
+    assert 'key in o.get("applies_not_all", {})' in src
+
 
 def test_a_picture_of_its_own_in_dark_mode(tmp_path):
     """"Ảnh khi dùng chế độ tối" (Hình nền): the desktop shows it in dark mode (Control Center's switch runs the look

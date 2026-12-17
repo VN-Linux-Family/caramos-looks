@@ -1317,7 +1317,8 @@ class Window(Adw.ApplicationWindow):
         self._changed()
         # an option whose default follows this one, or one that applies only with some of its values ("Cách hiện"
         # of Đồng hồ: "Ngày âm lịch", engine.lunar_unused)
-        if follow or (slot, key) == ("clock", "format") or any(key in o.get("applies", {}) or key in o.get("applies_not", {})
+        if follow or (slot, key) == ("clock", "format") or any(
+                key in o.get("applies", {}) or key in o.get("applies_not", {}) or key in o.get("applies_not_all", {})
                          for o in self.mods[slot][before["use"]].get("options", [])):
             GLib.idle_add(lambda: self._rerender() and False)
 
@@ -1353,7 +1354,8 @@ class Window(Adw.ApplicationWindow):
                 else:
                     needs.append(f'{pick(x["label"])}: {tr("Tắt")}')
                 continue
-            names = [pick(c["label"]) for c in x.get("choices", []) if c["value"] in values]
+            names = [pick(c["label"]) for c in x.get("choices", []) if c["value"] in values] or \
+                [engine.VALUE_NAMES[v] for v in values if v in engine.VALUE_NAMES]  # "Ảnh: Màu trơn"
             (nots if neg else needs).append(f'{pick(x["label"])}: {", ".join(names)}')
         row.set_sensitive(False)
         text = tr("Chỉ dùng khi chọn {needs}").format(needs="; ".join(needs)) if needs else \
