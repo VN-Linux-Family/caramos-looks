@@ -326,7 +326,11 @@ def for_mode(sel, variant):
     if colour:
         import wallimg
         made = wallimg.solid(colour)
-        sel = {**sel, "wallpaper": {**sel["wallpaper"], "file": str(made) if made else "caramos"}}
+        # Owner (17/12): "Làm mờ", "Làm tối", "Đổi ảnh", "Cách đặt ảnh" are for a picture: greyed out with "Màu
+        # trơn" (applies_not_all), and so left out here, also when set before it was picked (a centred 64 px
+        # picture, or the next picture of the folder of made colours, is not what was asked for).
+        sel = {**sel, "wallpaper": {**sel["wallpaper"], "file": str(made) if made else "caramos", "blur": "none", "dim": 0,
+                                    "slideshow": "off", "fit": "system"}}
     return sel
 
 
@@ -1935,10 +1939,23 @@ def not_applying(o, chosen):
     """An option's "applies" ({option: [values]}: "Bo góc" only for "Một dải nổi") that the part's chosen options do
     not meet: {option: [values]}, {} when it applies. CaramOS Looks greys such an option out (it changes nothing).
     "applies_not" ({option: [values]}: "Cỡ" of the Start button not with the logo "Như CaramOS") the same the other
-    way: those it does not apply with, under the key ("not", option)."""
+    way: those it does not apply with, under the key ("not", option). "applies_not_all" the same when every one of
+    its options has such a value, under its first: "Làm mờ ảnh" not with "Màu trơn" as Ảnh and as Ảnh khi dùng chế độ
+    tối (or none). A value ending in "*" stands for every value starting so ("solid:*", any "Màu trơn")."""
+    def among(value, values):
+        return any(value == v or (v.endswith("*") and isinstance(value, str) and value.startswith(v[:-1]))
+                   for v in values)
     out = {k: v for k, v in o.get("applies", {}).items() if chosen.get(k) not in v}
-    out |= {("not", k): v for k, v in o.get("applies_not", {}).items() if chosen.get(k) in v}
+    out |= {("not", k): v for k, v in o.get("applies_not", {}).items() if among(chosen.get(k), v)}
+    every = o.get("applies_not_all", {})
+    if every and all(among(chosen.get(k), v) for k, v in every.items()):
+        k = next(iter(every))
+        out[("not", k)] = every[k]
     return out
+
+
+# What CaramOS Looks calls a value that stands for many (not_applying's "*") when it says why an option is greyed out.
+VALUE_NAMES = {"solid:*": tr("Màu trơn")}
 
 
 def xfce_options(m, o, variant="light"):
