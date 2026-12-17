@@ -4498,6 +4498,25 @@ def test_the_islands_change_only_what_was_picked():
     assert "inset 0 0 0 1px rgba(0, 0, 0, 0.08)" in css
 
 
+def test_the_dock_draws_no_plate_under_the_mouse_and_centres_the_names():
+    """Owner (17/12): in the macOS look's dock the icon under the mouse got a light plate, and its name sat off the
+    icon. No plate now on either edition (the app in use keeps its own); the dock asks the look's extension for the
+    names over the middle of their icon (-caramos-tip-gap), which wraps Cinnamon's PanelItemTooltip.show."""
+    for v in VARIANTS:
+        css, xcss = bar_css({}, v, f"mac-{v}")
+        part = css[css.index("taskbar: dock"):]
+        hover = part[part.index(".caramos-look .panel-bottom .grouped-window-list-item-box:hover {"):].split("}")[0]
+        assert "background-color: transparent;" in hover and "rgba(255, 255, 255" not in hover, v
+        assert "-caramos-tip-gap: 6px;" in part and ":focus:hover" not in part, v
+        xhover = xcss[xcss.index("#docklike-plugin button:hover {"):].split("}")[0]
+        assert "background-color: transparent;" in xhover, v
+    css, xcss = bar_css({"active_color": "#1c2a3c"}, "dark", "mac-dark")
+    assert "#docklike-plugin button.active_group:hover {\n  background-color: rgba(28, 42, 60, 0.7);" in xcss
+    ext = (LOOK / "extension/caramos-look@caramos/extension.js").read_text(encoding="utf-8")
+    assert "get_length('-caramos-tip-gap')" in ext and "tipEnable();" in ext and "tipDisable();" in ext
+    assert ext.index("function tipDisable()") < ext.index("function enable()")
+
+
 def test_lotus_reads_the_islands_own_colour_on_xfce():
     """The islands' panels are clear (their CSS paints them): the colour picked for them is what Lotus's V stands on, a
     white V on deep blue islands in the light look. At "Tự động" the mode decides, as before; xfce4-panel paints
