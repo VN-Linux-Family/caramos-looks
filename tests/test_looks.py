@@ -4059,6 +4059,90 @@ def test_the_set_option_row(tmp_path):
     assert sets[-1] == ("control-center", "tiles", ["wired", "bluetooth"]) and row.get_subtitle() == "2/10 đang bật"
 
 
+def _page_of_window():
+    """An object with CaramOS Looks' window methods and no window, for drawing one row (None: no GTK 4 or display)."""
+    gi = pytest.importorskip("gi")
+    try:
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        import customize
+        from gi.repository import Adw, Gtk
+    except (ValueError, ImportError):
+        pytest.skip("no GTK 4 or libadwaita")
+    # Gtk.init_check crashes the process on a computer without any display (not only fails)
+    if not any(os.environ.get(v) for v in ("DISPLAY", "WAYLAND_DISPLAY", "BROADWAY_DISPLAY")) or not Gtk.init_check():
+        pytest.skip("no display")
+    Adw.init()
+
+    class Page:
+        pass
+    for name, f in vars(customize.Window).items():
+        if name.startswith("_") and not name.startswith("__"):
+            setattr(Page, name, f)
+    page = Page()
+    page.state = {"variant": "light", "modules": {}}
+    page.sets = []
+    page._set = lambda slot, key, value: page.sets.append((slot, key, value))
+    return page
+
+
+def test_an_options_description_is_its_rows_subtitle():
+    """Owner (17/12), UX review: what an option does was lost, or only in a tooltip nobody finds ("Đưa chuột vào góc
+    màn hình để mở nhanh"). It is the row's second line for a switch, a list, a slider and a colour; a switch with
+    "off_hint" says that while off, its description while on; a line of text (no second line there) has a button that
+    shows it, the clock's "%H giờ, %M phút…" among them. An option that does not apply keeps saying why (_applying)."""
+    from gi.repository import Adw, Gtk
+    import customize
+    page = _page_of_window()
+    label, about = {"vi": "Nhãn", "en": "Label"}, {"vi": "Giải thích <b> & %H", "en": "About"}
+    choices = [{"value": v, "label": {"vi": v, "en": v}} for v in ("x", "y")]
+    rows = {
+        "switch": page._option_row("t", {"key": "a", "type": "switch", "label": label, "description": about}, True),
+        "choice": page._option_row("t", {"key": "b", "type": "choice", "label": label, "description": about,
+                                         "choices": choices}, "y"),
+        "int": page._option_row("t", {"key": "c", "type": "int", "label": label, "description": about, "min": 0,
+                                      "max": 10}, 4),
+        "color": page._option_row("t", {"key": "d", "type": "color", "label": label, "description": about}, "#336699"),
+    }
+    for kind, row in rows.items():
+        assert row.get_subtitle() == "Giải thích <b> & %H" and not row.get_use_markup(), kind  # as written
+    # A switch with what to do without it: that while off, the description while on.
+    hint = {"vi": "Bấm phím Super", "en": "Press Super"}
+    o = {"key": "tasks", "type": "switch", "label": label, "description": about, "off_hint": hint}
+    row = page._option_row("t", o, True)
+    assert row.get_subtitle() == "Giải thích <b> & %H"
+    row.set_active(False)
+    assert row.get_subtitle() == "Bấm phím Super" and page.sets[-1] == ("t", "tasks", False)
+    row.set_active(True)
+    assert row.get_subtitle() == "Giải thích <b> & %H"
+    assert page._option_row("t", {**o, "description": None}, True).get_subtitle() == ""
+    assert page._option_row("t", {**o, "description": None}, False).get_subtitle() == "Bấm phím Super"
+    # Without a description, rows are as before (tests/option-rows.json).
+    assert page._option_row("t", {"key": "b", "type": "choice", "label": label, "choices": choices}, "y") \
+        .get_subtitle() == ""
+    # Swatches: a line under the colour's name.
+    sw = page._option_row("t", {"key": "e", "type": "color", "label": label, "description": about, "default": "#ffffff",
+                                "swatches": True}, "#ffffff")
+    assert "Giải thích <b> & %H" in [w.get_label() for w in customize.Window._all(sw, Gtk.Label)]
+    # A line of text: no tooltip on the row, a button whose popover holds the description.
+    clock = next(o for o in MODS["clock"]["clock"]["options"] if o["key"] == "custom")
+    row = page._option_row("clock", clock, "%H:%M")
+    assert row.get_tooltip_text() is None
+    btn = [b for b in customize.Window._all(row, Gtk.MenuButton)]
+    assert len(btn) == 1 and btn[0].get_tooltip_text() == "Giải thích"
+    texts = [w.get_label() for w in customize.Window._all(btn[0].get_popover(), Gtk.Label)]
+    assert clock["description"]["vi"] in texts
+    no_about = page._option_row("clock", {**clock, "description": None}, "%H:%M")
+    assert not customize.Window._all(no_about, Gtk.MenuButton)
+    # Greyed out: why wins over the description.
+    o = {"key": "corner", "type": "choice", "label": label, "description": about, "choices": choices,
+         "applies": {"shape": ["round"]}}
+    shape = {"key": "shape", "type": "choice", "label": {"vi": "Dáng", "en": "Shape"},
+             "choices": [{"value": "round", "label": {"vi": "Tròn", "en": "Round"}}]}
+    row = customize.Window._applying(page._option_row("t", o, "x"), o, [o, shape], {"shape": "flat"})
+    assert not row.get_sensitive() and row.get_subtitle() == "Chỉ dùng khi chọn Dáng: Tròn"
+
+
 def test_quick_patch_keeps_hidden_rows_hidden(copies):
     """The quick layout only moves the Control Center's own rows: a row that hides itself (no backlight: no
     brightness; no DDC monitor) stays hidden, and the rows the inline panels open under stay the ones they know."""
