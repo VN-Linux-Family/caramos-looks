@@ -2050,9 +2050,24 @@ def xfce_part(m, o, key, default):
 
 
 def xfce_trays(mods, sel):
-    """{edge: the tray's icon size} of the taskbar in blocks: as Cinnamon draws it ("Cỡ biểu tượng" of Khay, #229), its
-    tray zone's size, which the nearest style before the blocks (legacy_sel) does not carry."""
-    return {side: panel_size(m, o, lay)[1][5] for side, m, o, lay in bars(mods, sel) if "blocks" in m}
+    """{edge: (the tray's icon size, {zone: items})} of the taskbar in blocks, what the nearest style before the blocks
+    (legacy_sel) does not carry: the tray's icons as Cinnamon draws them ("Cỡ biểu tượng" of Khay, #229, its tray
+    zone's size), and where "Hôm nay" is (CaramOS's shelf had no place for it)."""
+    return {side: (panel_size(m, o, lay)[1][5], lay) for side, m, o, lay in bars(mods, sel) if "blocks" in m}
+
+
+def xfce_today(lay, blocks_lay):
+    """lay (bars() of the nearest style) with "Hôm nay" where the taskbar in blocks has it (blocks_lay), when the
+    style left it out: owner's check (18/12), CaramOS's look with Hôm nay on had none on Xfce."""
+    if blocks_lay is None or any("today" in z for z in lay.values()):
+        return lay
+    for zone, items in blocks_lay.items():
+        if "today" in items:
+            lay = {z: list(i) for z, i in lay.items()}
+            before = items[:items.index("today")]
+            at = max((lay[zone].index(i) + 1 for i in before if i in lay[zone]), default=0)
+            lay[zone].insert(at, "today")
+    return lay
 
 
 def xfce_layout(mods, sel, pins=None, trays=None):
@@ -2074,6 +2089,8 @@ def xfce_layout(mods, sel, pins=None, trays=None):
     panels = []
     for side, m, o, lay in bars(mods, sel):
         o = xfce_options(m, o)
+        if m["slot"] == "taskbar" and side in trays:
+            lay = xfce_today(lay, trays[side][1])
         own = []
         if o.get("labels") and side != "left" and any("tasks" in items for items in lay.values()):
             quick = xfce_quick(pins)
@@ -2124,7 +2141,7 @@ def xfce_layout(mods, sel, pins=None, trays=None):
                 "icon": int(o.get("icon", o.get("apps_icon", 16))),
                 "autohide": XFCE_HIDE[str(o.get("autohide", "false"))],
                 # the tray's icons as Cinnamon's on the same bar: its right zone's symbolic size (zones[5])
-                "tray": trays.get(side, zones[5]) if m["slot"] == "taskbar" and side in trays else
+                "tray": trays[side][0] if m["slot"] == "taskbar" and side in trays else
                 zones[5] if m.get("panel", {}).get("zones") or "blocks" in m else 16,
                 "vertical": side == "left", **({"own": own} if own else {})}
         kind = xfce_part(m, o, "panel", "bar")

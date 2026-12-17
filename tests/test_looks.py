@@ -7328,3 +7328,23 @@ def test_a_block_on_the_top_bar_is_shown_greyed_with_a_way_back():
     button, = [w for w in widgets(Gtk.Button) if w.get_ancestor(Adw.ActionRow) is back]
     button.emit("clicked")
     assert sets == [("topbar", "tray_here", False)]
+
+
+def test_xfce_has_hom_nay_where_the_blocks_put_it(monkeypatch):
+    """Owner's check (18/12): CaramOS's look with Hôm nay on showed it at the left on Cinnamon, nowhere on Xfce (the
+    shelf, its nearest style before the blocks, had no place for it). Xfce has it where the blocks put it: after
+    Start."""
+    monkeypatch.setattr(engine, "plugin_features", lambda: {"today-1", "today-2"})
+    p = engine.load_preset("caramos")
+    modules = {**p["modules"], "today": {"use": "today"}, "clock": {"use": "clock", "format": "date", "lunar": True}}
+    sel = engine.resolve(MODS, modules, "light")
+    lay = next(lay for _s, m, _o, lay in engine.bars(MODS, sel) if m["slot"] == "taskbar")
+    assert lay["left"] == ["start", "today"]
+    panels = engine.xfce_layout(MODS, sel)
+    left, = [x for x in panels if engine.XFCE_TODAY in x["plugins"]]
+    assert left["plugins"][:2] == [engine.XFCE_ITEMS["start"], engine.XFCE_TODAY]  # the shelf: one panel
+    assert engine.xfce_layout(MODS, engine.resolve(MODS, p["modules"], "light")) == engine.xfce_layout(
+        MODS, engine.legacy_sel(MODS, engine.resolve(MODS, p["modules"], "light"), "light"))  # Hôm nay off: as before
+    win = engine.load_preset("win-light")
+    sel = engine.resolve(MODS, {**win["modules"], "today": {"use": "today"}}, "light")
+    assert sum(engine.XFCE_TODAY in x["plugins"] for x in engine.xfce_layout(MODS, sel)) == 1  # once, as before
