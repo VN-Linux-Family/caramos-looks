@@ -2485,6 +2485,45 @@ def test_a_look_file_from_elsewhere_is_checked(tmp_path, capsys):
     assert own["restore"] is True and not dropped
 
 
+def test_the_start_button_may_be_hidden_with_super_still_opening_the_menu(user_files, monkeypatch):
+    """Owner (17/12): a desktop like Hyprland, without a Start button, the menu on the Super key. "Nút Start: Ẩn" on
+    both Start buttons: engine.START_HIDDEN for the look's extension, which hides the Start applet's button and keeps
+    the applet (its hotkey opens the menu); a look without it, or CaramOS's own, shows it again. On Xfce the option
+    waits for xfce4-caramos-plugin's start-hidden-1."""
+    for mid in ("caramos", "khe"):
+        o = {o["key"]: o for o in MODS["start-button"][mid]["options"]}["button"]
+        assert o["default"] == "shown" and [c["value"] for c in o["choices"]] == ["shown", "hidden"], mid
+        assert o["xfce"] == "start-hidden-1" and engine.xfce_off(o, set()), mid
+    ext = (LOOK / "extension/caramos-look@caramos/extension.js").read_text(encoding="utf-8")
+    assert "actor.visible = !hidden;" in ext and "'start-hidden'" in ext
+    assert "getRunningInstancesForUuid(START)) applet.actor.visible = true;" in ext  # disabled: shown again
+    apply = user_files
+    import download
+    for name in ("ENGINE_MARK", "APPLYING", "REPAIR_OFF", "HISTORY", "LOCK", "START_HIDDEN", "NO_TASKS"):
+        monkeypatch.setattr(engine, name, engine.CONF / name.lower())
+    monkeypatch.setattr(download, "ensure", lambda keys, progress=None, system=False: None)
+    monkeypatch.setattr(apply, "save_orig", lambda: {"pins": []})
+    monkeypatch.setattr(engine, "wallpaper_path", lambda sel, orig, variant=None: None)
+    monkeypatch.setattr(engine, "ensure_extension", lambda: None)
+    monkeypatch.setattr(engine, "desktop", lambda: "cinnamon")
+    monkeypatch.setattr(apply, "caramos", lambda orig: {})
+    monkeypatch.setattr(apply, "apply", lambda look: None)
+    monkeypatch.setattr(engine, "build_look", lambda *a, **k: {"spin": False})
+    monkeypatch.setattr(engine, "compose", lambda *a, **k: ("", ""))
+    monkeypatch.setattr(engine, "keep_by_hand", lambda look, kept: None)
+    monkeypatch.setattr(engine, "look_parts", lambda look: {})
+    chosen = json.loads(json.dumps(engine.load_preset("mac-light")["modules"]))
+    chosen["start-button"]["button"] = "hidden"
+    engine.run(chosen, "light", preset_id="mac-light")
+    assert engine.START_HIDDEN.exists()
+    chosen["start-button"]["button"] = "shown"
+    engine.run(chosen, "light", preset_id="mac-light")
+    assert not engine.START_HIDDEN.exists()
+    engine.START_HIDDEN.touch()
+    engine.run({}, "light", restore=True, preset_id=engine.CLASSIC)
+    assert not engine.START_HIDDEN.exists()
+
+
 def test_the_schema_is_what_the_modules_make():
     """schema/look-1.json (design 7.2) is made by tools/schema.py: a module or option added without running it fails."""
     r = subprocess.run([sys.executable, "-I", str(ROOT / "tools/schema.py"), "--check"], capture_output=True, text=True)
