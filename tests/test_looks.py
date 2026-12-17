@@ -4567,8 +4567,12 @@ def test_the_sidebar_says_when_a_part_is_not_the_looks():
     page.state["modules"]["taskbar"] = {"use": "bar", "icon": 40}
     page.state["modules"]["today"] = {"use": "none"}
     sel = page._sel()
-    assert page._part_line("taskbar", sel) == "Dải liền (đã chỉnh)"
+    assert page._part_line("taskbar", sel) == "Tùy chỉnh"  # no quick pick: said once, not "Tùy chỉnh (đã chỉnh)"
     assert page._part_line("clock", sel).endswith(" (đã chỉnh)")
+    page.state["modules"]["taskbar"] = engine.quick_pick(MODS, "dock")
+    page.state["modules"]["taskbar"] = {k: engine.by_variant(v, "light") for k, v in
+                                        page.state["modules"]["taskbar"].items()}
+    assert page._part_line("taskbar", page._sel()) == "Dock (đã chỉnh)"  # a quick pick, not the look's
 
 
 def test_sliders_say_what_they_set_and_the_top_bar_has_one_kieu(monkeypatch):
@@ -7066,3 +7070,185 @@ def test_the_review_of_17_12_options_that_do_nothing_grey_out_and_styles_keep_wh
     assert "not self.keep_timer and not download.wanted" in src
     assert 'self._failed(tr("Không áp dụng được"), _err)' in src and "xem nhật ký\")))" not in src.replace(
         "Không làm được, xem nhật ký", "").replace("Không đổi được hiệu ứng chuyển động, xem nhật ký", "")
+
+
+def test_quick_picks_fill_the_whole_taskbar_and_name_it_only_when_exact():
+    """Thanh tác vụ theo khối, phần 3 (design, section 5): Chọn nhanh is the five styles before the blocks. One fills in
+    the whole bar and its blocks; the bar is named after it while it is exactly that, "Tùy chỉnh" once changed. Every
+    look keeps its name (CaramOS's own shelf, the Dock, the Windows bar, Unity, CaramOS cổ điển's islands)."""
+    for pid, style in {"caramos": "shelf", "caramos-dark": "shelf", "caramos-classic": "islands", "mac-light": "dock",
+                       "mac-dark": "dock", "win-light": "bar", "win-dark": "bar", "unity-light": "unity",
+                       "unity-dark": "unity"}.items():
+        p = engine.load_preset(pid)
+        tb = engine.resolve(MODS, p["modules"], p["variant"])["taskbar"]
+        assert engine.quick_match(MODS, tb, p["variant"]) == style, pid
+    for style in engine.QUICK_PICKS:
+        for v in ("light", "dark"):
+            filled = engine.quick_pick(MODS, style, {"autohide": "true"})
+            assert filled["autohide"] == "true"  # how the bar behaves stays: a quick pick is how it looks
+            tb = engine.resolve(MODS, {"taskbar": filled}, v)["taskbar"]
+            assert engine.quick_match(MODS, tb, v) == style, (style, v)
+            assert engine.quick_match(MODS, {**tb, "pad": tb["pad"] + 1}, v) is None
+
+
+def test_a_quick_pick_turns_with_light_and_dark():
+    """The Dock picked in light, then dark: the Dock's dark glass, still the Dock (not "Tùy chỉnh" with light glass on
+    a dark desktop). A colour picked by hand stays as it was picked."""
+    look = {"preset": "mac-light", "variant": "light",
+            "modules": {"taskbar": engine.quick_pick(MODS, "dock")}}
+    look["modules"]["taskbar"] = {k: engine.by_variant(v, "light") for k, v in look["modules"]["taskbar"].items()}
+    dark = engine.with_variant(MODS, look, "dark")
+    tb = engine.resolve(MODS, dark["modules"], "dark")["taskbar"]
+    assert engine.quick_match(MODS, tb, "dark") == "dock"
+    look["modules"]["taskbar"]["apps_color"] = "#123456"
+    dark = engine.with_variant(MODS, look, "dark")
+    assert engine.resolve(MODS, dark["modules"], "dark")["taskbar"]["apps_color"] == "#123456"
+
+
+def test_blocks_in_one_place_share_its_background():
+    """Two blocks in one zone of the bar share the first one's background (block.css draws one per zone): the page
+    greys the second one's colour and shape, and says why."""
+    tb = engine.resolve(MODS, {"taskbar": {"use": "blocks"}}, "light")["taskbar"]
+    assert engine.shared_place(MODS, tb) == {}
+    assert engine.shared_place(MODS, {**tb, "start_place": "center", "apps_place": "center"}) == {"apps": "start"}
+    assert engine.shared_place(MODS, {**tb, "start_place": "right", "tray_place": "right"}) == {"tray": "start"}
+
+
+def taskbar_page(sel_modules=None, variant="light", xfce=False):
+    """The taskbar page of CaramOS Looks (Window._taskbar_page) drawn without the window: (page, the shim, widgets)."""
+    gi = pytest.importorskip("gi")
+    try:
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        import customize
+        from gi.repository import Adw, Gtk
+    except (ValueError, ImportError):
+        pytest.skip("no GTK 4 or libadwaita")
+    if not Gtk.init_check():
+        pytest.skip("no display")
+    Adw.init()
+
+    class Page:
+        pass
+    for name, f in vars(customize.Window).items():
+        if name.startswith("_") and not name.startswith("__"):
+            setattr(Page, name, f)
+    shim = Page()
+    shim.mods = MODS
+    shim.state = {"variant": variant, "modules": dict(sel_modules or {})}
+    shim.calls = []
+    shim._changed = lambda: shim.calls.append("changed")
+    shim._rerender = lambda: False
+    shim.show_page = lambda key: shim.calls.append(("page", key))
+    old = customize.XFCE
+    customize.XFCE = xfce
+    try:
+        page = Adw.PreferencesPage()
+        shim._taskbar_page(page, "taskbar", shim._sel()["taskbar"])
+    finally:
+        customize.XFCE = old
+
+    def widgets(kind):
+        out, todo = [], [page]
+        while todo:
+            w = todo.pop(0)
+            if isinstance(w, kind):
+                out.append(w)
+            child = w.get_first_child()
+            while child is not None:
+                todo.append(child)
+                child = child.get_next_sibling()
+        return out
+    return page, shim, widgets, Adw, Gtk
+
+
+def test_the_taskbar_page_is_quick_picks_the_whole_bar_and_three_blocks():
+    """Design, section 5: Chọn nhanh (five tiles, the one the bar is picked), Cả thanh, then Start, Ứng dụng and Khay,
+    each a fold, closed the first time. The tray's fold has Hôm nay (the same switch as on Ngày giờ) and points to
+    Khay và trạng thái for its icons and % pin instead of saying them twice."""
+    p = engine.load_preset("mac-light")
+    page, shim, widgets, Adw, Gtk = taskbar_page(p["modules"])
+    titles = [g.get_title() for g in widgets(Adw.PreferencesGroup)]
+    assert titles == ["Chọn nhanh", "Cả thanh", "Các khối"]
+    tiles = [b for b in widgets(Gtk.Box) if b.has_css_class("pick") and b.has_css_class("card")]
+    assert len(tiles) == 5 and [t.has_css_class("picked") for t in tiles] == [False, True, False, False, False]
+    folds = [e for e in widgets(Adw.ExpanderRow) if e.get_title() in ("Start", "Ứng dụng", "Khay")]
+    assert [e.get_title() for e in folds] == ["Start", "Ứng dụng", "Khay"]
+    assert not any(e.get_expanded() for e in widgets(Adw.ExpanderRow))
+    tray = folds[2]
+    rows = [r for r in widgets(Adw.PreferencesRow) if r.get_ancestor(Adw.ExpanderRow) is tray]
+    today, = [r for r in rows if isinstance(r, Adw.SwitchRow) and r.get_title() == "Hôm nay"]
+    assert today.get_active() == (shim._sel()["today"]["use"] != "none")
+    link, = [r for r in rows if r.get_title() == "Biểu tượng trong khay, số % pin"]
+    link.emit("activated")
+    assert ("page", "status") in shim.calls
+
+
+def test_a_block_sharing_a_place_is_greyed_with_why():
+    """Start and the apps in the middle: the apps' colour and shape do nothing (the middle has Start's background).
+    Greyed with the one line of why, never hidden."""
+    tb = {"use": "blocks", "start_place": "center", "apps_place": "center"}
+    page, shim, widgets, Adw, Gtk = taskbar_page({"taskbar": tb})
+    why = "Start và Ứng dụng đang chung một chỗ nên dùng chung nền"
+    apps, = [e for e in widgets(Adw.ExpanderRow) if e.get_title() == "Ứng dụng"]
+    rows = [r for r in widgets(Adw.PreferencesRow) if r.get_ancestor(Adw.ExpanderRow) is apps and r is not apps]
+    place, = [r for r in rows if r.get_title() == "Chỗ trên thanh"]
+    assert place.get_sensitive() and place.get_subtitle() == why
+    said = [r for r in rows if (getattr(r, "get_subtitle", lambda: None)() or r.get_tooltip_text()) == why]
+    assert len([r for r in said if not r.get_sensitive()]) == 3  # its colour, transparency, corners
+    colour, = [r for r in said if not hasattr(r, "get_subtitle")]
+    assert colour.why.get_visible() and colour.why.get_label() == why  # seen, not only a tooltip
+    assert all(r.get_visible() for r in rows)
+    start, = [e for e in widgets(Adw.ExpanderRow) if e.get_title() == "Start"]
+    assert all(r.get_sensitive() for r in widgets(Adw.PreferencesRow) if r.get_ancestor(Adw.ExpanderRow) is start)
+
+
+def test_a_quick_pick_asks_before_it_replaces_changes():
+    """A bar changed by hand: a quick pick asks "Thay các chỉnh của bạn bằng kiểu Dock?" first, Thay or Giữ. A bar
+    as a quick pick or as the look has it: filled in at once."""
+    p = engine.load_preset("caramos-classic")
+    page, shim, widgets, Adw, Gtk = taskbar_page(p["modules"])
+    asked = []
+    shim._is_reset = lambda slots: True
+    shim._quick_pick("taskbar", "dock", lambda style: asked.append(style))
+    assert shim.calls == ["changed"] and engine.quick_match(MODS, shim._sel()["taskbar"], "light") == "dock"
+    shim.state["modules"]["taskbar"]["pad"] = shim._sel()["taskbar"]["pad"] + 3
+    shim._is_reset = lambda slots: False
+    shim.calls.clear()
+    shown = []
+    real = Adw.AlertDialog.present
+    Adw.AlertDialog.present = lambda d, _parent: shown.append(d)
+    try:
+        shim._quick_pick("taskbar", "bar", lambda style: asked.append(style))
+    finally:
+        Adw.AlertDialog.present = real
+    d, = shown
+    assert d.get_heading() == "Thay các chỉnh của bạn bằng kiểu Dải liền?"
+    assert d.get_response_label("keep") == "Giữ" and d.get_response_label("replace") == "Thay"
+    assert d.get_default_response() == "keep" and shim.calls == []
+    d.emit("response", "keep")
+    assert shim.calls == [] and asked == [None]
+    d.emit("response", "replace")
+    assert shim.calls == ["changed"] and engine.quick_match(MODS, shim._sel()["taskbar"], "light") == "bar"
+
+
+def test_the_sidebar_names_a_changed_taskbar_tuy_chinh():
+    """The sidebar's line under Thanh tác vụ: the quick pick the bar is, "Tùy chỉnh" once changed."""
+    gi = pytest.importorskip("gi")
+    try:
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        import customize
+    except (ValueError, ImportError):
+        pytest.skip("no GTK 4 or libadwaita")
+
+    class Page:
+        pass
+    for name, f in vars(customize.Window).items():
+        if name.startswith("_") and not name.startswith("__"):
+            setattr(Page, name, f)
+    shim = Page()
+    shim.mods, shim.state = MODS, {"variant": "dark", "modules": {}}
+    tb = engine.resolve(MODS, engine.load_preset("win-dark")["modules"], "dark")["taskbar"]
+    assert shim._summary("taskbar", tb) == "Dải liền"
+    assert shim._summary("taskbar", {**tb, "pad": tb["pad"] + 2}) == "Tùy chỉnh"

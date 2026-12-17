@@ -1729,6 +1729,49 @@ def blocks_look(mods, chosen):
     return out
 
 
+# "Chọn nhanh" of the taskbar page: the five styles before the blocks, each a fill of the whole bar and its blocks.
+QUICK_PICKS = ("bar", "dock", "islands", "shelf", "unity")
+QUICK_KEEP = ("autohide",)  # how the bar behaves, not how it looks: a quick pick leaves it as it is
+
+
+def quick_pick(mods, style, taskbar=None):
+    """The taskbar a quick pick fills in: the style's options as blocks (a light and a dark value where the style has
+    them), with what QUICK_KEEP names of the taskbar as it is."""
+    out = {"use": "blocks", **blocks_from_style(mods, style, {})}
+    for o in mods["taskbar"]["blocks"]["options"]:
+        # the bar's and the blocks' own colour, light and dark, is their "Tự động" (vars BAR, ISLAND)
+        if o["key"] in ("bar_color", "start_color", "apps_color", "tray_color") and o.get("tone") and \
+                all(by_variant(out.get(o["key"]), v) == by_variant(o["tone"], v) for v in ("light", "dark")):
+            out[o["key"]] = AUTO
+    for key in QUICK_KEEP:
+        if taskbar and key in taskbar:
+            out[key] = taskbar[key]
+    return out
+
+
+def quick_match(mods, taskbar, variant):
+    """The quick pick a taskbar (resolved) is exactly, else None: its tile has the picked border, the sidebar says its
+    name; changed in anything, "Tùy chỉnh"."""
+    for style in QUICK_PICKS:
+        if resolve(mods, {"taskbar": quick_pick(mods, style, taskbar)}, variant)["taskbar"] == taskbar:
+            return style
+    return None
+
+
+def shared_place(mods, taskbar):
+    """{block: the block before it in the same place} of a taskbar (resolved): blocks sharing a zone share its
+    background, the first one's (Start, the apps, the tray), so the later one's colour and shape do nothing."""
+    m = mods["taskbar"]["blocks"]
+    out, first = {}, {}
+    for b in m["blocks"]:
+        place = taskbar.get(f"{b}_place")
+        if place in first:
+            out[b] = first[place]
+        else:
+            first[place] = b
+    return out
+
+
 def layout(mods, sel):
     applets, heights, hide, zones, enabled = [], [], [], [], []
     for n, (side, m, o, lay) in enumerate(bars(mods, sel), start=1):
@@ -3033,7 +3076,18 @@ def with_variant(mods, look, variant):
             parts.append((slot, chosen[OFF]))  # a part switched off: in the new tone when switched on
     for slot, chosen in parts:
         m = mods.get(slot, {}).get(chosen.get("use"))
+        turned = set()
+        if m and "blocks" in m:
+            # The taskbar in blocks: a value its nearest style has in light and dark (the Dock's white glass, deep in
+            # dark) is that style's in the new tone, as the style itself turned.
+            style = style_from_blocks(mods, resolve(mods, {slot: chosen}, was)[slot])[0]
+            for key, pair in blocks_from_style(mods, style, {}).items():
+                if isinstance(pair, dict) and key in chosen and chosen[key] == by_variant(pair, was):
+                    chosen[key] = by_variant(pair, variant)
+                    turned.add(key)
         for o in (m or {}).get("options", []):
+            if o["key"] in turned:
+                continue
             if o["key"] in chosen and (isinstance(o["default"], dict) or o.get("swatches")):
                 # One of the five colours: the same one in the other tone. Another colour: the new variant's own,
                 # where the default differs between light and dark; "auto" and the colour picked stay otherwise.
