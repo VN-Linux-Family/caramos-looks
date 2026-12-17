@@ -5614,6 +5614,24 @@ def test_one_start_button_with_cara_mos_own_logo_as_a_choice():
     sel["start-button"]["icon"] = "khe-color"
     assert engine.build_look(MODS, sel, "light", orig, None)["menu"]["menu-icon"].endswith("khe-color.svg")
 
+def test_a_style_picked_instead_keeps_what_was_set_not_the_old_defaults():
+    """Owner (17/12): picking another style keeps what was set (engine.takes, #231). active.json holds every option,
+    so the old style's defaults went over too: Bảng ứng dụng's 5 columns gave Launchpad 5 instead of its own 7. Only
+    values set away from the old style's default go over (engine.carried)."""
+    before = engine.resolve(MODS, {"start-menu": {"use": "launcher", "view": "list", "size": "large"}}, "light")[
+        "start-menu"]
+    keep = engine.carried(MODS, "start-menu", before, "launchpad")
+    assert "columns" not in keep and keep["size"] == "large" and keep["view"] == "list"
+    sel = engine.resolve(MODS, {"start-menu": {"use": "launchpad", **keep}}, "light")
+    assert sel["start-menu"]["columns"] == 7 and engine.launchpad_options(sel) == {}
+    keep = engine.carried(MODS, "start-menu", {**before, "columns": 3}, "launchpad")
+    assert keep["columns"] == 3  # set by hand: it goes over (Launchpad shows 5, its least)
+    a, b = (MODS["cursor"][k] for k in list(MODS["cursor"])[:2])
+    cur = engine.resolve(MODS, {"cursor": {"use": a["id"]}}, "light")["cursor"]
+    assert engine.carried(MODS, "cursor", cur, b["id"]) == {}
+    assert '"use"' not in engine.carried(MODS, "cursor", cur, b["id"])
+    assert "engine.carried(self.mods, slot, before, mid" in (LOOK / "customize.py").read_text(encoding="utf-8")
+
 
 def test_the_start_button_can_have_words():
     """"Chữ trên nút" (start-button option label, gap doc 6): "Bắt đầu" or "Ứng dụng" beside the Start button's icon,

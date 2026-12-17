@@ -1239,7 +1239,7 @@ class Window(Adw.ApplicationWindow):
         # Owner's review (17/12): picking another style reset what was set (the cursor's size, the Control Center's
         # tiles, the file view). Options the new style has too, with a value it takes, stay as they were.
         before = self.state["modules"].get(slot, {})
-        keep = {k: v for k, v in before.items() if k != "use" and engine.takes(self.mods[slot][mid], k, v, self.state["variant"])}
+        keep = engine.carried(self.mods, slot, before, mid, self.state["variant"])  # what was set, not old defaults
         self.state["modules"][slot] = {"use": mid, **keep}
         self._changed()
         GLib.idle_add(self._rerender)
