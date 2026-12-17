@@ -2552,6 +2552,9 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
                if launcher_options(sel) or launcher2_options(mods, sel, variant) or launchpad_xfce(sel, None)
                or cinnamenu_xfce(sel) else {}),
             **({"start-label": start_label(sel)} if start_label(sel) and "launcher-2" in plugin_features() else {}),
+            # "Nút Start: Ẩn": caramos-launcher without its button (start-hidden-1); Whisker keeps its own
+            **({"start-hidden": True} if sel["start-button"].get("button") == "hidden"
+               and "start-hidden-1" in plugin_features() else {}),
             **cc_tiles_xfce(mods, sel),
             **({"today-options": today_options(sel)} if sel["today"]["use"] == "today" and today_options(sel) else {}),
             **status_xfce(mods, sel),

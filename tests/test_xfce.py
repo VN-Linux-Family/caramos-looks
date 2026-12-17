@@ -1853,6 +1853,26 @@ def test_the_start_button_words_come_to_xfce_with_launcher_2(xf):
 
 
 
+def test_the_start_button_hides_on_xfce_with_start_hidden_1(xf):
+    """"Nút Start: Ẩn" on Xfce once xfce4-caramos-plugin has start-hidden-1: caramos-launcher's button-hidden, so the
+    Super key still opens the launcher; Whisker keeps its button; shown again it is unset."""
+    def look(pid, button):
+        modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
+        modules["start-button"]["button"] = button
+        return engine.xfce_look(MODS, engine.resolve(MODS, modules, "light"), "light", {}, "")
+    assert "start-hidden" not in look("mac-light", "hidden")
+    engine.PLUGIN_FEATURES.write_text("launcher-1\nlaunchpad-1\nstart-hidden-1\n")
+    assert look("mac-light", "hidden")["start-hidden"] is True and "start-hidden" not in look("mac-light", "shown")
+    at = "/plugins/plugin-1"
+    xfce.write_start_hidden(True, xfce.LAUNCHER)
+    assert str(xf.own[("xfce4-panel", f"{at}/button-hidden")]).lower() == "true"
+    xfce.write_start_hidden(True, "whiskermenu")
+    assert ("xfce4-panel", f"{at}/button-hidden") not in xf.own
+    xfce.write_start_hidden(True, xfce.LAUNCHER)
+    xfce.write_start_hidden(None, xfce.LAUNCHER)
+    assert ("xfce4-panel", f"{at}/button-hidden") not in xf.own
+
+
 def test_the_start_button_words_show_on_the_shelf_and_the_islands(xf):
     """"Chữ trên nút" on Xfce: the shelf's launcher button has a see-through text colour (its patch), the islands' a
     theme colour that is white on CaramOS's dark panel theme. With words the label gets the bar's or the islands' text
