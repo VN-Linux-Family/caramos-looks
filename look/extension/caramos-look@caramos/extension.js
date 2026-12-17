@@ -645,6 +645,48 @@ function sweepDisable() {
     removeApplet = null;
 }
 
+// A bar's tooltips over the middle of their item (the macOS look's dock): Cinnamon puts a panel item's tooltip over the
+// mouse, so a name sat off the icon it names (owner, 17/12). A bar whose look sets -caramos-tip-gap (dock/style.css)
+// gets its tooltips centred on the item, that far from the bar, within the screen; the other bars stay as they were.
+let tipShow = null;
+
+function tipCentre(tip) {
+    if (!tip.visible || (tip.orientation !== St.Side.BOTTOM && tip.orientation !== St.Side.TOP)) return;
+    const item = tip._panelItem && tip._panelItem.actor;
+    if (!item || !item.get_stage()) return;
+    let panel = item.get_parent();
+    while (panel && panel.get_name() !== 'panel') panel = panel.get_parent();
+    if (!panel) return;
+    const gap = panel.get_theme_node().get_length('-caramos-tip-gap');
+    if (!gap) return;
+    const monitor = Main.layoutManager.findMonitorForActor(item);
+    const [, , width] = tip._tooltip.get_preferred_size();
+    const [x] = item.get_transformed_position();
+    let left = Math.round(x + item.width / 2 - width / 2);
+    left = Math.max(monitor.x, Math.min(left, monitor.x + monitor.width - width));
+    const top = tip._tooltip.y + (tip.orientation === St.Side.BOTTOM ? -gap : gap);
+    tip._tooltip.set_position(left, Math.round(top));
+}
+
+function tipEnable() {
+    if (tipShow) return;
+    const proto = imports.ui.tooltips.PanelItemTooltip.prototype;
+    const show = tipShow = proto.show;
+    proto.show = function () {
+        show.call(this);
+        try {
+            tipCentre(this);
+        } catch (e) {
+            global.logError(e);
+        }
+    };
+}
+
+function tipDisable() {
+    if (tipShow) imports.ui.tooltips.PanelItemTooltip.prototype.show = tipShow;
+    tipShow = null;
+}
+
 function enable() {
     GLib.mkdir_with_parents(DIR, 0o755);
     monitor = Gio.File.new_for_path(SOURCE).monitor_file(Gio.FileMonitorFlags.NONE, null);
@@ -673,10 +715,12 @@ function enable() {
     summaryEnable();
     bareEnable();
     sweepEnable();
+    tipEnable();
 }
 
 function disable() {
     sweepDisable();
+    tipDisable();
     bareDisable();
     summaryDisable();
     if (timer) GLib.source_remove(timer);
