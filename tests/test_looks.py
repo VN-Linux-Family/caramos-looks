@@ -4308,6 +4308,14 @@ def test_light_dark_and_auto_are_in_the_windows_header():
     assert "self._sync_variant()" in sidebar
 
 
+def test_the_pointer_size_is_not_hidden_under_advanced():
+    """Owner (17/12), UX review: a bigger pointer is for whoever cannot see the small one (accessibility); folded under
+    "Nâng cao" it was not found. Every cursor's "Cỡ con trỏ" is on the page itself."""
+    for mid, m in MODS["cursor"].items():
+        o = next(o for o in m["options"] if o["key"] == "size")
+        assert o["label"]["vi"] == "Cỡ con trỏ" and not o.get("advanced"), mid
+
+
 def test_quick_patch_keeps_hidden_rows_hidden(copies):
     """The quick layout only moves the Control Center's own rows: a row that hides itself (no backlight: no
     brightness; no DDC monitor) stays hidden, and the rows the inline panels open under stay the ones they know."""
