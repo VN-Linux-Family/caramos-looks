@@ -5727,8 +5727,9 @@ def test_a_floating_bar_fully_see_through_leaves_no_line_or_shadow():
 
 def test_the_icon_size_grows_the_tray_too():
     """Owner (17/12, the Hyprland-like look: no apps on the bar): "Cỡ biểu tượng" made nothing bigger, the tray's
-    icons stayed at 18/16 px. They grow with it past the default and stay as before at it."""
-    for mid, at_default in (("islands", (18, 16)), ("shelf", (18, 18)), ("bar", (16, 16))):
+    icons stayed at 18/16 px. They grow with it past the default and stay as before at it. Not on the Windows bar,
+    whose right corner stays 16 px (test_the_windows_right_corner_stays_as_it_was)."""
+    for mid, at_default in (("islands", (18, 16)), ("shelf", (18, 18))):
         z = MODS["taskbar"][mid]["panel"]["zones"]
         default = next(o["default"] for o in MODS["taskbar"][mid]["options"] if o["key"] == "icon")
         sizes = engine.panel_expr(z, {"icon": default})
@@ -5822,19 +5823,17 @@ def test_the_windows_bar_takes_big_icons_and_grows_with_them():
         assert engine.layout(mods, sel)["panels-height"][0] == f"1:{shown}", icon
 
 
-def test_the_right_corner_grows_with_the_icons():
-    """Owner (17/12): "icon thì cái to cái nhỏ ở góc phải", "mỗi cái 1 size". On the Windows bar the tray is two
-    thirds of the icons (16 px at 24, 32 px at 48; 22 px at 32, not 20: Fcitx draws its 22 px picture there and the
-    tray cut it; under 32 px icons the tray stays 16 px, as Fcitx draws 22 px from 17 px up) and the Control Center's Wi-Fi, sound and battery take its size; the symbolic ones (help, a whole
-    circle) a touch smaller; the time and the battery's per cent grow from 20 px."""
+def test_the_windows_right_corner_stays_as_it_was():
+    """Owner (17/12): grown with the icons, the right corner's own pictures (Lotus's V nearly fills its box,
+    Flameshot's flame two thirds of it, Wi-Fi sits lower than the speaker) showed 6-8 px apart: "mỗi cái 1 size".
+    Picked "Cố định như trước": on the Windows bar only the apps and the Start button grow; the tray, the Control
+    Center's status and the symbolic ones stay 16 px, the words their own size."""
     mods = engine.load_modules()
-    for icon, tray, sym, pt in ((24, 16, 16, None), (30, 16, 16, None), (32, 22, 18, "10.5pt"), (40, 26, 22, "11.5pt"), (48, 32, 26, "12.5pt")):
+    for icon in (24, 32, 40, 48):
         sel = engine.resolve(mods, {"taskbar": {"use": "bar", "icon": icon}}, "dark")
         z = engine.panel_expr(mods["taskbar"]["bar"]["panel"]["zones"], {k: v for k, v in sel["taskbar"].items() if k != "use"})
-        assert (z[1], z[2], z[5]) == (icon, tray, sym), icon
-        css = engine.status_icons_css(mods, sel)
-        assert (f"icon-size: {tray}px;" in css) == (tray != 16), icon
-        assert (pt is None and "font-size" not in css) or (pt and f"font-size: {pt};" in css), icon
+        assert (z[1], z[2], z[5]) == (icon, 16, 16), icon
+        assert engine.status_icons_css(mods, sel) == "", icon
 
 
 def test_the_start_button_among_the_apps_is_as_big_as_they_are():
