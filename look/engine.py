@@ -499,6 +499,13 @@ def clean(o, value, variant):
     return default
 
 
+def replaced(mods, slot, mid):
+    """(module, values) that took the place of a part's module no longer there ("replaces": the Start button's "Như
+    CaramOS" is the logo choice "Như CaramOS" of the one module since 17/12); None."""
+    return next(((x["id"], vals) for x in mods.get(slot, {}).values() for was, vals in x.get("replaces", {}).items()
+                 if was == mid), None)
+
+
 def moved(mods, slot):
     """{option: the part it moved to} of a part's modules ("moved": the fonts of Cửa sổ went to Phông chữ, 17/12)."""
     return {k: to for m in mods.get(slot, {}).values() for k, to in m.get("moved", {}).items()}
@@ -508,13 +515,16 @@ def migrate(mods, chosen):
     """chosen (a look's parts as an older CaramOS Looks saved them) with every option that moved to another part
     ("moved") in that part: a look saved with Cửa sổ's "Phông chữ" keeps its font on the page Phông chữ. A value the
     new part already has wins; the same dict when nothing moved."""
-    if not isinstance(chosen, dict) or not any(isinstance(want, dict) and set(want) & set(moved(mods, slot))
-                                               for slot, want in chosen.items()):
+    if not isinstance(chosen, dict) or not any(isinstance(want, dict) and (
+            set(want) & set(moved(mods, slot)) or replaced(mods, slot, want.get("use"))) for slot, want in chosen.items()):
         return chosen
     out = {slot: dict(want) if isinstance(want, dict) else want for slot, want in chosen.items()}
     for slot, want in chosen.items():
         if not isinstance(want, dict):
             continue
+        took = replaced(mods, slot, want.get("use"))
+        if took:
+            out[slot] = {**took[1], **out[slot], "use": took[0]}
         for key, to in moved(mods, slot).items():
             if key in want:
                 value = out[slot].pop(key)
@@ -1504,8 +1514,8 @@ def start_logo(mods, sel, variant):
     sb = sel["start-button"]
     opt = next(o for o in mods["start-button"]["khe"]["options"] if o["key"] == "icon")
     c = next((c for c in opt["choices"] if c["value"] == sb["icon"]), {})
-    if c.get("custom"):
-        own = own_logo()
+    if c.get("custom") or c.get("value") == "caramos":  # "Như CaramOS" is the account's own: never asked for here
+        own = own_logo() if c.get("custom") else None
         if own:
             return own, False
         c = next(c for c in opt["choices"] if c["value"] == opt["default"])
@@ -1642,8 +1652,12 @@ def module_options(m):
 
 def not_applying(o, chosen):
     """An option's "applies" ({option: [values]}: "Bo góc" only for "Một dải nổi") that the part's chosen options do
-    not meet: {option: [values]}, {} when it applies. CaramOS Looks greys such an option out (it changes nothing)."""
-    return {k: v for k, v in o.get("applies", {}).items() if chosen.get(k) not in v}
+    not meet: {option: [values]}, {} when it applies. CaramOS Looks greys such an option out (it changes nothing).
+    "applies_not" ({option: [values]}: "Cỡ" of the Start button not with the logo "Như CaramOS") the same the other
+    way: those it does not apply with, under the key ("not", option)."""
+    out = {k: v for k, v in o.get("applies", {}).items() if chosen.get(k) not in v}
+    out |= {("not", k): v for k, v in o.get("applies_not", {}).items() if chosen.get(k) in v}
+    return out
 
 
 def xfce_options(m, o, variant="light"):
@@ -2471,7 +2485,7 @@ def build_look(mods, sel, variant, orig, pins):
     menu = {k: orig["menu"].get(k) for k in apply.MENU_KEYS}
     sb = sel["start-button"]
     look["spin"] = menu.get("menu-icon") == CARAMOS_LOGO  # "Như CaramOS": the person's own logo, if it is CaramOS's
-    if sb["use"] == "khe":
+    if sb["icon"] != "caramos":  # "Như CaramOS": the account's own logo, as it is
         logo, look["spin"] = start_logo(mods, sel, variant)
         # Owner (17/12): "lệch size ở giữa". With the apps (start_place "apps", as on Windows 11) the Start button is
         # one of them: as big as their icons ("Cỡ biểu tượng"), not its own "Cỡ".
@@ -2984,7 +2998,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "own-theme": own_set(variant == "dark")["theme"],
             "css": css, "islands": variant if xfce_part(tb, sel["taskbar"], "panel", "bar") == "islands" else None,
             "bg": str(pic) if pic else None,
-            "logo": str(start_logo(mods, sel, variant)[0]) if sb["use"] == "khe" else None,  # Whisker: never turns
+            "logo": str(start_logo(mods, sel, variant)[0]) if sb["icon"] != "caramos" else None,  # Whisker: never turns
             "view": XFCE_CM_VIEW.get(cinnamenu_options(sel).get("view"), XFCE_VIEW.get(sel["start-menu"]["use"])),
             # the Start button: caramos-launcher for the CaramOS launcher, and for Launchpad with launchpad-1; Whisker
             "launcher": sel["start-menu"]["use"] == "launcher" or bool(launchpad_xfce(sel, None)

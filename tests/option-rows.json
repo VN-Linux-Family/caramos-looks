@@ -2569,6 +2569,155 @@
           "children": [
            {
             "kind": "Box",
+            "tooltip-text": "Logo đang có trong menu: khế của CaramOS, nếu chưa đổi",
+            "css-classes": [
+             "pick"
+            ],
+            "visible": true,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 0,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 0,
+            "spacing": 4,
+            "halign": 0,
+            "valign": 0,
+            "hexpand": false,
+            "vexpand": false,
+            "homogeneous": false,
+            "orientation": 1,
+            "children": [
+             {
+              "kind": "Box",
+              "tooltip-text": null,
+              "css-classes": [
+               "logo-tile"
+              ],
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "spacing": 0,
+              "halign": 3,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "homogeneous": false,
+              "orientation": 0,
+              "children": [
+               {
+                "kind": "Image",
+                "tooltip-text": null,
+                "css-classes": [],
+                "visible": true,
+                "sensitive": true,
+                "width-request": -1,
+                "height-request": -1,
+                "margin-top": 0,
+                "margin-bottom": 0,
+                "margin-start": 0,
+                "margin-end": 0,
+                "halign": 0,
+                "valign": 0,
+                "hexpand": false,
+                "vexpand": false,
+                "icon-name": null,
+                "pixel-size": 48
+               }
+              ]
+             },
+             {
+              "kind": "Label",
+              "label": "Như CaramOS",
+              "tooltip-text": null,
+              "css-classes": [
+               "caption"
+              ],
+              "xalign": 0.5,
+              "visible": true,
+              "sensitive": true,
+              "width-request": -1,
+              "height-request": -1,
+              "margin-top": 0,
+              "margin-bottom": 0,
+              "margin-start": 0,
+              "margin-end": 0,
+              "halign": 0,
+              "valign": 0,
+              "hexpand": false,
+              "vexpand": false,
+              "ellipsize": 0,
+              "max-width-chars": -1
+             }
+            ]
+           },
+           {
+            "kind": "Image",
+            "tooltip-text": null,
+            "css-classes": [
+             "pick-mark"
+            ],
+            "visible": false,
+            "sensitive": true,
+            "width-request": -1,
+            "height-request": -1,
+            "margin-top": 6,
+            "margin-bottom": 0,
+            "margin-start": 0,
+            "margin-end": 6,
+            "halign": 2,
+            "valign": 1,
+            "hexpand": false,
+            "vexpand": false,
+            "icon-name": "object-select-symbolic",
+            "pixel-size": 12
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "FlowBoxChild",
+        "tooltip-text": null,
+        "css-classes": [],
+        "visible": true,
+        "sensitive": true,
+        "width-request": -1,
+        "height-request": -1,
+        "margin-top": 0,
+        "margin-bottom": 0,
+        "margin-start": 0,
+        "margin-end": 0,
+        "halign": 0,
+        "valign": 0,
+        "hexpand": false,
+        "vexpand": false,
+        "children": [
+         {
+          "kind": "Overlay",
+          "tooltip-text": null,
+          "css-classes": [],
+          "visible": true,
+          "sensitive": true,
+          "width-request": -1,
+          "height-request": -1,
+          "margin-top": 0,
+          "margin-bottom": 0,
+          "margin-start": 0,
+          "margin-end": 0,
+          "halign": 0,
+          "valign": 0,
+          "hexpand": false,
+          "vexpand": false,
+          "children": [
+           {
+            "kind": "Box",
             "tooltip-text": "Xoay nhẹ khi rê chuột vào hay bấm",
             "css-classes": [
              "pick",

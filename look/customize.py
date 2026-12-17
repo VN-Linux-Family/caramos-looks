@@ -1261,7 +1261,8 @@ class Window(Adw.ApplicationWindow):
                 follow = True
         self._changed()
         # an option whose default follows this one, or one that applies only with some of its values
-        if follow or any(key in o.get("applies", {}) for o in self.mods[slot][before["use"]].get("options", [])):
+        if follow or any(key in o.get("applies", {}) or key in o.get("applies_not", {})
+                         for o in self.mods[slot][before["use"]].get("options", [])):
             GLib.idle_add(lambda: self._rerender() and False)
 
     @staticmethod
@@ -1284,9 +1285,10 @@ class Window(Adw.ApplicationWindow):
         if not unmet:
             return row
         by = {x["key"]: x for x in opts}
-        needs, on = [], []
+        needs, on, nots = [], [], []
         for key, values in unmet.items():
-            x = by.get(key)
+            neg = isinstance(key, tuple)  # ("not", option): "applies_not", it does not apply with those values
+            x = by.get(key[1] if neg else key)
             if x is None:
                 continue
             if x["type"] == "switch":  # "Biểu tượng trên màn hình nền" on: said as such; off: "…: Tắt"
@@ -1296,10 +1298,11 @@ class Window(Adw.ApplicationWindow):
                     needs.append(f'{pick(x["label"])}: {tr("Tắt")}')
                 continue
             names = [pick(c["label"]) for c in x.get("choices", []) if c["value"] in values]
-            needs.append(f'{pick(x["label"])}: {", ".join(names)}')
+            (nots if neg else needs).append(f'{pick(x["label"])}: {", ".join(names)}')
         row.set_sensitive(False)
         text = tr("Chỉ dùng khi chọn {needs}").format(needs="; ".join(needs)) if needs else \
-            tr("Chỉ dùng khi bật {name}").format(name="; ".join(on)) if on else ""
+            tr("Chỉ dùng khi bật {name}").format(name="; ".join(on)) if on else \
+            tr("Không dùng khi chọn {needs}").format(needs="; ".join(nots)) if nots else ""
         if text and hasattr(row, "set_subtitle"):
             row.set_subtitle(text)
         elif text:

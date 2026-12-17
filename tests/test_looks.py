@@ -2610,7 +2610,7 @@ def test_the_start_button_may_be_hidden_with_super_still_opening_the_menu(user_f
     both Start buttons: engine.START_HIDDEN for the look's extension, which hides the Start applet's button and keeps
     the applet (its hotkey opens the menu); a look without it, or CaramOS's own, shows it again. On Xfce the option
     waits for xfce4-caramos-plugin's start-hidden-1."""
-    for mid in ("caramos", "khe"):
+    for mid in ("khe",):  # one Start button since 17/12; "Như CaramOS" is a logo
         o = {o["key"]: o for o in MODS["start-button"][mid]["options"]}["button"]
         assert o["default"] == "shown" and [c["value"] for c in o["choices"]] == ["shown", "hidden"], mid
         assert o["xfce"] == "start-hidden-1" and engine.xfce_off(o, set()), mid
@@ -5572,6 +5572,40 @@ def test_the_status_icons_a_look_changes(copies, tmp_path, monkeypatch):
     # An icon switched off stays off when the Control Center shows it again (a VPN connects).
     assert "actor.connect('notify::visible', a => { if (a.visible) a.hide(); });" in apply.CC_STATUS_METHODS
 
+def test_one_start_button_with_cara_mos_own_logo_as_a_choice():
+    """Owner (17/12): "làm hết, làm kỹ". The Start button was two styles, "Như CaramOS" (no options of its own) and
+    "Chọn logo"; now one, CaramOS's own logo one of its logos. A look saved with the old "caramos" reads as that logo,
+    its "Nút Start" and "Chữ trên nút" kept; every look's button as before; "Cỡ" greyed with CaramOS's own logo
+    (engine.not_applying, "applies_not")."""
+    assert list(MODS["start-button"]) == ["khe"]
+    m = MODS["start-button"]["khe"]
+    by = {o["key"]: o for o in m["options"]}
+    assert by["icon"]["choices"][0]["value"] == "caramos" and m["replaces"] == {"caramos": {"icon": "caramos"}}
+    assert engine.not_applying(by["size"], {"button": "shown", "icon": "caramos"}) == {("not", "icon"): ["caramos"]}
+    assert engine.not_applying(by["size"], {"button": "shown", "icon": "khe-spin"}) == {}
+    assert engine.load_preset("caramos-classic")["modules"]["start-button"] == {"use": "khe", "icon": "caramos"}
+    old = {"use": "caramos", "button": "hidden", "label": "start"}
+    sel = engine.resolve(MODS, {"start-button": old}, "light")
+    assert {k: sel["start-button"][k] for k in ("use", "icon", "button", "label")} == {
+        "use": "khe", "icon": "caramos", "button": "hidden", "label": "start"}
+    raw = json.dumps({"schema": 1, "kind": "caramos-look", "variant": "light", "preset": "win-light",
+                      "modules": {"start-button": old}})
+    look, dropped = engine.read_look_json(raw.encode(), MODS)
+    assert dropped == [] and look["modules"]["start-button"]["icon"] == "caramos"
+    jsonschema = pytest.importorskip("jsonschema")
+    check = jsonschema.Draft202012Validator(json.loads((ROOT / "schema/look-1.json").read_text(encoding="utf-8")))
+    assert not list(check.iter_errors(json.loads(raw)))  # a file made before still fits
+    # CaramOS's own logo leaves the account's logo and its size as they are, on Cinnamon and on Xfce.
+    orig = {"menu": {"menu-icon": engine.CARAMOS_LOGO}, "pins": [], "calendar": {}, "shadows": {}, "gs": {},
+            "wallpapers": {}}
+    sel = engine.resolve(MODS, engine.load_preset("caramos-classic")["modules"], "light")
+    look = engine.build_look(MODS, sel, "light", orig, None)
+    assert look["menu"].get("menu-icon") == engine.CARAMOS_LOGO and look["spin"] is True  # the account's own
+    assert not look["menu"].get("menu-icon-size-custom")
+    assert engine.xfce_look(MODS, sel, "light", orig, "", None)["logo"] is None
+    sel["start-button"]["icon"] = "khe-color"
+    assert engine.build_look(MODS, sel, "light", orig, None)["menu"]["menu-icon"].endswith("khe-color.svg")
+
 
 def test_the_start_button_can_have_words():
     """"Chữ trên nút" (start-button option label, gap doc 6): "Bắt đầu" or "Ứng dụng" beside the Start button's icon,
@@ -5579,7 +5613,7 @@ def test_the_start_button_can_have_words():
     writes nothing when the account's own were never kept (looks as before)."""
     import apply
     assert "menu-label" in apply.MENU_KEYS
-    for m in ("khe", "caramos"):
+    for m in ("khe",):  # one Start button since 17/12; "Như CaramOS" is a logo
         opt = next(o for o in MODS["start-button"][m]["options"] if o["key"] == "label")
         assert opt["default"] == "none" and [c["value"] for c in opt["choices"]] == ["none", "start", "apps"]
         assert opt["xfce"] == "launcher-2"

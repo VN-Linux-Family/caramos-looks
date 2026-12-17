@@ -62,6 +62,10 @@ def schema():
             props[key] = next(option(o) for x in mods if x["slot"] == to for o in x.get("options", []) if o["key"] == key)
         slots.setdefault(m["slot"], []).append({"type": "object", "required": ["use"], "additionalProperties": False,
                                                 "properties": props})
+        # "replaces": a module no longer there whose place it took (the Start button's "caramos"): a file made with it
+        for was in m.get("replaces", {}):
+            slots[m["slot"]].append({"type": "object", "required": ["use"], "additionalProperties": False,
+                                     "properties": {**props, "use": {"const": was}}})
     presets = sorted(p.stem for p in LOOK.glob("presets/*.json"))
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",

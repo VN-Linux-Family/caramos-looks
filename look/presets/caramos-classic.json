@@ -27,7 +27,8 @@
       "use": "none"
     },
     "start-button": {
-      "use": "caramos"
+      "use": "khe",
+      "icon": "caramos"
     },
     "start-menu": {
       "use": "cinnamenu",
