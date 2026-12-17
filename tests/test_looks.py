@@ -4037,6 +4037,10 @@ def test_date_lunar_clock_makes_the_calendar_copy(copies):
     js = (apply.CAL_USER / "applet.js").read_text()
     assert "this.actor.add_style_class_name('caramos-pill');" in js
     assert "Calendar.caramosLunar(" in js and "clutter_text.set_markup(" in js and "typeof Calendar.caramosLunar" in js
+    # Opening the calendar redraws its month grid only when the day changed since it was drawn: the redraw holds
+    # Cinnamon for about 100 ms on a 2016 laptop (measured 17/12), every time the date pill was clicked.
+    assert "this._calendar.setDate(new Date(), true);" not in js
+    assert "this._calendar.setDate(new Date(), this._caramosGridDay !== today);" in js
     cal = (apply.CAL_USER / "calendar.js").read_text()
     assert "#d1493f" not in cal and "' color: #e8930c;'" in cal
     assert apply.cal_copy(True) is True  # made again: the running copy changed
