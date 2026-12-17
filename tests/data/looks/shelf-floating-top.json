@@ -1,0 +1,1 @@
+{"kind": "caramos-look", "schema": 1, "preset": "caramos-dark", "variant": "dark", "modules": {"taskbar": {"use": "shelf", "position": "top", "float": 8, "radius": 14, "border": "hairline", "right_order": "clock_last", "tasks": false}, "today": {"use": "today"}}}

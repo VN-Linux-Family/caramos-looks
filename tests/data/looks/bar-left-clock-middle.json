@@ -1,0 +1,1 @@
+{"kind": "caramos-look", "schema": 1, "preset": "win-light", "variant": "light", "modules": {"taskbar": {"use": "bar", "align": "left", "clock_place": "center", "workspaces_place": "right", "workspaces": "numbers", "right_order": "status_first", "icon": 28, "transparency": 20, "show_desktop": true}, "today": {"use": "today"}, "topbar": {"use": "none"}}}

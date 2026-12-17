@@ -1073,6 +1073,323 @@
        "additionalProperties": false,
        "properties": {
         "use": {
+         "const": "blocks"
+        },
+        "position": {
+         "enum": [
+          "bottom",
+          "top",
+          "left"
+         ]
+        },
+        "joined": {
+         "type": "boolean"
+        },
+        "bar_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+        },
+        "bar_transparency": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 100
+        },
+        "bar_radius": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 32
+        },
+        "float": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 24
+        },
+        "bar_border": {
+         "enum": [
+          "auto",
+          "none",
+          "hairline",
+          "accent",
+          "custom"
+         ]
+        },
+        "bar_border_color": {
+         "type": "string",
+         "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "bar_glass": {
+         "enum": [
+          "none",
+          "soft",
+          "strong"
+         ]
+        },
+        "pad": {
+         "type": "integer",
+         "minimum": 4,
+         "maximum": 16
+        },
+        "fg": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+        },
+        "autohide": {
+         "enum": [
+          "false",
+          "intel",
+          "true"
+         ]
+        },
+        "start_place": {
+         "enum": [
+          "left",
+          "center",
+          "right"
+         ]
+        },
+        "start_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto|none)$"
+        },
+        "start_transparency": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 100
+        },
+        "start_radius": {
+         "anyOf": [
+          {
+           "type": "integer",
+           "minimum": 0,
+           "maximum": 32
+          },
+          {
+           "const": "pill"
+          }
+         ]
+        },
+        "start_icon": {
+         "type": "integer",
+         "minimum": 16,
+         "maximum": 80
+        },
+        "start_border": {
+         "enum": [
+          "auto",
+          "none",
+          "hairline",
+          "accent",
+          "custom"
+         ]
+        },
+        "start_border_color": {
+         "type": "string",
+         "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "start_glass": {
+         "enum": [
+          "none",
+          "soft",
+          "strong"
+         ]
+        },
+        "apps_place": {
+         "enum": [
+          "left",
+          "center",
+          "right"
+         ]
+        },
+        "apps_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto|none)$"
+        },
+        "apps_transparency": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 100
+        },
+        "apps_radius": {
+         "anyOf": [
+          {
+           "type": "integer",
+           "minimum": 0,
+           "maximum": 32
+          },
+          {
+           "const": "pill"
+          }
+         ]
+        },
+        "apps_icon": {
+         "type": "integer",
+         "minimum": 16,
+         "maximum": 80
+        },
+        "apps_border": {
+         "enum": [
+          "auto",
+          "none",
+          "hairline",
+          "accent",
+          "custom"
+         ]
+        },
+        "apps_border_color": {
+         "type": "string",
+         "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "apps_glass": {
+         "enum": [
+          "none",
+          "soft",
+          "strong"
+         ]
+        },
+        "apps_indicator": {
+         "enum": [
+          "pill",
+          "dot",
+          "arrow",
+          "none"
+         ]
+        },
+        "apps_labels": {
+         "type": "boolean"
+        },
+        "apps_trash": {
+         "type": "boolean"
+        },
+        "workspaces": {
+         "enum": [
+          "none",
+          "after-start",
+          "before-tray"
+         ]
+        },
+        "workspaces_style": {
+         "enum": [
+          "dots",
+          "numbers"
+         ]
+        },
+        "apps_gap": {
+         "type": "integer",
+         "minimum": 4,
+         "maximum": 32
+        },
+        "apps_tile": {
+         "type": "boolean"
+        },
+        "apps_active_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+        },
+        "apps_mark_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+        },
+        "tasks": {
+         "type": "boolean"
+        },
+        "tray_place": {
+         "enum": [
+          "left",
+          "center",
+          "right"
+         ]
+        },
+        "tray_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto|none)$"
+        },
+        "tray_transparency": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 100
+        },
+        "tray_radius": {
+         "anyOf": [
+          {
+           "type": "integer",
+           "minimum": 0,
+           "maximum": 32
+          },
+          {
+           "const": "pill"
+          }
+         ]
+        },
+        "tray_icon": {
+         "type": "integer",
+         "minimum": 16,
+         "maximum": 80
+        },
+        "tray_border": {
+         "enum": [
+          "auto",
+          "none",
+          "hairline",
+          "accent",
+          "custom"
+         ]
+        },
+        "tray_border_color": {
+         "type": "string",
+         "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "tray_glass": {
+         "enum": [
+          "none",
+          "soft",
+          "strong"
+         ]
+        },
+        "tray_split": {
+         "enum": [
+          "one",
+          "groups",
+          "each"
+         ]
+        },
+        "tray_pill_color": {
+         "type": "string",
+         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+        },
+        "tray_clock": {
+         "enum": [
+          "here",
+          "center"
+         ]
+        },
+        "today_place": {
+         "enum": [
+          "left",
+          "tray"
+         ]
+        },
+        "tray_show_desktop": {
+         "type": "boolean"
+        },
+        "tray_order": {
+         "enum": [
+          "caramos",
+          "windows",
+          "mac",
+          "status_first",
+          "clock_last"
+         ]
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
          "const": "dock"
         },
         "start_place": {

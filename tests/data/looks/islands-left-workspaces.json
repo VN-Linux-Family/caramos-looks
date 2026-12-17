@@ -1,0 +1,1 @@
+{"kind": "caramos-look", "schema": 1, "preset": "caramos-classic", "variant": "light", "modules": {"taskbar": {"use": "islands", "align": "left", "workspaces_place": "left", "show_desktop": false, "color": "#dde7f3", "border": "accent", "icon": 36}, "topbar": {"use": "none"}}}

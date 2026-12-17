@@ -1,0 +1,1 @@
+{"kind": "caramos-look", "schema": 1, "preset": "unity-light", "variant": "light", "modules": {"taskbar": {"use": "unity", "trash": true, "tile": false, "icon": 40}, "topbar": {"use": "none"}}}

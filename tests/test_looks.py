@@ -1350,8 +1350,9 @@ def test_the_look_keeps_only_small_wallpapers():
     assert all(f.stat().st_size < 60_000 for f in small)
     assert not (LOOK / "blur").exists()
     # The look as tools/build.py makes it: the tests' own __pycache__ (Python writes it when they import the look's
-    # modules) is not in it.
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_000_000
+    # modules) is not in it. 2.1 MB: the taskbar in blocks (17/12) came in beside the five styles it replaces; their
+    # own drawings go once the presets are blocks.
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_100_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
@@ -2063,8 +2064,8 @@ def test_a_bar_offers_five_colours_in_its_tone():
                 assert list(s) == ["green", "caramel", "blue", "rose", "stone"] and own not in s.values()
                 assert all(engine.light_colour(c) == engine.light_colour(tone) for c in s.values()), (mid, v)
     # the bar, the dock, the Unity bar, the top bar, the shelf and its pills, the islands; and the plate behind the app
-    # in use on the five taskbars
-    assert seen == 12
+    # in use on the five taskbars; the taskbar in blocks: its bar, each block, the app in use, the tray's pills
+    assert seen == 18
     for pale, deep in engine.SWATCHES.values():
         assert engine.light_colour(pale) and not engine.light_colour(deep)
     unity = next(o for o in MODS["taskbar"]["unity"]["options"] if o["key"] == "color")
@@ -4297,7 +4298,9 @@ def test_options_that_apply_only_with_some_values():
         for o in opts.values():
             for key, values in o.get("applies", {}).items():
                 assert key in opts and key != o["key"], (mid, o["key"])
-                assert set(values) <= {c["value"] for c in opts[key]["choices"]}, (mid, o["key"])
+                # a switch's values are on and off (the taskbar in blocks: "Màu thanh" only for "Liền một thanh")
+                have = {True, False} if opts[key]["type"] == "switch" else {c["value"] for c in opts[key]["choices"]}
+                assert set(values) <= have, (mid, o["key"])
     menubar = {o["key"]: o for o in MODS["topbar"]["menubar"]["options"]}
     assert engine.not_applying(menubar["radius"], {"style": "strip"}) == {"style": ["floating"]}
     assert engine.not_applying(menubar["radius"], {"style": "floating"}) == {}
@@ -6101,3 +6104,177 @@ def test_the_wallpaper_page_offers_the_systems_pictures_each_in_its_mode(tmp_pat
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     assert all(f'"{name}": tr(' in src for name, _t in engine.OS_WALLPAPERS)
     assert 'want = "dark" if o["key"] == "dark_file" or self.state["variant"] == "dark" else "light"' in src
+
+
+# ---------------------------------------------------------------- the taskbar in blocks (17/12)
+# docs/superpowers/specs/2026-12-17-taskbar-blocks-design.md. Owner (17/12): "đừng chọn kiểu kệ nữa tất cả là module
+# mà… mỗi cái là 1 cục riêng, mỗi cái cài như nhau thôi". The layouts before it (bars() at 3c6e740: every preset in
+# light and dark, the look files in tests/data/looks, a seeded grid of the five styles' layout options with and
+# without the top bar) are in tests/data/layouts-3c6e740.json (made with the engine of 3c6e740).
+
+BEFORE = json.loads((ROOT / "tests" / "data" / "layouts-3c6e740.json").read_text(encoding="utf-8"))
+OLD_LOOKS = ROOT / "tests" / "data" / "looks"
+
+
+def blocks_bars(chosen, variant):
+    sel = engine.resolve(MODS, engine.blocks_look(MODS, chosen), variant)
+    assert sel["taskbar"]["use"] == "blocks"
+    return [[side, m["slot"], {z: lay[z] for z in ("left", "center", "right")}] for side, m, _o, lay in
+            engine.bars(MODS, sel)]
+
+
+def accepted(bars, use):
+    """The layout before, with the two differences the design accepts (section 1): Start in the right corner stands
+    before the tray (it stood last, before the show-desktop corner), and Unity's trash is at the end of the apps after
+    a line (it was with the tray)."""
+    out = json.loads(json.dumps(bars))
+    for _side, slot, lay in out:
+        if slot != "taskbar":
+            continue
+        right = lay["right"]
+        if "start" in right:
+            n = right.index("start")
+            moved = right[n:n + 2] if right[n + 1:n + 2] == ["workspaces"] else right[n:n + 1]
+            del right[n:n + len(moved)]
+            right[:0] = moved
+        if use == "unity" and "launchers" in right:
+            right.remove("launchers")
+            lay["left"] += (["separator"] if "tasks" in lay["left"] else []) + ["launchers"]
+    return out
+
+
+@pytest.mark.parametrize("key", sorted(BEFORE["presets"]))
+def test_every_preset_keeps_its_layout_in_blocks(key):
+    pid, variant = key.split("/")
+    chosen = engine.load_preset(pid)["modules"]
+    assert blocks_bars(chosen, variant) == accepted(BEFORE["presets"][key], chosen["taskbar"]["use"])
+
+
+@pytest.mark.parametrize("name", sorted(BEFORE["files"]))
+def test_an_old_look_file_keeps_its_layout_in_blocks(name):
+    look, dropped = engine.read_look_json((OLD_LOOKS / name).read_bytes(), MODS)
+    assert not dropped
+    use = json.loads((OLD_LOOKS / name).read_text())["modules"]["taskbar"]["use"]
+    assert blocks_bars(look["modules"], look["variant"]) == accepted(BEFORE["files"][name], use)
+
+
+def test_old_looks_keep_their_layout_in_blocks():
+    """600 looks of the five styles, their layout options picked at random (seeded), with and without a top bar that
+    takes Start or the tray, "Hôm nay" on or off."""
+    assert len(BEFORE["grid"]) == 600
+    assert {e["modules"]["taskbar"]["use"] for e in BEFORE["grid"]} == {"bar", "dock", "islands", "shelf", "unity"}
+    for e in BEFORE["grid"]:
+        assert blocks_bars(e["modules"], "light") == accepted(e["bars"], e["modules"]["taskbar"]["use"]), e["modules"]
+
+
+def test_the_two_accepted_differences_are_the_only_ones():
+    """The comparison above changes the layout before only where Start is in the right corner or Unity has its trash:
+    every other look of the data compares as it was."""
+    changed = [e for e in BEFORE["grid"] if accepted(e["bars"], e["modules"]["taskbar"]["use"]) != e["bars"]]
+    assert changed
+    for e in changed:
+        tb = [lay for _s, slot, lay in e["bars"] if slot == "taskbar"][0]
+        assert "start" in tb["right"] or (e["modules"]["taskbar"]["use"] == "unity" and "launchers" in tb["right"])
+    # Start in the right corner: before the tray now.
+    lay = blocks_bars({"taskbar": {"use": "dock", "start_place": "right"}, "topbar": {"use": "none"}}, "light")[0][2]
+    assert lay["right"][:2] == ["start", "tray"]
+    # Unity's trash: at the end of the apps, after a line.
+    lay = blocks_bars({"taskbar": {"use": "unity", "trash": True}, "topbar": {"use": "none"}}, "light")[0][2]
+    assert lay["left"] == ["start", "tasks", "separator", "launchers"] and "launchers" not in lay["right"]
+
+
+def test_today_stays_on_only_where_the_old_taskbar_showed_it():
+    """Ngày giờ said "Có" with a Dock, the islands, the shelf or Unity, which had no place for it: the look in blocks
+    keeps the bar as it was and says so (Hôm nay off). The Windows bar keeps it on."""
+    for use in ("dock", "islands", "shelf", "unity"):
+        out = engine.blocks_look(MODS, {"taskbar": {"use": use}, "today": {"use": "today", "lunar": False}})
+        assert out["today"] == {"use": "none", "lunar": False}
+    out = engine.blocks_look(MODS, {"taskbar": {"use": "bar"}, "today": {"use": "today"}})
+    assert out["today"] == {"use": "today"} and out["taskbar"]["today_place"] == "left"
+    # Dải liền with its apps at the left had it in the tray's corner.
+    assert engine.blocks_look(MODS, {"taskbar": {"use": "bar", "align": "left"}})["taskbar"]["today_place"] == "tray"
+    # A look already in blocks is left as it is.
+    chosen = {"taskbar": {"use": "blocks", "start_place": "right"}, "today": {"use": "today"}}
+    assert engine.blocks_look(MODS, chosen) is chosen
+
+
+def test_today_and_the_show_desktop_corner_have_a_place_whatever_the_blocks():
+    """Owner (17/12): "Hôm nay" showed only with Dải liền, the show-desktop corner only with it and the islands, the
+    trash only with the Dock and Unity, the workspaces not with these two. In blocks each belongs to a block."""
+    base = engine.blocks_from_style(MODS, "dock", {})
+    chosen = {"taskbar": {"use": "blocks", **base, "tray_show_desktop": True, "apps_trash": True,
+                          "workspaces": "after-start"}, "today": {"use": "today"}, "topbar": {"use": "none"}}
+    lay = blocks_bars(chosen, "light")[0][2]
+    assert lay["left"] == ["start", "workspaces", "today"]
+    assert lay["center"] == ["tasks", "separator", "launchers"]
+    assert lay["right"][-1] == "show-desktop"
+    chosen["taskbar"]["today_place"] = "tray"
+    assert blocks_bars(chosen, "light")[0][2]["right"][0] == "today"
+
+
+def test_blocks_in_one_zone_stand_in_the_order_start_apps_tray():
+    chosen = {"taskbar": {"use": "blocks", "start_place": "right", "apps_place": "right", "tray_place": "right"},
+              "topbar": {"use": "none"}, "today": {"use": "none"}}
+    lay = blocks_bars(chosen, "light")[0][2]
+    assert lay["left"] == lay["center"] == [] and lay["right"][:2] == ["start", "tasks"]
+    chosen["taskbar"]["tray_clock"] = "center"
+    lay = blocks_bars(chosen, "light")[0][2]
+    assert lay["center"] == ["clock"] and "clock" not in lay["right"]
+
+
+def test_every_block_has_the_same_options():
+    """Owner (17/12): "mỗi cái cài như nhau thôi". The colour, transparency, corners, icon size, outline and glass of
+    Start, the apps and the tray: the same names, labels and ranges."""
+    m = MODS["taskbar"]["blocks"]
+    by = {o["key"]: o for o in m["options"]}
+    common = ("place", "color", "transparency", "radius", "icon", "border", "border_color", "glass")
+    for part in common:
+        first = {k: v for k, v in by[f"start_{part}"].items() if k not in ("key", "default", "block", "applies")}
+        for b in ("apps", "tray"):
+            o = by[f"{b}_{part}"]
+            assert {k: v for k, v in o.items() if k not in ("key", "default", "block", "applies")} == first, o["key"]
+    assert all(o.get("block") in (None, *engine.BLOCKS) for o in m["options"])
+    assert m.get("hidden") is True  # not a style among the others: the page in blocks comes with its own PR
+
+
+def test_a_value_may_differ_in_light_and_dark():
+    """A look made from a style keeps the style's own defaults in each half: the Dock's glass, 64 % see-through in
+    light, 52 % in dark."""
+    tb = engine.blocks_from_style(MODS, "dock", {})
+    assert tb["apps_transparency"] == {"light": 64, "dark": 52}
+    for variant, want in (("light", 64), ("dark", 52)):
+        sel = engine.resolve(MODS, {"taskbar": {"use": "blocks", **tb}}, variant)
+        assert sel["taskbar"]["apps_transparency"] == want
+
+
+def test_a_block_has_no_background_or_round_ends():
+    m = MODS["taskbar"]["blocks"]
+    by = {o["key"]: o for o in m["options"]}
+    assert engine.clean(by["start_color"], "none", "light") == "none"
+    assert engine.clean(by["start_color"], "auto", "light") == "auto"
+    assert engine.clean(by["tray_radius"], "pill", "light") == "pill"
+    assert engine.clean(by["tray_radius"], 40, "light") == 32
+    # Not where the option does not offer it.
+    assert engine.clean(by["bar_color"], "none", "light") == "auto"
+    assert engine.clean(by["bar_radius"], "pill", "light") == 0
+
+
+def test_a_bar_in_blocks_is_as_high_as_before():
+    """The height and the zones' icon sizes of each old style, once in blocks: the panel's height the same, the tray
+    18/16 (#227) and the apps' size where they are."""
+    for use, options in (("dock", {}), ("dock", {"icon": 48, "float": 10}), ("islands", {}), ("islands", {"icon": 40}),
+                         ("shelf", {}), ("shelf", {"float": 6}), ("shelf", {"style": "islands"}), ("bar", {}),
+                         ("bar", {"icon": 32, "pad": 14, "float": 4}), ("unity", {})):
+        old = engine.resolve(MODS, {"taskbar": {"use": use, **options}, "topbar": {"use": "none"}}, "light")
+        new = engine.resolve(MODS, engine.blocks_look(MODS, {"taskbar": {"use": use, **options},
+                                                             "topbar": {"use": "none"}}), "light")
+        was, now = engine.layout(MODS, old), engine.layout(MODS, new)
+        assert now["panels-height"] == was["panels-height"], (use, options)
+        icon = int(old["taskbar"].get("icon", 32))
+        apps_zone = 0 if use == "unity" or old["taskbar"].get("align") == "left" else 1
+        assert now["zones"][0][1 + apps_zone] == icon, (use, options)
+    dock = engine.resolve(MODS, engine.blocks_look(MODS, {"taskbar": {"use": "dock"}, "topbar": {"use": "none"}}),
+                          "light")
+    assert engine.layout(MODS, dock)["zones"][0][3] == 18 and engine.layout(MODS, dock)["zones"][0][6] == 16
+    dock["taskbar"]["tray_icon"] = 24
+    assert engine.layout(MODS, dock)["zones"][0][3] == 24 and engine.layout(MODS, dock)["zones"][0][6] == 22

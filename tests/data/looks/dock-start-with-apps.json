@@ -1,0 +1,1 @@
+{"kind": "caramos-look", "schema": 1, "preset": "mac-light", "variant": "light", "modules": {"taskbar": {"use": "dock", "start_place": "apps", "trash": false, "icon": 48, "radius": 16, "glass": "none", "right_order": "clock_last"}, "topbar": {"use": "none"}, "today": {"use": "today"}}}
