@@ -4205,6 +4205,27 @@ def test_a_part_resets_to_the_looks_own_and_back():
     assert "page.add(self._reset_group(slots, title))" in src
 
 
+def test_the_applied_toast_can_undo():
+    """Owner (17/12), UX review: "Đã áp dụng" came and went in a second, with nothing to press. It stays a few seconds
+    with "Hoàn tác", which goes back to the look before (the engine's Hoàn tác, as the button in the sidebar's bar)."""
+    page = _window_logic("win-light", engine.load_preset("win-light")["modules"])
+    undone = []
+    page._undo = lambda *a, **k: undone.append(a)
+    page._applied_toast()
+    first, gone = page.toasted[-1], []
+    assert page.applied_toast is first
+    page.applied_toast = types.SimpleNamespace(dismiss=lambda: gone.append(1))  # as the overlay has it
+    page._applied_toast()  # a second change applied: one toast, not a queue of them
+    toast = page.toasted[-1]
+    assert gone == [1] and toast is not first and page.applied_toast is toast
+    assert toast.get_title() == "Đã áp dụng" and toast.get_button_label() == "Hoàn tác"
+    assert 3 <= toast.get_timeout() <= 6
+    toast.emit("button-clicked")
+    assert undone == [()]
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert src.count("self._applied_toast()") == 2 and src.count('Adw.Toast(title=tr("Đã áp dụng")') == 1
+
+
 def test_quick_patch_keeps_hidden_rows_hidden(copies):
     """The quick layout only moves the Control Center's own rows: a row that hides itself (no backlight: no
     brightness; no DDC monitor) stays hidden, and the rows the inline panels open under stay the ones they know."""

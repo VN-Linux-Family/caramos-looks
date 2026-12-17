@@ -560,7 +560,7 @@ class Window(Adw.ApplicationWindow):
 
         def done(code, _err):
             if code == 0:
-                self.toasts.add_toast(Adw.Toast(title=tr("Đã áp dụng")))
+                self._applied_toast()
             elif code == engine.MISSING_FILE:
                 self.toasts.add_toast(Adw.Toast(title=tr("CaramOS Looks thiếu tệp. Bạn cài lại CaramOS Looks rồi thử lại."), timeout=8))
             else:
@@ -1741,7 +1741,7 @@ class Window(Adw.ApplicationWindow):
                 if big:
                     self._ask_keep()
                 elif not self.dirty:
-                    self.toasts.add_toast(Adw.Toast(title=tr("Đã áp dụng"), timeout=1))
+                    self._applied_toast()
             self._sync_buttons()
             if self.dirty:
                 self.status.set_label(self._dirty_text())
@@ -1751,6 +1751,17 @@ class Window(Adw.ApplicationWindow):
         # Xfce: a look that moves the bars restarts xfce4-panel (design 7.12): say so before it happens.
         status = tr("Đang áp dụng… Thanh tác vụ sẽ chớp một lần.") if XFCE and big else tr("Đang áp dụng…")
         self._run_engine(["apply"], json.dumps(data, ensure_ascii=False), status, done)
+
+    def _applied_toast(self):
+        """Owner (17/12), UX review: "Đã áp dụng" went in a second with nothing to press. It stays a few seconds with
+        "Hoàn tác": the look before, as the undo button of the sidebar's bar."""
+        toast = Adw.Toast(title=tr("Đã áp dụng"), button_label=tr("Hoàn tác"), timeout=4)
+        toast.connect("button-clicked", lambda _t: self._undo())
+        # One at a time: toasts queue, and a few quick changes would show "Đã áp dụng" for half a minute.
+        if getattr(self, "applied_toast", None) is not None:
+            self.applied_toast.dismiss()
+        self.applied_toast = toast
+        self.toasts.add_toast(toast)
 
     def _run_engine(self, args, data, status, done, command=None):
         """engine.py with args (and data on stdin) in a thread; done(code, stderr tail) back on the main loop.
