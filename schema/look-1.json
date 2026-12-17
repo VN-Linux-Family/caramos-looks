@@ -955,6 +955,13 @@
           "left"
          ]
         },
+        "start_place": {
+         "enum": [
+          "apps",
+          "left",
+          "right"
+         ]
+        },
         "clock_place": {
          "enum": [
           "right",
@@ -1068,6 +1075,13 @@
         "use": {
          "const": "dock"
         },
+        "start_place": {
+         "enum": [
+          "apps",
+          "left",
+          "right"
+         ]
+        },
         "icon": {
          "type": "integer",
          "minimum": 40,
@@ -1165,6 +1179,13 @@
          "enum": [
           "center",
           "left"
+         ]
+        },
+        "start_place": {
+         "enum": [
+          "apps",
+          "left",
+          "right"
          ]
         },
         "clock_place": {
@@ -1281,6 +1302,13 @@
          "enum": [
           "center",
           "left"
+         ]
+        },
+        "start_place": {
+         "enum": [
+          "apps",
+          "left",
+          "right"
          ]
         },
         "clock_place": {
