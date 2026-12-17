@@ -939,10 +939,10 @@
         "use": {
          "const": "bar"
         },
-        "height": {
+        "pad": {
          "type": "integer",
-         "minimum": 36,
-         "maximum": 64
+         "minimum": 9,
+         "maximum": 16
         },
         "icon": {
          "type": "integer",
