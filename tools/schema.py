@@ -52,9 +52,12 @@ def option(o):
 
 def schema():
     slots = {}
-    for f in sorted(LOOK.glob("modules/*/*/module.json")):
-        m = json.loads(f.read_text(encoding="utf-8"))
+    mods = [json.loads(f.read_text(encoding="utf-8")) for f in sorted(LOOK.glob("modules/*/*/module.json"))]
+    for m in mods:
         props = {"use": {"const": m["id"]}, **{o["key"]: option(o) for o in m.get("options", [])}}
+        # "moved": an option that went to another part (Cửa sổ's fonts to Phông chữ) stays good in a file made before
+        for key, to in m.get("moved", {}).items():
+            props[key] = next(option(o) for x in mods if x["slot"] == to for o in x.get("options", []) if o["key"] == key)
         slots.setdefault(m["slot"], []).append({"type": "object", "required": ["use"], "additionalProperties": False,
                                                 "properties": props})
     presets = sorted(p.stem for p in LOOK.glob("presets/*.json"))

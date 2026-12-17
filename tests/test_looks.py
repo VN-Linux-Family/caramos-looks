@@ -720,7 +720,7 @@ def test_font_and_text_size_picked_in_advanced(tmp_path, monkeypatch):
     titles move by as much (CaramOS's are 0.5 pt smaller, and bold on Xfce)."""
     import apply
     opts = {json.dumps([o for o in m["options"] if o["key"] in ("font", "font_size")], sort_keys=True)
-            for m in MODS["windows"].values()}
+            for m in MODS["fonts"].values()}
     assert len(opts) == 1
     fonts = [c["value"] for o in json.loads(opts.pop()) if o["key"] == "font" for c in o["choices"]]
     assert fonts == ["system", "Be Vietnam Pro", "Noto Sans", "DejaVu Sans", "Liberation Sans", "Noto Sans Mono",
@@ -792,7 +792,7 @@ def test_every_font_offered_has_every_vietnamese_letter():
 def test_a_font_no_longer_offered_still_applies_from_a_saved_look():
     """Ubuntu Sans and Ubuntu left "Phông chữ" (they lack Vietnamese letters): a look saved with one keeps it, but no
     pick list offers it again."""
-    for wid, m in MODS["windows"].items():
+    for wid, m in MODS["fonts"].items():
         o = next(o for o in m["options"] if o["key"] == "font")
         assert o["retired"] == ["Ubuntu Sans", "Ubuntu"], wid
         assert not set(o["retired"]) & {c["value"] for c in o["choices"]}
@@ -803,15 +803,63 @@ def test_a_font_no_longer_offered_still_applies_from_a_saved_look():
 
 
 def test_a_font_not_downloaded_yet_waits_and_the_window_style_stays(monkeypatch):
-    """With no network, a downloaded font picked in Cửa sổ is the account's own meanwhile: the window style and the
-    other options stay, and Cửa sổ is named among the parts that wait (engine.without_missing_sets)."""
+    """With no network, a downloaded font picked in Phông chữ is the account's own meanwhile: the window style and the
+    other options stay, and Phông chữ is named among the parts that wait (engine.without_missing_sets)."""
     import download
     monkeypatch.setattr(download, "here", lambda key, system=False: not key.startswith("fonts/"))
     sel = engine.resolve(MODS, active_look("caramos-dark", windows={
         "font": "Noto Sans", "mono_font": "JetBrains Mono", "title_buttons": "close"})["modules"], "dark")
     out, missing = engine.without_missing_sets(MODS, sel, "dark")
-    assert missing == ["windows"]
-    assert out["windows"] == {**sel["windows"], "mono_font": "system"}
+    assert missing == ["fonts"]
+    assert out["fonts"] == {**sel["fonts"], "mono_font": "system"} and out["windows"] == sel["windows"]
+
+
+def test_fonts_have_a_page_of_their_own_and_old_looks_keep_theirs(tmp_path):
+    """Owner (17/12): "làm hết, làm kỹ" — Cửa sổ was "pick one style and lose everything": its four styles had the same
+    fonts. The fonts are a part of their own (page Phông chữ); a style change leaves them alone. A look saved before
+    (active.json, a .caramos-look, engine.py set windows.font_size) keeps its fonts there; every look as before."""
+    import customize
+    assert engine.SLOTS.index("fonts") == engine.SLOTS.index("windows") + 1 and list(MODS["fonts"]) == ["fonts"]
+    assert customize.PAGE_ORDER.index("fonts") == customize.PAGE_ORDER.index("windows") + 1
+    assert '"modules": engine.migrate(self.mods, a["modules"])' in (LOOK / "customize.py").read_text(encoding="utf-8")
+    keys = ("font", "font_size", "mono_font", "title")
+    assert [o["key"] for o in MODS["fonts"]["fonts"]["options"]] == list(keys)
+    for mid, m in MODS["windows"].items():
+        assert not {o["key"] for o in m["options"]} & set(keys), mid
+        assert m["moved"] == dict.fromkeys(keys, "fonts"), mid
+    # The window styles share every option, so a style picked instead of another keeps them all (engine.takes).
+    assert len({json.dumps(m["options"], sort_keys=True) for m in MODS["windows"].values()}) == 1
+    old = {"use": "fluent", "buttons": "left", "font": "Noto Sans", "font_size": "12", "mono_font": "JetBrains Mono",
+           "title": "Noto Sans Bold 10"}
+    sel = engine.resolve(MODS, {"windows": old}, "light")
+    assert sel["windows"]["buttons"] == "left" and not set(keys) & set(sel["windows"])
+    assert {k: sel["fonts"][k] for k in keys} == {k: old[k] for k in keys}
+    assert engine.migrate(MODS, {"windows": old})["windows"] == {"use": "fluent", "buttons": "left"}
+    # What the page Phông chữ says wins over a value left in Cửa sổ by an older record.
+    assert engine.resolve(MODS, {"windows": old, "fonts": {"use": "fonts", "font_size": "9"}}, "light")["fonts"][
+        "font_size"] == "9"
+    plain = {"windows": {"use": "caramos"}}
+    assert engine.migrate(MODS, plain) is plain  # nothing moved: the same record
+    raw = json.dumps({"schema": 1, "kind": "caramos-look", "preset": "mac-light", "variant": "light",
+                      "modules": {"windows": old}}).encode()
+    look, dropped = engine.read_look_json(raw, MODS)
+    assert dropped == [] and look["modules"]["fonts"]["title"] == "Noto Sans Bold 10"
+    assert look["modules"]["fonts"]["mono_font"] == "JetBrains Mono"
+    jsonschema = pytest.importorskip("jsonschema")
+    check = jsonschema.Draft202012Validator(json.loads((ROOT / "schema/look-1.json").read_text(encoding="utf-8")))
+    assert not list(check.iter_errors(json.loads(raw)))  # an older file still fits the schema
+    # The presets: the title font of the macOS and Windows looks moved with the rest, and builds the same look.
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
+    for pid, title in (("mac-light", "Be Vietnam Pro SemiBold 10"), ("win-dark", "Be Vietnam Pro 9.5")):
+        p = engine.load_preset(pid)
+        assert p["modules"]["fonts"] == {"use": "fonts", "title": title} and "title" not in p["modules"]["windows"]
+        before = json.loads(json.dumps(p["modules"]))
+        before["windows"]["title"] = before.pop("fonts")["title"]  # as the preset was
+        for v in VARIANTS:
+            new, was = (engine.resolve(MODS, x, v) for x in (p["modules"], before))
+            assert new == was
+            assert engine.build_look(MODS, new, v, orig, p.get("pins"))["wm-font"] == title
+            assert engine.xfce_look(MODS, new, v, orig, "", p.get("pins"))["title"] == title
 
 
 @pytest.mark.parametrize("pid", PRESETS)
@@ -1138,7 +1186,7 @@ def test_slideshow(tmp_path, monkeypatch):
 
 
 # The window options of building-blocks-gap 9 (Cửa sổ): left out of a look, they are their defaults.
-WINDOW_NEW = ("title_buttons", "mono_font", "frame", "frame_width", "frame_color", "corner", "titlebar")
+WINDOW_NEW = ("title_buttons", "frame", "frame_width", "frame_color", "corner", "titlebar")
 
 
 @pytest.mark.parametrize("pid", PRESETS)
@@ -1155,6 +1203,7 @@ def test_new_window_options_change_no_preset(pid):
         for key in WINDOW_NEW:
             assert key in sel["windows"]
             del old["windows"][key]
+        del old["fonts"]["mono_font"]  # on the page Phông chữ since 17/12
         assert engine.build_look(MODS, sel, variant, orig, p.get("pins")) == \
             engine.build_look(MODS, old, variant, orig, p.get("pins"))
         assert engine.xfce_look(MODS, sel, variant, orig, "", p.get("pins")) == \
@@ -1255,16 +1304,17 @@ def test_title_bar_buttons_and_the_monospace_font(tmp_path, monkeypatch):
     """"Nút trên thanh tiêu đề" (all three, minimise and close, close only) on either side, the new title fonts, and
     "Phông chữ đều" (Terminal, code): the same in every window style."""
     import apply
-    keys = ("buttons", "title_buttons", "title", "mono_font")
+    keys = ("buttons", "title_buttons")
     opts = {json.dumps([o for o in m["options"] if o["key"] in keys], sort_keys=True) for m in MODS["windows"].values()}
     assert len(opts) == 1
     opts = {o["key"]: o for o in json.loads(opts.pop())}
+    opts |= {o["key"]: o for o in MODS["fonts"]["fonts"]["options"] if o["key"] in ("title", "mono_font")}
     assert [c["value"] for c in opts["title_buttons"]["choices"]] == ["all", "min_close", "close"]
     # Only monospace fonts CaramOS has with every Vietnamese letter (fc-list on 1.5.4): Ubuntu Sans Mono, Ubuntu Mono and
     # DejaVu Sans Mono lack some (ả, ẳ, ồ...), which then come from another font.
     assert [c["value"] for c in opts["mono_font"]["choices"]] == ["system", "Noto Sans Mono", "Liberation Mono",
                                                                    "JetBrains Mono", "IBM Plex Mono"]
-    assert opts["mono_font"]["advanced"] and not opts["title_buttons"].get("advanced")
+    assert not opts["mono_font"].get("advanced") and not opts["title_buttons"].get("advanced")  # a page of its own
     titles = [c["value"] for c in opts["title"]["choices"]]
     assert titles[:3] == ["caramos", "Be Vietnam Pro SemiBold 10", "Be Vietnam Pro 9.5"]
     assert all(apply.split_font(t)[2] == 10 for t in titles[3:])  # with 10 pt text (apply.TITLE_BASE)
@@ -2154,15 +2204,18 @@ def test_control_center_moves_the_windows_taskbar_through_the_engine(looks):
         engine.commands(["set", "taskbar.align=right"])  # not one of the choices
     assert e.value.code == engine.NO_SUCH_OPTION and len(ran) == 1
     # A choice that reads as a number (Cỡ con trỏ, Cỡ chữ): the word, not the number the command line made of it.
-    engine.commands(["set", "windows.font_size=12"])
-    assert ran[-1]["modules"]["windows"]["font_size"] == "12" and len(ran) == 2
+    engine.commands(["set", "windows.font_size=12"])  # as before Phông chữ had a page of its own (17/12)
+    assert ran[-1]["modules"]["fonts"]["font_size"] == "12" and len(ran) == 2
+    assert "font_size" not in ran[-1]["modules"]["windows"]
+    engine.commands(["set", "fonts.font_size=12"])  # already so
+    assert len(ran) == 2
     engine.commands(["set", "cursor.size=48"])
     assert ran[-1]["modules"]["cursor"]["size"] == "48"
     # engine.py preset … --set the same way (parse_changes reads numbers too).
     chosen = engine.parse_changes(["--set", "windows.font_size=12", "--set", "cursor.size=48"],
                                   json.loads(json.dumps(engine.load_preset("win-light")["modules"])))
     sel = engine.resolve(engine.load_modules(), chosen, "light")
-    assert sel["windows"]["font_size"] == "12" and sel["cursor"]["size"] == "48"
+    assert sel["fonts"]["font_size"] == "12" and sel["cursor"]["size"] == "48"
 
 
 def test_caramos_taskbar_has_centre_and_left():

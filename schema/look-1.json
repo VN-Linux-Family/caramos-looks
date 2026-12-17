@@ -494,6 +494,65 @@
       }
      ]
     },
+    "fonts": {
+     "oneOf": [
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "fonts"
+        },
+        "font": {
+         "enum": [
+          "system",
+          "Be Vietnam Pro",
+          "Noto Sans",
+          "DejaVu Sans",
+          "Liberation Sans",
+          "Noto Sans Mono",
+          "Liberation Mono",
+          "JetBrains Mono",
+          "IBM Plex Mono",
+          "Ubuntu Sans",
+          "Ubuntu"
+         ]
+        },
+        "font_size": {
+         "enum": [
+          "system",
+          "9",
+          "10",
+          "11",
+          "12"
+         ]
+        },
+        "mono_font": {
+         "enum": [
+          "system",
+          "Noto Sans Mono",
+          "Liberation Mono",
+          "JetBrains Mono",
+          "IBM Plex Mono"
+         ]
+        },
+        "title": {
+         "enum": [
+          "caramos",
+          "Be Vietnam Pro SemiBold 10",
+          "Be Vietnam Pro 9.5",
+          "Be Vietnam Pro Medium 10",
+          "Noto Sans Bold 10",
+          "Noto Sans Mono Bold 10"
+         ]
+        }
+       }
+      }
+     ]
+    },
     "icons": {
      "oneOf": [
       {
@@ -2072,16 +2131,6 @@
           "close"
          ]
         },
-        "title": {
-         "enum": [
-          "caramos",
-          "Be Vietnam Pro SemiBold 10",
-          "Be Vietnam Pro 9.5",
-          "Be Vietnam Pro Medium 10",
-          "Noto Sans Bold 10",
-          "Noto Sans Mono Bold 10"
-         ]
-        },
         "shadow": {
          "enum": [
           "caramos",
@@ -2140,6 +2189,16 @@
           "top-right",
           "bottom-left",
           "bottom-right"
+         ]
+        },
+        "title": {
+         "enum": [
+          "caramos",
+          "Be Vietnam Pro SemiBold 10",
+          "Be Vietnam Pro 9.5",
+          "Be Vietnam Pro Medium 10",
+          "Noto Sans Bold 10",
+          "Noto Sans Mono Bold 10"
          ]
         },
         "font": {
@@ -2200,16 +2259,6 @@
           "close"
          ]
         },
-        "title": {
-         "enum": [
-          "caramos",
-          "Be Vietnam Pro SemiBold 10",
-          "Be Vietnam Pro 9.5",
-          "Be Vietnam Pro Medium 10",
-          "Noto Sans Bold 10",
-          "Noto Sans Mono Bold 10"
-         ]
-        },
         "shadow": {
          "enum": [
           "caramos",
@@ -2268,6 +2317,16 @@
           "top-right",
           "bottom-left",
           "bottom-right"
+         ]
+        },
+        "title": {
+         "enum": [
+          "caramos",
+          "Be Vietnam Pro SemiBold 10",
+          "Be Vietnam Pro 9.5",
+          "Be Vietnam Pro Medium 10",
+          "Noto Sans Bold 10",
+          "Noto Sans Mono Bold 10"
          ]
         },
         "font": {
@@ -2328,16 +2387,6 @@
           "close"
          ]
         },
-        "title": {
-         "enum": [
-          "caramos",
-          "Be Vietnam Pro SemiBold 10",
-          "Be Vietnam Pro 9.5",
-          "Be Vietnam Pro Medium 10",
-          "Noto Sans Bold 10",
-          "Noto Sans Mono Bold 10"
-         ]
-        },
         "shadow": {
          "enum": [
           "caramos",
@@ -2396,6 +2445,16 @@
           "top-right",
           "bottom-left",
           "bottom-right"
+         ]
+        },
+        "title": {
+         "enum": [
+          "caramos",
+          "Be Vietnam Pro SemiBold 10",
+          "Be Vietnam Pro 9.5",
+          "Be Vietnam Pro Medium 10",
+          "Noto Sans Bold 10",
+          "Noto Sans Mono Bold 10"
          ]
         },
         "font": {
@@ -2456,16 +2515,6 @@
           "close"
          ]
         },
-        "title": {
-         "enum": [
-          "caramos",
-          "Be Vietnam Pro SemiBold 10",
-          "Be Vietnam Pro 9.5",
-          "Be Vietnam Pro Medium 10",
-          "Noto Sans Bold 10",
-          "Noto Sans Mono Bold 10"
-         ]
-        },
         "shadow": {
          "enum": [
           "caramos",
@@ -2524,6 +2573,16 @@
           "top-right",
           "bottom-left",
           "bottom-right"
+         ]
+        },
+        "title": {
+         "enum": [
+          "caramos",
+          "Be Vietnam Pro SemiBold 10",
+          "Be Vietnam Pro 9.5",
+          "Be Vietnam Pro Medium 10",
+          "Noto Sans Bold 10",
+          "Noto Sans Mono Bold 10"
          ]
         },
         "font": {
