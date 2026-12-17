@@ -6442,3 +6442,29 @@ def test_a_bar_in_blocks_is_as_high_as_before():
     assert engine.layout(MODS, dock)["zones"][0][3] == 18 and engine.layout(MODS, dock)["zones"][0][6] == 16
     dock["taskbar"]["tray_icon"] = 24
     assert engine.layout(MODS, dock)["zones"][0][3] == 24 and engine.layout(MODS, dock)["zones"][0][6] == 22
+def test_the_review_of_17_12_options_that_do_nothing_grey_out_and_styles_keep_what_was_set():
+    """Owner's review (17/12): options that change nothing as the part is now stay live (the frame's colour without a
+    frame, the desktop's items without its icons, the Start button's logo when it is hidden, the low battery's level
+    without a warning, the clock's own format unless "Tự gõ"); picking another style reset what was set; a change
+    made while "Giữ giao diện này?" counts down kept the look without anyone pressing Giữ; a failure said "xem nhật
+    ký" with no log to find."""
+    for mid, m in MODS["windows"].items():
+        by = {o["key"]: o for o in m["options"]}
+        assert engine.not_applying(by["frame_color"], {"frame": "theme"}) and \
+            not engine.not_applying(by["frame_color"], {"frame": "line"}), mid
+    wp = {o["key"]: o for o in MODS["wallpaper"]["picture"]["options"]}
+    assert engine.not_applying(wp["desktop_items"], {"icons": False})
+    khe = {o["key"]: o for o in MODS["start-button"]["khe"]["options"]}
+    assert all(engine.not_applying(khe[k], {"button": "hidden"}) for k in ("icon", "size", "label"))
+    st = {o["key"]: o for o in MODS["status"]["caramos"]["options"]}
+    assert engine.not_applying(st["battery_low_at"], {"battery_low": "none"})
+    ck = {o["key"]: o for o in MODS["clock"]["clock"]["options"]}
+    assert engine.not_applying(ck["custom"], {"format": "caramos"})
+    a, b = (MODS["cursor"][k] for k in list(MODS["cursor"])[:2])
+    size = next(o for o in a["options"] if o["key"] == "size")
+    v = next(c["value"] for c in size["choices"] if c["value"] != size["default"])
+    assert engine.takes(b, "size", v) and not engine.takes(b, "nothing-like-it", v)
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert "not self.keep_timer and not download.wanted" in src
+    assert 'self._failed(tr("Không áp dụng được"), _err)' in src and "xem nhật ký\")))" not in src.replace(
+        "Không làm được, xem nhật ký", "").replace("Không đổi được hiệu ứng chuyển động, xem nhật ký", "")

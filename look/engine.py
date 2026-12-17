@@ -434,6 +434,13 @@ def clock_format(c):
     return c.get("custom") or "%H:%M" if c["format"] == "custom" else c["format"]
 
 
+def takes(m, key, value, variant="light"):
+    """Whether module m has the option key and takes value as it is (clean() keeps it): what a style picked instead
+    of another keeps of what was set (CaramOS Looks, _pick_module)."""
+    o = next((x for x in m.get("options", []) if x["key"] == key), None)
+    return o is not None and clean(o, value, variant) == value
+
+
 def clean(o, value, variant):
     """The option's value, or its default when the value is missing or out of place."""
     default = by_variant(o["default"], variant)

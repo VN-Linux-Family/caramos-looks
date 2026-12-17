@@ -69,13 +69,13 @@
  "Hỏi \"Bạn quen dùng máy nào?\" ở lần đăng nhập đầu (chỉ khi còn dấu first-run)": "Ask \"Which computer are you used to?\" at the first login (only while the first-run mark is there)",
  "Icon": "Icons",
  "Khoá, không cho đổi": "Lock it",
- "Không bỏ đặt được, xem nhật ký": "Could not stop it, see the log",
+ "Không bỏ đặt được": "Could not stop it",
  "Không có hiệu ứng nào": "No animations at all",
  "Không lưu được tệp ở chỗ này": "Could not save the file here",
- "Không quay lại được, xem nhật ký": "Could not go back, see the log",
+ "Không quay lại được": "Could not go back",
  "Không tải được phần còn thiếu của kiểu này.": "Could not download what this look still needs.",
  "Không tải được phần còn thiếu của kiểu này. Kiểm tra kết nối mạng rồi bấm Áp dụng lại.": "Could not download what this look still needs. Check the network connection, then click Apply again.",
- "Không áp dụng được, xem nhật ký": "Could not apply it, see the log",
+ "Không áp dụng được": "Could not apply it",
  "CaramOS Looks thiếu tệp. Bạn cài lại CaramOS Looks rồi thử lại.": "CaramOS Looks is missing one of its files. Reinstall CaramOS Looks, then try again.",
  "Không đặt được": "Could not set it",
  "Không đọc được tệp này. Tệp kiểu phải có đuôi .caramos-look.": "Cannot read this file. A look file ends in .caramos-look.",
@@ -277,5 +277,7 @@
   "Về như {name}": "Back to {name}",
   "Đang là mặc định của phần này": "This part is at its defaults",
   "Về mặc định của phần này": "Back to this part's defaults",
-  "Đã đặt lại {part}": "{part} reset"
+  "Đã đặt lại {part}": "{part} reset",
+  "Xem lỗi": "Show the error",
+  "Chỉ dùng khi bật {name}": "Only with {name} on"
 }

@@ -83,7 +83,12 @@
       },
       "default": "%a %d/%m  %H:%M",
       "max": 40,
-      "check": "strftime"
+      "check": "strftime",
+      "applies": {
+        "format": [
+          "custom"
+        ]
+      }
     },
     {
       "key": "hours",
