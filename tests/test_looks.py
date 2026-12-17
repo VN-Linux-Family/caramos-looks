@@ -5745,6 +5745,56 @@ def test_a_style_picked_instead_keeps_what_was_set_not_the_old_defaults():
     assert '"use"' not in engine.carried(MODS, "cursor", cur, b["id"])
     assert "engine.carried(self.mods, slot, before, mid" in (LOOK / "customize.py").read_text(encoding="utf-8")
 
+def test_the_top_bar_and_today_switch_off_and_on_keeping_what_was_set(tmp_path):
+    """Owner (17/12): "làm hết, làm kỹ". Thanh trên and Hôm nay were "Không có" or the one style: off lost every change.
+    Now a switch; off keeps what was set in "off" (engine.OFF, in active.json), on brings it back. A look saved with
+    {"use": "none"} reads as before; a .caramos-look leaves "off" out; light and dark change it with the rest."""
+    import customize
+    assert engine.switched(MODS["topbar"]) == "menubar" and engine.switched(MODS["today"]) == "today"
+    assert engine.switched(MODS["start-menu"]) is None
+
+    class Page:
+        pass
+    for name, f in vars(customize.Window).items():
+        if name.startswith("_") and not name.startswith("__"):
+            setattr(Page, name, f)
+    page = Page()
+    page.mods, page._changed, page._rerender = MODS, lambda: None, lambda: False
+    page.state = {"variant": "light", "modules": json.loads(json.dumps(engine.load_preset("mac-light")["modules"]))}
+    page.state["modules"]["topbar"].update(height=30, bold=True)
+    page._switch_part("topbar", "menubar", False)
+    sel = page._sel()
+    assert sel["topbar"]["use"] == "none" and sel["topbar"]["off"]["height"] == 30
+    assert set(sel["topbar"]) == {"use", "off"}  # nothing of the top bar's on the screen
+    page._switch_part("topbar", "menubar", True)
+    sel = page._sel()
+    assert sel["topbar"]["use"] == "menubar" and sel["topbar"]["height"] == 30 and sel["topbar"]["bold"] is True
+    assert "off" not in sel["topbar"]
+    page._switch_part("today", "today", True)  # mac-light has no Hôm nay: its defaults
+    page.state["modules"]["today"]["lunar"] = False
+    page._switch_part("today", "today", False)
+    page._switch_part("today", "today", True)
+    assert page._sel()["today"]["lunar"] is False
+    # A taskbar on top took the top bar ("under"): switched on, the top bar comes back and the taskbar goes down.
+    page.state["modules"]["taskbar"]["position"] = "top"
+    assert page._sel()["topbar"]["use"] == "none" and page._sel()["topbar"]["under"]["height"] == 30
+    page._switch_part("topbar", "menubar", True)
+    assert page._sel()["taskbar"]["position"] == "bottom" and page._sel()["topbar"]["height"] == 30
+    # As before for a look without "off"; a file leaves it out; dark mode turns its colour too.
+    assert engine.resolve(MODS, {"today": {"use": "none"}}, "light")["today"] == {"use": "none"}
+    green = engine.SWATCHES["green"]
+    look = {"preset": "mac-light", "variant": "light", "modules": engine.resolve(MODS, {"topbar": {
+        "use": "none", "off": {"use": "menubar", "color": green[0]}}}, "light")}
+    assert look["modules"]["topbar"]["off"]["color"] == green[0]
+    dark = engine.with_variant(MODS, look, "dark")
+    assert engine.resolve(MODS, dark["modules"], "dark")["topbar"]["off"]["color"] == green[1]
+    import zipfile
+    engine.export_look(look, tmp_path / "off.caramos-look")
+    with zipfile.ZipFile(tmp_path / "off.caramos-look") as z:
+        assert json.loads(z.read("look.json"))["modules"]["topbar"] == {"use": "none"}
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert "other = engine.switched(mods)" in src and "self._off(self._applying(" in src
+
 
 def test_the_start_button_can_have_words():
     """"Chữ trên nút" (start-button option label, gap doc 6): "Bắt đầu" or "Ứng dụng" beside the Start button's icon,

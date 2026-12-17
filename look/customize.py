@@ -1001,8 +1001,25 @@ class Window(Adw.ApplicationWindow):
         """The groups of a part. heading: its name over them, on a page of more than one part (PAGE_SLOTS)."""
         sel = self._sel()[slot]
         mods = self.mods[slot]
+        other = engine.switched(mods)
         if any("preview_icons" in m or "preview_cursor" in m for m in mods.values()):
             page.add(self._preview_group(slot, mods, sel["use"]))
+        elif other:
+            # Owner (17/12): the top bar and Hôm nay are on or off, not "Không có" or one style; off keeps what was set
+            g = Adw.PreferencesGroup(title=heading or "")
+            heading = None
+            on = sel["use"] != "none"
+            row = Adw.SwitchRow(title=tr("Hiện {name}").format(name=pick(mods[other]["name"]).lower()),
+                                subtitle=pick(mods[other].get("description", "")), active=on)
+            row.connect("notify::active", lambda r, _p: self._switch_part(slot, other, r.get_active()))
+            if slot == "topbar" and self._sel()["taskbar"].get("position") == "top":
+                g.set_description(tr("Thanh tác vụ đang ở cạnh trên nên không có Thanh trên. Bật Thanh trên thì "
+                                     "thanh tác vụ về cạnh dưới."))
+            g.add(row)
+            page.add(g)
+            if not on:  # its options as they were, greyed until it is on again
+                sel = sel.get(engine.OFF) or sel.get("under") or \
+                    engine.resolve(self.mods, {slot: {"use": other}}, self.state["variant"])[slot]
         elif len(mods) > 1 and not (XFCE and slot in engine.XFCE_NO_STYLES):
             g = Adw.PreferencesGroup(title=heading or tr("Kiểu"))
             heading = None  # said once, over the first group
@@ -1036,7 +1053,7 @@ class Window(Adw.ApplicationWindow):
             styles = len(mods) > 1 and not (XFCE and slot in engine.XFCE_NO_STYLES)
             g = Adw.PreferencesGroup(title=heading or (tr("Tùy chỉnh") if styles else ""))
             for o in basic:
-                g.add(self._applying(self._option_row(slot, o, sel[o["key"]]), o, opts, sel))
+                g.add(self._off(self._applying(self._option_row(slot, o, sel[o["key"]]), o, opts, sel), slot))
             page.add(g)
         if slot == "windows":
             page.add(self._motion_group())
@@ -1045,7 +1062,7 @@ class Window(Adw.ApplicationWindow):
             g = Adw.PreferencesGroup()
             exp = Adw.ExpanderRow(title=tr("Nâng cao"))
             for o in adv:
-                exp.add_row(self._applying(self._option_row(slot, o, sel[o["key"]]), o, opts, sel))
+                exp.add_row(self._off(self._applying(self._option_row(slot, o, sel[o["key"]]), o, opts, sel), slot))
             if own_logo:
                 exp.add_row(self._own_logo_row())
             g.add(exp)
@@ -1237,6 +1254,28 @@ class Window(Adw.ApplicationWindow):
                     out.append(pb)
             break
         return out
+
+    def _off(self, row, slot):
+        """row, greyed out while its part is switched off (engine.switched): what was set waits there."""
+        if engine.switched(self.mods[slot]) and self._sel()[slot]["use"] == "none":
+            row.set_sensitive(False)
+        return row
+
+    def _switch_part(self, slot, other, on):
+        """A part shown as a switch (engine.switched) on or off. Off keeps what it had (engine.OFF); on brings that
+        back, or the top bar a taskbar on top took ("under", the taskbar then goes to the bottom)."""
+        sel = self._sel()[slot]
+        if on == (sel["use"] != "none"):
+            return
+        if on:
+            tb = self._sel()["taskbar"]
+            if slot == "topbar" and tb.get("position") == "top":
+                self.state["modules"].setdefault("taskbar", {"use": tb["use"]})["position"] = "bottom"
+            self.state["modules"][slot] = dict(sel.get(engine.OFF) or sel.get("under") or {"use": other})
+        else:
+            self.state["modules"][slot] = {"use": "none", engine.OFF: dict(sel)}
+        self._changed()
+        GLib.idle_add(self._rerender)
 
     def _pick_module(self, check, slot, mid):
         if not check.get_active() or self.state["modules"].get(slot, {}).get("use") == mid:
