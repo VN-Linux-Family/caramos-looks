@@ -1778,6 +1778,23 @@ def test_the_control_centers_time_is_bold_as_on_cinnamon(xf):
     assert at not in xf.own
 
 
+def test_the_date_without_the_lunar_one_keeps_the_time_on_xfce(xf):
+    """Owner's check (18/12): "Ngày" with "Ngày âm lịch" off on CaramOS's look. Cinnamon: the date pill "18/12" and the
+    time "00:42" in the status pill; Xfce had "18/12" and no time (only the date pill of "Ngày và âm lịch" brings the
+    time to the status pill by itself). The Control Center keeps the time there ("status-time" keep), with the date
+    in its clock; "Ngày và âm lịch" stays the plugin's own date pill."""
+    def look(**clock):
+        modules = json.loads(json.dumps(engine.load_preset("caramos")["modules"]))
+        modules["clock"] = {"use": "clock", **clock}
+        return engine.xfce_look(MODS, engine.resolve(MODS, modules, "light"), "light", {}, "")
+    assert look(format="date", lunar=False)["status-time"] is None  # an older plugin: as before
+    engine.PLUGIN_FEATURES.write_text("clock-1\nstatus-1\nstatus-2\n")
+    plain = look(format="date", lunar=False)
+    assert plain["status-time"] == "keep" and plain["clock"]["clock-format"] == ("string", "%-d/%-m")
+    pill = look(format="date", lunar=True)
+    assert pill["clock"] is None and pill["status-time"] is None
+
+
 def test_the_clock_comes_after_the_control_center_where_cinnamon_has_it(xf):
     """On Xfce the clock is the Control Center's own (plugin-5), which packed the time before the status icons:
     "23:59 mạng loa" where Cinnamon shows "mạng loa 23:59" (the Windows bar, the Dock's and Unity's top bar).
