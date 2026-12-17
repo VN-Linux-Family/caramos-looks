@@ -5888,3 +5888,18 @@ console.log(JSON.stringify([run(24, 48, 0), run(40, 52, 0), run(48, 60, 0), run(
     assert r.returncode == 0, r.stderr
     # Without the look's -caramos-tile (another look's CSS), as before; with it, its height.
     assert json.loads(r.stdout) == [38, 43, 51, 60, 49]
+
+
+def test_the_islands_draw_no_empty_island_when_the_top_bar_took_its_items():
+    """Owner (17/12, the Hyprland-like islands with "Thanh trên" on): the bottom bar showed one long empty pill. The
+    top bar took the clock, the tray and the Control Center; the clock's island in the middle stayed, with nothing
+    in it. An island is drawn only round what the bar holds."""
+    taskbar = {"use": "islands", "clock_place": "center", "tasks": False, "workspaces_place": "left"}
+    alone = engine.resolve(MODS, {"taskbar": taskbar, "topbar": {"use": "none"}}, "dark")
+    css = engine.compose(MODS, alone, "dark", build=False)[0]
+    assert "Đồng hồ ở giữa thanh" in css and "Nothing left at the right" not in css
+    both = engine.resolve(MODS, {"taskbar": taskbar, "topbar": {"use": "menubar", "tray_here": True}}, "dark")
+    lay = {m["slot"]: z for _s, m, _o, z in engine.bars(MODS, both)}
+    assert lay["taskbar"]["center"] == [] and "clock" in sum(lay["topbar"].values(), [])
+    css = engine.compose(MODS, both, "dark", build=False)[0]
+    assert "Đồng hồ ở giữa thanh" not in css and "Nothing left at the right" in css
