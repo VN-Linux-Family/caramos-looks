@@ -189,7 +189,13 @@
       "max": 40,
       "step": 5,
       "unit": "%",
-      "advanced": true
+      "advanced": true,
+      "applies": {
+        "battery_low": [
+          "orange",
+          "red"
+        ]
+      }
     },
     {
       "key": "notify_count",

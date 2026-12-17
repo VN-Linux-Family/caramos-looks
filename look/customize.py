@@ -566,7 +566,7 @@ class Window(Adw.ApplicationWindow):
             elif code == engine.MISSING_FILE:
                 self.toasts.add_toast(Adw.Toast(title=tr("CaramOS Looks thiếu tệp. Bạn cài lại CaramOS Looks rồi thử lại."), timeout=8))
             else:
-                self.toasts.add_toast(Adw.Toast(title=tr("Không áp dụng được, xem nhật ký")))
+                self._failed(tr("Không áp dụng được"), _err)
             self._check_hand()
             self._sync_buttons()
         self._run_engine(["apply"], json.dumps(data, ensure_ascii=False), tr("Đang áp dụng…"), done)
@@ -590,7 +590,9 @@ class Window(Adw.ApplicationWindow):
         if self.auto_timer:
             GLib.source_remove(self.auto_timer)
             self.auto_timer = 0
-        if self.dirty and not self.locked and not download.wanted(self.mods, self._sel()):
+        # Owner's review (17/12): a change made while "Giữ giao diện này?" counts down waits for the answer; applied
+        # then, it kept the risky look without anyone pressing Giữ. Giữ applies it (_keep); Quay lại drops it.
+        if self.dirty and not self.locked and not self.keep_timer and not download.wanted(self.mods, self._sel()):
             self.auto_timer = GLib.timeout_add(AUTO_APPLY_MS, self._auto_apply)
 
     def _auto_apply(self):
@@ -1199,7 +1201,11 @@ class Window(Adw.ApplicationWindow):
         if slot == "topbar" and mid != "none" and tb.get("position") == "top":
             # One panel an edge: a top bar picked takes the top edge back, the taskbar goes to the bottom.
             self.state["modules"].setdefault("taskbar", {"use": tb["use"]})["position"] = "bottom"
-        self.state["modules"][slot] = {"use": mid}
+        # Owner's review (17/12): picking another style reset what was set (the cursor's size, the Control Center's
+        # tiles, the file view). Options the new style has too, with a value it takes, stay as they were.
+        before = self.state["modules"].get(slot, {})
+        keep = {k: v for k, v in before.items() if k != "use" and engine.takes(self.mods[slot][mid], k, v, self.state["variant"])}
+        self.state["modules"][slot] = {"use": mid, **keep}
         self._changed()
         GLib.idle_add(self._rerender)
 
@@ -1733,7 +1739,7 @@ class Window(Adw.ApplicationWindow):
             elif code == engine.MISSING_FILE:
                 self.toasts.add_toast(Adw.Toast(title=tr("CaramOS Looks thiếu tệp. Bạn cài lại CaramOS Looks rồi thử lại."), timeout=8))
             elif code != 0:
-                self.toasts.add_toast(Adw.Toast(title=tr("Không áp dụng được, xem nhật ký")))
+                self._failed(tr("Không áp dụng được"), _err)
             else:
                 self.applied = data
                 self.file_banner.set_revealed(False)
@@ -1802,6 +1808,21 @@ class Window(Adw.ApplicationWindow):
         self._refresh_notes()  # the sets it downloaded are here now: no "Tải … MB" on them any more
         self._sync_buttons()
         return False
+
+    def _failed(self, title, err):
+        """Owner's review (17/12): "Không áp dụng được, xem nhật ký" named a log nobody could find. The toast says what
+        failed, "Xem lỗi" shows the engine's last lines (its stderr tail) to read out or send for help."""
+        toast = Adw.Toast(title=title, timeout=10)
+        lines = (err or "").strip()
+        if lines:
+            toast.set_button_label(tr("Xem lỗi"))
+
+            def show(_t):
+                d = Adw.AlertDialog(heading=title, body=lines[-400:])
+                d.add_response("ok", tr("Đóng"))
+                d.present(self)
+            toast.connect("button-clicked", show)
+        self.toasts.add_toast(toast)
 
     def _downloading(self, done, total):
         if done >= total:  # all there: the look is being applied now (it takes a while longer)
@@ -1967,7 +1988,7 @@ class Window(Adw.ApplicationWindow):
             elif code in PKEXEC_CANCELLED:
                 self.toasts.add_toast(Adw.Toast(title=tr("Chưa đổi gì: cần mật khẩu quản trị")))
             else:
-                self.toasts.add_toast(Adw.Toast(title=tr("Không bỏ đặt được, xem nhật ký")))
+                self._failed(tr("Không bỏ đặt được"), _err)
             self._machine_changed()
 
         self._run_engine([], None, tr("Đang bỏ đặt…"), done, command=system_command("clear"))
@@ -2223,7 +2244,7 @@ class Window(Adw.ApplicationWindow):
                 if toast:
                     self.toasts.add_toast(Adw.Toast(title=toast))
             elif code != engine.NOTHING_TO_UNDO:
-                self.toasts.add_toast(Adw.Toast(title=tr("Không quay lại được, xem nhật ký")))
+                self._failed(tr("Không quay lại được"), _err)
             if then:
                 then()
         self._run_engine(list(args), None, tr("Đang quay lại…"), done)
@@ -2255,6 +2276,7 @@ class Window(Adw.ApplicationWindow):
         self._stop_asking()
         engine.PENDING.unlink(missing_ok=True)
         self.toasts.add_toast(Adw.Toast(title=tr("Đã giữ giao diện này")))
+        self._schedule_auto()  # what was changed while asked
 
     def _go_back(self):
         self._undo()  # the engine takes the pending mark away once it is back

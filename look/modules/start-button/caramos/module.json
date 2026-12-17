@@ -68,7 +68,12 @@
             "en": "Apps"
           }
         }
-      ]
+      ],
+      "applies": {
+        "button": [
+          "shown"
+        ]
+      }
     }
   ]
 }
