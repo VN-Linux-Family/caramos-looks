@@ -3,6 +3,7 @@
 Nothing here touches the desktop: the engine runs with its build folder pointed at a temporary directory, and
 apply.py is only imported.
 """
+import inspect
 import itertools
 import json
 import os
@@ -5748,3 +5749,41 @@ def test_the_quick_control_center_takes_the_accent_picked():
     import apply
     news = "\n".join(new for _old, new in apply.CC_QUICK)
     assert "} else if (key !== 'custom') {" in news and "_caramosPaintTiles" in news and "set_style(" in news
+
+
+def test_every_menu_finds_apps_only_shown_in_gnome():
+    """Owner (17/12): the classic menu finds Terminal, the looks' menus did not. GNOME Terminal says
+    OnlyShowIn=GNOME;Unity;, so GAppInfo.should_show() is false on Cinnamon; Cinnamon's own menu lists every app
+    without NoDisplay, and so do the launcher, Launchpad and the Windows 11 Start."""
+    for name, fn in (("launcher.js", "shown"), ("launchpad.js", "findable"), ("winstart.js", "listed")):
+        js = (LOOK / name).read_text(encoding="utf-8")
+        assert ".should_show()" not in js, name
+        start = js.index(f"function {fn}(")
+        body = js[start:js.index("\n}\n", start) + 3]
+        if fn == "listed":
+            body = js[js.index("function isSetting("):js.index("\n}\n", js.index("function isSetting(")) + 3] + body
+        check = body + f"""
+const app = (id, nodisplay = false) => ({{get_id: () => id, get_nodisplay: () => nodisplay,
+    get_app_info: () => ({{should_show: () => false, get_categories: () => 'GTK;System;TerminalEmulator;'}})}});
+console.log(JSON.stringify([{fn}(app('org.gnome.Terminal.desktop')), {fn}(app('x.desktop', true))]));"""
+        r = subprocess.run(["node", "-e", check], capture_output=True, text=True)
+        assert r.returncode == 0, (name, r.stderr)
+        assert json.loads(r.stdout) == [True, False], name
+
+
+def test_the_control_center_keeps_its_look_when_the_taskbar_moves():
+    """Owner (17/12): the taskbar moved from the top to the bottom and the quick settings lost their look (grey on
+    grey, thin sliders). Cinnamon's setOrientation sets the popup's classes anew; every copy keeps its caramos-*."""
+    import apply
+    (old, new), = apply.CC_KEEP_CLASSES
+    assert old in new and "startsWith('caramos-')" in new and "_updateStyleClassName" in new
+    src = inspect.getsource(apply.cc_copy)
+    assert "CC_KEEP_CLASSES + (" in src
+
+
+def test_a_hover_in_the_islands_is_a_soft_round_glow():
+    """Owner (17/12): the clock under the pointer showed a grey square in its island; every hover is a soft glow."""
+    css = (LOOK / "modules/taskbar/islands/style.css").read_text(encoding="utf-8")
+    block = css[css.index(".panel-@{ position }@ .panelCenter .applet-box:hover,"):]
+    rule = block[:block.index("}\n") + 2]
+    assert "border-radius: 999px;" in rule and "0.08" in rule and "0.06" in rule
