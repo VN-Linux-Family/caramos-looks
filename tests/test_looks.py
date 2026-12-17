@@ -5987,3 +5987,14 @@ def test_a_page_drawn_again_keeps_its_scroll_and_its_open_folds():
     assert "self._keep_state(page, state)" in page
     keep = src[src.index("    def _keep_state(self, page, state):"):src.index("    def _on_page(self, box, row):")]
     assert "e.set_expanded(was)" in keep and "adj.set_value(" in keep
+def test_the_docks_right_corner_stays_small_whatever_its_icons():
+    """Owner (17/12, Dock without a top bar): "nát bét", the tray's V 48 px, Wi-Fi, sound and battery as big as the
+    dock's 60 px icons, the per cent and date in big letters, the clock small. The corner the tray, the status and the
+    clock take at the dock's end stays the top bar's size (18/16 px), as the Windows bar's; the apps keep "Cỡ biểu
+    tượng"."""
+    z = MODS["taskbar"]["dock"]["panel"]["zones"]
+    for icon in (40, 60, 80):
+        sizes = engine.panel_expr(z, {"icon": icon})
+        assert sizes[1] == icon and (sizes[2], sizes[5]) == (18, 16)
+    sel = engine.resolve(MODS, {**engine.load_preset("mac-dark")["modules"], "topbar": {"use": "none"}}, "dark")
+    assert "font-size" not in engine.status_icons_css(MODS, sel)
