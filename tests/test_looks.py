@@ -2374,7 +2374,7 @@ def test_a_picture_of_the_users_own_that_is_gone(tmp_path):
     assert engine.picture_gone(active_look("win-light")) is None
     assert engine.picture_gone({**look, "restore": True}) is None and engine.picture_gone(None) is None
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
-    assert "engine.picture_gone(active) is not None" in src and src.count("self.dirty = self._needs_apply()") == 2
+    assert "engine.picture_gone(active) is not None" in src and src.count("self.dirty = self._needs_apply()") == 3  # and after an apply (changed while it ran)
     assert "a = engine.classic(engine.without_gone_picture(json.loads(engine.ACTIVE.read_text(" in src
 
 
@@ -5912,3 +5912,28 @@ def test_the_app_has_the_caramos_apps_icon():
     assert customize.ICON == "caramos-customize"
     for f in ("customize.py", "engine.py", "motion.py"):
         assert "preferences-desktop-theme" not in (LOOK / f).read_text(encoding="utf-8"), f
+
+
+def test_a_change_applies_by_itself_and_what_came_while_applying_follows():
+    """Owner (17/12): every change had to be applied, it took a while, and what was dragged while it applied was not
+    taken. As the settings of Windows, macOS and GNOME: a change applies by itself a moment after the last one; one
+    made while it applies is still to apply when it ends, and applies right after (the newest of them)."""
+    import customize
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert 400 <= customize.AUTO_APPLY_MS <= 1500
+    changed = src[src.index("    def _changed(self):"):src.index("    def _needs_apply(self):")]
+    assert "self._schedule_auto()" in changed and "download.wanted(self.mods, self._sel())" in changed
+    assert "if self.applying:  # the change waits" in changed
+    done = src[src.index("    def _apply(self, _btn):"):src.index("    def _run_engine(")]
+    assert "self.dirty = self._needs_apply()" in done and "self.dirty = False" not in done
+    assert "self._schedule_auto()" in done
+
+
+def test_today_and_the_clock_are_one_page():
+    """Owner (17/12): "cái chỗ hôm nay và đồng hồ đưa vào với nhau": one page, Ngày giờ, the clock then Hôm nay;
+    --page today opens it."""
+    import customize
+    assert "today" not in customize.PAGE_ORDER and customize.PAGE_SLOTS["clock"] == ["clock", "today"]
+    assert customize.PAGE_TITLES["clock"] == "Ngày giờ"
+    if not customize.XFCE:
+        assert customize.page_slots("clock") == ["clock", "today"]
