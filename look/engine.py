@@ -249,6 +249,47 @@ OWN_WALLPAPER_DIRS = ("/usr/share/backgrounds/caramos", "/usr/share/backgrounds/
 OWN_DAY = ("03-sage-mist-2k.jpg", "default.png")
 OWN_NIGHT = "02-indigo-night-2k.jpg"
 
+# Owner (17/12): the Hình nền page lacked the system's pictures, "mất 5 hình của caramos, mất bộ hình nền việt nam mỗi
+# ngày". CaramOS's own five, as System Settings > Backgrounds shows them, each with its tone, light or dark: the page's
+# light picture offers the light ones, its dark one the dark ones (Terracotta Cutout is mid-grey, in light).
+OS_WALLPAPERS = (("01-paper-dawn-2k.jpg", "light"), ("02-indigo-night-2k.jpg", "dark"), ("03-sage-mist-2k.jpg", "light"),
+                 ("04-terracotta-cutout-2k.jpg", "light"), ("05-glass-aurora-2k.jpg", "dark"))
+# "Việt Nam mỗi ngày" (caramos-daily-wallpaper): a photo of Vietnam a day, saved in this folder, named from the day
+# ("2026-12-17 Tên ảnh (Ảnh: …).jpg"). The look keeps DAILY and shows the newest photo there each time it is applied;
+# the daily service changes a wallpaper of that folder to each new day's photo by itself.
+DAILY = "daily"
+DAILY_DIR = HOME / ".local/share/caramos/wallpapers" / "Việt Nam mỗi ngày"
+
+
+def os_wallpapers():
+    """[(path, tone)] of CaramOS's own pictures that are on this computer."""
+    out = []
+    for name, tone in OS_WALLPAPERS:
+        path = next((pathlib.Path(d) / name for d in OWN_WALLPAPER_DIRS if (pathlib.Path(d) / name).is_file()), None)
+        if path:
+            out.append((path, tone))
+    return out
+
+
+def daily_picture():
+    """The newest photo of "Việt Nam mỗi ngày", None before the first one came."""
+    try:
+        photos = sorted(f for f in DAILY_DIR.iterdir() if f.suffix.lower() in OWN_PICTURE and not f.name.startswith("."))
+    except OSError:
+        return None
+    return photos[-1] if photos else None
+
+
+def picture_tone(value):
+    """"light", "dark" or None (both) for a picture of the Hình nền page: the looks' own by their names ("Sóng sáng",
+    "Sóng tối"), CaramOS's own by OS_WALLPAPERS."""
+    stem = pathlib.Path(str(value)).stem
+    if "/" not in str(value):
+        if stem.startswith("Hoa khế to"):  # big flowers on a white ground, with no tone in their names
+            return "light"
+        return "light" if stem.endswith(" sáng") else "dark" if stem.endswith(" tối") else None
+    return next((tone for name, tone in OS_WALLPAPERS if pathlib.Path(value).name == name), None)
+
 
 def own_wallpaper_in(path, dark):
     """CaramOS's own wallpaper in light or dark as Control Center swaps it; any other picture as it is."""
@@ -278,6 +319,9 @@ def for_mode(sel, variant):
     dark = str(wp.get("dark_file") or "")
     if not (variant != "dark" or not dark or (dark.startswith("/") and not own_picture(dark))):
         sel = {**sel, "wallpaper": {**wp, "file": dark}}
+    if sel.get("wallpaper", {}).get("file") == DAILY:  # today's photo; CaramOS's own before the first one came
+        photo = daily_picture()
+        sel = {**sel, "wallpaper": {**sel["wallpaper"], "file": str(photo) if photo else "caramos"}}
     colour = solid_colour(sel.get("wallpaper", {}).get("file"))
     if colour:
         import wallimg

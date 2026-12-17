@@ -5998,3 +5998,22 @@ def test_the_docks_right_corner_stays_small_whatever_its_icons():
         assert sizes[1] == icon and (sizes[2], sizes[5]) == (18, 16)
     sel = engine.resolve(MODS, {**engine.load_preset("mac-dark")["modules"], "topbar": {"use": "none"}}, "dark")
     assert "font-size" not in engine.status_icons_css(MODS, sel)
+
+def test_the_wallpaper_page_offers_the_systems_pictures_each_in_its_mode(tmp_path, monkeypatch):
+    """Owner (17/12): "không map với hình nền của os, mất 5 hình của caramos, mất bộ hình nền việt nam mỗi ngày", and
+    "sao trong hình tối lại có cả những hình sáng và bên sáng cũng vậy". The looks' pictures and CaramOS's own five have
+    a tone, the page offers each in its mode only; "Việt Nam mỗi ngày" is today's photo each time the look applies."""
+    assert engine.picture_tone("Sóng sáng.jpg") == "light" and engine.picture_tone("Sóng tối.jpg") == "dark"
+    assert engine.picture_tone("Hoa khế to 1.jpg") == "light" and engine.picture_tone("Cánh hoa.jpg") is None
+    assert engine.picture_tone("/usr/share/backgrounds/caramos/02-indigo-night-2k.jpg") == "dark"
+    assert engine.picture_tone("/usr/share/backgrounds/caramos/03-sage-mist-2k.jpg") == "light"
+    assert [t for _n, t in engine.OS_WALLPAPERS].count("dark") == 2
+    monkeypatch.setattr(engine, "DAILY_DIR", tmp_path)
+    sel = {"wallpaper": {"file": engine.DAILY, "dark_file": ""}}
+    assert engine.for_mode(sel, "light")["wallpaper"]["file"] == "caramos"  # none came yet: CaramOS's own
+    for name in ("2026-12-16 Hạ Long.jpg", "2026-12-17 Cao Bằng.jpg", ".2026-12-18 half.jpg"):
+        (tmp_path / name).write_bytes(b"")
+    assert engine.for_mode(sel, "dark")["wallpaper"]["file"] == str(tmp_path / "2026-12-17 Cao Bằng.jpg")
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert all(f'"{name}": tr(' in src for name, _t in engine.OS_WALLPAPERS)
+    assert 'want = "dark" if o["key"] == "dark_file" or self.state["variant"] == "dark" else "light"' in src
