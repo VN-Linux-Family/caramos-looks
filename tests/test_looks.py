@@ -4492,6 +4492,22 @@ def test_the_sidebar_says_when_a_part_is_not_the_looks():
     assert page._part_line("clock", sel).endswith(" (đã chỉnh)")
 
 
+def test_sliders_say_what_they_set_and_the_top_bar_has_one_kieu(monkeypatch):
+    """Owner (17/12), UX review: a screen reader read a slider as a bare number; it is named by its row ("Cỡ biểu
+    tượng"). The top bar's page had two headings "Kiểu" (its styles, then its option): the option is "Dáng thanh"."""
+    style = next(o for o in MODS["topbar"]["menubar"]["options"] if o["key"] == "style")
+    assert style["label"] == {"vi": "Dáng thanh", "en": "Bar shape"}
+    page = _page_of_window()
+    from gi.repository import Gtk
+    named = []
+    real = Gtk.Scale.update_property
+    monkeypatch.setattr(Gtk.Scale, "update_property",
+                        lambda self, props, values: (named.append((props, values)), real(self, props, values))[1])
+    page._option_row("taskbar", {"key": "c", "type": "int", "label": {"vi": "Cỡ biểu tượng", "en": "Icon size"},
+                                 "min": 16, "max": 48}, 32)
+    assert named == [([Gtk.AccessibleProperty.LABEL], ["Cỡ biểu tượng"])]
+
+
 def test_quick_patch_keeps_hidden_rows_hidden(copies):
     """The quick layout only moves the Control Center's own rows: a row that hides itself (no backlight: no
     brightness; no DDC monitor) stays hidden, and the rows the inline panels open under stay the ones they know."""
@@ -4670,7 +4686,7 @@ def test_options_that_apply_only_with_some_values():
     Adw.init()
     opts = list(menubar.values())
     row = customize.Window._applying(Adw.ActionRow(title="Bo góc"), menubar["radius"], opts, {"style": "strip"})
-    assert not row.get_sensitive() and row.get_subtitle() == "Chỉ dùng khi chọn Kiểu: Một dải nổi"
+    assert not row.get_sensitive() and row.get_subtitle() == "Chỉ dùng khi chọn Dáng thanh: Một dải nổi"
     row = customize.Window._applying(Adw.ActionRow(title="Bo góc"), menubar["radius"], opts, {"style": "floating"})
     assert row.get_sensitive() and not row.get_subtitle()
 
