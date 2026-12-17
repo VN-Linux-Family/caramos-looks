@@ -959,6 +959,8 @@ class Window(Adw.ApplicationWindow):
                                      "thanh tác vụ về cạnh dưới."))
             first = None
             for mid, m in mods.items():
+                if m.get("hidden") and mid != sel["use"]:
+                    continue  # "hidden": not a style to pick (the taskbar in blocks, until its own page)
                 check = Gtk.CheckButton(group=first, valign=Gtk.Align.CENTER, active=mid == sel["use"])
                 first = first or check
                 # "description_xfce": what the style is on Xfce, where it is not what its name says (Whisker's grid)
@@ -1163,6 +1165,9 @@ class Window(Adw.ApplicationWindow):
         for key, values in unmet.items():
             x = by.get(key)
             if x is None:
+                continue
+            if x["type"] == "switch":  # "Màu thanh" needs "Liền một thanh" on: the switch's name says it
+                needs.append(pick(x["label"]) if True in values else f'{pick(x["label"])}: {tr("Tắt")}')
                 continue
             names = [pick(c["label"]) for c in x.get("choices", []) if c["value"] in values]
             needs.append(f'{pick(x["label"])}: {", ".join(names)}')

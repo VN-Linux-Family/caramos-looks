@@ -1,0 +1,1 @@
+{"kind": "caramos-look", "schema": 1, "preset": "mac-dark", "variant": "dark", "modules": {"taskbar": {"use": "dock", "indicator": "none", "transparency": 30}, "topbar": {"use": "menubar", "start_here": false}}}

@@ -27,12 +27,15 @@ PRIZES = ["first", "second", "third", "most-voted"]
 def option(o):
     t = o["type"]
     if t == "int":
-        return {"type": "integer", "minimum": o["min"], "maximum": o["max"]}
+        number = {"type": "integer", "minimum": o["min"], "maximum": o["max"]}
+        return {"anyOf": [number, {"const": "pill"}]} if o.get("pill") else number  # "pill": round ends (engine.PILL)
     if t == "switch":
         return {"type": "boolean"}
     if t in ("choice", "image"):
         return {"enum": [c["value"] for c in o["choices"]] + o.get("retired", [])}
     if t == "color":
+        if o.get("auto") and o.get("none"):  # "none": a block with no background of its own (engine.NONE)
+            return {"type": "string", "pattern": "^(#[0-9a-fA-F]{6}|auto|none)$"}
         if o.get("auto"):  # "auto": the look picks the colour (engine.AUTO)
             return {"type": "string", "pattern": "^(#[0-9a-fA-F]{6}|auto)$"}
         return {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}
