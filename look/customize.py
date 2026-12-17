@@ -202,7 +202,9 @@ def page_slots(key):
 
 def shown_value(o, value):
     """The choice CaramOS Looks shows for `value`: on Xfce the turning khế is the coloured one, which it is there (Whisker
-    shows a still picture), so that choice is left out and the coloured one stands for it."""
+    shows a still picture), so that choice is left out and the coloured one stands for it. A value under its name of
+    before ("was": the clock's "date-lunar") is its choice of now ("Ngày")."""
+    value = next((c["value"] for c in o.get("choices", []) if value in c.get("was", ())), value)
     c = next((c for c in o.get("choices", []) if c["value"] == value), {})
     return c.get("picture", value) if XFCE and c.get("spin") else value
 
@@ -1053,7 +1055,7 @@ class Window(Adw.ApplicationWindow):
             styles = len(mods) > 1 and not (XFCE and slot in engine.XFCE_NO_STYLES)
             g = Adw.PreferencesGroup(title=heading or (tr("Tùy chỉnh") if styles else ""))
             for o in basic:
-                g.add(self._off(self._applying(self._option_row(slot, o, sel[o["key"]]), o, opts, sel), slot))
+                g.add(self._off(self._applying(self._option_row(slot, o, sel[o["key"]]), o, opts, sel), slot, o))
             page.add(g)
         if slot == "windows":
             page.add(self._motion_group())
@@ -1062,7 +1064,7 @@ class Window(Adw.ApplicationWindow):
             g = Adw.PreferencesGroup()
             exp = Adw.ExpanderRow(title=tr("Nâng cao"))
             for o in adv:
-                exp.add_row(self._off(self._applying(self._option_row(slot, o, sel[o["key"]]), o, opts, sel), slot))
+                exp.add_row(self._off(self._applying(self._option_row(slot, o, sel[o["key"]]), o, opts, sel), slot, o))
             if own_logo:
                 exp.add_row(self._own_logo_row())
             g.add(exp)
@@ -1255,10 +1257,15 @@ class Window(Adw.ApplicationWindow):
             break
         return out
 
-    def _off(self, row, slot):
-        """row, greyed out while its part is switched off (engine.switched): what was set waits there."""
+    def _off(self, row, slot, o=None):
+        """row, greyed out while its part is switched off (engine.switched): what was set waits there. "Ngày âm lịch"
+        (Đồng hồ) greyed with why while it has no place (engine.lunar_unused)."""
         if engine.switched(self.mods[slot]) and self._sel()[slot]["use"] == "none":
             row.set_sensitive(False)
+        why = slot == "clock" and o and o["key"] == "lunar" and engine.lunar_unused(self._sel())
+        if why:
+            row.set_sensitive(False)
+            row.set_subtitle(why)
         return row
 
     def _switch_part(self, slot, other, on):
@@ -1308,8 +1315,9 @@ class Window(Adw.ApplicationWindow):
                 chosen[o["key"]] = now
                 follow = True
         self._changed()
-        # an option whose default follows this one, or one that applies only with some of its values
-        if follow or any(key in o.get("applies", {}) or key in o.get("applies_not", {})
+        # an option whose default follows this one, or one that applies only with some of its values ("Cách hiện"
+        # of Đồng hồ: "Ngày âm lịch", engine.lunar_unused)
+        if follow or (slot, key) == ("clock", "format") or any(key in o.get("applies", {}) or key in o.get("applies_not", {})
                          for o in self.mods[slot][before["use"]].get("options", [])):
             GLib.idle_add(lambda: self._rerender() and False)
 
@@ -1383,6 +1391,8 @@ class Window(Adw.ApplicationWindow):
         if t == "choice":
             labels = [pick(c["label"]) for c in o["choices"]]
             values = [c["value"] for c in o["choices"]]
+            # a value under its name of before ("was": the clock's "date-lunar" is "Ngày" with "Ngày âm lịch" on)
+            value = next((c["value"] for c in o["choices"] if value in c.get("was", ())), value)
             row = Adw.ComboRow(title=title, subtitle=about, **plain, model=Gtk.StringList.new(labels))
             row.set_selected(values.index(value) if value in values else 0)
             row.connect("notify::selected", lambda r, _p: self._set(slot, o["key"], values[r.get_selected()]))

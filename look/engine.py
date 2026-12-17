@@ -562,6 +562,7 @@ def migrate(mods, chosen):
 
 def resolve(mods, chosen, variant):
     """chosen: {slot: {"use": id, key: value}} -> the same with every slot filled and every option cleaned."""
+    clock = chosen.get("clock") if isinstance(chosen, dict) and isinstance(chosen.get("clock"), dict) else {}
     chosen = migrate(mods, chosen)
     out = {}
     for slot in SLOTS:
@@ -590,6 +591,14 @@ def resolve(mods, chosen, variant):
         off = want.get(OFF)
         if mid == "none" and isinstance(off, dict) and off.get("use") in mods[slot] and off["use"] != "none":
             out[slot][OFF] = resolve(mods, {slot: off}, variant)[slot]
+    # Owner (17/12): one "Ngày âm lịch" (Đồng hồ) for the bar. "Ngày" (the date pill) with it is "date-lunar", as
+    # every look and xfce4-caramos-plugin (it reads active.json) had it; a look saved with "date-lunar" and no "lunar"
+    # (from before) has it on, whatever its Hôm nay said.
+    c = out.get("clock", {})
+    if c.get("format") == "date":
+        if clock.get("format") == "date-lunar" and "lunar" not in clock:
+            c["lunar"] = True
+        c["format"] = "date-lunar" if c.get("lunar", True) else "date"
     # Cinnamon has one panel an edge: a taskbar on top ("Vị trí") takes the top bar's place. The top bar it took waits
     # in the top bar's "under" (active.json keeps it), back with the taskbar at the bottom.
     under = (chosen.get("topbar") or {}).get("under")
@@ -1655,7 +1664,7 @@ def xfce_clock(sel):
     c = sel["clock"]
     if c["format"] in ("caramos", "date-lunar") or "clock-1" not in plugin_features():
         return None
-    fmt_ = clock_time(clock_format(c), c.get("hours", "24"), c.get("seconds", False))
+    fmt_ = clock_time({"date": "%-d/%-m"}.get(c["format"], clock_format(c)), c.get("hours", "24"), c.get("seconds", False))
     return {"clock-format": ("string", fmt_ if words.TIME_LANG == "vi" else fmt_.replace(" thg %m", " %b")),
             "clock-seconds": ("bool", bool(c.get("seconds", False))), "clock-lunar": ("string", "none")}
 
@@ -1850,12 +1859,13 @@ def xfce_center_clock(sel):
     a panel. Xfce's clock otherwise: the time only, "Ngày và âm lịch" the date without the lunar one, which it
     has not (the time is in the status pill then)."""
     c = sel["clock"]
-    fmt_ = {"caramos": CLOCK_CARAMOS[words.TIME_LANG], "date-lunar": "%-d/%-m"}.get(c["format"], clock_format(c))
+    fmt_ = {"caramos": CLOCK_CARAMOS[words.TIME_LANG], "date-lunar": "%-d/%-m", "date": "%-d/%-m"}.get(
+        c["format"], clock_format(c))
     fmt_ = clock_time(fmt_, c.get("hours", "24"), c.get("seconds", False))
     if words.TIME_LANG != "vi":
         fmt_ = fmt_.replace(" thg %m", " %b")
     if "clock-2" in plugin_features():
-        if c["format"] == "date-lunar" and "status-2" not in plugin_features():
+        if c["format"] in ("date-lunar", "date") and "status-2" not in plugin_features():
             # caramos-clock takes the time out of the status pill: it comes here (with status-2 it stays there,
             # xfce_status_time, and the date with the lunar one is here alone, as on Cinnamon)
             fmt_ = clock_time("%H:%M  %-d/%-m", c.get("hours", "24"), c.get("seconds", False))
@@ -1870,7 +1880,7 @@ def xfce_status_time(mods, sel):
     """The Control Center's "status-time" (status-2) for the look: "keep" while caramos-clock in the middle of the bar is
     "Ngày và âm lịch", so the time stays in the status pill and the middle clock has the date and the lunar one, as on
     Cinnamon. None otherwise: the plugin's own (it takes the time out while caramos-clock is on a panel)."""
-    if sel["clock"]["format"] != "date-lunar" or not {"clock-2", "status-2"} <= set(plugin_features()):
+    if sel["clock"]["format"] not in ("date-lunar", "date") or not {"clock-2", "status-2"} <= set(plugin_features()):
         return None
     centred = any("clock" in lay["center"] for _, _, _, lay in bars(mods, sel))
     return "keep" if centred else None
@@ -2350,9 +2360,24 @@ def cinnamenu_xfce(sel):
 TODAY_DEFAULTS = {"lunar": True, "weekday": "full", "moon": True}
 
 
+def today_lunar(sel):
+    """Whether Hôm nay shows the lunar date: "Ngày âm lịch" (Đồng hồ) on, and not in the clock already ("Ngày")."""
+    c = sel["clock"]
+    return bool(c.get("lunar", True)) and c["format"] != "date-lunar"
+
+
+def lunar_unused(sel):
+    """Why "Ngày âm lịch" (Đồng hồ) changes nothing now, None while it does: it shows in Hôm nay, or by the date
+    ("Ngày"); with neither there is no place for it, and CaramOS Looks greys it out."""
+    if sel["today"]["use"] != "none" or sel["clock"]["format"] in ("date", "date-lunar"):
+        return None
+    return tr("Chỉ dùng khi bật Hôm nay hoặc chọn Cách hiện: Ngày")
+
+
 def today_options(sel):
-    """"Hôm nay": its options not at their default (apply.today_options), {} for none."""
-    t = sel["today"]
+    """"Hôm nay": its options not at their default (apply.today_options), {} for none. Its lunar date follows
+    "Ngày âm lịch" (today_lunar)."""
+    t = {**sel["today"], "lunar": today_lunar(sel)} if sel["today"]["use"] != "none" else sel["today"]
     return {k: t[k] for k, v in TODAY_DEFAULTS.items() if k in t and t[k] != v}
 
 
@@ -2562,7 +2587,7 @@ def build_look(mods, sel, variant, orig, pins):
     # Center takes the look's (cc["accent"]) itself. CaramOS's own look gives back the one from before (apply.GS).
     fmt_ = clock_format(sel["clock"])
     look["cal-lunar"] = fmt_ == "date-lunar"  # the date pill: the date here, the lunar day from apply.cal_copy
-    if fmt_ == "date-lunar":
+    if fmt_ in ("date-lunar", "date"):  # "Ngày", with "Ngày âm lịch" or without
         fmt_ = "%d/%m"
     hours, seconds = sel["clock"].get("hours", "24"), sel["clock"].get("seconds", False)
     if fmt_ == "caramos":

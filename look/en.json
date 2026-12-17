@@ -72,6 +72,7 @@
  "Không lưu được tệp ở chỗ này": "Could not save the file here",
  "Không quay lại được": "Could not go back",
  "Không dùng khi chọn {needs}": "Not with {needs}",
+ "Chỉ dùng khi bật Hôm nay hoặc chọn Cách hiện: Ngày": "Only used with Today on or Show: Date",
  "Không tải được phần còn thiếu của kiểu này.": "Could not download what this look still needs.",
  "Không tải được phần còn thiếu của kiểu này. Kiểm tra kết nối mạng rồi bấm Áp dụng lại.": "Could not download what this look still needs. Check the network connection, then click Apply again.",
  "Hiện {name}": "Show {name}",
