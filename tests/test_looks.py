@@ -2540,6 +2540,24 @@ def test_a_missing_file_of_looks_itself_says_so(monkeypatch, tmp_path):
     assert ui.count("code == engine.MISSING_FILE") == 2
 
 
+def test_every_taskbar_may_be_fully_see_through():
+    """Owner (17/12): the taskbar at the bottom could not be made fully see-through (Dải liền stopped at 60 %, the dock
+    at 90 %). Every taskbar goes to 100 %, and there its lines and the dock's shadow go too: nothing is left."""
+    for mid, m in MODS["taskbar"].items():
+        opts = {o["key"]: o for o in m.get("options", [])}
+        if "transparency" in opts:
+            assert opts["transparency"]["max"] == 100, mid
+    for mid in ("bar", "unity", "dock"):
+        modules = json.loads(json.dumps(engine.load_preset("win-dark")["modules"]))
+        modules["taskbar"] = {"use": mid, "transparency": 100}
+        css = engine.compose(MODS, engine.resolve(MODS, modules, "dark"), "dark")[0]
+        part = css[css.index(f"/* ===== taskbar: {mid} ===== */"):]
+        part = part[:part.find("/* ===== ", 10)] if "/* ===== " in part[10:] else part
+        lines = [ln for ln in part.splitlines() if ln.strip().startswith(("border", "box-shadow"))]
+        assert not [ln for ln in lines if "@" not in ln and ("rgba(255, 255, 255, 0." in ln
+                                                               or "rgba(0, 0, 0, 0." in ln)], mid
+
+
 def test_the_schema_is_what_the_modules_make():
     """schema/look-1.json (design 7.2) is made by tools/schema.py: a module or option added without running it fails."""
     r = subprocess.run([sys.executable, "-I", str(ROOT / "tools/schema.py"), "--check"], capture_output=True, text=True)
