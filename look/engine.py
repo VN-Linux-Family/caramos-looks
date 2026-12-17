@@ -441,6 +441,21 @@ def takes(m, key, value, variant="light"):
     return o is not None and clean(o, value, variant) == value
 
 
+def carried(mods, slot, before, mid, variant="light"):
+    """What a part's style picked instead of another keeps of its options (CaramOS Looks, _pick_module): those set
+    away from the old style's default, that the new one has too and takes as they are. A value at the old default
+    (active.json holds every option) is the old style's, not the person's: the Bảng ứng dụng's 5 columns would give
+    Launchpad 5 columns instead of its own 7."""
+    old = mods[slot].get(before.get("use"), {})
+    # the old defaults as they were: one that follows another option ("default_by": 1 column for a list) with it
+    drivers = {k for o in old.get("options", []) for k in o.get("default_by", {}) if k in before}
+    was = resolve(mods, {slot: {"use": old["id"], **{k: before[k] for k in drivers}}}, variant)[slot] if old else {}
+    if drivers:
+        was |= {k: resolve(mods, {slot: {"use": old["id"]}}, variant)[slot][k] for k in drivers}
+    return {k: v for k, v in before.items()
+            if k != "use" and (k not in was or v != was[k]) and takes(mods[slot][mid], k, v, variant)}
+
+
 def clean(o, value, variant):
     """The option's value, or its default when the value is missing or out of place."""
     default = by_variant(o["default"], variant)
