@@ -3529,7 +3529,7 @@ def commands(argv):
     elif cmd == "repair-undo":
         locked(repair_undo)()
     elif cmd == "set":
-        if len(argv) != 2 or not re.fullmatch(r"[a-z-]+\.[a-z_]+=.+", argv[1]):
+        if len(argv) != 2 or not re.fullmatch(r"[a-z-]+\.[a-z_]+=.*", argv[1]):
             sys.exit("engine.py set SLOT.KEY=VALUE")
         (slot, values), = parse_changes(["--set", argv[1]], {}).items()
         (key, value), = values.items()

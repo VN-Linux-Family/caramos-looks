@@ -5482,6 +5482,22 @@ def test_the_lock_screen_follows_the_clock(tmp_path, monkeypatch):
     assert store == before
 
 
+def test_the_set_command_empties_a_text_that_may_be_empty(looks):
+    """engine.py set clock.lock_message= (nothing after "="): the lock screen message goes back to none. The command
+    line refused an empty value although the option takes one ("empty": true)."""
+    ran, _ = looks
+    engine.ACTIVE.parent.mkdir(parents=True, exist_ok=True)
+    engine.ACTIVE.write_text(json.dumps(active_look("mac-light")))
+    engine.commands(["set", "clock.lock_message=Gọi 0912"])
+    assert ran[-1]["modules"]["clock"]["lock_message"] == "Gọi 0912"
+    engine.ACTIVE.write_text(json.dumps(ran[-1]))
+    engine.commands(["set", "clock.lock_message="])
+    assert ran[-1]["modules"]["clock"]["lock_message"] == ""
+    with pytest.raises(SystemExit) as e:
+        engine.commands(["set", "clock.custom="])  # no "empty" flag: still refused
+    assert e.value.code == engine.NO_SUCH_OPTION
+
+
 def test_an_empty_text_is_a_value_only_with_the_empty_flag(tmp_path, monkeypatch):
     """"empty": true (Lời nhắn trên màn hình khoá): an empty value comes through clean() as "" and gives the account's
     own message back on apply; a text option without the flag still refuses it (its default instead)."""
