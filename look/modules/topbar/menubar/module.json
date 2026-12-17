@@ -216,8 +216,8 @@
       "key": "style",
       "type": "choice",
       "label": {
-        "vi": "Kiểu",
-        "en": "Style"
+        "vi": "Dáng thanh",
+        "en": "Bar shape"
       },
       "default": "strip",
       "choices": [

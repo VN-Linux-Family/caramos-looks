@@ -1393,6 +1393,8 @@ class Window(Adw.ApplicationWindow):
             label = Gtk.Label(label=f"{value} {unit}".strip(), css_classes=["value", "dim-label"], xalign=1)
             scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, o["min"], o["max"], o.get("step", 1))
             scale.set_value(value)
+            # Owner (17/12), UX review: a screen reader read it as a bare number; it is named by its row.
+            scale.update_property([Gtk.AccessibleProperty.LABEL], [title])
             scale.set_size_request(260, -1)
             scale.set_valign(Gtk.Align.CENTER)
 
