@@ -268,5 +268,12 @@
   "Đất nung": "Terracotta Cutout",
   "Cực quang": "Glass Aurora",
   "Việt Nam mỗi ngày": "Vietnam every day",
-  "Giải thích": "What it does"
+  "Giải thích": "What it does",
+  "Đặt lại phần này": "Reset this part",
+  "Đặt lại": "Reset",
+  "Đang như {name}": "As in {name}",
+  "Về như {name}": "Back to {name}",
+  "Đang là mặc định của phần này": "This part is at its defaults",
+  "Về mặc định của phần này": "Back to this part's defaults",
+  "Đã đặt lại {part}": "{part} reset"
 }
