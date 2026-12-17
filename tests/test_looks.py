@@ -5681,3 +5681,43 @@ def test_the_launcher_reads_its_options_at_each_opening():
     ready = js[js.index("    _ready() {"):js.index("    get isOpen()")]
     assert "this.o = readOptions();" in ready and "JSON.stringify(this.o)" in ready
     assert ready.index("this.o = readOptions();") < ready.index("this._build(mon, barH)")
+
+
+def test_the_start_button_has_a_place_of_its_own():
+    """Owner (17/12): the Start button moved only with the apps ("Nút Start và ứng dụng"). "Chỗ nút Start" puts it
+    beside the apps, or alone in the left or the right corner, wherever the apps are."""
+    def lay(use, **taskbar):
+        modules = json.loads(json.dumps(engine.load_preset("win-dark")["modules"]))
+        modules["taskbar"] = {"use": use, **taskbar}
+        sel = engine.resolve(MODS, modules, "dark")
+        return {m["slot"]: z for _, m, _, z in engine.bars(MODS, sel)}["taskbar"]
+    assert lay("bar")["center"][:2] == ["start", "tasks"]            # the default keeps the old bar
+    for align in ("center", "left"):
+        z = lay("bar", align=align, start_place="left")
+        assert z["left"][0] == "start" and "start" not in z["center"], align
+        z = lay("bar", align=align, start_place="right")
+        assert z["right"][-2:] == ["start", "show-desktop"] and z["right"].count("start") == 1, align
+    assert lay("islands")["left"] == ["start"]                      # its default: the left corner, as before
+    z = lay("islands", start_place="apps")
+    assert z["center"][:2] == ["start", "tasks"] and "start" not in z["left"]
+    z = lay("dock", start_place="right")
+    assert z["right"][-1] == "start" and "start" not in z["left"]
+
+
+def test_the_windows_11_start_searches_with_the_app_center():
+    """Owner (17/12): typing "anydesk" in the Windows 11 Start offered nothing to install: only the launcher and
+    Launchpad searched with caramosSearch.js. The Windows 11 Start does too, with "Cài thêm từ App Center"."""
+    js = (LOOK / "winstart.js").read_text(encoding="utf-8")
+    assert "require('./caramosSearch')" in js and "caramosSearch.appCenterApps(q, " in js
+    assert "caramosSearch.rank(q, " in js and "caramosSearch.appCenterTitle(more)" in js
+
+
+def test_a_floating_bar_fully_see_through_leaves_no_line_or_shadow():
+    """Owner (17/12) wants only the icons floating: the floating Dải liền and the shelf at 100 % drew their hairline
+    and shadow (bar.svg, strip.svg) with nothing inside them."""
+    for path, extra in (("bar/bar.svg.in", {}), ("shelf/strip.svg.in", {"border": "hairline"})):
+        text = (LOOK / "modules/taskbar" / path).read_text(encoding="utf-8")
+        assert "0 if transparency >= 100 else 0.10" in text, path
+        assert "'none' if transparency >= 100 else LINE" in text, path
+    dock = (LOOK / "modules/taskbar/dock/dock.svg.in").read_text(encoding="utf-8")
+    assert "0 if transparency >= 100 else 0.6" in dock
