@@ -2223,8 +2223,14 @@ def xfce_center_clock(sel):
 def xfce_status_time(mods, sel):
     """The Control Center's "status-time" (status-2) for the look: "keep" while caramos-clock in the middle of the bar is
     "Ngày và âm lịch", so the time stays in the status pill and the middle clock has the date and the lunar one, as on
-    Cinnamon. None otherwise: the plugin's own (it takes the time out while caramos-clock is on a panel)."""
-    if sel["clock"]["format"] not in ("date-lunar", "date") or not {"clock-2", "status-2"} <= set(plugin_features()):
+    Cinnamon. "keep" too for "Ngày" without "Ngày âm lịch" (owner's check 18/12): the Control Center's clock shows the
+    date (xfce_clock), and only the date pill of "Ngày và âm lịch" brings the time to the status pill by itself, so
+    Xfce had "18/12" and no time where Cinnamon has "18/12" and "00:42". None otherwise: the plugin's own (it takes the
+    time out while caramos-clock is on a panel)."""
+    have = set(plugin_features())
+    if sel["clock"]["format"] == "date" and "status-2" in have and "clock-1" in have:
+        return "keep"
+    if sel["clock"]["format"] not in ("date-lunar", "date") or not {"clock-2", "status-2"} <= have:
         return None
     centred = any("clock" in lay["center"] for _, _, _, lay in bars(mods, sel))
     return "keep" if centred else None
