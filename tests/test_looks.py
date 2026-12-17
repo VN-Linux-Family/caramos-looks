@@ -3167,13 +3167,17 @@ def test_a_look_being_applied_is_marked_and_turns_repairs_back_on(user_files, mo
     monkeypatch.setattr(engine, "ensure_extension", lambda: seen.append(engine.APPLYING.read_text()))
     monkeypatch.setattr(apply, "caramos", lambda orig: {})
     monkeypatch.setattr(apply, "apply", lambda look: seen.append("applied"))
+    monkeypatch.setattr(download, "prune", lambda keep=(): seen.append("pruned"))
     engine.run({}, "light", restore=True, preset_id=engine.CLASSIC)
-    assert seen == [str(os.getpid()), "applied"] and not engine.APPLYING.exists()
+    # The downloaded sets go once CaramOS's own look is on (owner, 17/12), not before.
+    assert seen == [str(os.getpid()), "applied", "pruned"] and not engine.APPLYING.exists()
     assert engine.ENGINE_MARK.read_text() == str(engine.HERE / "engine.py") and not engine.REPAIR_OFF.exists()
     monkeypatch.setattr(apply, "apply", lambda look: 1 / 0)
+    seen.clear()
     with pytest.raises(ZeroDivisionError):
         engine.run({}, "light", restore=True, preset_id=engine.CLASSIC)
     assert not engine.APPLYING.exists()  # also when it fails
+    assert "pruned" not in seen  # a look that did not come back keeps its sets
 
 
 # ---------------------------------------------------------------- Màn khởi động (Mọi tài khoản, design 7.9)

@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import download  # noqa: E402
 import engine  # noqa: E402
 import release  # noqa: E402
+PRUNE = download.prune  # the real one: conftest.py turns it off for every test
 
 pytestmark = pytest.mark.skipif(not shutil.which("gpg") or not shutil.which("gpgv"), reason="no gpg")
 
@@ -471,3 +472,33 @@ def test_the_sets_for_every_account_update_with_the_daily_check(home, tmp_path, 
     with pytest.raises(SystemExit) as e:
         engine.main(["system", "sets"])
     assert e.value.code == engine.DOWNLOAD_FAILED
+
+
+def test_going_back_to_caramos_deletes_only_the_downloaded_sets(home, tmp_path, monkeypatch):
+    """Owner (17/12): back to CaramOS's own look, the macOS look's themes and icons (about 140 MB) stayed. prune()
+    deletes the account's downloaded sets; a caramos-* folder without the download's mark, a link, a package's copy,
+    a set in keep and the sets for every account stay."""
+    folders, rel = home
+    rel.publish()
+    download.ensure(["icons/caramos-x-light"])
+    assert set(download.installed()) == {"icons/caramos-x", "icons/caramos-x-light"}
+    mine = folders["icons"] / "caramos-mine"  # made by hand: no mark
+    mine.mkdir(parents=True)
+    (mine / "index.theme").write_text("x")
+    packaged = folders["icons"] / "caramos-pk"
+    packaged.mkdir()
+    (packaged / download.MARK).write_text(download.PACKAGED + "\n")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / download.MARK).write_text("abc\n")
+    (folders["icons"] / "caramos-link").symlink_to(elsewhere)
+    system = {"icons": tmp_path / "sys/icons", "themes": tmp_path / "sys/themes"}
+    monkeypatch.setattr(download, "SYSTEM_FOLDERS", system)
+    shared = system["icons"] / "caramos-x"
+    shared.mkdir(parents=True)
+    (shared / download.MARK).write_text("abc\n")
+    assert PRUNE(keep={"icons/caramos-x"}) == ["icons/caramos-x-light"]
+    assert PRUNE() == ["icons/caramos-x"]
+    assert set(download.installed()) == {"icons/caramos-mine", "icons/caramos-pk"}
+    assert (mine / "index.theme").exists() and (elsewhere / download.MARK).exists() and shared.is_dir()
+    assert not leftovers(folders) and PRUNE() == []
