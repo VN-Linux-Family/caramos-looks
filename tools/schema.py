@@ -32,7 +32,9 @@ def option(o):
     if t == "switch":
         return {"type": "boolean"}
     if t in ("choice", "image"):
-        return {"enum": [c["value"] for c in o["choices"]] + o.get("retired", [])}
+        # "was": a value before (a switch's true, now "show"), still good in a file made then
+        was = [w for c in o["choices"] for w in c.get("was", ())] if t == "choice" else []
+        return {"enum": [c["value"] for c in o["choices"]] + o.get("retired", []) + was}
     if t == "color":
         if o.get("auto") and o.get("none"):  # "none": a block with no background of its own (engine.NONE)
             return {"type": "string", "pattern": "^(#[0-9a-fA-F]{6}|auto|none)$"}

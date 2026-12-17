@@ -742,7 +742,14 @@
           "system",
           "small",
           "normal",
-          "large"
+          "large",
+          "none",
+          "auto",
+          "16",
+          "24",
+          "32",
+          "48",
+          "64"
          ]
         },
         "size": {
@@ -757,17 +764,29 @@
          "enum": [
           "system",
           "show",
-          "hide"
+          "hide",
+          true,
+          false
          ]
-        },
-        "flat": {
-         "type": "boolean"
         },
         "xfce_menu": {
          "enum": [
           "launcher",
           "whisker"
          ]
+        },
+        "columns": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 9
+        },
+        "transparency": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 40
+        },
+        "flat": {
+         "type": "boolean"
         }
        }
       },
@@ -783,6 +802,7 @@
         },
         "view": {
          "enum": [
+          "system",
           "grid",
           "list"
          ]
@@ -790,12 +810,16 @@
         "columns": {
          "type": "integer",
          "minimum": 1,
-         "maximum": 8
+         "maximum": 9
         },
         "icon_size": {
          "enum": [
-          "auto",
+          "system",
+          "small",
+          "normal",
+          "large",
           "none",
+          "auto",
           "16",
           "24",
           "32",
@@ -803,32 +827,39 @@
           "64"
          ]
         },
-        "place": {
-         "enum": [
-          "corner",
-          "center"
-         ]
-        },
         "size": {
          "enum": [
+          "system",
           "small",
           "normal",
           "large"
          ]
         },
         "recent": {
-         "type": "boolean"
-        },
-        "groups": {
          "enum": [
-          "folders",
-          "sidebar"
+          "system",
+          "show",
+          "hide",
+          true,
+          false
          ]
         },
         "transparency": {
          "type": "integer",
          "minimum": 0,
          "maximum": 40
+        },
+        "place": {
+         "enum": [
+          "corner",
+          "center"
+         ]
+        },
+        "groups": {
+         "enum": [
+          "folders",
+          "sidebar"
+         ]
         },
         "select": {
          "enum": [
@@ -869,13 +900,57 @@
         },
         "columns": {
          "type": "integer",
-         "minimum": 5,
+         "minimum": 1,
          "maximum": 9
         },
         "rows": {
          "type": "integer",
          "minimum": 3,
          "maximum": 6
+        },
+        "view": {
+         "enum": [
+          "system",
+          "grid",
+          "list"
+         ]
+        },
+        "icon_size": {
+         "enum": [
+          "system",
+          "small",
+          "normal",
+          "large",
+          "none",
+          "auto",
+          "16",
+          "24",
+          "32",
+          "48",
+          "64"
+         ]
+        },
+        "size": {
+         "enum": [
+          "system",
+          "small",
+          "normal",
+          "large"
+         ]
+        },
+        "recent": {
+         "enum": [
+          "system",
+          "show",
+          "hide",
+          true,
+          false
+         ]
+        },
+        "transparency": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 40
         },
         "flat": {
          "type": "boolean"
@@ -904,6 +979,58 @@
           "2",
           "0"
          ]
+        },
+        "view": {
+         "enum": [
+          "system",
+          "grid",
+          "list"
+         ]
+        },
+        "columns": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 9
+        },
+        "icon_size": {
+         "enum": [
+          "system",
+          "small",
+          "normal",
+          "large",
+          "none",
+          "auto",
+          "16",
+          "24",
+          "32",
+          "48",
+          "64"
+         ]
+        },
+        "size": {
+         "enum": [
+          "system",
+          "small",
+          "normal",
+          "large"
+         ]
+        },
+        "recent": {
+         "enum": [
+          "system",
+          "show",
+          "hide",
+          true,
+          false
+         ]
+        },
+        "transparency": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 40
+        },
+        "flat": {
+         "type": "boolean"
         }
        }
       }
