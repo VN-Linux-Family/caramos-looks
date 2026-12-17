@@ -70,8 +70,9 @@
           "%a %e thg %m  %H:%M",
           "%a %d/%m  %H:%M",
           "%H:%M  %d/%m/%Y",
-          "date-lunar",
-          "custom"
+          "date",
+          "custom",
+          "date-lunar"
          ]
         },
         "custom": {
@@ -79,6 +80,9 @@
          "minLength": 1,
          "maxLength": 40,
          "pattern": "^[^\\u0000-\\u001f]*$"
+        },
+        "lunar": {
+         "type": "boolean"
         },
         "hours": {
          "enum": [
@@ -2044,9 +2048,6 @@
         "use": {
          "const": "today"
         },
-        "lunar": {
-         "type": "boolean"
-        },
         "moon": {
          "type": "boolean"
         },
@@ -2055,6 +2056,9 @@
           "full",
           "short"
          ]
+        },
+        "lunar": {
+         "type": "boolean"
         }
        }
       }

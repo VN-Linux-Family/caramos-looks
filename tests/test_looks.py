@@ -188,8 +188,8 @@ def test_every_option_value_draws(slot, mid, key, value, build_dir):
         if build_dir.exists():
             shutil.rmtree(build_dir)
         sel = engine.resolve(MODS, chosen, v)
-        if key:
-            assert sel[slot][key] == value
+        if key:  # "Ngày" with "Ngày âm lịch" on (its default) is "date-lunar", as before 17/12
+            assert sel[slot][key] == value or (slot, key, value, sel[slot][key]) == ("clock", "format", "date", "date-lunar")
         compose_checked(sel, v, build_dir)
         for p in engine.xfce_layout(MODS, sel):
             assert p["size"] > 0 and p["plugins"], p
@@ -1605,7 +1605,8 @@ def test_today_options(copies):
     today.json, which the applet reads when it starts; at the defaults (every preset) there is no file."""
     apply = copies
     opts = {o["key"]: o for o in MODS["today"]["today"]["options"]}
-    assert (opts["lunar"]["type"], opts["lunar"]["default"]) == ("switch", True)
+    lunar = next(o for o in MODS["clock"]["clock"]["options"] if o["key"] == "lunar")  # one switch, Đồng hồ's (17/12)
+    assert (lunar["type"], lunar["default"]) == ("switch", True)
     assert [c["value"] for c in opts["weekday"]["choices"]] == ["full", "short"] and opts["weekday"]["default"] == "full"
     orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
     for pid in ("win-light", "caramos", "mac-light"):
@@ -4026,8 +4027,8 @@ def test_date_lunar_clock_makes_the_calendar_copy(copies):
     calendar without CaramOS's lunar block gets no copy: the stock clock shows the date."""
     apply = copies
     opt = next(o for o in MODS["clock"]["clock"]["options"] if o["key"] == "format")
-    c = next(c for c in opt["choices"] if c["value"] == "date-lunar")
-    assert c["label"]["vi"] == "Ngày và âm lịch"
+    c = next(c for c in opt["choices"] if c["value"] == "date")  # "Ngày", with "Ngày âm lịch" (17/12)
+    assert c["label"]["vi"] == "Ngày" and c["was"] == ["date-lunar"]
     orig = {"menu": {}, "pins": [], "calendar": {"use-custom-format": False}, "gs": {}}
     for fmt, lunar in (("date-lunar", True), ("%H:%M", False)):
         sel = engine.resolve(MODS, active_look("win-light", clock={"format": fmt})["modules"], "light")
@@ -4932,7 +4933,8 @@ def test_the_chooser_offers_the_new_and_the_classic_look():
         assert (m["windows"]["use"], m["taskbar"]["use"], m["start-menu"]["use"], m["control-center"]["use"]) == \
             ("chromeos", "shelf", "launcher", "quick")
         assert m["start-button"] == {"use": "khe", "icon": "khe-circle", "size": 36}
-        assert m["clock"]["format"] == "date-lunar" and m["today"]["use"] == "none"
+        assert m["clock"]["format"] == "date" and m["today"]["use"] == "none"  # with "Ngày âm lịch": "date-lunar"
+        assert engine.resolve(MODS, m, variant)["clock"]["format"] == "date-lunar"
         assert p["pins"] == ["firefox.desktop", "nemo.desktop", "onlyoffice-desktopeditors.desktop", "zalo.desktop",
                              "caramos-app-center.desktop", "cinnamon-settings.desktop"]
     src = (LOOK / "firstrun.py").read_text(encoding="utf-8")
@@ -5787,10 +5789,10 @@ def test_the_top_bar_and_today_switch_off_and_on_keeping_what_was_set(tmp_path):
     assert sel["topbar"]["use"] == "menubar" and sel["topbar"]["height"] == 30 and sel["topbar"]["bold"] is True
     assert "off" not in sel["topbar"]
     page._switch_part("today", "today", True)  # mac-light has no Hôm nay: its defaults
-    page.state["modules"]["today"]["lunar"] = False
+    page.state["modules"]["today"]["weekday"] = "short"
     page._switch_part("today", "today", False)
     page._switch_part("today", "today", True)
-    assert page._sel()["today"]["lunar"] is False
+    assert page._sel()["today"]["weekday"] == "short"
     # A taskbar on top took the top bar ("under"): switched on, the top bar comes back and the taskbar goes down.
     page.state["modules"]["taskbar"]["position"] = "top"
     assert page._sel()["topbar"]["use"] == "none" and page._sel()["topbar"]["under"]["height"] == 30
@@ -5810,6 +5812,69 @@ def test_the_top_bar_and_today_switch_off_and_on_keeping_what_was_set(tmp_path):
         assert json.loads(z.read("look.json"))["modules"]["topbar"] == {"use": "none"}
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     assert "other = engine.switched(mods)" in src and "self._off(self._applying(" in src
+
+def test_the_lunar_date_is_one_switch_on_the_date_and_time_page():
+    """Owner (17/12): "làm hết, làm kỹ". Ngày giờ offered the lunar date twice: Đồng hồ's "Ngày và âm lịch" and Hôm
+    nay's "Ngày âm lịch", both on put it twice on the bar. Now one switch, "Ngày âm lịch" (Đồng hồ): in Hôm nay while
+    it is shown, by the date otherwise (Cách hiện "Ngày"), never twice. "Ngày" with it is "date-lunar", as every look
+    and xfce4-caramos-plugin had it; looks saved before keep what they showed."""
+    clock = {o["key"]: o for o in MODS["clock"]["clock"]["options"]}
+    assert clock["lunar"]["type"] == "switch" and clock["lunar"]["default"] is True
+    values = [c["value"] for c in clock["format"]["choices"]]
+    assert "date" in values and "date-lunar" not in values
+    assert next(c for c in clock["format"]["choices"] if c["value"] == "date")["was"] == ["date-lunar"]
+    today = MODS["today"]["today"]
+    assert "lunar" not in [o["key"] for o in today["options"]] and today["moved"] == {"lunar": "clock"}
+
+    def sel_of(**parts):
+        return engine.resolve(MODS, {k: v for k, v in parts.items()}, "light")
+    s = sel_of(clock={"use": "clock", "format": "date"})
+    assert s["clock"]["format"] == "date-lunar" and s["clock"]["lunar"] is True  # every look as before
+    assert engine.resolve(MODS, s, "light") == s
+    s = sel_of(clock={"use": "clock", "format": "date-lunar", "lunar": False})  # switched off on the page
+    assert s["clock"]["format"] == "date"
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
+    look = engine.build_look(MODS, s, "light", orig, None)
+    assert look["cal-lunar"] is False and look["clock"] == "%d/%m"
+    engine_features = engine.plugin_features
+    try:
+        engine.plugin_features = lambda: {*engine.XFCE_FEATURES, "clock-2", "status-2"}
+        assert engine.xfce_center_clock(s)[1]["clock-lunar"] == ["string", "none"]
+        assert engine.xfce_clock(s)["clock-format"] == ("string", "%-d/%-m")
+        on = sel_of(clock={"use": "clock", "format": "date"})
+        assert engine.xfce_center_clock(on)[1]["clock-lunar"] == ["string", "short"] and engine.xfce_clock(on) is None
+    finally:
+        engine.plugin_features = engine_features
+    # Never twice: Hôm nay leaves it to the date; without "Ngày" Hôm nay has it; off, neither.
+    both = sel_of(clock={"use": "clock", "format": "date"}, today={"use": "today"})
+    assert engine.today_options(both) == {"lunar": False} and engine.build_look(MODS, both, "light", orig, None)[
+        "cal-lunar"] is True
+    assert engine.today_options(sel_of(clock={"use": "clock", "format": "%H:%M"}, today={"use": "today"})) == {}
+    assert engine.today_options(sel_of(clock={"use": "clock", "lunar": False}, today={"use": "today"})) == {
+        "lunar": False}
+    # Looks saved before: Hôm nay's "lunar" is the switch; a clock "date-lunar" kept its lunar date.
+    old = sel_of(clock={"use": "clock", "format": "%H:%M"}, today={"use": "today", "lunar": False})
+    assert old["clock"]["lunar"] is False and "lunar" not in old["today"]
+    old = sel_of(clock={"use": "clock", "format": "date-lunar"}, today={"use": "today", "lunar": False})
+    assert old["clock"]["format"] == "date-lunar" and old["clock"]["lunar"] is True
+    raw = json.dumps({"schema": 1, "kind": "caramos-look", "preset": "win-light", "variant": "light",
+                      "modules": {"today": {"use": "today", "lunar": False}}})
+    look, dropped = engine.read_look_json(raw.encode(), MODS)
+    assert dropped == [] and look["modules"]["clock"]["lunar"] is False
+    jsonschema = pytest.importorskip("jsonschema")
+    check = jsonschema.Draft202012Validator(json.loads((ROOT / "schema/look-1.json").read_text(encoding="utf-8")))
+    assert not list(check.iter_errors(json.loads(raw)))
+    for pid in ("caramos", "win-light"):  # every look as before
+        p = engine.load_preset(pid)
+        s = engine.resolve(MODS, p["modules"], p["variant"])
+        assert s["clock"]["lunar"] is True and engine.today_options(s) == {}
+    # With neither Hôm nay nor "Ngày" it has no place: greyed out, and why.
+    assert engine.lunar_unused(both) is None and engine.lunar_unused(sel_of(today={"use": "today"})) is None
+    assert engine.lunar_unused(sel_of(clock={"use": "clock", "format": "%H:%M"}, today={"use": "none"})) == \
+        "Chỉ dùng khi bật Hôm nay hoặc chọn Cách hiện: Ngày"
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert 'engine.lunar_unused(self._sel())' in src and '(slot, key) == ("clock", "format")' in src
+    assert src.count('if value in c.get("was", ())), value)') == 2  # the pick list and the sidebar show "Ngày"
 
 
 def test_the_start_button_can_have_words():
