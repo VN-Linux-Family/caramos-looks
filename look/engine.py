@@ -1088,10 +1088,10 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     """The CSS the modules make for Xfce (the template named by their "xfce": {"css"}, GTK 3 CSS for the panel and its
     plugins), for the theme layer of xfce.py, and the desktop's labels for the wallpaper (labels: 'light' or 'dark',
     as compose()). Run compose() first: the templates use the drawings it builds (@ASSETS@)."""
-    sel = legacy_sel(mods, sel, variant)  # Xfce draws the taskbar in blocks as the nearest style before them
+    given, sel = sel, legacy_sel(mods, sel, variant)  # Xfce draws the taskbar in blocks as the nearest style before them
     theme = mods["windows"][sel["windows"]["use"]]
     palette, tset = theme["palette"][variant], theme["set"][variant]
-    panels = xfce_layout(mods, sel, pins)
+    panels = xfce_layout(mods, sel, pins, xfce_trays(mods, given))
     strips = xfce_strips(mods, sel, variant, panels)
     parts = [XFCE_DESKTOP_LABELS.format(**XFCE_LABEL_COLOURS[labels or variant])]
     for slot in SLOTS:
@@ -2035,7 +2035,13 @@ def xfce_part(m, o, key, default):
     return v[str(o.get(v["by"]))] if isinstance(v, dict) and "by" in v else v
 
 
-def xfce_layout(mods, sel, pins=None):
+def xfce_trays(mods, sel):
+    """{edge: the tray's icon size} of the taskbar in blocks: as Cinnamon draws it ("Cỡ biểu tượng" of Khay, #229), its
+    tray zone's size, which the nearest style before the blocks (legacy_sel) does not carry."""
+    return {side: panel_size(m, o, lay)[1][5] for side, m, o, lay in bars(mods, sel) if "blocks" in m}
+
+
+def xfce_layout(mods, sel, pins=None, trays=None):
     """The look's Xfce panels, in the order of bars(): [{"slot", "module", "position", "length", "size", "icon",
     "autohide", "vertical", "background", "plugins": [ids]}], and "own": [[id, type, {property: [type, value]}]] on
     a panel that holds plugins the look writes itself (the window list of "Hiện tên cửa sổ" and the pins before it,
@@ -2046,7 +2052,9 @@ def xfce_layout(mods, sel, pins=None):
     paints the panel window; one such panel per look, the CSS cannot tell panels apart) or "color" (xfce4-panel
     paints it in the option "color", less "transparency" %): background [r, g, b, a] or "theme". "fill" [r, g, b, a] is
     the colour the panel shows, either way ([0, 0, 0, 0] when clear, unless {"fill": ["color"]} says the CSS paints
-    the plugins in the option "color": the islands, once the person picked their colour)."""
+    the plugins in the option "color": the islands, once the person picked their colour). trays: xfce_trays() of the
+    look before legacy_sel, for a sel already made the nearest style."""
+    trays = xfce_trays(mods, sel) if trays is None else trays
     sel = legacy_sel(mods, sel)  # Xfce draws the taskbar in blocks as the nearest style before them
     seps = iter(range(XFCE_SEPARATORS, XFCE_SEPARATORS + 100))
     panels = []
@@ -2102,7 +2110,8 @@ def xfce_layout(mods, sel, pins=None):
                 "icon": int(o.get("icon", o.get("apps_icon", 16))),
                 "autohide": XFCE_HIDE[str(o.get("autohide", "false"))],
                 # the tray's icons as Cinnamon's on the same bar: its right zone's symbolic size (zones[5])
-                "tray": zones[5] if m.get("panel", {}).get("zones") or "blocks" in m else 16,
+                "tray": trays.get(side, zones[5]) if m["slot"] == "taskbar" and side in trays else
+                zones[5] if m.get("panel", {}).get("zones") or "blocks" in m else 16,
                 "vertical": side == "left", **({"own": own} if own else {})}
         kind = xfce_part(m, o, "panel", "bar")
         paint = xfce_part(m, o, "background", "clear")
@@ -2198,6 +2207,20 @@ def xfce_clock_bold(mods, sel):
         return None
     m = next((m for _, m, _, lay in bars(mods, sel) if any("clock" in z for z in lay.values())), None)
     return False if m and m.get("xfce", {}).get("clock_bold") is False else None
+
+
+def xfce_clock_last(mods, sel):
+    """The Control Center's "clock-last" (clock-last): True where the look's zone holding the clock has it after the
+    Control Center, as Cinnamon draws it there ("mạng loa 23:59": the Windows bar, the top bar of the Dock and of
+    Unity). The plugin packed its time before its status icons. None otherwise, and with a plugin without the
+    feature: the plugin's own order (CaramOS's looks have the time first)."""
+    if "clock-last" not in plugin_features():
+        return None
+    for _side, _m, _o, lay in bars(mods, sel):
+        for items in lay.values():
+            if "clock" in items and "control-center" in items:
+                return True if items.index("clock") > items.index("control-center") else None
+    return None
 
 
 # The Control Center's own clock on Xfce (cc_time_label): "Thứ tư 10:09, 23 tháng 12".
@@ -3389,12 +3412,12 @@ def xfce_lotus(panels, variant):
 
 def xfce_look(mods, sel, variant, orig, css, pins=None):
     """The look for xfce.apply(): what build_look() is for Cinnamon."""
-    sel = legacy_sel(mods, sel, variant)  # Xfce draws the taskbar in blocks as the nearest style before them
+    given, sel = sel, legacy_sel(mods, sel, variant)  # Xfce draws the taskbar in blocks as the nearest style before them
     import apply
     pins = pins or xfce_own_pins(orig)
     theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
     tb = mods["taskbar"][sel["taskbar"]["use"]]
-    panels = xfce_layout(mods, sel, pins)
+    panels = xfce_layout(mods, sel, pins, xfce_trays(mods, given))
     w, sb = sel["windows"], sel["start-button"]
     pic = wallpaper_path(sel, orig) if sel["wallpaper"]["file"] != "caramos" else None
     files = mods["files"][sel["files"]["use"]]
@@ -3435,6 +3458,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "clock": xfce_clock(sel),
             "status-time": xfce_status_time(mods, sel),
             "clock-bold": xfce_clock_bold(mods, sel),
+            "clock-last": xfce_clock_last(mods, sel),
             # "Ẩn thanh tiêu đề khi phóng to": xfwm4's titleless_maximize, with caramos-appname's buttons (appname-2)
             **({"titleless": True} if "appname-2" in plugin_features() and max_titleless(mods, sel) else {}),
             # The pager shows the workspaces' names: "Số" names them; caramos-workspaces draws its numbers itself.
