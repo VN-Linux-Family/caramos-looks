@@ -70,6 +70,7 @@ DOWNLOAD_FAILED = 3  # exit code: a set the look needs could not be downloaded; 
 NOTHING_TO_UNDO = 4  # exit code of undo
 NOT_A_LOOK = 5  # exit code of variant and set: CaramOS's own look is in use
 NO_SUCH_OPTION = 6  # exit code of set: the part in use has no such option, or not that value
+MISSING_FILE = 7  # exit code: a file of CaramOS Looks itself is not there (a copy without it); stderr names it
 HISTORY = CONF / "history"  # the looks in use before the last ones (newest last), for Hoàn tác
 HISTORY_KEEP = 10
 # A big change waiting for "Giữ": {"engine": this file, "since": time}. CaramOS Looks writes it when it asks, and takes it
@@ -1125,7 +1126,14 @@ def start_logo(mods, sel, variant):
         stem = c["dark_bar"] if start_bar_dark(mods, sel, variant) else c["light_bar"]
     else:
         stem = c.get("picture", sb["icon"])
-    return next((HERE / "start").glob(f"{stem}.*")), bool(c.get("spin"))
+    found = next((HERE / "start").glob(f"{stem}.*"), None)
+    if found is None:  # was a bare StopIteration from deep in apply (16/12, a VM copy without start/)
+        raise MissingFile(HERE / "start" / f"{stem}.*")
+    return found, bool(c.get("spin"))
+
+
+class MissingFile(Exception):
+    """A file CaramOS Looks comes with is not there: the copy in use is incomplete, and reinstalling it mends it."""
 
 
 # Panel items on Xfce and the panel plugin behind each (CaramOS Xfce's xfce4-panel.xml); the others have none there.
@@ -3462,6 +3470,9 @@ def main(argv):
     except download.DownloadError as e:
         print(f"download-error {e}", file=sys.stderr)
         sys.exit(DOWNLOAD_FAILED)
+    except MissingFile as e:
+        print(f"missing-file {e}", file=sys.stderr)
+        sys.exit(MISSING_FILE)
 
 
 def commands(argv):
