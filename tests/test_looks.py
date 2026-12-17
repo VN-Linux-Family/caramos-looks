@@ -1973,7 +1973,9 @@ def test_the_solid_bar_at_the_top():
     assert "background-position: 18px 2px;" in engine.compose(MODS, dot, "light", build=False)[0]
     # Xfce: the panel on the top edge, the window list's marks at its top.
     panels = engine.xfce_layout(MODS, sel)
-    assert [(p["slot"], p["position"], p["length"]) for p in panels] == [("taskbar", engine.XFCE_EDGES["top"], 100)]
+    # the bar on the top edge, its middle (the Start button and the apps) in a panel of its own in the middle of it
+    assert [(p["slot"], p["position"], p["length"]) for p in panels] == [("taskbar", engine.XFCE_EDGES["top"], 100),
+                                                                         ("taskbar", 9, 1)]
     labels = engine.resolve(MODS, active_look("win-light", taskbar={"position": "top", "labels": True})["modules"], "light")
     xcss = engine.compose_xfce(MODS, labels, "light")
     assert "background-position: center top;" in xcss and "center bottom" not in xcss
@@ -4800,7 +4802,8 @@ def test_every_bar_takes_its_shape():
     # window of their own paint it under them; the Start button and the last one sit inside it.
     assert "8px solid transparent" not in xcss and "12px 12px 0 0" not in xcss
     if draws_svg():  # the strip is a picture drawn from strip.svg
-        assert "#docklike-2 > * {" in xcss and "repeat-x" in xcss.split("#docklike-2 > * {")[1].split("}")[0]
+        # the apps in the middle are in a see-through panel of their own over the strip: nothing painted under them
+        assert "#docklike-2 > * {" not in xcss and "#systray-3 > * {" in xcss
         assert "#caramos-launcher-1 button {\n  margin-left: 12px;" in xcss
     strip = drawn({"radius": 12, "float": 8, "border": "accent"}, "caramos", "strip")
     assert 'height="64"' in strip and 'rx="12"' in strip and 'stroke="#2b6a44"' in strip  # the shelf's accent green
@@ -4928,7 +4931,7 @@ def test_every_horizontal_taskbar_goes_on_top():
         return engine.xfce_layout(MODS, engine.resolve(MODS, modules, engine.load_preset(pid)["variant"]))
     assert [p["position"] for p in xpanels("caramos-classic")] == [8, 10, 4]
     assert [p["position"] for p in xpanels("caramos-classic", position="top")] == [6, 9, 2]
-    assert [p["position"] for p in xpanels("caramos", position="top")] == [11]
+    assert [p["position"] for p in xpanels("caramos", position="top")] == [11, 9]  # the bar, its middle over it
     assert [p["position"] for p in xpanels("mac-light", position="top")] == [6, 9, 2]  # the dock and its corners
     sel = engine.resolve(MODS, {**engine.load_preset("mac-light")["modules"],
                                 "taskbar": {**engine.load_preset("mac-light")["modules"]["taskbar"], "position": "top"}},
@@ -5061,7 +5064,7 @@ def test_the_workspaces_can_be_on_the_bar():
     sel, lay = look("win-light", taskbar={"workspaces_place": "left"})
     assert lay["taskbar"]["center"][:2] == ["start", "workspaces"]
     assert "panel1:center:1:workspace-switcher@cinnamon.org:25" in engine.layout(MODS, sel)["enabled-applets"]
-    panel = engine.xfce_layout(MODS, sel)[0]
+    panel = engine.xfce_layout(MODS, sel)[1]  # the bar's middle, a panel of its own
     assert panel["plugins"][panel["plugins"].index(1) + 1] == engine.XFCE_PAGER and [engine.XFCE_PAGER, "pager", {"rows": ["uint", 1],
                                                        "miniature-view": ["bool", False]}] in panel["own"]
     sel, lay = look("caramos", taskbar={"workspaces_place": "right"})
@@ -5177,7 +5180,7 @@ def test_the_right_side_can_take_another_order():
         modules[slot].update(o)
         sel = engine.resolve(MODS, modules, "light")
         lay = {m["slot"]: lay for _, m, _, lay in engine.bars(MODS, sel)}[slot]["right"]
-        return lay, [p for p in engine.xfce_layout(MODS, sel) if p["slot"] == slot][-1]["plugins"]
+        return lay, [p for p in engine.xfce_layout(MODS, sel) if p["slot"] == slot and p.get("struts") is not False][-1]["plugins"]
     own, xf = right("win-light", "taskbar")
     assert own == ["tray", "printers", "control-center", "clock", "notifications", "help", "show-desktop"]
     assert right("win-light", "taskbar", right_order="caramos") == (own, xf)
@@ -5972,3 +5975,4 @@ def test_libadwaita_apps_take_the_window_buttons_of_the_macos_and_windows_looks(
     mods = engine.load_modules()
     for use, want in (("mactahoe", "caramos-mactahoe-dark"), ("fluent", "caramos-fluent-round-dark"), ("caramos", None)):
         assert engine.app_buttons(mods, {"windows": {"use": use}}, "dark") == want
+

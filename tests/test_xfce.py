@@ -421,8 +421,10 @@ def test_a_windows_bar_on_xfce_is_one_panel_written_with_one_restart(xf, monkeyp
     look, orig = look_for("win-light")
     xfce.apply(look, orig)
     assert xf.restarts == ["stop", "start"]
-    assert xf.value("xfce4-panel", "/panels") == ["1"]
-    assert xf.value("xfce4-panel", "/panels/panel-1/plugin-ids") == ["100", "1", "2", "101", "3", "5", "6", "15"]
+    # the bar, and its middle (Start and the apps) in a see-through panel of its own, in the middle of the screen
+    assert xf.value("xfce4-panel", "/panels") == ["1", "2"]
+    assert xf.value("xfce4-panel", "/panels/panel-1/plugin-ids") == ["100", "3", "5", "6", "15"]
+    assert xf.value("xfce4-panel", "/panels/panel-2/plugin-ids") == ["1", "2"]
     assert xf.value("xfce4-panel", "/panels/panel-1/position") == "p=12;x=0;y=0"
     assert xf.value("xfce4-panel", "/panels/panel-1/length") == "100"
     assert (xf.value("xfce4-panel", "/plugins/plugin-100"), xf.value("xfce4-panel", "/plugins/plugin-100/expand")) == (
@@ -486,7 +488,8 @@ def test_window_names_on_the_xfce_bar(xf, monkeypatch, tmp_path):
 
     # Off: docklike again, the window list and its launchers gone.
     plain = look(False, None)
-    assert plain["panels"][0]["plugins"] == [100, 1, 2, 101, 3, 5, 6, 15] and "own" not in plain["panels"][0]
+    assert plain["panels"][0]["plugins"] == [100, 3, 5, 6, 15] and "own" not in plain["panels"][0]
+    assert plain["panels"][1]["plugins"] == [1, 2] and plain["panels"][1]["struts"] is False
     assert "tasklist-200" not in plain["css"]
     xfce.apply(plain, orig)
     assert [xf.value("xfce4-panel", f"/plugins/plugin-{i}") for i in (200, 201)] == [None, None]
@@ -754,7 +757,7 @@ def test_the_lock_of_machine_look_sees_a_change_on_xfce(xf, monkeypatch):
     before = engine.live_keys()
     assert set(before) == {"xfce4-panel bars", "xsettings /Net/ThemeName", "xsettings /Net/IconThemeName",
                            "xsettings /Gtk/CursorThemeName", "xfwm4 /general/theme", "xfce4-desktop wallpapers"}
-    assert json.loads(before["xfce4-panel bars"]) == {"1": [100, 1, 2, 101, 3, 5, 6, 15]}
+    assert json.loads(before["xfce4-panel bars"]) == {"1": [100, 3, 5, 6, 15], "2": [1, 2]}
     assert engine.live_keys() == before  # nothing changed: the next login applies nothing
     xfce.put("xsettings", "/Net/IconThemeName", "string", "Papirus")
     assert engine.live_keys() != before
@@ -1054,7 +1057,7 @@ def test_shelf_on_xfce_is_one_bar_or_three_islands():
             panels = look["panels"]
             if style == "shelf":
                 assert [(q["position"], q["length"], q["size"], q["background"]) for q in panels] == [
-                    (12, 100, 48, "theme")]
+                    (12, 100, 48, "theme"), (10, 1, 48, [0.0, 0.0, 0.0, 0.0])]  # its apps in the middle, over it
                 # See-through as on Cinnamon (owner, 15/12): xfwm4's compositor is on by default in CaramOS.
                 glass = "rgba(238, 243, 239, 0.82)" if v == "light" else "rgba(22, 26, 23, 0.78)"
                 assert look["islands"] is None
@@ -1924,7 +1927,9 @@ def test_today_starts_the_windows_bar_with_the_plugin(xf):
         modules["taskbar"].update(changes)
         modules["today"] = {"use": today}
         sel = engine.resolve(MODS, modules, "light")
-        return sel, next(p for p in engine.xfce_layout(MODS, sel) if p["slot"] == "taskbar")
+        # the bar and its middle (a panel of its own over it) as one
+        held = [p for p in engine.xfce_layout(MODS, sel) if p["slot"] == "taskbar"]
+        return sel, {"plugins": [i for p in held for i in p["plugins"]], "own": [x for p in held for x in p.get("own", [])]}
     sel, panel = bar()
     assert engine.XFCE_TODAY not in panel["plugins"]
     assert engine.XFCE_TODAY not in [i for i, _, _ in panel.get("own", [])]
@@ -2071,23 +2076,17 @@ def test_a_floating_bar_is_a_picture_xfce4_panel_paints(xf, monkeypatch):
     assert picture.getpixel((0, 32))[3] == 0 and picture.getpixel((683, 32))[3] > 200  # off the edge, then the strip
     assert engine.xfce_user_gtk("", floating).endswith(engine.XFCE_WRAPPER_PLAIN)
     css = floating["css"]
-    # Whisker is the Start button here (the Windows menu; no "Hôm nay" without the plugin: at the bar's left end): no
-    # box round its button, which paints the strip's end under it in place of its margins (a see-through border, as
-    # far in as the strip), its patch when pointed at over it
-    start = css.split("#whiskermenu-1 button {\n  margin: 0;")[1].split("}")[0]
-    assert "border: 12px solid transparent;\n  border-left-width: 12px;" in start and "clip: border-box;" in start
-    assert "no-repeat;\n  background-position: left top;" in start
-    hover = css.split("#whiskermenu-1 button:checked {")[-1].split("}")[0]
-    assert "background-image: linear-gradient(rgba(" in hover and "clip: padding-box, border-box;" in hover
-    assert "repeat-x;" in css.split("#docklike-2 > * {")[1].split("}")[0]
+    # Start (Whisker) and the apps sit in the middle, in a see-through panel of their own over the strip (owner 17/12:
+    # the bar's middle was off the screen's middle): nothing paints the strip under them there.
+    assert "#whiskermenu-1 button {\n  margin: 0;" not in css and "#docklike-2 > * {" not in css
+    assert [p["plugins"] for p in floating["panels"] if p.get("struts") is False] == [[1, 2]]
     assert "#docklike-plugin button.active_group {\n  background-image: url(" in css  # its marks, inside the strip
     assert floating["dock"]["indicator"] == floating["dock"]["inactive_indicator"] == "none"
     assert plain["dock"]["indicator"] != "none"
     assert "#XfcePanelWindowWrapper {" not in css.split("taskbar: bar")[1].split("/* =====")[0]
     assert look("taskbar", glass="soft")["strips"]  # "Nhấn góc" alone: the strip at the screen's edges
-    engine.PLUGIN_FEATURES.write_text("today-1\n")  # "Hôm nay" first: Whisker by the apps, the middle under it
-    start = look("taskbar", float=8)["css"].split("#whiskermenu-1 button {\n  margin: 0;")[1].split("}")[0]
-    assert "border-left-width: 1px;" in start and "repeat-x;\n  background-position: left top;" in start
+    engine.PLUGIN_FEATURES.write_text("today-1\n")  # "Hôm nay" first, at the bar's start; Whisker in the middle panel
+    assert "#whiskermenu-1 button {\n  margin: 0;" not in look("taskbar", float=8)["css"]
     engine.PLUGIN_FEATURES.write_text("")
     assert look("topbar", style="floating")["strips"] and not look("topbar", style="islands")["strips"]
 
