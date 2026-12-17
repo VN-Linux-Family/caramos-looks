@@ -17,6 +17,7 @@ const St = imports.gi.St;
 const Main = imports.ui.main;
 const {menuGroups} = require('./menugroups');
 const {everyday, recentRow} = require('./recent');
+const caramosSearch = require('./caramosSearch');
 
 const WIDTH = 624;
 const HEIGHT = 656;
@@ -609,20 +610,31 @@ var Launcher = class Launcher {
         this._rest = null;
     }
 
+    // The apps found the way CaramOS's classic Start Menu finds them (caramosSearch.js: words from their start,
+    // Vietnamese without its marks, the name first), then up to three apps to get from the App Center, under their
+    // own title ("any desk", "zalo", "photoshop"). A weak match among the apps gives way to a strong suggestion.
     _results(q) {
         this.view = 'search';
         this._clear();
-        const words = q.split(/\s+/);
-        const found = this.pool.filter(e => words.every(w => e.hay.includes(w)));
-        // Names that start with the first word first, apps before settings panes.
-        const rank = e => (fold(e.name).startsWith(words[0]) ? 0 : 2) + (e.settings ? 1 : 0);
-        found.sort((a, b) => rank(a) - rank(b));
-        if (!found.length) {
+        const entries = this.pool.map(e => caramosSearch.entryFor(e.app));  // each kept on its app
+        let found = caramosSearch.rank(q, entries).map(({entry, score}) => ({app: entry.app, score}));
+        const more = caramosSearch.appCenterApps(q, this.pool.map(e => e.name));
+        if (more.some(app => app.score >= caramosSearch.STRONG_SUGGESTION))
+            found = found.filter(e => e.score >= caramosSearch.WEAK_APP);
+        if (!found.length && !more.length) {
             this.body.add(new St.Label({style_class: 'caramos-ln-empty', text: tr('Không tìm thấy ứng dụng nào.',
                 'No apps found.')}), {x_fill: false, x_align: St.Align.MIDDLE});
             return;
         }
-        this._gridSoon(found.map(e => e.app));
+        if (!more.length) {
+            this._gridSoon(found.map(e => e.app));
+        } else {  // a short list: all at once, so the App Center's title stays under the apps
+            if (found.length) this._grid(found.map(e => e.app));
+            this.body.add(new St.Label({style_class: 'caramos-ln-title', text: caramosSearch.appCenterTitle(more)}),
+                          {x_fill: true});
+            this._grid(more);
+            this._fitLabels();
+        }
         this._select(0);
     }
 
