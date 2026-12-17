@@ -1017,7 +1017,7 @@ class Window(Adw.ApplicationWindow):
             page.add(g)
         m = mods[sel["use"]]
         # On Xfce neither the options nor the choices marked "xfce": false (engine.xfce_options keeps them at their defaults).
-        opts = [engine.xfce_option(o) if XFCE else o for o in m.get("options", [])
+        opts = [engine.xfce_option(o) if XFCE else o for o in engine.module_options(m)
                 if not (XFCE and engine.xfce_off(o)) and not o.get("hidden")]  # "hidden": a preset's alone
         basic = [o for o in opts if not o.get("advanced")]
         adv = [o for o in opts if o.get("advanced")]
@@ -1271,6 +1271,14 @@ class Window(Adw.ApplicationWindow):
         changes (_set)."""
         if XFCE and engine.not_applying({"applies": o.get("xfce_applies", {})}, sel):
             row.set_visible(False)  # "xfce_applies": not on Xfce with this (Whisker for CaramOS cổ điển's menu)
+            return row
+        if o.get("cannot"):  # a shared option this style cannot do (engine.module_options): greyed, and why
+            row.set_sensitive(False)
+            text = tr("{name} không có lựa chọn này").format(name=pick(o["cannot"]))
+            if hasattr(row, "set_subtitle"):
+                row.set_subtitle(text)
+            else:
+                row.set_tooltip_text(text)
             return row
         unmet = engine.not_applying(o, sel)
         if not unmet:

@@ -458,6 +458,9 @@ def clean(o, value, variant):
         if t == "switch":
             return value if isinstance(value, bool) else str(value).lower() in ("1", "true", "yes", "on")
         if t == "choice":
+            # "was": what a choice was before (the launcher's "Mở gần đây" was a switch: true is "show" now)
+            value = next((c["value"] for c in o["choices"] if any(value is w or (type(value) is type(w) and value == w)
+                                                                  for w in c.get("was", ()))), value)
             if isinstance(value, (int, float)) and not isinstance(value, bool):
                 value = json.dumps(value)  # --set cursor.size=48: the choices are words ("48"), the command line a number
             # "retired": values no longer offered that a look saved before still keeps (Ubuntu Sans, Phông chữ)
@@ -1624,6 +1627,19 @@ def xfce_off(x, have=None):
     return v is False or (isinstance(v, str) and v not in (plugin_features() if have is None else have))
 
 
+def module_options(m):
+    """A module's options as CaramOS Looks shows them: a shared one the module cannot do ("cannot": the Start menus'
+    "Số cột" on the Windows 11 Start) with "cannot": the module's name, greyed out with it; the choices it cannot do
+    ("cannot_choices") left out. Owner (17/12): nothing silently ineffective."""
+    no, hide = set(m.get("cannot", [])), m.get("cannot_choices", {})
+    out = []
+    for o in m.get("options", []):
+        if o["key"] in hide:
+            o = {**o, "choices": [c for c in o["choices"] if c["value"] not in hide[o["key"]]]}
+        out.append({**o, "cannot": m["name"]} if o["key"] in no else o)
+    return out
+
+
 def not_applying(o, chosen):
     """An option's "applies" ({option: [values]}: "Bo góc" only for "Một dải nổi") that the part's chosen options do
     not meet: {option: [values]}, {} when it applies. CaramOS Looks greys such an option out (it changes nothing)."""
@@ -1881,16 +1897,26 @@ def start_label(sel):
     return {"start": tr("Bắt đầu"), "apps": tr("Ứng dụng")}.get(sel["start-button"].get("label", "none"))
 
 
+# The Start menus' "Cỡ biểu tượng" (small, normal, large; shared since 17/12) on the launcher, by its view: the sizes
+# launcher-1 takes. Pixel sizes a look saved before ("retired") are as they were.
+LN_ICON = {"grid": {"small": 32, "normal": 48, "large": 64}, "list": {"small": 16, "normal": 24, "large": 32}}
+LN_COLUMNS = (1, 8)  # what launcher.js and launcher-1 take; "Số cột" goes to 9 for Launchpad
+
+
 def launcher_options(sel):
-    """{launcher-1 property: value} of the launcher's options that are not at their default; {} for another menu."""
+    """{launcher-1 property: value} of the launcher's options that are not at their default; {} for another menu.
+    "system" (Mặc định của menu) is the launcher's own: a grid, normal size, "Mở gần đây" shown."""
     sm = sel["start-menu"]
     if sm["use"] != "launcher":
         return {}
-    icon = sm.get("icon_size", "auto")
-    out = {"view": sm.get("view", "grid"), "columns": int(sm.get("columns", 5)),
-           "icon-size": None if icon == "auto" else 0 if icon == "none" else int(icon),
-           "place": sm.get("place", "corner"), "size": sm.get("size", "normal"),
-           "show-recent": bool(sm.get("recent", True)),
+    view = "list" if sm.get("view") == "list" else "grid"
+    icon = sm.get("icon_size", "system")
+    icon = None if icon in ("system", "auto") else 0 if icon == "none" else LN_ICON[view][icon] if icon in \
+        LN_ICON[view] else int(icon)
+    out = {"view": view, "columns": max(LN_COLUMNS[0], min(LN_COLUMNS[1], int(sm.get("columns", 5)))),
+           "icon-size": icon, "place": sm.get("place", "corner"),
+           "size": "normal" if sm.get("size", "system") == "system" else sm["size"],
+           "show-recent": sm.get("recent", "system") != "hide",
            "groups": "flat" if sm.get("flat") else sm.get("groups", "folders"),
            "opacity": 100 - int(sm.get("transparency", 0))}
     # A list: its columns always, as many as picked (1 unless picked, module.json's default_by): launcher-1's plugin
@@ -1929,7 +1955,8 @@ def launchpad_options(sel):
     sm = sel["start-menu"]
     if sm["use"] != "launchpad":
         return {}
-    out = {"columns": int(sm.get("columns", 7)), "rows": int(sm.get("rows", 5)),
+    # "Số cột" (1 to 9, shared by the Start menus since 17/12): Launchpad takes 5 to 9 (XFCE_PAD_COLUMNS)
+    out = {"columns": max(5, int(sm.get("columns", 7))), "rows": int(sm.get("rows", 5)),
            "groups": "flat" if sm.get("flat") else "folders"}
     return {k: v for k, v in out.items() if v != LP_DEFAULTS[k]}
 
@@ -2233,6 +2260,8 @@ def files_look(sel):
 # "Menu CaramOS" (Cinnamenu on Cinnamon, Whisker on Xfce): its options picked, "system" (Như trong cài đặt) and "flat"
 # off leave the account's own menu settings (apply.set_menu_options, xfce.set_menu_options).
 CM_OPTIONS = ("view", "icon_size", "size", "recent", "flat")
+CM_VALUES = {"view": ("grid", "list"), "icon_size": ("small", "normal", "large"), "size": ("small", "normal", "large"),
+             "recent": ("show", "hide"), "flat": (True,)}
 
 
 def cinnamenu_options(sel):
@@ -2240,7 +2269,9 @@ def cinnamenu_options(sel):
     m = sel["start-menu"]
     if m["use"] != "cinnamenu":
         return {}
-    return {k: m[k] for k in CM_OPTIONS if m.get(k, "system") not in ("system", False)}
+    # Only values Cinnamenu has: one it cannot do (the launcher's "Không có" icons or 32 px, carried over when the menu
+    # changed) leaves its own setting.
+    return {k: m[k] for k in CM_OPTIONS if m.get(k, "system") in CM_VALUES[k]}
 
 
 # "Menu CaramOS" on Xfce with launcher-3 (2.16.0): caramos-launcher set out like Cinnamenu, a column of groups with
@@ -2262,7 +2293,7 @@ def cinnamenu_xfce(sel):
     if view == "list":
         out["view"] = "list"
         del out["columns"]  # a list: one column (launcher-3)
-    if m.get("icon_size", "system") != "system":
+    if m.get("icon_size", "system") in XFCE_CM_ICON[view]:
         out["icon-size"] = XFCE_CM_ICON[view][m["icon_size"]]
     if m.get("size", "system") != "system":
         out["size"] = m["size"]

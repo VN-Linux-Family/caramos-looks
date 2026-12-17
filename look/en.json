@@ -82,6 +82,7 @@
  "Không đổi được hiệu ứng chuyển động, xem nhật ký": "Could not change the motion effects, see the log",
  "Không đổi được kiểu này. Lúc khác mở CaramOS Looks để chọn lại.": "Could not switch to this look. Open CaramOS Looks later to pick it again.",
  "Khế tĩnh": "Still star fruit",
+ "{name} không có lựa chọn này": "{name} does not have this option",
  "Khế động": "Animated star fruit",
  "Kiểm tra driver": "Check drivers",
  "Kiểu": "Style",

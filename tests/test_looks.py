@@ -1089,7 +1089,9 @@ def test_menu_caramos_options(tmp_path, monkeypatch):
     grid), only while picked: the account's own comes back after, unless changed in the menu's settings meanwhile."""
     import apply
     opts = {o["key"]: o for o in MODS["start-menu"]["cinnamenu"]["options"]}
-    assert list(opts) == ["view", "icon_size", "size", "recent", "flat", "xfce_menu"]  # the last hidden (Xfce)
+    # "Số cột" and "Độ trong suốt", shared by the Start menus (17/12), greyed: Cinnamenu cannot; "xfce_menu" hidden
+    assert list(opts) == ["view", "icon_size", "size", "recent", "xfce_menu", "columns", "transparency", "flat"]
+    assert MODS["start-menu"]["cinnamenu"]["cannot"] == ["columns", "transparency"]
     assert all(opts[k]["default"] == "system" and opts[k]["choices"][0]["value"] == "system"
                for k in ("view", "icon_size", "size", "recent"))
     assert opts["flat"]["default"] is False and opts["flat"]["advanced"]
@@ -1123,6 +1125,67 @@ def test_menu_caramos_options(tmp_path, monkeypatch):
     apply.set_menu_options(None)
     assert cm == {**own, "custom-menu-width": 700}
     assert not apply.LOOK_SET.exists()
+
+START_SHARED = ("view", "columns", "icon_size", "size", "recent", "transparency", "flat")
+
+
+def test_the_start_menus_share_one_set_of_options():
+    """Owner (17/12): "làm hết, làm kỹ". The four Start menus said "Kiểu menu" here and "Kiểu bảng" there, "Số cột" 1-8
+    (default 5) or 5-9 (7), "Gần đây" a choice or a switch. Now one set, the same key, name, choices and range in each;
+    a menu that cannot do one shows it greyed with why (engine.module_options, "cannot"). A value set in one menu
+    stays for the next (Kiểu menu: Danh sách); every look's menu as before; a look saved before reads as it was."""
+    menus = MODS["start-menu"]
+    same = ("type", "label", "choices", "min", "max", "unit", "advanced", "retired")
+    for key in START_SHARED:
+        shapes = {json.dumps({k: o.get(k) for k in same}, sort_keys=True, ensure_ascii=False)
+                  for m in menus.values() for o in m["options"] if o["key"] == key}
+        assert len(shapes) == 1, key
+        assert all(key in [o["key"] for o in m["options"]] for m in menus.values()), key
+    by = {o["key"]: o for o in menus["launcher"]["options"]}
+    assert (by["view"]["label"]["vi"], by["size"]["label"]["vi"]) == ("Kiểu menu", "Cỡ menu")
+    assert (by["columns"]["min"], by["columns"]["max"]) == (1, 9) and by["recent"]["type"] == "choice"
+    assert {mid: m.get("cannot", []) for mid, m in menus.items()} == {
+        "cinnamenu": ["columns", "transparency"], "launcher": [],
+        "launchpad": ["view", "icon_size", "size", "recent", "transparency"], "win11": list(START_SHARED)}
+    shown = {o["key"]: o for o in engine.module_options(menus["win11"])}
+    assert all(shown[k]["cannot"] == menus["win11"]["name"] for k in START_SHARED)
+    assert not shown["pin_rows"].get("cannot")
+    cm = {o["key"]: o for o in engine.module_options(menus["cinnamenu"])}
+    assert "none" not in [c["value"] for c in cm["icon_size"]["choices"]]
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert "for o in engine.module_options(m)" in src and 'tr("{name} không có lựa chọn này")' in src
+    # Every look, and each menu at its defaults on it, makes the menu it made before (the defaults are "Mặc định
+    # của menu": the launcher's grid, normal size, recent apps shown).
+    for pid, variant in itertools.product(PRESETS, VARIANTS):
+        for mid in menus:
+            chosen = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
+            chosen["start-menu"] = {"use": mid, **({"xfce_menu": "whisker"} if pid == "caramos-classic" else {})}
+            sel = engine.resolve(MODS, chosen, variant)
+            assert engine.launcher_options(sel) == engine.launchpad_options(sel) == engine.winstart_options(sel) == \
+                engine.cinnamenu_options(sel) == {}, (pid, mid)
+    # A value carried to another menu: done where it can, its own setting where not.
+    sel = engine.resolve(MODS, {"start-menu": {"use": "launcher", "view": "list", "icon_size": "small", "size": "large",
+                                               "recent": "hide", "columns": 9}}, "light")
+    assert engine.launcher_options(sel) == {"view": "list", "columns": 8, "icon-size": 16, "size": "large",
+                                            "show-recent": False}
+    sel["start-menu"]["use"] = "cinnamenu"
+    assert engine.cinnamenu_options(sel) == {"view": "list", "icon_size": "small", "size": "large", "recent": "hide"}
+    sel["start-menu"].update(use="launchpad", columns=3)
+    assert engine.launchpad_options(sel) == {"columns": 5}
+    sel["start-menu"].update(use="cinnamenu", icon_size="none")
+    assert "icon_size" not in engine.cinnamenu_options(sel)
+    sel["start-menu"].update(use="launcher", view="grid", icon_size="large")
+    assert engine.launcher_options(sel)["icon-size"] == 64
+    # A look saved before: the launcher's "Mở gần đây" was a switch, its icon sizes pixels.
+    old = {"use": "launcher", "view": "grid", "recent": False, "icon_size": "32", "size": "normal"}
+    raw = json.dumps({"schema": 1, "kind": "caramos-look", "variant": "light", "modules": {"start-menu": old}})
+    look, dropped = engine.read_look_json(raw.encode(), MODS)
+    assert dropped == [] and look["modules"]["start-menu"]["recent"] == "hide"
+    assert engine.launcher_options(look["modules"]) == {"icon-size": 32, "show-recent": False}
+    assert engine.resolve(MODS, {"start-menu": {**old, "recent": True}}, "light")["start-menu"]["recent"] == "show"
+    jsonschema = pytest.importorskip("jsonschema")
+    check = jsonschema.Draft202012Validator(json.loads((ROOT / "schema/look-1.json").read_text(encoding="utf-8")))
+    assert not list(check.iter_errors(json.loads(raw)))
 
 
 def test_desktop_icon_size(tmp_path, monkeypatch):
