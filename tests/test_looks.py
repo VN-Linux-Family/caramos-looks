@@ -5811,16 +5811,15 @@ def test_an_island_under_the_pointer_on_xfce_is_a_soft_glow():
 
 def test_the_windows_bar_takes_big_icons_and_grows_with_them():
     """Owner (17/12): on the Windows look the icons stayed small (32 px at most, on a 48 px bar). Now up to 48 px;
-    the bar is then at least the icons and 12 px tall (36 px with the 24 px icons, its lowest)."""
+    the bar is then at least the icons and 12 px tall (36 px with the 24 px icons, its lowest). The height chosen
+    stays as it was: smaller icons again give the bar its own height back."""
     mods = engine.load_modules()
     icon = next(o for o in mods["taskbar"]["bar"]["options"] if o["key"] == "icon")
     assert icon["max"] == 48
-    sel = engine.resolve(mods, {"taskbar": {"use": "bar", "icon": 48}}, "dark")
-    assert sel["taskbar"]["height"] == 60
-    sel = engine.resolve(mods, {"taskbar": {"use": "bar", "icon": 24, "height": 40}}, "dark")
-    assert sel["taskbar"]["height"] == 40
-    sel = engine.resolve(mods, {"taskbar": {"use": "bar", "icon": 40, "height": 40}}, "dark")
-    assert sel["taskbar"]["height"] == 52
+    for icon, height, shown in ((48, 48, 60), (24, 40, 40), (40, 40, 52), (24, 48, 48)):
+        sel = engine.resolve(mods, {"taskbar": {"use": "bar", "icon": icon, "height": height}}, "dark")
+        assert sel["taskbar"]["height"] == height
+        assert engine.layout(mods, sel)["panels-height"][0] == f"1:{shown}", icon
 
 
 def test_the_right_corner_grows_with_the_icons():
@@ -5847,3 +5846,19 @@ def test_the_start_button_among_the_apps_is_as_big_as_they_are():
         assert engine.build_look(MODS, sel, "dark", orig, None)["menu"]["menu-icon-size"] == icon
     sel = engine.resolve(MODS, {**p["modules"], "taskbar": {**p["modules"]["taskbar"], "start_place": "left"}}, "dark")
     assert engine.build_look(MODS, sel, "dark", orig, None)["menu"]["menu-icon-size"] == 24
+
+
+def test_a_task_button_is_never_taller_than_the_bar():
+    """Owner (17/12): on the Windows look with 40 px icons the icons sat low. The taskbar's buttons were the icon and
+    14 px tall (54 px), and with the bar CSS's 4 px above and below taller than the 52 px bar. Now no taller than the
+    bar less 8 px, never less than the icon."""
+    import apply
+    check = f"""
+const global = {{ui_scale: 1}};
+const run = (iconSize, panelHeight) => {{ const self = {{actor: {{}}, iconSize}};
+  (function () {{ {apply.GWL_HEIGHT.replace('this.', 'self.')} }})(); return self.actor.height; }};
+console.log(JSON.stringify([run(24, 48), run(40, 52), run(48, 60), run(60, 52)]));"""
+    check = check.replace("this.", "self.")
+    r = subprocess.run(["node", "-e", check], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [38, 43, 51, 60]
