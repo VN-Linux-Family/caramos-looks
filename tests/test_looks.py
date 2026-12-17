@@ -4508,6 +4508,25 @@ def test_sliders_say_what_they_set_and_the_top_bar_has_one_kieu(monkeypatch):
     assert named == [([Gtk.AccessibleProperty.LABEL], ["Cỡ biểu tượng"])]
 
 
+def test_an_apply_that_failed_says_so(monkeypatch):
+    """An apply the engine could not do: its toast with the engine's last lines ("Xem lỗi"), and Áp dụng to try again.
+    It raised NameError instead (17/12), so neither came and the window stayed "Đang áp dụng…"."""
+    import customize
+    page = _window_logic("win-light", engine.load_preset("win-light")["modules"])
+    page.applied, page.keep_timer, page.auto_timer, page.auto_applying, page.hand = {}, 0, 0, False, {}
+    page.dirty, page.applying = True, False
+    page.manifest, page.online = None, None
+    failed, synced = [], []
+    page._failed = lambda title, err: failed.append((title, err))
+    page._sync_buttons = lambda: synced.append(1)
+    page._waits_for_button = lambda: True
+    page.status = types.SimpleNamespace(set_label=lambda _t: None)
+    page._run_engine = lambda args, data, status, done, command=None: done(1, "boom")
+    monkeypatch.setattr(customize.engine, "big_change", lambda *_a: False)
+    page._apply(None)
+    assert failed == [("Không áp dụng được", "boom")] and synced and page.dirty
+
+
 def test_quick_patch_keeps_hidden_rows_hidden(copies):
     """The quick layout only moves the Control Center's own rows: a row that hides itself (no backlight: no
     brightness; no DDC monitor) stays hidden, and the rows the inline panels open under stay the ones they know."""

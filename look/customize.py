@@ -1839,7 +1839,7 @@ class Window(Adw.ApplicationWindow):
             elif code == engine.MISSING_FILE:
                 self.toasts.add_toast(Adw.Toast(title=tr("CaramOS Looks thiếu tệp. Bạn cài lại CaramOS Looks rồi thử lại."), timeout=8))
             elif code != 0:
-                self._failed(tr("Không áp dụng được"), _err)
+                self._failed(tr("Không áp dụng được"), err)
             else:
                 self.applied = data
                 self.file_banner.set_revealed(False)
