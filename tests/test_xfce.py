@@ -1778,6 +1778,25 @@ def test_the_control_centers_time_is_bold_as_on_cinnamon(xf):
     assert at not in xf.own
 
 
+def test_the_clock_comes_after_the_control_center_where_cinnamon_has_it(xf):
+    """On Xfce the clock is the Control Center's own (plugin-5), which packed the time before the status icons:
+    "23:59 mạng loa" where Cinnamon shows "mạng loa 23:59" (the Windows bar, the Dock's and Unity's top bar).
+    "clock-last" (clock-last, xfce4-caramos-plugin) packs it after them where the look's zone has the clock after the
+    Control Center; CaramOS's own looks keep the time first. Nothing without the feature."""
+    def last(pid):
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        return engine.xfce_look(MODS, sel, "light", {}, "")["clock-last"]
+    pids = ("win-light", "mac-light", "unity-light", "caramos", "caramos-classic")
+    assert all(last(p) is None for p in pids)
+    engine.PLUGIN_FEATURES.write_text("clock-last\n")
+    assert [last(p) for p in pids] == [True, True, True, None, None]
+    at = ("xfce4-panel", "/plugins/plugin-5/clock-last")
+    xfce.write_clock_last(True)
+    assert xf.own[at] in (True, "true")
+    xfce.write_clock_last(None)
+    assert at not in xf.own
+
+
 def test_caramos_classic_gets_back_the_accounts_dock_pins(xf, monkeypatch):
     """CaramOS cổ điển has no pins of its own: the dock gets the account's from before the first look (orig "pins"),
     never those the look before left (seen 16/12: mac, then classic kept mac's nine pins). The same from every look."""

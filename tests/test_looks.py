@@ -6995,11 +6995,13 @@ def test_every_block_has_the_same_options():
     m = MODS["taskbar"]["blocks"]
     by = {o["key"]: o for o in m["options"]}
     common = ("place", "color", "transparency", "radius", "icon", "border", "border_color", "glass")
+    # what Xfce can do may differ by block (the tray's place, Start's corners: "xfce", "xfce_why"; design, section 7)
+    own = ("key", "default", "block", "applies", "xfce", "xfce_why")
     for part in common:
-        first = {k: v for k, v in by[f"start_{part}"].items() if k not in ("key", "default", "block", "applies")}
+        first = {k: v for k, v in by[f"start_{part}"].items() if k not in own}
         for b in ("apps", "tray"):
             o = by[f"{b}_{part}"]
-            assert {k: v for k, v in o.items() if k not in ("key", "default", "block", "applies")} == first, o["key"]
+            assert {k: v for k, v in o.items() if k not in own} == first, o["key"]
     assert all(o.get("block") in (None, *engine.BLOCKS) for o in m["options"])
     assert m.get("hidden") is True  # not a style among the others: the page in blocks comes with its own PR
 
@@ -7252,3 +7254,34 @@ def test_the_sidebar_names_a_changed_taskbar_tuy_chinh():
     tb = engine.resolve(MODS, engine.load_preset("win-dark")["modules"], "dark")["taskbar"]
     assert shim._summary("taskbar", tb) == "Dải liền"
     assert shim._summary("taskbar", {**tb, "pad": tb["pad"] + 2}) == "Tùy chỉnh"
+
+
+def test_on_xfce_the_taskbar_page_greys_what_xfce_cannot_do_and_says_why():
+    """Design, section 7: what Xfce cannot do is greyed with its reason, never hidden (it was hidden before). Every
+    such option of the taskbar in blocks says why; the tray's own place and Hôm nay's say where they stay."""
+    m = MODS["taskbar"]["blocks"]
+    off = [o for o in m["options"] if engine.xfce_off(o, set())]
+    assert {"start_glass", "tray_place", "today_place", "tray_split", "tray_radius"} <= {o["key"] for o in off}
+    assert all(o.get("xfce_why", {}).get("vi") and o["xfce_why"].get("en") for o in off if o.get("xfce") is False)
+    assert "tray_icon" not in {o["key"] for o in off}  # Xfce's tray follows it (xfce_layout's "tray")
+    page, shim, widgets, Adw, Gtk = taskbar_page({"taskbar": {"use": "blocks"}}, xfce=True)
+    tray, = [e for e in widgets(Adw.ExpanderRow) if e.get_title() == "Khay"]
+    rows = {r.get_title(): r for r in widgets(Adw.PreferencesRow) if r.get_ancestor(Adw.ExpanderRow) is tray}
+    place = rows["Chỗ trên thanh"]
+    assert not place.get_sensitive() and place.get_visible()
+    assert place.get_subtitle() == "Trên Xfce khay luôn ở cuối thanh."
+    assert rows["Cỡ biểu tượng"].get_sensitive()
+
+
+def test_xfces_tray_icons_follow_the_trays_size():
+    """#229 for the taskbar in blocks: Xfce's tray icons are the tray block's size as Cinnamon draws them (16 up to
+    18, then 2 less), every preset as before."""
+    p = engine.load_preset("win-light")
+    sel = engine.resolve(MODS, p["modules"], "light")
+    for icon, want in ((16, 16), (18, 16), (24, 22), (32, 30)):
+        s = {**sel, "taskbar": {**sel["taskbar"], "tray_icon": icon}}
+        assert {x["tray"] for x in engine.xfce_layout(MODS, s) if x["slot"] == "taskbar"} == {want}
+    for pid in ("caramos", "caramos-classic", "mac-light", "win-dark", "unity-light"):
+        p = engine.load_preset(pid)
+        s = engine.resolve(MODS, p["modules"], p["variant"])
+        assert engine.xfce_layout(MODS, s) == engine.xfce_layout(MODS, engine.legacy_sel(MODS, s, p["variant"])), pid
