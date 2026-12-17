@@ -827,7 +827,11 @@ def xfce_dock_marks(mods, sel, variant, panels):
     """{"active", "open": (the drawing of docklike's mark, its width)} when the look draws them (a strip off the screen's edge
     holds the dock), else None."""
     made = xfce_strips(mods, sel, variant, panels)
-    if not any(made[n]["inset"] and XFCE_ITEMS["tasks"] in panels[n]["plugins"] for n in made):
+
+    def held(n):  # the bar's plugins, and those of its middle in a panel of its own over it (xfce_layout)
+        return panels[n]["plugins"] + [i for p in panels if p["slot"] == panels[n]["slot"] and p.get("struts") is False
+                                       for i in p["plugins"]]
+    if not any(made[n]["inset"] and XFCE_ITEMS["tasks"] in held(n) for n in made):
         return None
     import wallimg
     palette = mods["windows"][sel["windows"]["use"]]["palette"][variant]
@@ -1459,21 +1463,24 @@ def xfce_layout(mods, sel, pins=None):
             panels.append({**base, "position": {"bottom": 10, "top": 9}.get(side, XFCE_EDGES[side]), "length": 1,
                            "plugins": ids["left"] + ids["center"] + ids["right"]})
         else:
-            # Expanding separators push the zones apart; with one on each side the middle zone sits near the middle
-            # (xfce4-panel has no centred zone: it is off by half the difference of the two sides' widths).
-            # The clock in the middle (clock_place) is a see-through panel of its own over the bar, in the middle of
-            # its edge: in the bar it would sit off the middle as the zones do.
-            middle = ids["center"] == [XFCE_CLOCK] and side in ("bottom", "top")
+            # xfce4-panel has no centred zone: with expanding separators the middle zone is off by half the
+            # difference of the two sides' widths (owner 17/12: the CaramOS look's apps sat 120 px left of the middle,
+            # the islands' did not). So the middle zone (the apps, or the clock of clock_place) is a see-through panel
+            # of its own over the bar, in the middle of its edge, as the islands have it.
+            # Not the window names' list (labels): it takes the room there is, a panel as long as its items would
+            # squeeze it.
+            middle = bool(ids["center"]) and side in ("bottom", "top") and XFCE_TASKLIST not in ids["center"]
             plugins = list(ids["left"])
             for z in ("center", "right") if not middle else ("right",):
                 if ids[z]:
                     plugins += [next(seps)] + ids[z]
             panels.append({**base, "position": XFCE_EDGES[side], "length": 100, "plugins": plugins})
             if middle:
-                panels.append({**base, "position": {"bottom": 10, "top": 9}[side], "length": 1, "plugins": [XFCE_CLOCK],
-                               "background": [0.0, 0.0, 0.0, 0.0], "fill": [0.0, 0.0, 0.0, 0.0], "struts": False,
-                               "own": [x for x in own if x[0] == XFCE_CLOCK]})
-                panels[-2]["own"] = [x for x in own if x[0] != XFCE_CLOCK]
+                here = [x for x in own if x[0] in ids["center"]]
+                panels.append({**base, "position": {"bottom": 10, "top": 9}[side], "length": 1,
+                               "plugins": ids["center"], "background": [0.0, 0.0, 0.0, 0.0],
+                               "fill": [0.0, 0.0, 0.0, 0.0], "struts": False, **({"own": here} if here else {})})
+                panels[-2]["own"] = [x for x in own if x[0] not in ids["center"]]
                 if not panels[-2]["own"]:
                     del panels[-2]["own"]
     return panels
