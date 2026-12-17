@@ -947,7 +947,7 @@
         "icon": {
          "type": "integer",
          "minimum": 16,
-         "maximum": 32
+         "maximum": 48
         },
         "align": {
          "enum": [
