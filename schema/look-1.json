@@ -651,13 +651,37 @@
        "additionalProperties": false,
        "properties": {
         "use": {
-         "const": "caramos"
+         "const": "khe"
         },
         "button": {
          "enum": [
           "shown",
           "hidden"
          ]
+        },
+        "icon": {
+         "enum": [
+          "caramos",
+          "khe-spin",
+          "khe-color",
+          "khe-mono",
+          "khe-outline",
+          "khe-circle",
+          "glass-1",
+          "glass-2",
+          "glass-3",
+          "square-1",
+          "square-2",
+          "square-3",
+          "square-dark-1",
+          "square-dark-2",
+          "custom"
+         ]
+        },
+        "size": {
+         "type": "integer",
+         "minimum": 14,
+         "maximum": 40
         },
         "label": {
          "enum": [
@@ -676,7 +700,7 @@
        "additionalProperties": false,
        "properties": {
         "use": {
-         "const": "khe"
+         "const": "caramos"
         },
         "button": {
          "enum": [
@@ -686,6 +710,7 @@
         },
         "icon": {
          "enum": [
+          "caramos",
           "khe-spin",
           "khe-color",
           "khe-mono",
