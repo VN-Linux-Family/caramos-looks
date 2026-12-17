@@ -786,7 +786,9 @@ class Window(Adw.ApplicationWindow):
             slots = page_slots(row.key)
             for slot in slots:
                 self._slot_page(page, slot, SLOT_INFO[slot][0] if len(slots) > 1 else None)
-            self.content_page.set_title(PAGE_TITLES.get(row.key, SLOT_INFO[row.key][0]))
+            title = PAGE_TITLES.get(row.key, SLOT_INFO[row.key][0])
+            page.add(self._reset_group(slots, title))
+            self.content_page.set_title(title)
         if self.locked and row.key != "machine":
             self._lock_page(page)
         # Not on Mọi tài khoản: an admin's password still changes everything there (its own words say so).
@@ -999,6 +1001,76 @@ class Window(Adw.ApplicationWindow):
         if not opts and len(mods) <= 1 and slot != "windows":
             g = Adw.PreferencesGroup(description=tr("Phần này không có gì để chỉnh."))
             page.add(g)
+
+    # ------------------------------------------------------------ Đặt lại phần này
+    def _reset_base(self):
+        """(the parts of the look picked, its name), what "Đặt lại phần này" goes back to; (None, None) without a look
+        (a file's parts of its own): then a part's module with its defaults."""
+        p = self.presets.get(self.state["preset"] or "")
+        if not p:
+            return None, None
+        return (engine.own_modules(p["modules"]) if p.get("restore") else p["modules"]), bare(pick(p["name"]))
+
+    def _reset_target(self, slot):
+        """A part as "Đặt lại phần này" gives it back: the look's, or its module's defaults."""
+        base, _name = self._reset_base()
+        if base is None:
+            base = {slot: {"use": self._sel()[slot]["use"]}}
+        return engine.resolve(self.mods, base, self.state["variant"])[slot]
+
+    def _is_reset(self, slots):
+        sel = self._sel()
+        return all(sel[s] == self._reset_target(s) for s in slots)
+
+    def _reset_group(self, slots, title):
+        """Owner (17/12), UX review: a way back from a part changed too far, at the foot of its page: the part as the
+        look picked has it (both parts of Ngày giờ), the other parts as they are. Its toast has "Hoàn tác"."""
+        _base, name = self._reset_base()
+        done = self._is_reset(slots)
+        if name:
+            line = (tr("Đang như {name}") if done else tr("Về như {name}")).format(name=name)
+        else:
+            line = tr("Đang là mặc định của phần này") if done else tr("Về mặc định của phần này")
+        row = Adw.ActionRow(title=tr("Đặt lại phần này"), subtitle=line, use_markup=False)
+        btn = Gtk.Button(label=tr("Đặt lại"), valign=Gtk.Align.CENTER, sensitive=not done)
+        btn.connect("clicked", lambda _b: self._reset_part(slots, title))
+        row.add_suffix(btn)
+        row.set_activatable_widget(btn)
+        g = Adw.PreferencesGroup()
+        g.add(row)
+        return g
+
+    def _reset_part(self, slots, title):
+        base, _name = self._reset_base()
+        before = {s: json.loads(json.dumps(self.state["modules"].get(s))) for s in slots}
+        edited = self.state["edited"]
+        for s in slots:
+            if base is None:
+                self.state["modules"][s] = {"use": self._sel()[s]["use"]}
+            elif s in base:
+                self.state["modules"][s] = json.loads(json.dumps(base[s]))
+            else:
+                self.state["modules"].pop(s, None)
+        self._parts_changed(base is not None and engine.resolve(self.mods, base, self.state["variant"]) != self._sel()
+                            or base is None and edited)
+        toast = Adw.Toast(title=tr("Đã đặt lại {part}").format(part=title), button_label=tr("Hoàn tác"), timeout=8)
+        toast.connect("button-clicked", lambda _t: self._unreset_part(before, edited))
+        self.toasts.add_toast(toast)
+
+    def _unreset_part(self, before, edited):
+        """The toast's Hoàn tác: the parts as they were before "Đặt lại phần này"."""
+        for s, chosen in before.items():
+            if chosen is None:
+                self.state["modules"].pop(s, None)
+            else:
+                self.state["modules"][s] = chosen
+        self._parts_changed(edited)
+
+    def _parts_changed(self, edited):
+        self._changed()
+        self.state["edited"] = edited
+        self._refresh_sidebar()
+        GLib.idle_add(lambda: self._rerender() and False)
 
     def _motion_group(self):
         """Hiệu ứng chuyển động (design 7.21): of this machine, not of the look, so it changes at once, without

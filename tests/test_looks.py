@@ -4143,6 +4143,67 @@ def test_an_options_description_is_its_rows_subtitle():
     assert not row.get_sensitive() and row.get_subtitle() == "Chỉ dùng khi chọn Dáng: Tròn"
 
 
+def _window_logic(preset, modules):
+    """CaramOS Looks' window methods on a look, without GTK: what changes the look, not what draws it (recorded)."""
+    import customize
+
+    class Page:
+        pass
+    for name, f in vars(customize.Window).items():
+        if name.startswith("_") and not name.startswith("__"):
+            setattr(Page, name, f)
+    page = Page()
+    page.mods = MODS
+    page.presets = {p.stem: engine.load_preset(p.stem) for p in sorted(engine.PRESETS.glob("*.json"))}
+    page.state = {"preset": preset, "variant": "light", "modules": json.loads(json.dumps(modules)), "edited": True}
+    page.calls, page.toasted = [], []
+    page._changed = lambda: page.calls.append("changed")
+    page._refresh_sidebar = lambda: None
+    page._rerender = lambda: page.calls.append("rerender")
+    page.toasts = type("Toasts", (), {"add_toast": lambda _s, t: page.toasted.append(t)})()
+    return page
+
+
+def test_a_part_resets_to_the_looks_own_and_back():
+    """Owner (17/12), UX review: "Đặt lại phần này" at the foot of a part's page gives the part back as the look picked
+    has it (the module's defaults without one), the other parts as they are; its toast's "Hoàn tác" brings back what
+    was there. A page of two parts (Ngày giờ) resets both."""
+    win = engine.load_preset("win-light")
+    mine = json.loads(json.dumps(win["modules"]))
+    mine["taskbar"] = {"use": "dock", "size": 40}
+    mine["clock"] = {"use": "clock", "format": "%H:%M", "seconds": True}
+    mine["today"] = {"use": "none"}
+    page = _window_logic("win-light", mine)
+    assert not page._is_reset(["taskbar"]) and page._reset_base()[1] == "Kiểu Windows"
+    page._reset_part(["taskbar"], "Thanh tác vụ")
+    assert page._sel()["taskbar"] == engine.resolve(MODS, win["modules"], "light")["taskbar"]
+    assert page._sel()["clock"]["seconds"]  # the other parts stay
+    assert page._is_reset(["taskbar"]) and page.state["edited"]  # the clock is still the user's
+    toast = page.toasted[-1]
+    assert toast.get_title() == "Đã đặt lại Thanh tác vụ" and toast.get_button_label() == "Hoàn tác"
+    toast.emit("button-clicked")
+    assert page.state["modules"]["taskbar"] == {"use": "dock", "size": 40} and page.state["edited"]
+    page._reset_part(["clock", "today"], "Ngày giờ")
+    page._reset_part(["taskbar"], "Thanh tác vụ")
+    assert page._sel() == engine.resolve(MODS, win["modules"], "light") and not page.state["edited"]
+    assert page.calls.count("changed") == 4
+    # No look (a file of parts of its own): the part's module with its defaults.
+    page = _window_logic(None, {"taskbar": {"use": "dock", "size": 40}})
+    assert page._reset_base() == (None, None)
+    page._reset_part(["taskbar"], "Thanh tác vụ")
+    assert page._sel()["taskbar"] == engine.resolve(MODS, {"taskbar": {"use": "dock"}}, "light")["taskbar"]
+    # CaramOS cổ điển: its own parts, then nothing edited (it is CaramOS's own look again).
+    own = engine.load_preset(engine.CLASSIC)
+    mine = json.loads(json.dumps(engine.own_modules(own["modules"])))
+    mine["cursor"] = {"use": next(m for m in MODS["cursor"] if m != own["modules"]["cursor"]["use"])}
+    page = _window_logic(engine.CLASSIC, mine)
+    page._reset_part(["cursor"], "Con trỏ chuột")
+    assert page._sel() == engine.resolve(MODS, engine.own_modules(own["modules"]), "light")
+    assert not page.state["edited"]
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert "page.add(self._reset_group(slots, title))" in src
+
+
 def test_quick_patch_keeps_hidden_rows_hidden(copies):
     """The quick layout only moves the Control Center's own rows: a row that hides itself (no backlight: no
     brightness; no DDC monitor) stays hidden, and the rows the inline panels open under stay the ones they know."""
