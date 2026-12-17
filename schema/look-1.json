@@ -1498,7 +1498,7 @@
         },
         "apps_active_color": {
          "type": "string",
-         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+         "pattern": "^(#[0-9a-fA-F]{6}|auto|none)$"
         },
         "apps_mark_color": {
          "type": "string",
@@ -1569,7 +1569,7 @@
         },
         "tray_pill_color": {
          "type": "string",
-         "pattern": "^(#[0-9a-fA-F]{6}|auto)$"
+         "pattern": "^(#[0-9a-fA-F]{6}|auto|none)$"
         },
         "tray_clock": {
          "enum": [

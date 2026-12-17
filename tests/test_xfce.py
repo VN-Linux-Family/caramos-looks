@@ -452,7 +452,7 @@ def test_window_names_on_the_xfce_bar(xf, monkeypatch, tmp_path):
 
     def look(labels, pins):
         modules = json.loads(json.dumps(p["modules"]))
-        modules["taskbar"]["labels"] = labels
+        modules["taskbar"]["apps_labels"] = labels  # the taskbar in blocks: the apps' own
         sel = engine.resolve(MODS, modules, "light")
         return engine.xfce_look(MODS, sel, "light", orig, engine.compose_xfce(MODS, sel, "light", None, pins), pins)
 
@@ -1082,12 +1082,12 @@ def test_no_box_behind_the_control_center_on_a_bar_the_layer_paints():
         p = engine.load_preset(preset)
         mods = dict(p["modules"])
         if style:
-            mods["taskbar"] = {**mods["taskbar"], "style": style}
+            mods["taskbar"] = {"use": "shelf", "style": style}  # a look from before the blocks: the shelf's "3 đảo"
         variant = p.get("variant", "light")
         sel = engine.resolve(MODS, mods, variant)
         css = engine.compose_xfce(MODS, sel, variant)
         assert ("Control Center: the colour of its panel" in css) is fill, (preset, style)
-        if sel["taskbar"]["use"] == "shelf" and not style:
+        if engine.legacy_sel(MODS, sel, variant)["taskbar"]["use"] == "shelf" and not style:
             # The shapes on "Kệ liền" are its round pills only ("3 đảo": the islands of panel-islands.css).
             pills = css[css.index("#caramos-cc-indicator > box,"):]
             assert "border-radius: 16px;" in pills.split("}")[0]
@@ -1099,7 +1099,7 @@ def test_the_khe_is_36_px_on_the_xfce_shelf_as_on_cinnamon():
     p = engine.load_preset("caramos-dark")
     assert p["modules"]["start-button"]["size"] == 36
     for icon, scale in ((32, "1.125"), (24, "1.5")):
-        mods = {**p["modules"], "taskbar": {**p["modules"]["taskbar"], "icon": icon}}
+        mods = {**p["modules"], "taskbar": {**p["modules"]["taskbar"], "apps_icon": icon}}
         sel = engine.resolve(MODS, mods, "dark")
         css = engine.compose_xfce(MODS, sel, "dark")
         rule = css[css.index("#caramos-launcher-1 button image {"):]
@@ -1116,7 +1116,7 @@ def test_the_python_control_center_takes_the_shelfs_colour():
         p = engine.load_preset(preset)
         mods = dict(p["modules"])
         if style:
-            mods["taskbar"] = {**mods["taskbar"], "style": style}
+            mods["taskbar"] = {"use": "shelf", "style": style}  # a look from before the blocks: the shelf's "3 đảo"
         variant = p.get("variant", "light")
         sel = engine.resolve(MODS, mods, variant)
         css = engine.compose_xfce(MODS, sel, variant)
@@ -1246,7 +1246,7 @@ def test_the_dock_has_its_trash_on_xfce(xf):
         css = engine.compose_xfce(MODS, sel, "light")
         assert ("#launcher-230 button" in css) == (pid == "mac-light")
     sel = engine.resolve(MODS, {**engine.load_preset("mac-light")["modules"],
-                                "taskbar": {**engine.load_preset("mac-light")["modules"]["taskbar"], "trash": False}},
+                                "taskbar": {**engine.load_preset("mac-light")["modules"]["taskbar"], "apps_trash": False}},
                          "light")
     assert all(engine.XFCE_TRASH not in p["plugins"] for p in engine.xfce_layout(MODS, sel))
 
@@ -1622,7 +1622,8 @@ def test_the_workspaces_have_numbers_on_xfce(xf):
     (as many as there are) and gives the account's own names back with "Chấm", another look or CaramOS's own."""
     def look(kind, place="left"):
         modules = json.loads(json.dumps(engine.load_preset("win-light")["modules"]))
-        modules["taskbar"].update(workspaces_place=place, workspaces=kind)
+        # the taskbar in blocks: the switcher's place and its style
+        modules["taskbar"].update(workspaces=engine.WORKSPACES_PLACE[place], workspaces_style=kind)
         return engine.resolve(MODS, modules, "light")
     numbers = lambda sel: engine.xfce_look(MODS, sel, "light", {}, "")["workspace-numbers"]
     assert numbers(look("numbers")) and not numbers(look("dots")) and not numbers(look("numbers", "none"))
@@ -1648,7 +1649,10 @@ def test_the_workspaces_are_caramos_workspaces_with_the_plugin(xf):
     "Số" names no workspace (it draws its numbers). The pager, with its CSS and names, with an older plugin."""
     def look(kind, place="left", pid="win-light", slot="taskbar"):
         modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
-        modules[slot].update(workspaces_place=place, workspaces=kind)
+        if slot == "taskbar":  # the taskbar in blocks: the switcher's place and its style
+            modules[slot].update(workspaces=engine.WORKSPACES_PLACE[place], workspaces_style=kind)
+        else:
+            modules[slot].update(workspaces_place=place, workspaces=kind)
         return engine.resolve(MODS, modules, "light")
     own = lambda sel: [o for p in engine.xfce_look(MODS, sel, "light", {}, "")["panels"] for o in p.get("own", [])
                        if o[0] == engine.XFCE_PAGER]
@@ -1678,7 +1682,7 @@ def test_the_workspaces_are_caramos_workspaces_with_the_plugin(xf):
     # rule, as specific).
     engine.PLUGIN_FEATURES.write_text("workspaces-1\ncss-fallback\nclock-2\n")
     modules = json.loads(json.dumps(engine.load_preset("caramos")["modules"]))
-    modules["taskbar"]["clock_place"] = "center"
+    modules["taskbar"]["tray_clock"] = "center"
     css = engine.compose_xfce(MODS, engine.resolve(MODS, modules, "light"), "light")
     assert css.index("#caramos-clock-240 .caramos-cc-clock-label {") < css.index(
         "#caramos-clock-240 .caramos-cc-clock-lunar {")
@@ -1702,7 +1706,7 @@ def test_a_plugin_of_the_look_that_changes_kind_restarts_the_panel(xf, monkeypat
     monkeypatch.setattr(xfce, "start_panel", lambda: stops.append("start"))
     monkeypatch.setattr(xfce, "clear_of_bars", lambda edges: None)
     modules = json.loads(json.dumps(engine.load_preset("win-light")["modules"]))
-    modules["taskbar"].update(workspaces_place="left")
+    modules["taskbar"].update(workspaces="after-start")
     look = engine.xfce_look(MODS, engine.resolve(MODS, modules, "light"), "light", {}, "")
     xfce.write_panels(look["panels"], look["dock"])
     stops.clear()
@@ -1719,7 +1723,7 @@ def test_the_middle_clock_is_caramos_clock_with_the_plugin(xf):
     with its lunar date and calendar), as Cinnamon has it; Xfce's clock with an older plugin."""
     def middle(pid, **clock):
         modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
-        modules["taskbar"]["clock_place"] = "center"
+        modules["taskbar"]["tray_clock"] = "center"
         modules["clock"].update(clock)
         sel = engine.resolve(MODS, modules, "light")
         engine.compose(MODS, sel, "light", build=False)
@@ -1739,7 +1743,7 @@ def test_the_middle_clock_is_caramos_clock_with_the_plugin(xf):
     # status-2: the time stays in the status pill ("status-time" keep), the middle has the date and the lunar one.
     def status_time(pid, place="center"):
         modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
-        modules["taskbar"]["clock_place"] = place
+        modules["taskbar"]["tray_clock"] = "center" if place == "center" else "here"
         return engine.xfce_look(MODS, engine.resolve(MODS, modules, "light"), "light", {}, "")["status-time"]
     assert status_time("caramos") is None
     engine.PLUGIN_FEATURES.write_text("clock-1\nclock-2\nstatus-1\nstatus-2\n")
@@ -1898,7 +1902,7 @@ def test_the_right_side_pills_come_to_xfce_with_status_2(xf):
     its pills and of the tray's and Feedback & Help's; nothing without status-2."""
     def look(split):
         modules = json.loads(json.dumps(engine.load_preset("win-light")["modules"]))
-        modules["taskbar"]["right_split"] = split
+        modules["taskbar"]["tray_split"] = split
         sel = engine.resolve(MODS, modules, "light")
         return engine.xfce_look(MODS, sel, "light", {}, ""), engine.compose_xfce(MODS, sel, "light")
     got, css = look("each")
@@ -1938,7 +1942,7 @@ def test_today_starts_the_windows_bar_with_the_plugin(xf):
     assert panel["plugins"][0] == engine.XFCE_TODAY
     assert panel["plugins"].index(engine.XFCE_TODAY) < panel["plugins"].index(engine.XFCE_ITEMS["start"])
     assert [engine.XFCE_TODAY, "caramos-today", {}] in panel["own"]
-    sel, panel = bar(align="left")
+    sel, panel = bar(apps_place="left", start_place="left", today_place="tray")
     right = panel["plugins"][panel["plugins"].index(engine.XFCE_TODAY):]
     assert engine.XFCE_ITEMS["tray"] in right and engine.XFCE_ITEMS["start"] not in right
     sel, panel = bar(today="none")
@@ -2069,7 +2073,7 @@ def test_a_floating_bar_is_a_picture_xfce4_panel_paints(xf, monkeypatch):
     plain = look("taskbar")
     assert not plain["strips"] and all(not isinstance(p["background"], dict) for p in plain["panels"])
     assert engine.XFCE_WRAPPER_PLAIN not in engine.xfce_user_gtk("", plain)
-    floating = look("taskbar", float=8, radius=12)
+    floating = look("taskbar", float=8, bar_radius=12)
     bar = next(p for p in floating["panels"] if p["slot"] == "taskbar")
     picture = Image.open(bar["background"]["image"])
     assert floating["strips"] and picture.size == (1366, bar["size"]) == (1366, 64)
@@ -2084,14 +2088,14 @@ def test_a_floating_bar_is_a_picture_xfce4_panel_paints(xf, monkeypatch):
     assert floating["dock"]["indicator"] == floating["dock"]["inactive_indicator"] == "none"
     assert plain["dock"]["indicator"] != "none"
     assert "#XfcePanelWindowWrapper {" not in css.split("taskbar: bar")[1].split("/* =====")[0]
-    assert look("taskbar", glass="soft")["strips"]  # "Nhấn góc" alone: the strip at the screen's edges
+    assert look("taskbar", bar_glass="soft")["strips"]  # "Nhấn góc" alone: the strip at the screen's edges
     engine.PLUGIN_FEATURES.write_text("today-1\n")  # "Hôm nay" first, at the bar's start; Whisker in the middle panel
     assert "#whiskermenu-1 button {\n  margin: 0;" not in look("taskbar", float=8)["css"]
     engine.PLUGIN_FEATURES.write_text("")
     assert look("topbar", style="floating")["strips"] and not look("topbar", style="islands")["strips"]
 
     monkeypatch.setattr(xfce, "compositing", lambda: False)  # no see-through edges: the bar as without the options
-    flat = look("taskbar", float=8, radius=12)
+    flat = look("taskbar", float=8, bar_radius=12)
     assert not flat["strips"] and "#docklike-2 > *" not in flat["css"] and flat["dock"]["indicator"] != "none"
     monkeypatch.setattr(xfce, "compositing", lambda: True)
 
@@ -2112,6 +2116,7 @@ def test_the_trays_icons_are_as_big_as_cinnamons_on_the_same_bar():
     for preset in ("mac-dark", "caramos-dark", "win-light"):
         sel = engine.resolve(MODS, engine.load_preset(preset)["modules"], "dark")
         held = [p for p in engine.xfce_layout(MODS, sel) if xfce.TRAY in p["plugins"]]
+        sel = engine.legacy_sel(MODS, sel, "dark")  # Xfce's bars: the style the taskbar in blocks is nearest
         sizes = {m: engine.panel_expr(MODS[s][m]["panel"]["zones"], sel[s])[5] for s in ("taskbar", "topbar")
                  for m in [sel[s]["use"]] if "zones" in MODS[s][m].get("panel", {})}
         assert held and all(p["tray"] == sizes[p["module"]] <= 18 for p in held), preset

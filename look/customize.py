@@ -59,6 +59,8 @@ SWATCH_NAMES = {OWN_COLOUR: tr("Theo kiểu"), "green": tr("Xanh lá"), "caramel
                 "orange": tr("Cam"), "leaf": tr("Xanh lá"), "sky": tr("Xanh dương"), "pink": tr("Hồng"),
                 OTHER_COLOUR: tr("Màu khác…")}
 AUTO_NAME = tr("Tự động")  # a colour option's "auto" (engine.AUTO): the look picks it, light or dark
+NONE_COLOUR, NONE_NAME = "none", tr("Không nền")  # a block of the taskbar that draws no background (engine.NONE)
+AUTO_COLOUR = "auto"  # its "Tự động" beside it, when "Không nền" is the block's default
 POINTERS = ("left_ptr", "hand2", "xterm", "watch")  # what a cursor module's card shows; tools/previews.py draws the same
 # Owner (17/12): "Hôm nay" and "Đồng hồ" on one page, "Ngày giờ": the clock first, the date at the bar's left after.
 PAGE_SLOTS = {"clock": ["clock", "today"]}
@@ -409,6 +411,8 @@ class Window(Adw.ApplicationWindow):
             variant = a.get("variant", "light")
             if a.get("restore"):  # CaramOS's own look (a record of an older engine may hold other parts)
                 a["modules"] = engine.own_modules(self.presets[engine.CLASSIC]["modules"])
+            # a taskbar of a style before the blocks, as the page shows it: its options are the blocks' now
+            a["modules"] = engine.blocks_look(self.mods, a.get("modules") or {})
             # "(đã chỉnh)": the parts differ from the look's own.
             edited = bool(p) and not p.get("restore") and \
                 engine.resolve(self.mods, p["modules"], variant) != engine.resolve(self.mods, a["modules"], variant)
@@ -733,6 +737,9 @@ class Window(Adw.ApplicationWindow):
     def _summary(self, slot, chosen):
         """What the sidebar shows for a part: the module's name, or its main value when the name says nothing."""
         m = self.mods[slot][chosen["use"]]
+        if "blocks" in m and all(o["key"] in chosen for o in m["options"]):
+            # the taskbar in blocks: the style before the blocks nearest it ("Tùy chỉnh" with the new page, part 3)
+            m = self.mods[slot][engine.style_from_blocks(self.mods, chosen)[1]["use"]]
         name = pick(m["name"])
         if slot == "wallpaper":
             if engine.solid_colour(chosen.get("file")):
@@ -1301,6 +1308,7 @@ class Window(Adw.ApplicationWindow):
 
     def _set(self, slot, key, value):
         before = self._sel()[slot]
+        self.state["modules"] = engine.blocks_look(self.mods, self.state["modules"])  # the blocks' options
         chosen = self.state["modules"].setdefault(slot, {"use": before["use"]})
         chosen[key] = value
         # An option whose default follows this one ("default_by": Số cột, 5 for a grid, 1 for a list): still at the
@@ -1400,9 +1408,11 @@ class Window(Adw.ApplicationWindow):
         if t == "int":
             row = Adw.ActionRow(title=title, subtitle=about, **plain)
             unit = o.get("unit", "")
-            label = Gtk.Label(label=f"{value} {unit}".strip(), css_classes=["value", "dim-label"], xalign=1)
+            pill = o.get("pill") and value == engine.PILL  # "Tròn hẳn": a block's corners as round as it is high
+            label = Gtk.Label(label="" if pill else f"{value} {unit}".strip(), css_classes=["value", "dim-label"],
+                              xalign=1)
             scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, o["min"], o["max"], o.get("step", 1))
-            scale.set_value(value)
+            scale.set_value(o["max"] if pill else value)
             # Owner (17/12), UX review: a screen reader read it as a bare number; it is named by its row.
             scale.update_property([Gtk.AccessibleProperty.LABEL], [title])
             scale.set_size_request(260, -1)
@@ -1417,6 +1427,19 @@ class Window(Adw.ApplicationWindow):
             no_wheel(scale)
             row.add_suffix(scale)
             row.add_suffix(label)
+            if o.get("pill"):
+                round_ = Gtk.CheckButton(label=tr("Tròn hẳn"), active=bool(pill), valign=Gtk.Align.CENTER)
+
+                def rounded(c):  # the check box says it: no number beside the slider then
+                    scale.set_sensitive(not c.get_active())
+                    if c.get_active():
+                        label.set_label("")
+                        self._set(slot, o["key"], engine.PILL)
+                    else:
+                        moved(scale)
+                round_.connect("toggled", rounded)
+                scale.set_sensitive(not pill)
+                row.add_suffix(round_)
             return row
         if t == "color" and o.get("swatches"):
             return self._swatch_row(slot, o, value)
@@ -1509,8 +1532,16 @@ class Window(Adw.ApplicationWindow):
         the theme writes dark text, deep where it writes light), or any other from the colour picker."""
         variant = self.state["variant"]
         colours = {OWN_COLOUR: engine.by_variant(o["default"], variant), **engine.swatches(o, variant)}
+        # a block of the taskbar in blocks: "Không nền" and "Tự động" both, whichever is its default
+        if o.get("none") and colours[OWN_COLOUR] != engine.NONE:
+            colours = {NONE_COLOUR: engine.NONE, **colours}
+        if o.get("auto") and colours[OWN_COLOUR] == engine.NONE:
+            colours = {OWN_COLOUR: engine.NONE, AUTO_COLOUR: engine.AUTO,
+                       **{k: v for k, v in colours.items() if k != OWN_COLOUR}}
         value = str(value).lower()
-        names = {**SWATCH_NAMES, **({OWN_COLOUR: AUTO_NAME} if colours[OWN_COLOUR] == engine.AUTO else {})}
+        names = {**SWATCH_NAMES, NONE_COLOUR: NONE_NAME, AUTO_COLOUR: AUTO_NAME,
+                 **({OWN_COLOUR: AUTO_NAME} if colours[OWN_COLOUR] == engine.AUTO else {}),
+                 **({OWN_COLOUR: NONE_NAME} if colours[OWN_COLOUR] == engine.NONE else {})}
         current = next((n for n, c in colours.items() if c == value), OTHER_COLOUR)
         row = Adw.PreferencesRow(activatable=False)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=12, margin_bottom=12,
@@ -1522,8 +1553,9 @@ class Window(Adw.ApplicationWindow):
         box.append(head)
         if self._what_it_does(o):
             box.append(Gtk.Label(label=self._what_it_does(o), xalign=0, wrap=True, css_classes=["dim-label", "caption"]))
-        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=7, min_children_per_line=7,
-                           column_spacing=4, row_spacing=4, halign=Gtk.Align.START)
+        per_line = max(7, len(colours) + 1)  # one line: the colours and the picker
+        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=per_line,
+                           min_children_per_line=per_line, column_spacing=4, row_spacing=4, halign=Gtk.Align.START)
         other = {"colour": value if current == OTHER_COLOUR else None}
 
         def chip(colour_of):
@@ -1537,6 +1569,10 @@ class Window(Adw.ApplicationWindow):
                         cr.close_path()
                         cr.set_source_rgb(shade, shade, shade)
                         cr.fill()
+                    colour = None
+                if colour == engine.NONE:  # "Không nền": an empty ring, struck through
+                    cr.move_to(w / 2 - r * 0.7, h / 2 + r * 0.7)
+                    cr.line_to(w / 2 + r * 0.7, h / 2 - r * 0.7)
                     colour = None
                 cr.arc(w / 2, h / 2, r, 0, 6.2832)
                 if colour:

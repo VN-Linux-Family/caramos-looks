@@ -188,7 +188,15 @@ def test_every_option_value_draws(slot, mid, key, value, build_dir):
         if build_dir.exists():
             shutil.rmtree(build_dir)
         sel = engine.resolve(MODS, chosen, v)
-        if key:  # "Ngày" with "Ngày âm lịch" on (its default) is "date-lunar", as before 17/12
+        if slot == "taskbar" and mid != "blocks":
+            # A style before the blocks: the taskbar in blocks, and Xfce's bars as that style with that value
+            # (engine.legacy_sel, until Xfce goes by blocks too).
+            assert sel[slot]["use"] == "blocks"
+            old = engine.legacy_sel(MODS, sel, v)[slot]
+            assert old["use"] == mid
+            if key:
+                assert old[key] == value, (mid, key, value, old[key])
+        elif key:  # "Ngày" with "Ngày âm lịch" on (its default) is "date-lunar", as before 17/12
             assert sel[slot][key] == value or (slot, key, value, sel[slot][key]) == ("clock", "format", "date", "date-lunar")
         compose_checked(sel, v, build_dir)
         for p in engine.xfce_layout(MODS, sel):
@@ -598,20 +606,23 @@ def test_the_clock_tooltip_says_the_date_the_caramos_way(tmp_path, monkeypatch):
     assert json.loads(apply.ORIG.read_text())["calendar"]["custom-tooltip-format"] == "mine"
 
 def test_window_names_on_the_solid_bar(tmp_path, monkeypatch):
-    """"Hiện tên cửa sổ" (taskbar Dải liền, design 7.6): each window its own button with its title, as in Windows 7
-    and 10. Off, and in other looks or CaramOS's own, the taskbar's labels are the user's own again."""
+    """"Hiện tên cửa sổ" (Dải liền, design 7.6; in blocks the apps' own, every bar has it): each window its own button
+    with its title, as in Windows 7 and 10. Off, and in CaramOS's own look, the taskbar's labels are the user's own."""
     import apply
-    o = next(o for o in MODS["taskbar"]["bar"]["options"] if o["key"] == "labels")
+    o = next(o for o in MODS["taskbar"]["blocks"]["options"] if o["key"] == "apps_labels")
     assert o["default"] is False and "xfce" not in o  # on Xfce the window list takes docklike's place (test_xfce)
-    assert all(o["key"] != "labels" for m in ("dock", "unity", "islands") for o in MODS["taskbar"][m]["options"])
     mine = {"title-display": 2, "group-apps": True}
     orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gwl": mine,
             "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
-    for labels, want in ((True, {"title-display": 3, "group-apps": False}), (False, mine)):
-        sel = engine.resolve(MODS, active_look("win-light", taskbar={"labels": labels})["modules"], "light")
-        assert engine.build_look(MODS, sel, "light", orig, None)["gwl"] == want
-        css = engine.compose(MODS, sel, "light", build=False)[0]
-        assert (".grouped-window-list-button-label" in css) is labels
+    for pid in ("win-light", "mac-light"):
+        for labels, want in ((True, {"title-display": 3, "group-apps": False}), (False, mine)):
+            sel = engine.resolve(MODS, active_look(pid, taskbar={"apps_labels": labels})["modules"], "light")
+            assert engine.build_look(MODS, sel, "light", orig, None)["gwl"] == want
+            css = engine.compose(MODS, sel, "light", build=False)[0]
+            assert (".grouped-window-list-button-label" in css) is labels
+    # A look of the Windows bar from before the blocks keeps its window names.
+    old = engine.resolve(MODS, {"taskbar": {"use": "bar", "labels": True}}, "light")
+    assert old["taskbar"]["apps_labels"] is True
     assert apply.caramos(orig)["gwl"] == mine
     assert engine.build_look(MODS, sel, "light", {**orig, "gwl": {}}, None)["gwl"] == {}  # an orig.json from before
 
@@ -1463,9 +1474,9 @@ def test_the_look_keeps_only_small_wallpapers():
     assert all(f.stat().st_size < 60_000 for f in small)
     assert not (LOOK / "blur").exists()
     # The look as tools/build.py makes it: the tests' own __pycache__ (Python writes it when they import the look's
-    # modules) is not in it. 2.1 MB: the taskbar in blocks (17/12) came in beside the five styles it replaces; their
-    # own drawings go once the presets are blocks.
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_100_000
+    # modules) is not in it. 2.2 MB: the taskbar in blocks (17/12) and its drawings came in beside the five styles it
+    # replaces; their own drawings go once Xfce draws the blocks too.
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_200_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
@@ -1855,7 +1866,10 @@ def test_going_back_to_caramos_own_look_records_its_parts(capsys, monkeypatch):
     engine.run({}, "light", restore=True, dry=True, preset_id=engine.CLASSIC)
     shown, _ = json.JSONDecoder().raw_decode(capsys.readouterr().out)
     assert shown["selection"] == engine.resolve(MODS, engine.load_preset(engine.CLASSIC)["modules"], "light")
-    assert shown["selection"]["taskbar"]["use"] == "islands" and shown["selection"]["topbar"]["use"] == "none"
+    # the classic islands, in blocks: three islands apart
+    tb = shown["selection"]["taskbar"]
+    assert tb["use"] == "blocks" and tb["joined"] is False and tb["start_color"] != "none" and \
+        shown["selection"]["topbar"]["use"] == "none"
 
 
 def test_a_change_never_kept_goes_back_once(looks, monkeypatch):
@@ -2017,57 +2031,70 @@ def test_an_edited_look_keeps_its_parts_in_the_dark():
     # what the user left alone follows the dark look: its wallpaper and its white Start logo
     sel = engine.resolve(mods, new["modules"], "dark")
     assert sel["wallpaper"]["file"] == "Đồi kính tối.jpg" and engine.start_logo(mods, sel, "dark")[0].stem == "khe-white"
-    # colours chosen for light go back to the dark default
+    # colours chosen for light go back to the dark default: the module's, or the dark look's own (the Dock's 52 %)
+    dark = engine.blocks_look(mods, engine.load_preset("mac-dark")["modules"])
     for slot, chosen in new["modules"].items():
         for o in mods[slot][chosen["use"]].get("options", []):
-            assert not (isinstance(o["default"], dict) and o["key"] in chosen)
+            if isinstance(o["default"], dict) and o["key"] in chosen:
+                assert chosen[o["key"]] == dark[slot][o["key"]], (slot, o["key"])
+    assert sel["taskbar"]["apps_transparency"] == 52
 
 
 def test_space_between_icons_on_the_bar_and_the_dock():
-    """"Khoảng cách giữa icon" (Nâng cao, design 7.6): the taskbar sets its buttons' padding to none itself and makes
-    them the icon and 16 px wide, so the look gives the width (-caramos-gap, read by the taskbar's copy) and moves the
-    marks under the icon with it; on Xfce docklike's padding. 16 px is the width they always had."""
-    for slot_id, xfce_pad in (("bar", "0 7px"), ("dock", "0 5px")):
-        o = next(o for o in MODS["taskbar"][slot_id]["options"] if o["key"] == "gap")
-        assert (o["default"], o["min"], o["max"], o["step"], o.get("advanced")) == (16, 4, 32, 2, True)
-        preset = "win-light" if slot_id == "bar" else "mac-light"
+    """"Khoảng cách giữa icon" (Nâng cao, design 7.6; the apps' own in blocks): the taskbar sets its buttons' padding
+    to none itself and makes them the icon and 16 px wide, so the look gives the width (-caramos-gap, read by the
+    taskbar's copy) and the drawings under the icons are that wide; on Xfce docklike's padding. 16 px is the width
+    they always had."""
+    o = next(o for o in MODS["taskbar"]["blocks"]["options"] if o["key"] == "apps_gap")
+    assert (o["default"], o["min"], o["max"], o["step"], o.get("advanced")) == (16, 4, 32, 2, True)
+    for preset, xfce_pad in (("win-light", "0 7px"), ("mac-light", "0 5px")):
         for gap in (16, 4, 32):
-            sel = engine.resolve(MODS, active_look(preset, taskbar={"gap": gap})["modules"], "light")
-            assert sel["taskbar"]["use"] == slot_id
+            sel = engine.resolve(MODS, active_look(preset, taskbar={"apps_gap": gap})["modules"], "light")
             css = engine.compose(MODS, sel, "light", build=False)[0]
             assert f"-caramos-gap: {gap}px;" in css
             xfce = engine.compose_xfce(MODS, sel, "light")
             if gap == 16:
                 assert f"#docklike-plugin button {{\n  margin: 0;\n  padding: {xfce_pad};" in xfce
-    # The marks of the solid bar stay under the icon: (24 px icon + 16) / 2 as before, the button's middle otherwise.
-    for gap, grey, accent in ((16, 17, 12), (32, 25, 20), (4, 11, 6)):
-        sel = engine.resolve(MODS, active_look("win-light", taskbar={"gap": gap})["modules"], "light")
-        css = engine.compose(MODS, sel, "light", build=False)[0]
-        assert f"background-position: {grey}px 32px;" in css and f"background-position: {accent}px 32px;" in css
+    # The marks of the solid bar stay under the icon: in the middle of its icon + gap wide drawing.
+    for gap in (16, 32, 4):
+        sel = engine.resolve(MODS, active_look("win-light", taskbar={"apps_gap": gap})["modules"], "light")
+        env = blocks_svg_env(sel)
+        focus = engine.render((ROOT / "look/modules/taskbar/blocks/h-f.svg.in").read_text(encoding="utf-8"), env, "f")
+        assert f'width="{24 + gap}"' in focus and f'x="{(24 + gap) // 2 - 8}"' in focus, gap
     # The Unity bar is vertical: its buttons are as wide as the bar, and the taskbar keeps their padding there. The
     # space goes above and below the tiles, drawn for 10 px (as before) and moved to the middle of the taller button.
-    o = next(o for o in MODS["taskbar"]["unity"]["options"] if o["key"] == "gap")
-    assert (o["default"], o["min"], o["max"], o["step"], o.get("advanced")) == (10, 6, 32, 2, True)
     for gap, shift, border in ((10, "0", 3), (6, "-2", 1), (32, "11", 14)):
-        unity = engine.resolve(MODS, active_look("unity-light", taskbar={"gap": gap})["modules"], "light")
-        assert unity["taskbar"]["use"] == "unity"
+        unity = engine.resolve(MODS, active_look("unity-light", taskbar={"apps_gap": gap})["modules"], "light")
+        assert unity["taskbar"]["position"] == "left"
         css = engine.compose(MODS, unity, "light", build=False)[0]
-        assert "-caramos-gap" not in css and f"padding: {gap // 2}px 0;" in css
+        assert "-caramos-gap: " not in css and "-caramos-tile: " not in css and f"padding: {gap // 2}px 0;" in css
         assert f"#docklike-plugin button {{\n  margin: 0;\n  padding: 0;\n  min-width: 0;\n  min-height: 0;\n  border: {border}px " \
             in engine.compose_xfce(MODS, unity, "light")
+        env = blocks_svg_env(unity)
         for name in ("n", "h", "r", "f", "rh", "fh"):
-            svg = engine.render((ROOT / "look/modules/taskbar/unity" / f"{name}.svg.in").read_text(encoding="utf-8"),
-                                {**unity["taskbar"]}, name)
+            svg = engine.render((ROOT / "look/modules/taskbar/blocks" / f"v-{name}.svg.in").read_text(encoding="utf-8"),
+                                env, name)
             assert f'height="{48 + gap}"' in svg and f'<g transform="translate(0 {shift})">' in svg, (gap, name)
             ET.fromstring(svg)
 
 
+def blocks_svg_env(sel, variant="light"):
+    """What the drawings of the taskbar in blocks are rendered with (engine.compose)."""
+    m = MODS["taskbar"]["blocks"]
+    lay = [lay for _s, b, _o, lay in engine.bars(MODS, sel) if b["slot"] == "taskbar"][0]
+    palette = MODS["windows"][sel["windows"]["use"]]["palette"][variant]
+    vars_ = engine.by_variant(m["vars"], variant)
+    return {**palette, **vars_, "VARIANT": variant, **sel["taskbar"],
+            **engine.blocks_env(sel["taskbar"], lay, palette, vars_, variant)}
+
+
 def test_the_solid_bar_at_the_top():
-    """"Vị trí" of the solid bar (design 7.6): bottom, as before, or top. Cinnamon has one panel an edge, so a bar on
-    top takes the top bar's place; the top bar comes back with the bar at the bottom. On top the line and the rounded
-    corners go to the bar's lower side and the marks to the screen's side, as far from the icon's middle."""
-    o = next(o for o in MODS["taskbar"]["bar"]["options"] if o["key"] == "position")
-    assert o["default"] == "bottom" and [c["value"] for c in o["choices"]] == ["bottom", "top"] and not o.get("advanced")
+    """"Vị trí" (design 7.6; the whole bar's in blocks): bottom, as before, top or left. Cinnamon has one panel an
+    edge, so a bar on top takes the top bar's place; the top bar comes back with the bar at the bottom. On top the
+    line and the rounded corners go to the bar's lower side and the marks to the screen's side."""
+    o = next(o for o in MODS["taskbar"]["blocks"]["options"] if o["key"] == "position")
+    assert o["default"] == "bottom" and [c["value"] for c in o["choices"]] == ["bottom", "top", "left"]
+    assert not o.get("advanced")
     chosen = {**engine.load_preset("mac-light")["modules"], "taskbar": {"use": "bar", "position": "top"}}
     sel = engine.resolve(MODS, chosen, "light")
     assert sel["topbar"]["use"] == "none" and chosen["topbar"]["use"] == "menubar"
@@ -2075,23 +2102,25 @@ def test_the_solid_bar_at_the_top():
     assert lay["panels-enabled"] == ["1:0:top"]
     assert any(a.endswith("Cinnamenu@json:0") for a in lay["enabled-applets"])  # Start back on the bar
     css = engine.compose(MODS, sel, "light", build=False)[0]
-    bar = css[css.index("taskbar: bar"):]
+    bar = css[css.index("taskbar: blocks"):]
     bar = bar[:bar.index("/* =====", 10)] if "/* =====" in bar[10:] else bar
     assert ".panel-bottom" not in bar and "#panel.panel-top {" in bar
     assert "border-bottom: 1px solid" in bar and "border-radius: 0 0 0px 0px;" in bar
-    assert "background-position: 17px 3px;" in bar and "background-position: 12px 3px;" in bar  # the pills
+    focus = engine.render((ROOT / "look/modules/taskbar/blocks/h-f.svg.in").read_text(encoding="utf-8"),
+                          blocks_svg_env(sel), "f")
+    assert 'y="0" width="16" height="3"' in focus and 'y="5"' in focus  # the mark at the top, the plate below it
     bottom = engine.resolve(MODS, active_look("win-light")["modules"], "light")
-    css = engine.compose(MODS, bottom, "light", build=False)[0]
-    assert "background-position: 17px 32px;" in css and "background-position: 12px 32px;" in css  # as before, centred on its 39 px button
+    focus = engine.render((ROOT / "look/modules/taskbar/blocks/h-f.svg.in").read_text(encoding="utf-8"),
+                          blocks_svg_env(bottom), "f")
+    assert 'y="36" width="16" height="3"' in focus  # as before, at the foot of its 39 px button
     assert engine.layout(MODS, bottom)["panels-enabled"] == ["1:0:bottom"]
-    dot = engine.resolve(MODS, active_look("win-light", taskbar={"position": "top", "indicator": "dot"})["modules"], "light")
-    assert "background-position: 18px 2px;" in engine.compose(MODS, dot, "light", build=False)[0]
     # Xfce: the panel on the top edge, the window list's marks at its top.
     panels = engine.xfce_layout(MODS, sel)
     # the bar on the top edge, its middle (the Start button and the apps) in a panel of its own in the middle of it
     assert [(p["slot"], p["position"], p["length"]) for p in panels] == [("taskbar", engine.XFCE_EDGES["top"], 100),
                                                                          ("taskbar", 9, 1)]
-    labels = engine.resolve(MODS, active_look("win-light", taskbar={"position": "top", "labels": True})["modules"], "light")
+    labels = engine.resolve(MODS, active_look("win-light", taskbar={"position": "top", "apps_labels": True})["modules"],
+                            "light")
     xcss = engine.compose_xfce(MODS, labels, "light")
     assert "background-position: center top;" in xcss and "center bottom" not in xcss
     assert "border-bottom: 1px solid" in xcss
@@ -2151,8 +2180,8 @@ def test_the_bar_writes_in_its_own_ink(pid, colour, ink):
     modules["taskbar"] = {"use": "bar", "position": "top", **({"color": colour} if colour else {})}
     sel = engine.resolve(MODS, modules, p["variant"])
     css = engine.compose(MODS, sel, p["variant"], build=False)[0]
-    bar = css[css.index("taskbar: bar"):]
-    rule = bar[bar.index("#panel.panel-top,\n.caramos-look .panel-top #panelLeft"):]
+    bar = css[css.index("taskbar: blocks"):]
+    rule = bar[bar.index("#panel.panel-top #panelRight,\n.caramos-look .panel-top .panelRight .applet-box"):]
     assert rule[:rule.index("}")].rstrip().endswith(f"color: {ink};"), (pid, colour)
     xcss = engine.compose_xfce(MODS, sel, p["variant"], None, None)
     for name in ("#systray-3 {", "#systray-3 button {"):
@@ -2228,15 +2257,15 @@ def test_the_chooser_says_changing_once_the_download_is_done():
 
 def test_a_bar_colour_picked_stays_in_the_dark():
     mods = engine.load_modules()
-    bar = next(o for o in mods["taskbar"]["bar"]["options"] if o["key"] == "color")
-    light = active_look("win-light", taskbar={"color": engine.swatches(bar, "light")["green"]})
-    assert light["modules"]["taskbar"]["use"] == "bar"
+    bar = next(o for o in mods["taskbar"]["blocks"]["options"] if o["key"] == "bar_color")
+    light = active_look("win-light", taskbar={"bar_color": engine.swatches(bar, "light")["green"]})
+    assert light["modules"]["taskbar"]["use"] == "blocks"
     dark = engine.with_variant(mods, light, "dark")
-    assert dark["modules"]["taskbar"]["color"] == engine.swatches(bar, "dark")["green"] == "#1f3a2b"
+    assert dark["modules"]["taskbar"]["bar_color"] == engine.swatches(bar, "dark")["green"] == "#1f3a2b"
     again = engine.with_variant(mods, {**dark, "modules": engine.resolve(mods, dark["modules"], "dark")}, "light")
-    assert engine.resolve(mods, again["modules"], "light")["taskbar"]["color"] == "#dcebe0"
-    other = engine.with_variant(mods, active_look("win-light", taskbar={"color": "#123456"}), "dark")
-    assert "color" not in other["modules"]["taskbar"]  # any other colour: the dark look's own
+    assert engine.resolve(mods, again["modules"], "light")["taskbar"]["bar_color"] == "#dcebe0"
+    other = engine.with_variant(mods, active_look("win-light", taskbar={"bar_color": "#123456"}), "dark")
+    assert other["modules"]["taskbar"]["bar_color"] == "#123456"  # any other colour stays as picked
 
 
 def test_control_center_dark_mode_goes_through_the_engine(looks, monkeypatch):
@@ -2258,8 +2287,9 @@ def test_control_center_moves_the_windows_taskbar_through_the_engine(looks):
     ran, _ = looks
     engine.ACTIVE.parent.mkdir(parents=True, exist_ok=True)
     engine.ACTIVE.write_text(json.dumps(active_look("win-light")))
-    engine.commands(["set", "taskbar.align=left"])
-    assert ran[-1]["preset"] == "win-light" and ran[-1]["modules"]["taskbar"]["align"] == "left"
+    engine.commands(["set", "taskbar.align=left"])  # Control Center's Taskbar tile: the apps, with Start, to the left
+    tb = ran[-1]["modules"]["taskbar"]
+    assert ran[-1]["preset"] == "win-light" and tb["apps_place"] == tb["start_place"] == "left"
     assert ran[-1]["modules"]["start-menu"]["use"] == "win11"  # only the one option changes
     assert len(engine.history()) == 1  # Hoàn tác moves it back
     engine.commands(["set", "taskbar.align=left"])  # already there: nothing to do
@@ -2267,12 +2297,14 @@ def test_control_center_moves_the_windows_taskbar_through_the_engine(looks):
     with pytest.raises(SystemExit) as e:
         engine.commands(["set", "taskbar.align=right"])  # not one of the choices
     assert e.value.code == engine.NO_SUCH_OPTION and len(ran) == 1
+    engine.commands(["set", "taskbar.apps_icon=32"])  # an option of the blocks
+    assert ran[-1]["modules"]["taskbar"]["apps_icon"] == 32 and len(ran) == 2
     # A choice that reads as a number (Cỡ con trỏ, Cỡ chữ): the word, not the number the command line made of it.
     engine.commands(["set", "windows.font_size=12"])  # as before Phông chữ had a page of its own (17/12)
-    assert ran[-1]["modules"]["fonts"]["font_size"] == "12" and len(ran) == 2
+    assert ran[-1]["modules"]["fonts"]["font_size"] == "12" and len(ran) == 3
     assert "font_size" not in ran[-1]["modules"]["windows"]
     engine.commands(["set", "fonts.font_size=12"])  # already so
-    assert len(ran) == 2
+    assert len(ran) == 3
     engine.commands(["set", "cursor.size=48"])
     assert ran[-1]["modules"]["cursor"]["size"] == "48"
     # engine.py preset … --set the same way (parse_changes reads numbers too).
@@ -2326,7 +2358,9 @@ def test_tui_bien_shows_where_caramos_has_the_apps(monkeypatch):
     preset = engine.load_preset(engine.CLASSIC)["modules"]
     monkeypatch.setattr(engine, "own_align", lambda: "left")
     shown = engine.own_modules(preset)
-    assert shown["taskbar"] == {"use": "islands", "align": "left"} and preset["taskbar"] == {"use": "islands"}
+    tb = engine.resolve(MODS, shown, "light")["taskbar"]
+    assert tb["apps_place"] == "left" and tb["start_place"] == "left" and shown["taskbar"]["use"] == "blocks"
+    assert preset["taskbar"] == engine.load_preset(engine.CLASSIC)["modules"]["taskbar"]  # the preset left alone
     monkeypatch.setattr(engine, "own_align", lambda: None)
     assert engine.own_modules(preset) == preset
 
@@ -2334,8 +2368,8 @@ def test_tui_bien_shows_where_caramos_has_the_apps(monkeypatch):
 def test_set_leaves_looks_without_the_option_alone(looks):
     ran, _ = looks
     engine.ACTIVE.parent.mkdir(parents=True, exist_ok=True)
-    engine.ACTIVE.write_text(json.dumps(active_look("mac-light")))  # the Dock has no Centre/Left
-    for bad in (["set", "taskbar.align=left"], ["set", "nothing.align=left"], ["set", "taskbar"]):
+    engine.ACTIVE.write_text(json.dumps(active_look("mac-light")))
+    for bad in (["set", "taskbar.style=shelf"], ["set", "nothing.align=left"], ["set", "taskbar"]):
         with pytest.raises(SystemExit) as e:
             engine.commands(bad)
         assert e.value.code in (engine.NO_SUCH_OPTION, "engine.py set SLOT.KEY=VALUE")
@@ -2355,14 +2389,18 @@ def test_a_look_on_screen_is_the_same_however_it_is_written():
     assert engine.on_screen(mods, window) == engine.on_screen(mods, active_look("win-light"))
     assert engine.on_screen(mods, {"preset": "win-light", "variant": "light", "modules": p["modules"]}) == \
         engine.on_screen(mods, window)
-    assert engine.on_screen(mods, active_look("win-light", taskbar={"align": "left"})) != engine.on_screen(mods, window)
+    assert engine.on_screen(mods, active_look("win-light", taskbar={"apps_place": "left"})) != \
+        engine.on_screen(mods, window)
+    # A record of a style before the blocks is the same look in blocks.
+    old = {"preset": "win-light", "variant": "light", "modules": {**p["modules"], "taskbar": {"use": "bar"}}}
+    assert engine.on_screen(mods, old) == engine.on_screen(mods, window)
 
 
 def test_an_edited_option_and_the_users_own_wallpaper_stay_in_the_dark():
     mods = engine.load_modules()
-    light = active_look("win-light", taskbar={"align": "left"}, wallpaper={"file": "Đồi kính sáng.jpg"})
+    light = active_look("win-light", taskbar={"apps_place": "left"}, wallpaper={"file": "Đồi kính sáng.jpg"})
     sel = engine.resolve(mods, engine.with_variant(mods, light, "dark")["modules"], "dark")
-    assert sel["taskbar"]["align"] == "left" and sel["wallpaper"]["file"] == "Đồi kính sáng.jpg"
+    assert sel["taskbar"]["apps_place"] == "left" and sel["wallpaper"]["file"] == "Đồi kính sáng.jpg"
     # back to light: the Windows look's own parts again, the user's changes kept
     back = engine.with_variant(mods, {**engine.with_variant(mods, light, "dark"), "modules": sel}, "light")
     assert back["preset"] == "win-light"
@@ -2529,7 +2567,7 @@ def test_control_center_parts_name_an_accent_control_center_has():
 
 def test_a_look_file_round_trip(tmp_path):
     mods = engine.load_modules()
-    look = active_look("win-light", taskbar={"align": "left"})
+    look = active_look("win-light", taskbar={"apps_place": "left"})
     path = tmp_path / "Kiểu của mình.caramos-look"
     engine.export_look(look, path)
     import zipfile
@@ -2540,7 +2578,7 @@ def test_a_look_file_round_trip(tmp_path):
     assert str(pathlib.Path.home()) not in json.dumps(data)  # nothing of this computer or person
     back, dropped = engine.read_look_file(path, mods)
     assert not dropped and engine.on_screen(mods, back) == engine.on_screen(mods, look)
-    assert back["modules"]["taskbar"]["align"] == "left"
+    assert back["modules"]["taskbar"]["apps_place"] == "left"
 
 
 def test_a_look_file_of_the_look_in_use_has_nothing_to_apply(tmp_path):
@@ -2554,7 +2592,7 @@ def test_a_look_file_of_the_look_in_use_has_nothing_to_apply(tmp_path):
     assert not engine.same_on_screen(mods, {**back, "variant": "dark"}, look)
     assert not engine.same_on_screen(mods, {**back, "pins": ["firefox.desktop"]}, look)
     other = json.loads(json.dumps(back))
-    other["modules"]["taskbar"] = {**other["modules"]["taskbar"], "align": "left"}
+    other["modules"]["taskbar"] = {**other["modules"]["taskbar"], "apps_place": "left"}
     assert not engine.same_on_screen(mods, other, look)
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     assert engine.same_on_screen(mods, {**engine.OWN, "pins": ["firefox.desktop"]}, engine.OWN)  # CaramOS's own, both
@@ -2585,8 +2623,8 @@ def test_a_look_file_from_elsewhere_is_checked(tmp_path, capsys):
     assert capsys.readouterr().err == "look-file: left out comment, taskbar.evil\n"
     assert look["preset"] == "mac-dark" and look["variant"] == "dark"
     assert "evil" not in look["modules"]["taskbar"]  # options the part does not have are left out
-    dock = {o["key"]: o for o in mods["taskbar"]["dock"]["options"]}
-    assert look["modules"]["taskbar"]["icon"] <= dock["icon"]["max"]  # values cleaned
+    blocks = {o["key"]: o for o in mods["taskbar"]["blocks"]["options"]}
+    assert look["modules"]["taskbar"]["apps_icon"] <= blocks["apps_icon"]["max"]  # values cleaned, the Dock in blocks
     # a part left out falls back to the look's own
     assert look["modules"]["icons"] == engine.resolve(mods, engine.load_preset("mac-dark")["modules"], "dark")["icons"]
     assert "pins" not in look  # one bad pin and none are taken
@@ -2663,16 +2701,20 @@ def test_a_missing_file_of_looks_itself_says_so(monkeypatch, tmp_path):
 
 def test_every_taskbar_may_be_fully_see_through():
     """Owner (17/12): the taskbar at the bottom could not be made fully see-through (Dải liền stopped at 60 %, the dock
-    at 90 %). Every taskbar goes to 100 %, and there its lines and the dock's shadow go too: nothing is left."""
+    at 90 %). Every taskbar goes to 100 %, and there its lines and the dock's shadow go too: nothing is left. In blocks
+    the whole bar and every block."""
     for mid, m in MODS["taskbar"].items():
         opts = {o["key"]: o for o in m.get("options", [])}
-        if "transparency" in opts:
-            assert opts["transparency"]["max"] == 100, mid
+        for key in ("transparency", "bar_transparency", "start_transparency", "apps_transparency", "tray_transparency"):
+            if key in opts:
+                assert opts[key]["max"] == 100, (mid, key)
     for mid in ("bar", "unity", "dock"):
         modules = json.loads(json.dumps(engine.load_preset("win-dark")["modules"]))
         modules["taskbar"] = {"use": mid, "transparency": 100}
-        css = engine.compose(MODS, engine.resolve(MODS, modules, "dark"), "dark")[0]
-        part = css[css.index(f"/* ===== taskbar: {mid} ===== */"):]
+        sel = engine.resolve(MODS, modules, "dark")
+        assert sel["taskbar"]["bar_transparency" if sel["taskbar"]["joined"] else "apps_transparency"] == 100, mid
+        css = engine.compose(MODS, sel, "dark")[0]
+        part = css[css.index("/* ===== taskbar: blocks ===== */"):]
         part = part[:part.find("/* ===== ", 10)] if "/* ===== " in part[10:] else part
         lines = [ln for ln in part.splitlines() if ln.strip().startswith(("border", "box-shadow"))]
         assert not [ln for ln in lines if "@" not in ln and ("rgba(255, 255, 255, 0." in ln
@@ -3704,7 +3746,7 @@ def test_a_one_colour_logo_is_white_on_a_dark_bar_and_dark_on_a_light_one():
     assert logo_for("win-light", **{"start-button": mono})[0] == "khe-dark"   # light taskbar
     assert logo_for("win-dark", **{"start-button": mono})[0] == "khe-white"
     assert logo_for("unity-light", **{"start-button": mono})[0] == "khe-white"  # its bar is dark in light too
-    assert logo_for("win-light", **{"start-button": mono, "taskbar": {"color": "#101010"}})[0] == "khe-white"
+    assert logo_for("win-light", **{"start-button": mono, "taskbar": {"bar_color": "#101010"}})[0] == "khe-white"
     # Start on the taskbar below a top bar: the taskbar decides
     out = {"use": "khe", "icon": "khe-outline"}
     assert logo_for("mac-dark", **{"start-button": out, "topbar": {"start_here": False}})[0] == "khe-outline-white"
@@ -3943,8 +3985,8 @@ def test_shelf_has_no_show_desktop():
     # The marks: the focused app on a plate with an orange mark under it, a dot under the others that run.
     for v, pill in (("light", "#d8e3db"), ("dark", "#2b322d")):
         sel = shelf_sel(v)
-        env = {**sel["taskbar"], "VARIANT": v, **MODS["windows"]["chromeos"]["palette"][v],
-               **MODS["taskbar"]["shelf"]["vars"][v]}
+        env = {**engine.legacy_sel(MODS, sel, v)["taskbar"], "VARIANT": v, **MODS["windows"]["chromeos"]["palette"][v],
+               **MODS["taskbar"]["shelf"]["vars"][v]}  # the shelf's own drawings, Xfce's until it has the blocks
         focus = engine.render((ROOT / "look/modules/taskbar/shelf/focus.svg.in").read_text(encoding="utf-8"), env, "f")
         assert f'fill="{pill}"' in focus and 'fill="#f9a825"' in focus and 'width="14" height="4"' in focus
         run = engine.render((ROOT / "look/modules/taskbar/shelf/run.svg.in").read_text(encoding="utf-8"), env, "r")
@@ -3999,21 +4041,22 @@ def test_a_changed_drawing_gets_a_new_name(build_dir):
     a folder named after what they hold, so new drawings get a new name; the old folder goes; Xfce uses the same."""
     def assets(sel, v="light"):
         css = engine.compose(MODS, sel, v)[0]
-        folder = re.search(r'url\("file://([^"]+)/focus\.svg"\)', css)[1]
+        folder = re.search(r'url\("file://([^"]+)/h-f\.svg"\)', css)[1]
         return pathlib.Path(folder), engine.compose_xfce(MODS, sel, v)
     one, _ = assets(shelf_sel())
     two, xcss = assets(shelf_sel(style="islands"))
     assert one != two and two.is_dir() and not one.exists()
-    assert one.parent == two.parent == build_dir and two.name.startswith("taskbar-shelf-")
+    assert one.parent == two.parent == build_dir and two.name.startswith("taskbar-blocks-")
     assert assets(shelf_sel(style="islands"))[0] == two  # the same drawings, the same name
     assert assets(shelf_sel(style="islands"), "dark")[0] != two
+    # Xfce draws with the nearest style before the blocks (engine.legacy_sel): its folder, named the same way.
     bar = engine.resolve(MODS, active_look("win-light")["modules"], "light")
-    css = engine.compose(MODS, bar, "light")[0]
+    engine.compose(MODS, bar, "light")
+    folder = engine.ASSETS_NOW[("taskbar", "bar")]
     xcss = engine.compose_xfce(MODS, bar, "light")
-    folder = re.search(r'url\("file://([^"]+)/pill-accent\.svg"\)', css)[1]
     assert f"file://{folder}/pill-accent.svg" in xcss or "pill-accent" not in xcss
     # At login Xfce writes its layer again without drawing (engine.refresh_layer): the folder drawn at apply time.
-    named = engine.resolve(MODS, active_look("win-light", taskbar={"labels": True})["modules"], "light")
+    named = engine.resolve(MODS, active_look("win-light", taskbar={"apps_labels": True})["modules"], "light")
     engine.compose(MODS, named, "light")
     drawn = engine.ASSETS_NOW[("taskbar", "bar")]
     engine.ASSETS_NOW.clear()
@@ -4313,7 +4356,8 @@ def test_a_part_resets_to_the_looks_own_and_back():
     page = _window_logic(None, {"taskbar": {"use": "dock", "size": 40}})
     assert page._reset_base() == (None, None)
     page._reset_part(["taskbar"], "Thanh tác vụ")
-    assert page._sel()["taskbar"] == engine.resolve(MODS, {"taskbar": {"use": "dock"}}, "light")["taskbar"]
+    # the taskbar's module is the blocks now (an old style comes in as them): their defaults
+    assert page._sel()["taskbar"] == engine.resolve(MODS, {"taskbar": {"use": "blocks"}}, "light")["taskbar"]
     # CaramOS cổ điển: its own parts, then nothing edited (it is CaramOS's own look again).
     own = engine.load_preset(engine.CLASSIC)
     mine = json.loads(json.dumps(engine.own_modules(own["modules"])))
@@ -4673,6 +4717,71 @@ def test_launcher_options(copies):
     assert "o.columns = o.view === 'list' ? 1 : 5;" in js
 
 
+def test_a_block_row_takes_no_background_and_fully_round(tmp_path):
+    """The taskbar in blocks: a block's "Màu nền" may be "Không nền" (engine.NONE), its "Bo góc" "Tròn hẳn"
+    (engine.PILL). CaramOS Looks shows both, a chip and a check box, and sets them; the slider stays for a number."""
+    gi = pytest.importorskip("gi")
+    try:
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        import customize
+        from gi.repository import Adw, Gtk
+    except (ValueError, ImportError):
+        pytest.skip("no GTK 4 or libadwaita")
+    if not Gtk.init_check():
+        pytest.skip("no display")
+    Adw.init()
+    opts = {o["key"]: o for o in MODS["taskbar"]["blocks"]["options"]}
+
+    class Page:
+        pass
+    for name, f in vars(customize.Window).items():
+        if name.startswith("_") and not name.startswith("__"):
+            setattr(Page, name, f)
+    page, sets = Page(), []
+    page.state = {"variant": "light", "modules": {}}
+    page._set = lambda slot, key, value: sets.append((slot, key, value))
+
+    def widgets(row, kind):
+        out, todo = [], [row]
+        while todo:
+            w = todo.pop(0)
+            if isinstance(w, kind):
+                out.append(w)
+            child = w.get_first_child()
+            while child is not None:
+                todo.append(child)
+                child = child.get_next_sibling()
+        return out
+    row = page._option_row("taskbar", opts["apps_color"], "none")  # no crash on "none", its chip picked
+    chips = [b for b in widgets(row, Gtk.Box) if b.has_css_class("swatch")]
+    assert [b.get_tooltip_text() for b in chips][:2] == ["Không nền", "Tự động"]
+    assert [b.get_tooltip_text() for b in chips if b.has_css_class("picked")] == ["Không nền"]
+    flow, = widgets(row, Gtk.FlowBox)
+    flow.emit("child-activated", flow.get_child_at_index(1))
+    assert sets[-1] == ("taskbar", "apps_color", engine.AUTO)
+    flow.emit("child-activated", flow.get_child_at_index(0))
+    assert sets[-1] == ("taskbar", "apps_color", engine.NONE)
+    row = page._option_row("taskbar", opts["start_color"], "auto")  # "Không nền" its default, "Tự động" beside it
+    chips = [b for b in widgets(row, Gtk.Box) if b.has_css_class("swatch")]
+    assert [b.get_tooltip_text() for b in chips][:2] == ["Không nền", "Tự động"]
+    assert [b.get_tooltip_text() for b in chips if b.has_css_class("picked")] == ["Tự động"]
+    row = page._option_row("taskbar", opts["bar_color"], "auto")  # the bar has no "Không nền"
+    assert "Không nền" not in [b.get_tooltip_text() for b in widgets(row, Gtk.Box) if b.has_css_class("swatch")]
+    row = page._option_row("taskbar", opts["apps_radius"], "pill")
+    check, = widgets(row, Gtk.CheckButton)
+    scale, = widgets(row, Gtk.Scale)
+    assert check.get_active() and not scale.get_sensitive() and check.get_label() == "Tròn hẳn"
+    check.set_active(False)
+    assert scale.get_sensitive() and sets[-1] == ("taskbar", "apps_radius", int(scale.get_value()))
+    check.set_active(True)
+    assert sets[-1] == ("taskbar", "apps_radius", engine.PILL)
+    row = page._option_row("taskbar", opts["apps_radius"], 12)
+    check, = widgets(row, Gtk.CheckButton)
+    assert not check.get_active() and widgets(row, Gtk.Scale)[0].get_value() == 12
+
+
+
 def test_options_that_apply_only_with_some_values():
     """"applies" (module.json, gap doc 15.1 #5): an option that changes nothing with the part as it is, such as "Bo góc"
     of the top bar in "Một dải liền", names the option and values it needs; CaramOS Looks greys it out and says so.
@@ -4919,26 +5028,27 @@ def test_old_records_of_caramos_own_look_are_the_classic_one():
     assert engine.classic(new) is new and engine.family(new) == "caramos"
     assert engine.OWN["preset"] == engine.CLASSIC
     p = engine.load_preset(engine.CLASSIC)
-    assert p["restore"] is True and p["name"]["vi"] == "CaramOS cổ điển" and p["modules"]["taskbar"]["use"] == "islands"
+    assert p["restore"] is True and p["name"]["vi"] == "CaramOS cổ điển" and p["modules"]["taskbar"]["use"] == "blocks"
+    assert engine.legacy_sel(MODS, engine.resolve(MODS, p["modules"], "light"))["taskbar"]["use"] == "islands"
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     assert 'self.presets["caramos"]' not in src and "engine.classic(engine.without_gone_picture(" in src
 
 
 def test_the_new_look_turns_dark_with_its_pair():
     """caramos (light) and caramos-dark are one look: the dark half takes caramos-dark's parts with the user's edits
-    on top (here "3 đảo"), and back."""
+    on top (here the islands apart, "3 đảo" before the blocks), and back."""
     light = engine.load_preset("caramos")
     assert light["variant"] == "light" and engine.load_preset("caramos-dark")["variant"] == "dark"
     assert engine.preset_for("caramos", "dark") == "caramos-dark" and engine.preset_for("caramos", "light") == "caramos"
     assert engine.preset_for("win", "dark") == "win-dark" and engine.preset_for(engine.CLASSIC, "dark") is None
     look = {"preset": "caramos", "variant": "light", "modules": json.loads(json.dumps(light["modules"])),
             "pins": light["pins"]}
-    look["modules"]["taskbar"]["style"] = "islands"
+    look["modules"]["taskbar"]["joined"] = False
     dark = engine.with_variant(MODS, look, "dark")
     assert dark["preset"] == "caramos-dark" and dark["variant"] == "dark"
-    assert dark["modules"]["taskbar"]["style"] == "islands" and dark["pins"] == light["pins"]
+    assert dark["modules"]["taskbar"]["joined"] is False and dark["pins"] == light["pins"]
     back = engine.with_variant(MODS, dark, "light")
-    assert back["preset"] == "caramos" and back["modules"]["taskbar"]["style"] == "islands"
+    assert back["preset"] == "caramos" and back["modules"]["taskbar"]["joined"] is False
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     assert 'pid = engine.preset_for(stem, self.state["variant"]) or stem' in src
 
@@ -4950,7 +5060,8 @@ def test_the_chooser_offers_the_new_and_the_classic_look():
         assert p["name"]["vi"].startswith("CaramOS") and not p.get("restore") and p["variant"] == variant
         m = p["modules"]
         assert (m["windows"]["use"], m["taskbar"]["use"], m["start-menu"]["use"], m["control-center"]["use"]) == \
-            ("chromeos", "shelf", "launcher", "quick")
+            ("chromeos", "blocks", "launcher", "quick")
+        assert engine.legacy_sel(MODS, engine.resolve(MODS, m, variant), variant)["taskbar"]["use"] == "shelf"
         assert m["start-button"] == {"use": "khe", "icon": "khe-circle", "size": 36}
         assert m["clock"]["format"] == "date" and m["today"]["use"] == "none"  # with "Ngày âm lịch": "date-lunar"
         assert engine.resolve(MODS, m, variant)["clock"]["format"] == "date-lunar"
@@ -5008,11 +5119,22 @@ def test_desktop_labels_follow_caramos_own_wallpaper_in_the_dark(tmp_path, monke
 
 # ---------------------------------------------------------------- the bars' colours (docs/building-blocks-gap.md, 2)
 
-def bar_css(slot_choices, variant, preset="caramos"):
-    """The Cinnamon and Xfce stylesheets of a preset with some options of its taskbar changed."""
-    modules = json.loads(json.dumps(engine.load_preset(preset)["modules"]))
+def taskbar_modules(preset, variant, slot_choices):
+    """A preset's parts (its half for the variant) with some options of its taskbar changed. Options of a style before
+    the blocks (an old look) go on that style, the one the preset was made of (resolve() turns it into blocks)."""
+    modules = json.loads(json.dumps(engine.load_preset(engine.preset_for(preset, variant) or preset)["modules"]))
+    blocks = {o["key"] for o in MODS["taskbar"]["blocks"]["options"]}
+    if set(slot_choices) - blocks - {"use"}:
+        old = engine.legacy_sel(MODS, engine.resolve(MODS, modules, variant), variant)["taskbar"]["use"]
+        modules["taskbar"] = {"use": old}
     modules["taskbar"].update(slot_choices)
-    sel = engine.resolve(MODS, modules, variant)
+    return modules
+
+
+def bar_css(slot_choices, variant, preset="caramos"):
+    """The Cinnamon and Xfce stylesheets of a preset (its half for the variant) with some options of its taskbar
+    changed."""
+    sel = engine.resolve(MODS, taskbar_modules(preset, variant, slot_choices), variant)
     return engine.compose(MODS, sel, variant, build=False)[0], engine.compose_xfce(MODS, sel, variant)
 
 
@@ -5043,7 +5165,7 @@ def test_the_shelf_takes_its_colours():
     assert "rgba(238, 243, 239, 0.6)" in css and "rgba(238, 243, 239, 0.6)" in xcss
     assert "rgba(18, 52, 86, 0.88)" in css and "rgba(18, 52, 86, 0.88)" in xcss
     assert "color: #ffffff;" in css and "color: #ffffff;" in xcss
-    assert "inset 0 1px 0 0 #2b6a44" in css and "inset 0 1px 0 0 #2b6a44" in xcss
+    assert "border-top: 1px solid #2b6a44;" in css and "inset 0 1px 0 0 #2b6a44" in xcss  # the bar's line, blocks
     # "Tự động" pills go with the shelf's colour, not the mode: deep pills on a deep green shelf in the light look
     css, xcss = bar_css({"color": "#1f3a2b"}, "light")
     assert "rgba(43, 50, 45, 0.82)" in css and "rgba(43, 50, 45, 0.82)" in xcss
@@ -5051,23 +5173,28 @@ def test_the_shelf_takes_its_colours():
     assert "color: #1b1b1b;" in css[css.index("A pill colour of the person's own"):]
     assert "color: #1b1b1b;" in xcss[xcss.index("#clock-button label {"):]
     css, xcss = bar_css({"style": "islands", "border": "none"}, "dark")
-    assert "inset 0 0 0 1px transparent" in css and "@define-color caramos_island_ring transparent;" in xcss
+    assert "inset 0 0 0 1px" not in css and "@define-color caramos_island_ring transparent;" in xcss
     css, xcss = bar_css({"style": "islands"}, "dark")  # 3 đảo keeps its hairline
     assert "inset 0 0 0 1px rgba(255, 255, 255, 0.08)" in css
 
 
 def test_the_islands_change_only_what_was_picked():
-    """Đảo CaramOS: CaramOS's theme draws the islands, so at the defaults the look writes no rule for them; each
-    option picked writes only its own rule, the colour of the islands at the theme's see-through by default."""
-    for v in VARIANTS:
+    """Đảo CaramOS in blocks: the look draws the three islands itself, in the colours CaramOS's theme gave them (the
+    islands' colour at the theme's see-through, their own line); each option picked changes only its own value. Xfce
+    keeps the islands' own @define-color rules (legacy_sel)."""
+    for v, colour, line in (("light", "rgba(247, 243, 233, 0.82)", "rgba(31, 79, 50, 0.14)"),
+                            ("dark", "rgba(43, 34, 39, 0.86)", "rgba(255, 255, 255, 0.10)")):
         css, xcss = bar_css({}, v, "caramos-classic")
-        part = css[css.index("taskbar: islands"):css.index("every hover a soft glow")]
-        assert "{" not in part, v
+        for zone in ("Left", "Center", "Right"):
+            rule = css[css.index(f".caramos-look .panel-bottom .panel{zone} {{"):].split("}")[0]
+            assert f"background-color: {colour};" in rule and f"inset 0 0 0 1px {line}" in rule, (v, zone)
+            assert "border-radius: 999px;" in rule
         assert "@define-color" not in xcss[xcss.index("taskbar: islands"):].replace(
             "@define-color caramos_island_hover mix(@caramos_island, @caramos_island_fg, 0.08);", ""), v
     css, xcss = bar_css({"color": "#1f3a2b"}, "dark", "caramos-classic")
     assert "background-color: rgba(31, 58, 43, 0.86);" in css and "@define-color caramos_island rgba(31, 58, 43, 0.86);" in xcss
-    assert "box-shadow" not in css[css.index("taskbar: islands"):css.index("every hover a soft glow")] and "@define-color caramos_island_fg" not in xcss
+    assert "inset 0 0 0 1px rgba(255, 255, 255, 0.08)" in css  # a colour of one's own: the plain hairline
+    assert "@define-color caramos_island_fg" not in xcss
     css, xcss = bar_css({"color": "#dcebe0"}, "light", "caramos-classic")
     assert "rgba(220, 235, 224, 0.82)" in css and "rgba(220, 235, 224, 0.86)" in xcss  # each edition's own alpha
     css, xcss = bar_css({"transparency": 50, "fg": "#1b1b1b", "border": "hairline"}, "light", "caramos-classic")
@@ -5082,10 +5209,16 @@ def test_the_dock_draws_no_plate_under_the_mouse_and_centres_the_names():
     names over the middle of their icon (-caramos-tip-gap), which wraps Cinnamon's PanelItemTooltip.show."""
     for v in VARIANTS:
         css, xcss = bar_css({}, v, f"mac-{v}")
-        part = css[css.index("taskbar: dock"):]
+        part = css[css.index("taskbar: blocks"):]
         hover = part[part.index(".caramos-look .panel-bottom .grouped-window-list-item-box:hover {"):].split("}")[0]
         assert "background-color: transparent;" in hover and "rgba(255, 255, 255" not in hover, v
-        assert "-caramos-tip-gap: 6px;" in part and ":focus:hover" not in part, v
+        assert "-caramos-tip-gap: 6px;" in part, v
+        sel = engine.resolve(MODS, engine.load_preset(f"mac-{v}")["modules"], v)
+        env = blocks_svg_env(sel, v)
+        for name in ("h", "fh", "rh"):  # the drawings under the mouse: no plate, only the mark of an open app
+            svg = engine.render((ROOT / f"look/modules/taskbar/blocks/h-{name}.svg.in").read_text(encoding="utf-8"),
+                                env, name)
+            assert "<rect" not in svg, (v, name)
         xhover = xcss[xcss.index("#docklike-plugin button:hover {"):].split("}")[0]
         assert "background-color: transparent;" in xhover, v
     css, xcss = bar_css({"active_color": "#1c2a3c"}, "dark", "mac-dark")
@@ -5097,26 +5230,22 @@ def test_the_dock_draws_no_plate_under_the_mouse_and_centres_the_names():
 
 def test_the_islands_draw_themselves_over_another_looks_theme():
     """Owner (17/12): Đảo CaramOS in the macOS look showed one bar across the screen and no island: MacTahoe's Cinnamon
-    theme paints the panel and draws no island. Over a theme not CaramOS's own the sheet clears the panel and draws
-    the three islands, with CaramOS's own colours; "Độ trong suốt" reaches 100 %: the islands' colour and line go,
-    only the icons stay."""
+    theme paints the panel and draws no island. The sheet clears the panel and draws the islands, with CaramOS's own
+    colours; "Độ trong suốt" reaches 100 %: the islands' colour and line go, only the icons stay."""
     islands = {"use": "islands"}
     opts = {o["key"]: o for o in MODS["taskbar"]["islands"]["options"]}
     assert opts["transparency"]["max"] == 100
     for v, line in (("light", "rgba(31, 79, 50, 0.14)"), ("dark", "rgba(255, 255, 255, 0.10)")):
         css, _ = bar_css(islands, v, f"mac-{v}")
-        part = css[css.index("taskbar: islands"):]
+        part = css[css.index("taskbar: blocks"):]
         assert "#panel.panel-bottom" in part and "background-color: transparent;" in part, v
-        island = part[part.index(".caramos-look .panel-bottom .grouped-window-list-box,"):].split("}")[0]
+        island = part[part.index(".caramos-look .panel-bottom .panelCenter {"):].split("}")[0]
         assert "border-radius: 999px;" in island and line in island, v
-    css, _ = bar_css({**islands, "transparency": 100}, "light", "mac-light")
-    island = css[css.index("taskbar: islands"):]
-    island = island[island.index(".caramos-look .panel-bottom .grouped-window-list-box,"):].split("}")[0]
-    assert "rgba(247, 243, 233, 0)" in island and "box-shadow: none;" in island
-    # CaramOS's own theme draws them: at its defaults nothing, at 100 % the colour and the line go.
-    css, _ = bar_css({"transparency": 100}, "light", "caramos-classic")
-    part = css[css.index("taskbar: islands"):]
-    assert "#panel" not in part and "rgba(247, 243, 233, 0)" in part and "box-shadow: none;" in part
+    for preset in ("mac-light", "caramos-classic"):
+        css, _ = bar_css({**islands, "transparency": 100}, "light", preset)
+        part = css[css.index("taskbar: blocks"):]
+        island = part[part.index(".caramos-look .panel-bottom .panelCenter {"):].split("}")[0]
+        assert "rgba(247, 243, 233, 0)" in island and "box-shadow" not in island, preset
 
 
 def test_lotus_reads_the_islands_own_colour_on_xfce():
@@ -5130,7 +5259,8 @@ def test_lotus_reads_the_islands_own_colour_on_xfce():
         return engine.xfce_layout(MODS, sel), engine.compose_xfce(MODS, sel, "light")
     panels, xcss = look()
     assert engine.xfce_lotus(panels, "light") == "Auto"
-    panels, xcss = look(color="#1c2a3c", transparency=25)
+    panels, xcss = look(**{f"{b}_{k}": v for b in ("start", "apps", "tray")
+                           for k, v in (("color", "#1c2a3c"), ("transparency", 25))})  # every island deep blue
     assert engine.xfce_lotus(panels, "light") == "Dark"
     assert all(p["background"] == [0.0, 0.0, 0.0, 0.0] for p in panels if p["slot"] == "taskbar")
     assert "Control Center: the colour of its panel" not in xcss
@@ -5139,17 +5269,19 @@ def test_lotus_reads_the_islands_own_colour_on_xfce():
 def test_a_pill_colour_turns_with_the_look():
     """A pill colour from the five goes to its pair in the other tone; "auto" and one from the picker stay."""
     mods = engine.load_modules()
-    pill = next(o for o in mods["taskbar"]["shelf"]["options"] if o["key"] == "pill_color")
-    light = active_look("caramos", taskbar={"pill_color": engine.swatches(pill, "light")["blue"]})
-    light["variant"] = "light"
+    pill = next(o for o in mods["taskbar"]["blocks"]["options"] if o["key"] == "tray_pill_color")
+    light = active_look("caramos", taskbar={"tray_pill_color": engine.swatches(pill, "light")["blue"]})
     dark = engine.with_variant(mods, light, "dark")
-    assert dark["modules"]["taskbar"]["pill_color"] == engine.swatches(pill, "dark")["blue"] == "#1c2a3c"
-    own = engine.with_variant(mods, {**active_look("caramos", taskbar={"pill_color": "#123456", "fg": "#ffffff"}),
-                                     "variant": "light"}, "dark")
-    assert own["modules"]["taskbar"]["pill_color"] == "#123456" and own["modules"]["taskbar"]["fg"] == "#ffffff"
+    assert dark["modules"]["taskbar"]["tray_pill_color"] == engine.swatches(pill, "dark")["blue"] == "#1c2a3c"
+    own = engine.with_variant(mods, active_look("caramos", taskbar={"tray_pill_color": "#123456", "fg": "#ffffff"}),
+                              "dark")
+    assert own["modules"]["taskbar"]["tray_pill_color"] == "#123456" and own["modules"]["taskbar"]["fg"] == "#ffffff"
     auto = engine.with_variant(mods, {**light, "modules": {**light["modules"], "taskbar": {
-        **light["modules"]["taskbar"], "pill_color": "auto"}}}, "dark")
-    assert engine.resolve(mods, auto["modules"], "dark")["taskbar"]["pill_color"] == "auto"
+        **light["modules"]["taskbar"], "tray_pill_color": "auto"}}}, "dark")
+    assert engine.resolve(mods, auto["modules"], "dark")["taskbar"]["tray_pill_color"] == "auto"
+    # A look from before the blocks: the shelf's "pill_color" is the tray's pills now.
+    old = engine.resolve(mods, {"taskbar": {"use": "shelf", "pill_color": "#123456"}}, "light")
+    assert old["taskbar"]["tray_pill_color"] == "#123456"
 
 
 def test_text_on_a_deep_shelf_reads_on_xfce_too():
@@ -5170,64 +5302,78 @@ def test_text_on_a_deep_shelf_reads_on_xfce_too():
 
 
 def drawn(slot_choices, preset, picture, variant=None):
-    """A picture of a preset's taskbar module (an .svg.in) with some options changed, as compose() draws it."""
+    """A picture of a preset's taskbar (an .svg.in) with some options changed, as compose() draws it: the blocks' own
+    (h-f, island…), or the one of the style before the blocks that Xfce draws (engine.legacy_sel)."""
     p = engine.load_preset(preset)
     v = variant or p["variant"]
-    modules = json.loads(json.dumps(p["modules"]))
-    modules["taskbar"].update(slot_choices)
-    sel = engine.resolve(MODS, modules, v)
-    m = MODS["taskbar"][sel["taskbar"]["use"]]
-    env = {**{k: x for k, x in sel["taskbar"].items() if k != "use"}, "VARIANT": v,
-           **MODS["windows"][sel["windows"]["use"]]["palette"][v], **engine.by_variant(m.get("vars", {}), v)}
-    text = engine.render((m["dir"] / f"{picture}.svg.in").read_text(encoding="utf-8"), env, picture)
+    sel = engine.resolve(MODS, taskbar_modules(preset, v, slot_choices), v)
+    if (MODS["taskbar"]["blocks"]["dir"] / f"{picture}.svg.in").exists():
+        env, folder = blocks_svg_env(sel, v), MODS["taskbar"]["blocks"]["dir"]
+    else:
+        old = engine.legacy_sel(MODS, sel, v)["taskbar"]
+        m = MODS["taskbar"][old["use"]]
+        env = {**{k: x for k, x in old.items() if k != "use"}, "VARIANT": v,
+               **MODS["windows"][sel["windows"]["use"]]["palette"][v], **engine.by_variant(m.get("vars", {}), v)}
+        folder = m["dir"]
+    text = engine.render((folder / f"{picture}.svg.in").read_text(encoding="utf-8"), env, picture)
     ET.fromstring(text)
     return text
 
 
 def test_every_taskbar_colours_the_app_in_use():
-    """Step 1.2 of docs/building-blocks-gap.md: the plate behind the app in use ("Màu nền ứng dụng đang dùng") on the
-    five taskbars, and its mark ("Màu dấu ứng dụng đang dùng", bright colours the same in light and dark) on the four
-    that draw one. "Tự động" is the look as it was."""
+    """Step 1.2 of docs/building-blocks-gap.md: the plate behind the app in use ("Màu nền ứng dụng đang dùng") and its
+    mark ("Màu dấu ứng dụng đang dùng", bright colours the same in light and dark). In blocks both are the apps'
+    own, every bar has them (h-f.svg, v-f.svg); "Tự động" is the look as it was. Xfce draws the style's (legacy_sel)."""
     for mid in ("bar", "dock", "unity", "shelf", "islands"):
         opts = {o["key"]: o for o in MODS["taskbar"][mid]["options"]}
         assert opts["active_color"]["default"] == "auto" and opts["active_color"]["swatches"] is True, mid
         assert ("mark_color" in opts) is (mid != "islands"), mid
         if mid != "islands":
             assert opts["mark_color"]["advanced"] and engine.swatches(opts["mark_color"], "dark") == engine.MARK_SWATCHES
+    blocks = {o["key"]: o for o in MODS["taskbar"]["blocks"]["options"]}
+    assert blocks["apps_active_color"]["swatches"] is True and blocks["apps_mark_color"]["advanced"]
+    assert engine.swatches(blocks["apps_mark_color"], "dark") == engine.MARK_SWATCHES
     assert list(engine.MARK_SWATCHES.values())[0] == "#f9a825"  # CaramOS's orange first
     # The Windows bar: its plate and its accent line, or its dot.
-    css, xcss = bar_css({"active_color": "#dde7f3"}, "light", "win-light")
-    focus = css[css.index(".grouped-window-list-item-box:focus {"):]
-    assert "background-color: #dde7f3;" in focus.split("}")[0]
+    focus = drawn({"active_color": "#dde7f3"}, "win-light", "h-f")
+    assert 'fill="#dde7f3"' in focus and 'width="16" height="3" rx="1.5" fill="#005fb8"' in focus
+    _, xcss = bar_css({"active_color": "#dde7f3"}, "light", "win-light")
     assert "background-color: #dde7f3;" in xcss[xcss.index("#docklike-plugin button.active_group {"):].split("}")[0]
-    assert 'fill="#3fae6a"' in drawn({"mark_color": "#3fae6a"}, "win-light", "pill-accent")
-    css, _ = bar_css({"indicator": "dot", "mark_color": "#3fae6a"}, "light", "win-light")
-    focus = css[css.index(".grouped-window-list-item-box:focus {"):].split("}")[0]
-    assert "dot-focus.svg" in focus and 'fill="#3fae6a"' in drawn({"mark_color": "#3fae6a"}, "win-light", "dot-focus")
-    css, _ = bar_css({"indicator": "dot"}, "light", "win-light")
-    assert "dot-focus" not in css  # as it was
-    # The dock: a tile and its own dot, written only when picked.
-    css, xcss = bar_css({"active_color": "#1c2a3c", "mark_color": "#f9a825"}, "dark", "mac-dark")
-    assert "background-color: rgba(28, 42, 60, 0.7);" in css and "dot-focus.svg" in css
+    assert 'fill="#3fae6a"' in drawn({"mark_color": "#3fae6a"}, "win-light", "pill-accent")  # Xfce's
+    assert '<circle cx="20" cy="36.5" r="2.5" fill="#3fae6a"' in \
+        drawn({"indicator": "dot", "mark_color": "#3fae6a"}, "win-light", "h-f")
+    # a dot at "Tự động": the app in use's as the others' (as it was)
+    assert 'r="2.5" fill="#1b1b1b"' in drawn({"indicator": "dot"}, "win-light", "h-f")
+    assert 'r="2.5" fill="#1b1b1b"' in drawn({"indicator": "dot"}, "win-light", "h-r")
+    # The dock: a tile and its own dot, drawn only when picked.
+    focus = drawn({"active_color": "#1c2a3c", "mark_color": "#f9a825"}, "mac-dark", "h-f")
+    assert 'fill="#1c2a3c"' in focus and 'fill="#f9a825"' in focus
+    _, xcss = bar_css({"active_color": "#1c2a3c", "mark_color": "#f9a825"}, "dark", "mac-dark")
     assert "rgba(28, 42, 60, 0.7)" in xcss
-    assert "dot-focus" not in bar_css({}, "dark", "mac-dark")[0]
-    # Unity: its tile in the colour, the arrow at the right edge (the app in front) in the mark's.
-    f = drawn({"active_color": "#dde7f3", "mark_color": "#f9a825"}, "unity-light", "f")
-    assert 'fill="#dde7f3" fill-opacity="0.5"' in f and 'Z" fill="#f9a825"' in f and 'Z" fill="#ffffff"' in f
-    assert 'fill="#f9a825"' not in drawn({"mark_color": "#f9a825"}, "unity-light", "r")  # the running arrow stays
+    focus = drawn({}, "mac-dark", "h-f")
+    assert "<rect" not in focus and focus.count("<circle") == 1 and focus == \
+        drawn({}, "mac-dark", "h-r").replace("<svg", "<svg")  # the app in use as the others
+    # Unity: its tile, the arrow at the right edge (the app in front) in the mark's colour.
+    f = drawn({"active_color": "#dde7f3", "mark_color": "#f9a825"}, "unity-light", "v-f")
+    assert 'Z" fill="#f9a825"' in f and 'Z" fill="#ffffff"' in f
+    assert 'fill="#dde7f3" fill-opacity="0.5"' in drawn({"active_color": "#dde7f3"}, "unity-light", "f")  # Xfce's
+    assert 'fill="#f9a825"' not in drawn({"mark_color": "#f9a825"}, "unity-light", "v-r")  # the running arrow stays
     # The shelf: the plate, the orange line or a dot, or no mark.
-    focus = drawn({"active_color": "#f5e4cf", "mark_color": "#3d8fe0"}, "caramos", "focus")
-    assert 'fill="#f5e4cf"' in focus and 'width="14" height="4" rx="2" fill="#3d8fe0"' in focus
-    focus = drawn({"indicator": "dot"}, "caramos", "focus")
-    assert 'width="4" height="4" rx="2" fill="#f9a825"' in focus and 'width="14"' not in focus
-    assert "<rect" not in drawn({"indicator": "none"}, "caramos", "run")
-    assert drawn({"indicator": "none"}, "caramos", "focus").count("<rect") == 1  # the plate only
-    # The islands (CaramOS classic): CaramOS's theme draws them; the plate only when picked.
-    css, xcss = bar_css({"active_color": "#dcebe0"}, "light", "caramos-classic")
-    assert ".grouped-window-list-item-box:focus {\n  background-color: #dcebe0;" in css
+    focus = drawn({"active_color": "#f5e4cf", "mark_color": "#3d8fe0"}, "caramos", "h-f")
+    assert 'fill="#f5e4cf"' in focus and 'width="16" height="3" rx="1.5" fill="#3d8fe0"' in focus
+    focus = drawn({"indicator": "dot"}, "caramos", "h-f")
+    assert 'r="2.5" fill="#f9a825"' in focus and 'width="16"' not in focus
+    assert "<rect" not in drawn({"indicator": "none"}, "caramos", "h-r")
+    assert drawn({"indicator": "none"}, "caramos", "h-f").count("<rect") == 1  # the plate only
+    # The islands (CaramOS classic): the plate only when picked.
+    assert 'fill="#dcebe0"' in drawn({"active_color": "#dcebe0"}, "caramos-classic", "h-f")
+    _, xcss = bar_css({"active_color": "#dcebe0"}, "light", "caramos-classic")
     assert "#docklike-plugin button.active_group {\n  background-color: #dcebe0;" in xcss
-    css, xcss = bar_css({}, "light", "caramos-classic")
-    assert ":focus" not in css[css.index("taskbar: islands"):] and "active_group" not in xcss[xcss.index("taskbar: islands"):]
+    # at "Tự động" the look's own soft plate, where CaramOS's theme drew its own before the blocks
+    palette = MODS["windows"][engine.load_preset("caramos-classic")["modules"]["windows"]["use"]]["palette"]["light"]
+    assert f'fill="{palette["FOCUS"]}"' in drawn({}, "caramos-classic", "h-f")
+    _, xcss = bar_css({}, "light", "caramos-classic")
+    assert "active_group" not in xcss[xcss.index("taskbar: islands"):]
 
 
 def test_docklike_marks_follow_the_shelf_and_the_mark_colour():
@@ -5248,10 +5394,8 @@ def test_docklike_marks_follow_the_shelf_and_the_mark_colour():
 
 def bar_height(slot_choices, preset):
     """The taskbar panel's height of a preset with some taskbar options changed (Cinnamon's panels-height)."""
-    modules = json.loads(json.dumps(engine.load_preset(preset)["modules"]))
-    modules["taskbar"].update(slot_choices)
-    p = engine.load_preset(preset)
-    layout = engine.layout(MODS, engine.resolve(MODS, modules, p["variant"]))
+    v = engine.load_preset(preset)["variant"]
+    layout = engine.layout(MODS, engine.resolve(MODS, taskbar_modules(preset, v, slot_choices), v))
     return int(layout["panels-height"][0].split(":")[1])
 
 
@@ -5261,15 +5405,17 @@ def test_every_bar_takes_its_shape():
     At the defaults every look is as it was."""
     assert bar_height({}, "caramos") == 48 and bar_height({"float": 8}, "caramos") == 64
     assert bar_height({"style": "islands", "float": 8}, "caramos") == 48  # the islands float as they are
+    def panel(css):  # the joined bar's own rule (style.css of the blocks), after the one that clears the theme's
+        part = css[css.index("taskbar: blocks"):]
+        part = part[part.index("Liền một thanh"):]
+        return part[part.index("#panel.panel-bottom {"):].split("}")[0]
     css, xcss = bar_css({}, "light")
-    panel = css[css.index("#panel.panel-bottom {"):].split("}")[0]
-    assert "border-radius: 0;" in panel and "strip.svg" not in css and "strip.svg" not in xcss
+    assert "border-radius: 0px 0px 0 0;" in panel(css) and "strip.svg" not in css and "strip.svg" not in xcss
     css, xcss = bar_css({"radius": 12}, "light")
-    assert "border-radius: 12px 12px 0 0;" in css[css.index("#panel.panel-bottom {"):].split("}")[0]
+    assert "border-radius: 12px 12px 0 0;" in panel(css)
     css, xcss = bar_css({"radius": 12, "float": 8, "border": "accent"}, "light")
-    panel = css[css.index("#panel.panel-bottom {"):].split("}")[0]
-    assert "border: 8px solid transparent;" in panel and "strip.svg\") 20 20 20 20;" in panel
-    assert "background-color: transparent;" in panel
+    assert "border: 8px solid transparent;" in panel(css) and "strip.svg\") 20 20 20 20;" in panel(css)
+    assert "background-color: transparent;" in css[css.index(".caramos-look #panel.panel-bottom,"):].split("}")[0]
     # Xfce: xfce4-panel paints strip.svg stretched under the panel (engine.xfce_strips), no border; the plugins in a
     # window of their own paint it under them; the Start button and the last one sit inside it.
     assert "8px solid transparent" not in xcss and "12px 12px 0 0" not in xcss
@@ -5277,9 +5423,11 @@ def test_every_bar_takes_its_shape():
         # the apps in the middle are in a see-through panel of their own over the strip: nothing painted under them
         assert "#docklike-2 > * {" not in xcss and "#systray-3 > * {" in xcss
         assert "#caramos-launcher-1 button {\n  margin-left: 12px;" in xcss
-    strip = drawn({"radius": 12, "float": 8, "border": "accent"}, "caramos", "strip")
-    assert 'height="64"' in strip and 'rx="12"' in strip and 'stroke="#2b6a44"' in strip  # the shelf's accent green
-    assert 'stroke="none"' in drawn({"float": 8}, "caramos", "strip")
+    for picture in ("strip", "strip.svg"):  # the blocks' (Cinnamon) and the shelf's (Xfce)
+        name = "strip" if picture == "strip.svg" else picture
+        strip = drawn({"radius": 12, "float": 8, "border": "accent"}, "caramos", name)
+        assert 'height="64"' in strip and 'rx="12"' in strip and 'stroke="#2b6a44"' in strip  # the shelf's accent green
+        assert 'stroke="none"' in drawn({"float": 8}, "caramos", name)
     css, _ = bar_css({"style": "islands", "radius": 12, "float": 8}, "light")
     assert "strip.svg" not in css and "12px 12px 0 0" not in css  # "Kệ liền" only
     assert not any("xfce" in o for o in MODS["taskbar"]["shelf"]["options"] if o["key"] in ("radius", "float"))
@@ -5292,7 +5440,7 @@ def test_every_bar_takes_its_shape():
     assert "margin-bottom: 16px;" in css and "margin: 4px 0 16px;" in xcss
     # The islands: 16 px between icons as the theme has them; another space only when picked.
     css, xcss = bar_css({}, "light", "caramos-classic")
-    assert "-caramos-gap" not in css[css.index("taskbar: islands"):] and "#docklike-plugin button {\n  padding" not in xcss
+    assert "-caramos-gap: 16px;" in css and "#docklike-plugin button {\n  padding" not in xcss
     css, xcss = bar_css({"gap": 24}, "light", "caramos-classic")
     assert "-caramos-gap: 24px;" in css and "#docklike-plugin button {\n  padding: 0 10px;" in xcss
 
@@ -5383,19 +5531,23 @@ def test_every_horizontal_taskbar_goes_on_top():
         opt = next(o for o in MODS["taskbar"][mid]["options"] if o["key"] == "position")
         assert opt["default"] == "bottom" and [c["value"] for c in opt["choices"]] == ["bottom", "top"]
     css, xcss = bar_css({"position": "top", "radius": 12, "border": "accent"}, "light")
-    shelf = css[css.index("taskbar: shelf"):].split("/* =====")[0]
+    shelf = css[css.index("taskbar: blocks"):].split("/* =====")[0]
     assert ".panel-bottom" not in shelf and "#panel.panel-top {" in shelf
-    panel = shelf[shelf.index("#panel.panel-top {"):].split("}")[0]
-    assert "border-radius: 0 0 12px 12px;" in panel and "inset 0 -1px 0 0" in panel
+    panel = shelf[shelf.index("Liền một thanh"):]
+    panel = panel[panel.index("#panel.panel-top {"):].split("}")[0]
+    assert "border-radius: 0 0 12px 12px;" in panel and "border-bottom: 1px solid #2b6a44;" in panel
     assert "inset 0 -1px 0 0" in xcss
-    mark = drawn({"position": "top"}, "caramos", "focus")
-    assert 'y="5"' in mark and 'y="0" width="14"' in mark  # the plate a little lower, the line at the screen's edge
-    assert 'y="0" width="4"' in drawn({"position": "top"}, "caramos", "run")
+    mark = drawn({"position": "top"}, "caramos", "h-f")
+    assert 'y="5"' in mark and 'y="0" width="16"' in mark  # the plate a little lower, the line at the screen's edge
+    assert 'y="0" width="6"' in drawn({"position": "top"}, "caramos", "h-r")
+    mark = drawn({"position": "top"}, "caramos", "focus")  # Xfce's
+    assert 'y="5"' in mark and 'y="0" width="14"' in mark
     css, xcss = bar_css({"position": "top", "float": 12}, "light", "mac-light")
-    assert "margin-top: 12px;" in css and "margin-bottom: 4px;" in css and "3px;" in css.split("dot.svg")[1].split("\n")[1]
+    assert "margin-top: 12px;" in css and "margin-bottom: 4px;" in css
+    assert 'cy="2.5"' in drawn({"position": "top"}, "mac-light", "h-r")  # the dock's dots at the top
     assert "margin: 12px 0 4px;" in xcss
     css, _ = bar_css({"position": "top"}, "light", "caramos-classic")
-    assert ".panel-top" in css[css.index("taskbar: islands"):] or "panel-" not in css[css.index("taskbar: islands"):]
+    assert ".panel-top" in css[css.index("taskbar: blocks"):] and ".panel-bottom" not in css[css.index("taskbar: blocks"):]
 
     def xpanels(pid, **taskbar):
         modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
@@ -5492,13 +5644,14 @@ def test_the_clock_can_sit_in_the_middle_of_its_bar():
     Control Center's clock hides itself then."""
     def bars_of(pid, slot):
         modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
-        modules[slot] = {**modules.get(slot, {}), "clock_place": "center"}
+        key = "tray_clock" if slot == "taskbar" else "clock_place"  # the taskbar in blocks: the tray's clock
+        modules[slot] = {**modules.get(slot, {}), key: "center"}
         sel = engine.resolve(MODS, modules, "light")
         return sel, {m["slot"]: lay for _, m, _, lay in engine.bars(MODS, sel)}
     sel, lay = bars_of("win-light", "taskbar")
     assert lay["taskbar"]["center"] == ["clock"] and lay["taskbar"]["left"] == ["today", "start", "tasks"]
     z = engine.layout(MODS, sel)["zones"][0]
-    assert z[1] == z[2]  # the apps' icon size at the left now
+    assert z[1] == 24 and z[2] == z[3] == 16  # the apps' icon size at the left now, the clock the tray's
     panels = engine.xfce_layout(MODS, sel)
     assert [p["position"] for p in panels] == [12, 10] and panels[1]["plugins"] == [engine.XFCE_CLOCK]
     assert panels[1]["struts"] is False and panels[1]["background"] == [0.0, 0.0, 0.0, 0.0]
@@ -5533,18 +5686,18 @@ def test_the_workspaces_can_be_on_the_bar():
             modules[slot] = {**modules.get(slot, {}), **o}
         sel = engine.resolve(MODS, modules, "light")
         return sel, {m["slot"]: lay for _, m, _, lay in engine.bars(MODS, sel)}
-    sel, lay = look("win-light", taskbar={"workspaces_place": "left"})
+    sel, lay = look("win-light", taskbar={"workspaces": "after-start"})  # the taskbar in blocks: its own words
     assert lay["taskbar"]["center"][:2] == ["start", "workspaces"]
     assert "panel1:center:1:workspace-switcher@cinnamon.org:25" in engine.layout(MODS, sel)["enabled-applets"]
     panel = engine.xfce_layout(MODS, sel)[1]  # the bar's middle, a panel of its own
     assert panel["plugins"][panel["plugins"].index(1) + 1] == engine.XFCE_PAGER and [engine.XFCE_PAGER, "pager", {"rows": ["uint", 1],
                                                        "miniature-view": ["bool", False]}] in panel["own"]
-    sel, lay = look("caramos", taskbar={"workspaces_place": "right"})
+    sel, lay = look("caramos", taskbar={"workspaces": "before-tray"})
     assert lay["taskbar"]["right"][:2] == ["workspaces", "tray"]
-    sel, lay = look("mac-light", topbar={"workspaces_place": "left"}, taskbar={"workspaces_place": "left"})
+    sel, lay = look("mac-light", topbar={"workspaces_place": "left"}, taskbar={"workspaces": "after-start"})
     assert lay["topbar"]["left"][:2] == ["start", "workspaces"] and "workspaces" not in sum(lay["taskbar"].values(), [])
     for kind in ("dots", "numbers"):
-        sel, _ = look("caramos", taskbar={"workspaces_place": "left", "workspaces": kind})
+        sel, _ = look("caramos", taskbar={"workspaces": "after-start", "workspaces_style": kind})
         css = engine.compose(MODS, sel, "light", build=False)
         css = css if isinstance(css, str) else css[0]
         assert (".workspace-button:outlined" in css) and (("width: 20px;" in css) == (kind == "dots"))
@@ -5553,6 +5706,9 @@ def test_the_workspaces_can_be_on_the_bar():
                                                         if o["key"] == "workspaces"))["choices"]] == ["dots", "numbers"]
     sel, lay = look("caramos")
     assert "workspaces" not in sum(lay["taskbar"].values(), [])
+    # a look from before the blocks: the style's place, the same switcher
+    sel, lay = look("caramos", taskbar={"use": "shelf", "workspaces_place": "right"})
+    assert lay["taskbar"]["right"][:2] == ["workspaces", "tray"] and sel["taskbar"]["workspaces"] == "before-tray"
 
 
 def _widget_tree(w):
@@ -5655,10 +5811,11 @@ def test_the_right_side_can_take_another_order():
         return lay, [p for p in engine.xfce_layout(MODS, sel) if p["slot"] == slot and p.get("struts") is not False][-1]["plugins"]
     own, xf = right("win-light", "taskbar")
     assert own == ["tray", "printers", "control-center", "clock", "notifications", "help", "show-desktop"]
-    assert right("win-light", "taskbar", right_order="caramos") == (own, xf)
-    lay, xf = right("win-light", "taskbar", right_order="status_first")
+    assert right("win-light", "taskbar", tray_order="windows") == (own, xf)  # the taskbar in blocks: its own words
+    assert right("win-light", "taskbar", use="bar", right_order="caramos") == (own, xf)  # a look from before them
+    lay, xf = right("win-light", "taskbar", tray_order="status_first")
     assert lay[:2] == ["control-center", "tray"] and xf[-4:] == [5, 3, 6, 15]
-    lay, _ = right("caramos", "taskbar", right_order="clock_last")
+    lay, _ = right("caramos", "taskbar", tray_order="clock_last")
     assert lay == ["tray", "printers", "notifications", "control-center", "help", "clock"]
     lay, _ = right("mac-light", "topbar", right_order="status_first", workspaces_place="right")
     assert lay[:3] == ["workspaces", "control-center", "tray"]
@@ -5937,12 +6094,14 @@ def test_the_right_side_can_be_pills(copies):
         modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
         modules[slot].update(o)
         return engine.resolve(MODS, modules, "light")
-    sel = sel_of("caramos", "taskbar", right_split="groups")
+    blocks = next(o for o in MODS["taskbar"]["blocks"]["options"] if o["key"] == "tray_split")  # the tray's, in blocks
+    assert blocks["default"] == "one" and blocks["xfce"] == "status-2"
+    sel = sel_of("caramos", "taskbar", tray_split="groups")
     css = engine.compose(MODS, sel, "light", build=False)[0]
     assert ".panel-bottom .panelRight .applet-box.caramos-cc-panel-button" in css and ".caramos-cc-chunk" in css
     look = engine.build_look(MODS, sel, "light", {"menu": {}, "pins": [], "calendar": {}, "gs": {}}, None)
     assert look["cc-status"] == {"chunks": "groups"}
-    sel = sel_of("caramos-classic", "taskbar", right_split="groups")  # on the wallpaper: the islands' colour
+    sel = sel_of("caramos-classic", "taskbar", tray_split="groups")  # on the wallpaper: the islands' colour
     assert "background-color: rgba(247, 243, 233, 0.82);" in engine.right_split_css(MODS, sel, "light")
     sel = sel_of("mac-light", "topbar", right_split="each")
     assert ".panel-top .panelRight" in engine.right_split_css(MODS, sel, "light")
@@ -6338,12 +6497,15 @@ def test_the_start_button_has_a_place_of_its_own():
         z = lay("bar", align=align, start_place="left")
         assert z["left"][0] == "start" and "start" not in z["center"], align
         z = lay("bar", align=align, start_place="right")
-        assert z["right"][-2:] == ["start", "show-desktop"] and z["right"].count("start") == 1, align
+        # in blocks Start is a block of its own: before the tray in the right corner (accepted in the design)
+        assert z["right"][0] == "start" and z["right"][-1] == "show-desktop" and z["right"].count("start") == 1, align
     assert lay("islands")["left"] == ["start"]                      # its default: the left corner, as before
     z = lay("islands", start_place="apps")
     assert z["center"][:2] == ["start", "tasks"] and "start" not in z["left"]
     z = lay("dock", start_place="right")
-    assert z["right"][-1] == "start" and "start" not in z["left"]
+    assert z["right"][0] == "start" and "start" not in z["left"]
+    z = lay("blocks", start_place="right", apps_place="left")  # the blocks' own words
+    assert z["right"][0] == "start" and z["left"] == ["today", "tasks"]  # today at the left, as the bar has it
 
 
 def test_the_windows_11_start_searches_with_the_app_center():
@@ -6469,20 +6631,31 @@ def test_the_windows_bar_is_its_icons_and_the_space_around_them():
 
 def test_the_mark_under_an_open_app_stays_in_its_button():
     """Owner (17/12, a picture): the line under the app in use was cut off under the bar. The taskbar's copy makes its
-    buttons as tall as the look says (-caramos-tile), and the mark sits inside that height."""
+    buttons as tall as the look says (-caramos-tile), and the drawings of its marks (h-f, h-r…) are that tall, the
+    mark inside them."""
     import apply
     assert "get_length('-caramos-tile')" in apply.GWL_HEIGHT
     for icon in (16, 24, 32, 40, 48):
         for pad in (9, 12, 16):
-            for indicator, h in (("pill", 3), ("dot", 5)):
-                sel = engine.resolve(MODS, {"taskbar": {"use": "bar", "icon": icon, "pad": pad, "indicator": indicator}}, "dark")
+            for indicator in ("pill", "dot", "arrow"):
+                sel = engine.resolve(MODS, {"taskbar": {"use": "blocks", "apps_icon": icon, "pad": pad,
+                                                        "apps_indicator": indicator}}, "dark")
                 css = engine.compose(MODS, sel, "dark", build=False)[0]
                 tile = icon + 2 * pad - 9
                 assert f"-caramos-tile: {tile}px;" in css
-                rules = re.findall(r"grouped-window-list-item-box:(?:active|focus) \{[^}]*?background-position: \d+px (\d+)px", css)
-                assert len(rules) == 2, (icon, pad, indicator)
-                for y in map(int, rules):
-                    assert 0 <= y and y + h <= tile, (icon, pad, indicator, y, tile)
+                env = blocks_svg_env(sel, "dark")
+                for name in ("f", "r", "fh", "rh"):
+                    svg = ET.fromstring(engine.render(
+                        (ROOT / f"look/modules/taskbar/blocks/h-{name}.svg.in").read_text(encoding="utf-8"), env, name))
+                    assert svg.get("height") == str(tile)
+                    for shape in svg:
+                        if shape.tag.endswith("rect") and shape.get("height") == "3":  # the pill
+                            assert 0 <= float(shape.get("y")) and float(shape.get("y")) + 3 <= tile
+                        if shape.tag.endswith("circle"):
+                            assert float(shape.get("cy")) + float(shape.get("r")) <= tile
+                        if shape.tag.endswith("path"):
+                            ys = [float(v) for v in re.findall(r"[ML][\d.]+ ([\d.]+)", shape.get("d"))]
+                            assert ys and max(ys) <= tile, (icon, pad, indicator)
 
 
 def test_the_windows_right_corner_stays_as_it_was():
@@ -6493,8 +6666,8 @@ def test_the_windows_right_corner_stays_as_it_was():
     mods = engine.load_modules()
     for icon in (24, 32, 40, 48):
         sel = engine.resolve(mods, {"taskbar": {"use": "bar", "icon": icon}}, "dark")
-        z = engine.panel_expr(mods["taskbar"]["bar"]["panel"]["zones"], {k: v for k, v in sel["taskbar"].items() if k != "use"})
-        assert (z[1], z[2], z[5]) == (icon, 16, 16), icon
+        z = engine.layout(mods, sel)["zones"][0]  # (panel, full-colour left, middle, right, symbolic left…)
+        assert (z[2], z[3], z[6]) == (icon, 16, 16), icon
         assert engine.status_icons_css(mods, sel) == "", icon
 
 
@@ -6505,7 +6678,7 @@ def test_the_start_button_among_the_apps_is_as_big_as_they_are():
     orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
     p = engine.load_preset("win-dark")
     for icon in (24, 40, 48):
-        mods = {**p["modules"], "taskbar": {**p["modules"]["taskbar"], "icon": icon}}
+        mods = {**p["modules"], "taskbar": {**p["modules"]["taskbar"], "apps_icon": icon}}
         sel = engine.resolve(MODS, mods, "dark")
         assert engine.build_look(MODS, sel, "dark", orig, None)["menu"]["menu-icon-size"] == icon
     sel = engine.resolve(MODS, {**p["modules"], "taskbar": {**p["modules"]["taskbar"], "start_place": "left"}}, "dark")
@@ -6533,16 +6706,17 @@ console.log(JSON.stringify([run(24, 48, 0), run(40, 52, 0), run(48, 60, 0), run(
 def test_the_islands_draw_no_empty_island_when_the_top_bar_took_its_items():
     """Owner (17/12, the Hyprland-like islands with "Thanh trên" on): the bottom bar showed one long empty pill. The
     top bar took the clock, the tray and the Control Center; the clock's island in the middle stayed, with nothing
-    in it. An island is drawn only round what the bar holds."""
+    in it. An island is drawn only round what the bar holds (block.css, once for each zone that holds a block)."""
     taskbar = {"use": "islands", "clock_place": "center", "tasks": False, "workspaces_place": "left"}
     alone = engine.resolve(MODS, {"taskbar": taskbar, "topbar": {"use": "none"}}, "dark")
     css = engine.compose(MODS, alone, "dark", build=False)[0]
-    assert "Đồng hồ ở giữa thanh" in css and "Nothing left at the right" not in css
+    assert re.findall(r"--- (\w+): \w+ \(block\.css\)", css) == ["Left", "Center", "Right"]
     both = engine.resolve(MODS, {"taskbar": taskbar, "topbar": {"use": "menubar", "tray_here": True}}, "dark")
     lay = {m["slot"]: z for _s, m, _o, z in engine.bars(MODS, both)}
     assert lay["taskbar"]["center"] == [] and "clock" in sum(lay["topbar"].values(), [])
+    assert lay["taskbar"]["right"] == ["show-desktop"]
     css = engine.compose(MODS, both, "dark", build=False)[0]
-    assert "Đồng hồ ở giữa thanh" not in css and "Nothing left at the right" in css
+    assert re.findall(r"--- (\w+): \w+ \(block\.css\)", css) == ["Left"]  # the workspaces' island only
 
 
 def test_the_app_has_the_caramos_apps_icon():
@@ -6697,7 +6871,8 @@ def accepted(bars, use):
 def test_every_preset_keeps_its_layout_in_blocks(key):
     pid, variant = key.split("/")
     chosen = engine.load_preset(pid)["modules"]
-    assert blocks_bars(chosen, variant) == accepted(BEFORE["presets"][key], chosen["taskbar"]["use"])
+    style = engine.legacy_sel(MODS, engine.resolve(MODS, chosen, variant), variant)["taskbar"]["use"]  # made of
+    assert blocks_bars(chosen, variant) == accepted(BEFORE["presets"][key], style)
 
 
 @pytest.mark.parametrize("name", sorted(BEFORE["files"]))
@@ -6811,20 +6986,19 @@ def test_a_block_has_no_background_or_round_ends():
 
 def test_a_bar_in_blocks_is_as_high_as_before():
     """The height and the zones' icon sizes of each old style, once in blocks: the panel's height the same, the tray
-    18/16 (#227) and the apps' size where they are."""
+    18/16 (#227) and the apps' size where they are. Before: the style itself laid out (bars() still knows them)."""
     for use, options in (("dock", {}), ("dock", {"icon": 48, "float": 10}), ("islands", {}), ("islands", {"icon": 40}),
                          ("shelf", {}), ("shelf", {"float": 6}), ("shelf", {"style": "islands"}), ("bar", {}),
                          ("bar", {"icon": 32, "pad": 14, "float": 4}), ("unity", {})):
-        old = engine.resolve(MODS, {"taskbar": {"use": use, **options}, "topbar": {"use": "none"}}, "light")
-        new = engine.resolve(MODS, engine.blocks_look(MODS, {"taskbar": {"use": use, **options},
-                                                             "topbar": {"use": "none"}}), "light")
-        was, now = engine.layout(MODS, old), engine.layout(MODS, new)
+        new = engine.resolve(MODS, {"taskbar": {"use": use, **options}, "topbar": {"use": "none"}}, "light")
+        assert new["taskbar"]["use"] == "blocks"
+        m = MODS["taskbar"][use]
+        style = {"use": use, **{x["key"]: engine.clean(x, options.get(x["key"]), "light") for x in m["options"]}}
+        was, now = engine.layout(MODS, {**new, "taskbar": style}), engine.layout(MODS, new)
         assert now["panels-height"] == was["panels-height"], (use, options)
-        icon = int(old["taskbar"].get("icon", 32))
-        apps_zone = 0 if use == "unity" or old["taskbar"].get("align") == "left" else 1
-        assert now["zones"][0][1 + apps_zone] == icon, (use, options)
-    dock = engine.resolve(MODS, engine.blocks_look(MODS, {"taskbar": {"use": "dock"}, "topbar": {"use": "none"}}),
-                          "light")
+        apps_zone = 0 if use == "unity" else 1
+        assert now["zones"][0][1 + apps_zone] == int(style["icon"]), (use, options)
+    dock = engine.resolve(MODS, {"taskbar": {"use": "dock"}, "topbar": {"use": "none"}}, "light")
     assert engine.layout(MODS, dock)["zones"][0][3] == 18 and engine.layout(MODS, dock)["zones"][0][6] == 16
     dock["taskbar"]["tray_icon"] = 24
     assert engine.layout(MODS, dock)["zones"][0][3] == 24 and engine.layout(MODS, dock)["zones"][0][6] == 22
