@@ -153,7 +153,7 @@ EXT_UUID = "caramos-look@caramos"
 EXT_SRC = HERE / "extension" / EXT_UUID
 EXT_DST = HOME / ".local/share/cinnamon/extensions" / EXT_UUID
 EXT_SYS = pathlib.Path("/usr/share/cinnamon/extensions") / EXT_UUID  # where caramos-ota installs it, for everyone
-SLOTS = ["windows", "icons", "cursor", "wallpaper", "taskbar", "topbar", "start-button", "start-menu",
+SLOTS = ["windows", "fonts", "icons", "cursor", "wallpaper", "taskbar", "topbar", "start-button", "start-menu",
          "control-center", "today", "clock", "files", "status"]
 
 # Panel items and the applet (uuid, instance) behind each. Layouts in module.json name items, never applets.
@@ -489,8 +489,36 @@ def clean(o, value, variant):
     return default
 
 
+def moved(mods, slot):
+    """{option: the part it moved to} of a part's modules ("moved": the fonts of Cửa sổ went to Phông chữ, 17/12)."""
+    return {k: to for m in mods.get(slot, {}).values() for k, to in m.get("moved", {}).items()}
+
+
+def migrate(mods, chosen):
+    """chosen (a look's parts as an older CaramOS Looks saved them) with every option that moved to another part
+    ("moved") in that part: a look saved with Cửa sổ's "Phông chữ" keeps its font on the page Phông chữ. A value the
+    new part already has wins; the same dict when nothing moved."""
+    if not isinstance(chosen, dict) or not any(isinstance(want, dict) and set(want) & set(moved(mods, slot))
+                                               for slot, want in chosen.items()):
+        return chosen
+    out = {slot: dict(want) if isinstance(want, dict) else want for slot, want in chosen.items()}
+    for slot, want in chosen.items():
+        if not isinstance(want, dict):
+            continue
+        for key, to in moved(mods, slot).items():
+            if key in want:
+                value = out[slot].pop(key)
+                if not isinstance(out.get(to), dict):
+                    out[to] = {}
+                part = out[to]
+                part.setdefault("use", next(iter(mods[to])))
+                part.setdefault(key, value)
+    return out
+
+
 def resolve(mods, chosen, variant):
     """chosen: {slot: {"use": id, key: value}} -> the same with every slot filled and every option cleaned."""
+    chosen = migrate(mods, chosen)
     out = {}
     for slot in SLOTS:
         want = dict(chosen.get(slot, {}))
@@ -1797,9 +1825,9 @@ CLOCK_CARAMOS = {"vi": "%A %H:%M, %-d tháng %-m", "en": "%A %H:%M, %-d %B"}
 
 
 def font_pick(sel):
-    """The look's "Phông chữ" and "Cỡ chữ" (Cửa sổ, Nâng cao): {"family", "size"}, or None when both are "Như trong cài
+    """The look's "Phông chữ" and "Cỡ chữ" (page Phông chữ): {"family", "size"}, or None when both are "Như trong cài
     đặt": the account's own font stays, as the pointer size (a look never undoes bigger text someone needs)."""
-    w = sel["windows"]
+    w = sel["fonts"]
     pick = {"family": w.get("font", "system"), "size": w.get("font_size", "system")}
     pick = {k: v for k, v in pick.items() if v != "system"}
     return pick or None
@@ -2471,10 +2499,11 @@ def build_look(mods, sel, variant, orig, pins):
     look.update(scrollbars_look(sel))
     look.update(hot_corner_look(sel))
     look.update(lock_screen_look(sel))
-    if w.get("mono_font", "system") != "system":
-        look["mono-font"] = w["mono_font"]
-    if w["title"] != "caramos":
-        look["wm-font"] = w["title"]
+    f = sel["fonts"]
+    if f.get("mono_font", "system") != "system":
+        look["mono-font"] = f["mono_font"]
+    if f["title"] != "caramos":
+        look["wm-font"] = f["title"]
     if w["shadow"] != "caramos":
         look["shadows"] = apply.shadow_table(*SHADOWS[w["shadow"]])
     elif "shadows" in orig:  # none before the desktop starts (apply.LIVE): Muffin's own then
@@ -2701,6 +2730,7 @@ def set_option(slot, key, value):
     mods, variant = load_modules(), a.get("variant", "light")
     if slot not in SLOTS:
         return None
+    slot = moved(mods, slot).get(key, slot)  # set windows.font_size=12, from before Phông chữ had a page of its own
     sel = resolve(mods, a.get("modules") or {}, variant)
     opt = next((o for o in mods[slot][sel[slot]["use"]].get("options", []) if o["key"] == key), None)
     if opt is not None and opt["type"] == "choice" and not isinstance(value, str):
@@ -2908,9 +2938,9 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "icons": mods["icons"][sel["icons"]["use"]]["set"][variant],
             "cursor": apply.own_cursor(mods["cursor"][sel["cursor"]["use"]]["set"]), "cursor-size": cursor_size(sel),
             **({"font": font_pick(sel)} if font_pick(sel) else {}),
-            "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
+            "buttons": w["buttons"], "title": None if sel["fonts"]["title"] == "caramos" else sel["fonts"]["title"],
             **({"title-buttons": w["title_buttons"]} if w.get("title_buttons", "all") != "all" else {}),
-            **({"mono-font": w["mono_font"]} if w.get("mono_font", "system") != "system" else {}),
+            **({"mono-font": sel["fonts"]["mono_font"]} if sel["fonts"].get("mono_font", "system") != "system" else {}),
             **desktop_look(sel), **scrollbars_look(sel), **status_look(sel), **frame_look(mods, sel, variant),
             "shadow": None if w["shadow"] == "caramos" else w["shadow"], "dark": variant == "dark",
             "own-theme": own_set(variant == "dark")["theme"],
@@ -3084,7 +3114,7 @@ def read_look_json(raw, mods):
     base = json.loads(json.dumps(load_preset(preset or CLASSIC)["modules"]))
     dropped = []
     unknown = [str(k)[:40] for k in data if k not in LOOK_FILE_FIELDS]
-    given = data.get("modules") if isinstance(data.get("modules"), dict) else {}
+    given = migrate(mods, data.get("modules") if isinstance(data.get("modules"), dict) else {})
     for slot, chosen in given.items():
         if slot not in SLOTS or not isinstance(chosen, dict) or chosen.get("use") not in mods[slot]:
             dropped.append(str(slot)[:40])
@@ -3599,19 +3629,18 @@ def without_missing_sets(mods, sel, variant):
     for slot in parts:
         if slot == "wallpaper":
             out["wallpaper"] = {**out["wallpaper"], "file": "caramos", "dark_file": ""}
-        elif slot == "fonts":  # the window style stays; a font not downloaded yet is the account's own meanwhile
+        elif slot == "fonts":  # a font not downloaded yet is the account's own meanwhile
             for key, k in download.font_sets(mods, sel).items():
                 if not download.here(k):
-                    out["windows"][key] = "system"
+                    out["fonts"][key] = "system"
         else:
             out[slot] = {**out[slot], "use": own[slot]["use"]}  # options of the same name stay (window buttons)
-    parts = [*parts, "windows"] if "fonts" in parts else parts
     return resolve(mods, out, variant), [s for s in SLOTS if s in parts]
 
 
 # The parts a look picked with no network waits for (missing_parts()), as CaramOS Looks and the chooser name them.
-MISSING_NAMES = {"windows": tr("theme cửa sổ"), "icons": tr("bộ icon"), "cursor": tr("con trỏ chuột"),
-                 "wallpaper": tr("hình nền")}
+MISSING_NAMES = {"windows": tr("theme cửa sổ"), "fonts": tr("phông chữ"), "icons": tr("bộ icon"),
+                 "cursor": tr("con trỏ chuột"), "wallpaper": tr("hình nền")}
 
 
 def missing_names(parts):

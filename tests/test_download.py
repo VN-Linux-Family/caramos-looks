@@ -321,7 +321,7 @@ def test_a_font_picked_in_cua_so_is_downloaded_for_the_account(home, tmp_path, m
     mods = engine.load_modules()
     sel = engine.resolve(mods, engine.load_preset("caramos-dark")["modules"], "dark")
     assert download.wanted_by_part(mods, sel).get("fonts") is None
-    sel["windows"].update(font="JetBrains Mono", mono_font="IBM Plex Mono")
+    sel["fonts"].update(font="JetBrains Mono", mono_font="IBM Plex Mono")
     assert download.font_sets(mods, sel) == {"font": "fonts/caramos-jetbrains-mono",
                                              "mono_font": "fonts/caramos-ibm-plex-mono"}
     assert download.wanted_by_part(mods, sel)["fonts"] == ["fonts/caramos-ibm-plex-mono", "fonts/caramos-jetbrains-mono"]

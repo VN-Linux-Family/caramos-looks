@@ -44,6 +44,7 @@ SLOT_INFO = {
     "today": (tr("Hôm nay"), "x-office-calendar-symbolic"),
     "clock": (tr("Đồng hồ"), "preferences-system-time-symbolic"),
     "windows": (tr("Cửa sổ"), "focus-windows-symbolic"),
+    "fonts": (tr("Phông chữ"), "preferences-desktop-font-symbolic"),
     "files": (tr("Tệp"), "folder-symbolic"),
 }
 OWN_COLOUR, OTHER_COLOUR = "own", "other"  # a bar's colour: the look's own, or one from the colour picker
@@ -61,7 +62,7 @@ OS_WALLPAPER_NAMES = {"01-paper-dawn-2k.jpg": tr("Rạng đông"), "02-indigo-ni
                       "03-sage-mist-2k.jpg": tr("Sương lá"), "04-terracotta-cutout-2k.jpg": tr("Đất nung"),
                       "05-glass-aurora-2k.jpg": tr("Cực quang")}
 PAGE_ORDER = ["presets", "taskbar", "start-button", "start-menu", "control-center", "status", "topbar", "clock",
-              "icons", "windows", "wallpaper", "cursor", "files"]
+              "icons", "windows", "fonts", "wallpaper", "cursor", "files"]
 XFCE = engine.desktop() == "xfce"
 # The sidebar's pages: on Xfce without the parts it has no counterpart for (engine.XFCE_SLOTS_OFF), unless the
 # installed plugin has them now (engine.xfce_slots_off).
@@ -401,8 +402,9 @@ class Window(Adw.ApplicationWindow):
             # "(đã chỉnh)": the parts differ from the look's own.
             edited = bool(p) and not p.get("restore") and \
                 engine.resolve(self.mods, p["modules"], variant) != engine.resolve(self.mods, a["modules"], variant)
+            # A look saved before an option moved to another part (Cửa sổ's fonts, now on Phông chữ) has it there.
             return {"preset": a.get("preset"), "variant": variant,
-                    "modules": a["modules"], "pins": a.get("pins"), "edited": edited,
+                    "modules": engine.migrate(self.mods, a["modules"]), "pins": a.get("pins"), "edited": edited,
                     "auto": None if a.get("restore") else autodark.settings(engine.CONF)}
         except (OSError, ValueError, KeyError):
             p = self.presets[engine.CLASSIC]
