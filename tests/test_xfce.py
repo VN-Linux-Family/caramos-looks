@@ -1454,8 +1454,8 @@ def test_the_today_options_come_to_xfce_with_the_plugin(xf):
 
 
 def test_the_control_center_page_on_xfce_names_its_tiles(monkeypatch):
-    """The Control Center's line in the sidebar on Xfce: no style there to name, so "Như CaramOS" with every tile on,
-    else how many are; on Cinnamon the style's name as before."""
+    """The Control Center's line in the sidebar on Xfce: as everywhere (owner 17/12, one rule for the sidebar), the
+    style's name, " (đã chỉnh)" after it from _part_line when the tiles are not the look's."""
     gi = pytest.importorskip("gi")
     try:
         gi.require_version("Gtk", "4.0")
@@ -1467,17 +1467,17 @@ def test_the_control_center_page_on_xfce_names_its_tiles(monkeypatch):
     tiles = next(o for o in MODS["control-center"]["quick"]["options"] if o["key"] == "tiles")["default"]
     summary = lambda chosen: customize.Window._summary(me, "control-center", chosen)
     monkeypatch.setattr(customize, "XFCE", True)
-    assert summary({"use": "quick", "tiles": tiles}) == customize.tr("Như CaramOS")
-    assert summary({"use": "quick", "tiles": ["wifi", "dnd"]}) == customize.tr("{on}/{all} ô").format(on=2, all=10)
-    assert summary({"use": "quick", "tiles": []}) == customize.tr("{on}/{all} ô").format(on=0, all=10)
+    name = customize.pick(MODS["control-center"]["quick"]["name"])
+    assert summary({"use": "quick", "tiles": tiles}) == name
+    assert summary({"use": "quick", "tiles": ["wifi", "dnd"]}) == name
     monkeypatch.setattr(customize, "XFCE", False)
     assert summary({"use": "quick", "tiles": ["wifi"]}) == customize.pick(MODS["control-center"]["quick"]["name"])
 
 
 def test_the_sidebar_names_each_part_by_what_is_picked(monkeypatch):
-    """Round 3 of the checks (gap doc 15.1): the top bar by its style (not where its clock sits), Hôm nay by whether
-    it shows the lunar date (not the sample "Thứ Tư"), Khay và trạng thái "Đã chỉnh" once an option is changed; on Xfce
-    Launchpad and Windows 11 Start say they are Whisker's grid there."""
+    """Round 3 of the checks (gap doc 15.1): the top bar by its style (not where its clock sits); on Xfce Launchpad and
+    Windows 11 Start say they are Whisker's grid there. Owner (17/12), one rule for the sidebar: a part by its module's
+    name, Hôm nay and Khay và trạng thái too, " (đã chỉnh)" after it from _part_line when it is not the look's."""
     gi = pytest.importorskip("gi")
     try:
         gi.require_version("Gtk", "4.0")
@@ -1495,13 +1495,13 @@ def test_the_sidebar_names_each_part_by_what_is_picked(monkeypatch):
             assert summary("topbar", sel["topbar"]) == customize.pick(want["label"])
     assert summary("topbar", {"use": "menubar", "style": "islands", "clock_place": "center"}) == \
         customize.pick(next(c for c in style["choices"] if c["value"] == "islands")["label"])
-    assert summary("today", {"use": "today", "lunar": True, "weekday": "short"}) == customize.tr("Có")
-    assert summary("today", {"use": "today", "lunar": False}) == customize.tr("Không âm lịch")
+    assert summary("today", {"use": "today", "lunar": False}) == customize.pick(MODS["today"]["today"]["name"])
     assert summary("today", {"use": "none"}) == customize.pick(MODS["today"]["none"]["name"])
     status = {o["key"]: o["default"] for o in MODS["status"]["caramos"]["options"]}
     assert summary("status", {"use": "caramos", **status}) == customize.pick(MODS["status"]["caramos"]["name"])
     assert summary("status", {"use": "caramos"}) == customize.pick(MODS["status"]["caramos"]["name"])
-    assert summary("status", {"use": "caramos", **status, "battery_charging": "bolt"}) == customize.tr("Đã chỉnh")
+    assert summary("status", {"use": "caramos", **status, "battery_charging": "bolt"}) == \
+        customize.pick(MODS["status"]["caramos"]["name"])
     for mid in ("launchpad", "win11"):
         assert MODS["start-menu"][mid]["description_xfce"]["vi"].startswith("Menu Whisker xếp lưới")
 
