@@ -629,6 +629,11 @@ def build_assets(slot, m, env, build=True):
     return assets
 
 
+# CaramOS's own Cinnamon themes (windows/caramos): they draw the three islands of "Đảo CaramOS" (caramos-ota migration
+# 20260803120000); the islands' sheet draws them only over another look's theme.
+OWN_THEMES = ("Cinnamon-Delight", "Cinnamon-Delight-Dark")
+
+
 def compose(mods, sel, variant, build=True, labels=None):
     """-> (css, gtk_css, layout pieces and settings) for apply.apply(). labels: 'light' or 'dark' desktop labels
     (dark ones on a light wallpaper); by default those of the variant."""
@@ -641,7 +646,8 @@ def compose(mods, sel, variant, build=True, labels=None):
         m = mods[slot][sel[slot]["use"]]
         if "css" not in m and "gtk" not in m:
             continue
-        env = {"VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])),
+        # OWN_THEME: CaramOS's own Cinnamon theme, which draws "Đảo CaramOS"'s islands itself.
+        env = {"VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])), "OWN_THEME": tset["theme"] in OWN_THEMES,
                **palette, **by_variant(m.get("vars", {}), variant), **sel[slot]}
         env.pop("use", None)
         assets = build_assets(slot, m, env, build)
