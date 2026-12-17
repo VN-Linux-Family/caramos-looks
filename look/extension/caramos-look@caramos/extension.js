@@ -21,6 +21,12 @@
 // while the applet is open, while a notification is on screen and while notifications are off. Only while it shows,
 // a check every 2 seconds catches notifications closed from their banners.
 //
+// Applets taken off a bar (a look's new set, a reload): Cinnamon (6.6, and its master in 12/2026) leaves behind what an
+// applet put outside its bar. Its popup and right-click menus stay in Main.uiGroup, and its actor is never destroyed,
+// so the tooltip's handler on the stage keeps it. Each one keeps the whole old applet: about 1-2 MB for each applet
+// taken off, 15 MB on a change of look that swaps every applet (VM, 16/12). After Cinnamon has taken an applet off, the
+// menus whose button was in it are destroyed, and then its actor (with its tooltips), when it is no longer on a bar.
+// A menu already gone or no longer in uiGroup is left alone: once Cinnamon destroys them itself, nothing is done.
 // "Ẩn thanh tiêu đề khi phóng to" (topbar max_titleless): while the engine's titleless mark is there, a window
 // maximised both ways loses its title bar, as Spices' Maximus does it: _MOTIF_WM_HINTS say "no decorations" (xprop).
 // It gets its frame back once it is no longer maximised. The top bar's app name (caramos-appname@caramos) shows the
@@ -75,6 +81,7 @@ let iface = null;       // org.cinnamon.desktop.interface: its gtk-theme
 let gtkThemeId = 0;
 let framesTimer = 0;
 let bare = null;  // {on, monitor(Id), createdId, monitorsId, barsIds, pruneId, windows: Map(window -> [ids]), xids}
+let removeApplet = null;  // appletManager.removeAppletFromPanels as Cinnamon has it, while it is wrapped
 let summary = null;     // {conf, monitor, monitorId, card, label, applet, menuId, trayId, seen, timer, idle, notif}
 
 function restyle() {
@@ -594,6 +601,50 @@ function bareDisable() {
 
 function init(meta) {}
 
+function sweepApplet(uuid, applet) {
+    const AppletManager = imports.ui.appletManager;
+    if (!applet || !applet.actor) return;
+    try {
+        if (AppletManager.getRunningInstancesForUuid(uuid).includes(applet)) return;  // still on a bar
+    } catch (e) {
+        return;
+    }
+    Main.uiGroup.get_children().forEach(child => {
+        try {
+            const menu = child._delegate;
+            const button = menu && menu.sourceActor;
+            if (!button || !menu.destroy || !(button === applet.actor || applet.actor.contains(button))) return;
+            if (menu.isOpen) menu.close(false);
+            menu.destroy();
+        } catch (e) {
+            global.logError(e);
+        }
+    });
+    try {
+        if (!applet.actor.get_parent()) applet.actor.destroy();
+    } catch (e) {
+        global.logError(e);
+    }
+}
+
+function sweepEnable() {
+    const AppletManager = imports.ui.appletManager;
+    if (removeApplet || typeof AppletManager.removeAppletFromPanels !== 'function') return;
+    removeApplet = AppletManager.removeAppletFromPanels;
+    const original = removeApplet;
+    AppletManager.removeAppletFromPanels = function (definition, ...rest) {
+        const applet = definition ? definition.applet : null;
+        const result = original.call(this, definition, ...rest);
+        if (applet) sweepApplet(definition.uuid, applet);
+        return result;
+    };
+}
+
+function sweepDisable() {
+    if (removeApplet) imports.ui.appletManager.removeAppletFromPanels = removeApplet;
+    removeApplet = null;
+}
+
 function enable() {
     GLib.mkdir_with_parents(DIR, 0o755);
     monitor = Gio.File.new_for_path(SOURCE).monitor_file(Gio.FileMonitorFlags.NONE, null);
@@ -621,9 +672,11 @@ function enable() {
     });
     summaryEnable();
     bareEnable();
+    sweepEnable();
 }
 
 function disable() {
+    sweepDisable();
     bareDisable();
     summaryDisable();
     if (timer) GLib.source_remove(timer);
