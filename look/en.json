@@ -278,5 +278,6 @@
   "Đang là mặc định của phần này": "This part is at its defaults",
   "Về mặc định của phần này": "Back to this part's defaults",
   "Đã đặt lại {part}": "{part} reset",
-  "Xem lỗi": "Show the error"
+  "Xem lỗi": "Show the error",
+  "Chỉ dùng khi bật {name}": "Only with {name} on"
 }

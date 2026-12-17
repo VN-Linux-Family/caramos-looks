@@ -1241,18 +1241,22 @@ class Window(Adw.ApplicationWindow):
         if not unmet:
             return row
         by = {x["key"]: x for x in opts}
-        needs = []
+        needs, on = [], []
         for key, values in unmet.items():
             x = by.get(key)
             if x is None:
                 continue
-            if x["type"] == "switch":  # "Màu thanh" needs "Liền một thanh" on: the switch's name says it
-                needs.append(pick(x["label"]) if True in values else f'{pick(x["label"])}: {tr("Tắt")}')
+            if x["type"] == "switch":  # "Biểu tượng trên màn hình nền" on: said as such; off: "…: Tắt"
+                if True in values:
+                    on.append(pick(x["label"]))
+                else:
+                    needs.append(f'{pick(x["label"])}: {tr("Tắt")}')
                 continue
             names = [pick(c["label"]) for c in x.get("choices", []) if c["value"] in values]
             needs.append(f'{pick(x["label"])}: {", ".join(names)}')
         row.set_sensitive(False)
-        text = tr("Chỉ dùng khi chọn {needs}").format(needs="; ".join(needs)) if needs else ""
+        text = tr("Chỉ dùng khi chọn {needs}").format(needs="; ".join(needs)) if needs else \
+            tr("Chỉ dùng khi bật {name}").format(name="; ".join(on)) if on else ""
         if text and hasattr(row, "set_subtitle"):
             row.set_subtitle(text)
         elif text:
