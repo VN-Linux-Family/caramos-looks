@@ -4279,6 +4279,35 @@ def test_the_applied_toast_can_undo():
     assert src.count("self._applied_toast()") == 2 and src.count('Adw.Toast(title=tr("Đã áp dụng")') == 1
 
 
+def test_light_dark_and_auto_are_in_the_windows_header():
+    """Owner (17/12), UX review: Sáng, Tối and Tự động were only on Chọn nhanh. The header has them on every page: the
+    same choice as there (_pick_variant), shown as the look has it after any change; Tự động greyed out with CaramOS
+    cổ điển, which keeps CaramOS's own light and dark."""
+    page = _page_of_window()
+    page.presets = {p.stem: engine.load_preset(p.stem) for p in sorted(engine.PRESETS.glob("*.json"))}
+    page.state = {"preset": "win-light", "variant": "light", "modules": {}, "edited": False, "auto": None}
+    picked = []
+    page._pick_variant = lambda b, v: picked.append((v, b.get_active()))
+    box = page._variant_switcher()
+    buttons = page.variant_buttons
+    assert [buttons[v].get_label() for v in ("light", "dark", "auto")] == ["Sáng", "Tối", "Tự động"]
+    page._sync_variant()
+    assert [v for v, b in buttons.items() if b.get_active()] == ["light"] and picked == []
+    buttons["dark"].set_active(True)
+    assert picked == [("dark", True)] and not buttons["light"].get_active()
+    page.state.update(variant="dark", auto={"dark": "18:00", "light": "06:00"})
+    page._sync_variant()  # the look changed elsewhere (Chọn nhanh, Control Center): shown, not picked again
+    assert [v for v, b in buttons.items() if b.get_active()] == ["auto"] and picked == [("dark", True)]
+    page.state.update(preset=engine.CLASSIC, auto=None)
+    page._sync_variant()
+    assert not buttons["auto"].get_sensitive() and buttons["dark"].get_active()
+    assert box.has_css_class("linked")
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert "header.pack_start(self._variant_switcher())" in src
+    sidebar = src[src.index("    def _refresh_sidebar(self):"):src.index("    def _summary(")]
+    assert "self._sync_variant()" in sidebar
+
+
 def test_quick_patch_keeps_hidden_rows_hidden(copies):
     """The quick layout only moves the Control Center's own rows: a row that hides itself (no backlight: no
     brightness; no DDC monitor) stays hidden, and the rows the inline panels open under stay the ones they know."""

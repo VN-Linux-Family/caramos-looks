@@ -316,6 +316,7 @@ class Window(Adw.ApplicationWindow):
         header.pack_end(self.apply_btn)
         header.pack_end(self.spinner)
         header.pack_end(self.status)
+        header.pack_start(self._variant_switcher())
         self.content_view.add_top_bar(header)
         self.toasts = Adw.ToastOverlay(vexpand=True)
         self.keep_bar = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN)
@@ -612,6 +613,7 @@ class Window(Adw.ApplicationWindow):
 
     def _sync_buttons(self):
         self.apply_btn.set_sensitive(self.dirty and not self.applying and not self.locked)
+        self.variant_box.set_sensitive(not self.locked)
         self.undo_btn.set_sensitive(bool(engine.history()) and not self.applying and not self.locked)
         for name in ("open-look", "restore-own"):
             self.actions[name].set_enabled(not self.applying and not self.locked)
@@ -669,6 +671,39 @@ class Window(Adw.ApplicationWindow):
             else:
                 row.sub.set_label(self._summary(row.key, sel[row.key]))
             i += 1
+        self._sync_variant()
+
+    def _variant_switcher(self):
+        """Owner (17/12), UX review: Sáng, Tối and Tự động were only on Chọn nhanh. The window's header has them on
+        every page, the same choice as there (_pick_variant); _sync_variant shows what the look has."""
+        box = Gtk.Box(css_classes=["linked"], valign=Gtk.Align.CENTER)
+        self.variant_buttons, self.syncing_variant, first = {}, False, None
+        for v, name in (("light", tr("Sáng")), ("dark", tr("Tối")), ("auto", tr("Tự động"))):
+            b = Gtk.ToggleButton(label=name, group=first)
+            first = first or b
+            b.connect("toggled", self._on_variant_button, v)
+            box.append(b)
+            self.variant_buttons[v] = b
+        self.variant_box = box
+        return box
+
+    def _on_variant_button(self, button, v):
+        if button.get_active() and not self.syncing_variant:
+            self._pick_variant(button, v)
+
+    def _sync_variant(self):
+        """The header's Sáng, Tối, Tự động as the look has them now, without picking anything."""
+        auto = self.state.get("auto")
+        restore = bool(self.presets.get(self.state["preset"] or "", {}).get("restore")) and not self.state["edited"]
+        self.syncing_variant = True
+        try:
+            self.variant_buttons["auto" if auto else self.state["variant"]].set_active(True)
+        finally:
+            self.syncing_variant = False
+        # CaramOS cổ điển keeps CaramOS's own light and dark (Control Center), with no hours of its own.
+        self.variant_buttons["auto"].set_sensitive(not restore)
+        self.variant_buttons["auto"].set_tooltip_text(tr("Không dùng với CaramOS cổ điển") if restore else
+                                                      self._auto_line(auto))
 
     def _summary(self, slot, chosen):
         """What the sidebar shows for a part: the module's name, or its main value when the name says nothing."""
