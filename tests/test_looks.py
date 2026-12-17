@@ -2524,6 +2524,22 @@ def test_the_start_button_may_be_hidden_with_super_still_opening_the_menu(user_f
     assert not engine.START_HIDDEN.exists()
 
 
+def test_a_missing_file_of_looks_itself_says_so(monkeypatch, tmp_path):
+    """A copy of CaramOS Looks without its start/ pictures (a VM copy, 16/12) failed with a bare StopIteration. It
+    says which file is missing, and the engine exits MISSING_FILE, which the window explains: reinstall."""
+    monkeypatch.setattr(engine, "HERE", tmp_path)
+    (tmp_path / "start").mkdir()
+    sel = engine.resolve(MODS, engine.load_preset("win-light")["modules"], "light")
+    with pytest.raises(engine.MissingFile, match="start"):
+        engine.start_logo(MODS, sel, "light")
+    monkeypatch.setattr(engine, "commands", lambda argv: engine.start_logo(MODS, sel, "light"))
+    with pytest.raises(SystemExit) as e:
+        engine.main(["apply"])
+    assert e.value.code == engine.MISSING_FILE
+    ui = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert ui.count("code == engine.MISSING_FILE") == 2
+
+
 def test_the_schema_is_what_the_modules_make():
     """schema/look-1.json (design 7.2) is made by tools/schema.py: a module or option added without running it fails."""
     r = subprocess.run([sys.executable, "-I", str(ROOT / "tools/schema.py"), "--check"], capture_output=True, text=True)
