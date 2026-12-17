@@ -4601,6 +4601,30 @@ def test_the_dock_draws_no_plate_under_the_mouse_and_centres_the_names():
     assert ext.index("function tipDisable()") < ext.index("function enable()")
 
 
+def test_the_islands_draw_themselves_over_another_looks_theme():
+    """Owner (17/12): Đảo CaramOS in the macOS look showed one bar across the screen and no island: MacTahoe's Cinnamon
+    theme paints the panel and draws no island. Over a theme not CaramOS's own the sheet clears the panel and draws
+    the three islands, with CaramOS's own colours; "Độ trong suốt" reaches 100 %: the islands' colour and line go,
+    only the icons stay."""
+    islands = {"use": "islands"}
+    opts = {o["key"]: o for o in MODS["taskbar"]["islands"]["options"]}
+    assert opts["transparency"]["max"] == 100
+    for v, line in (("light", "rgba(31, 79, 50, 0.14)"), ("dark", "rgba(255, 255, 255, 0.10)")):
+        css, _ = bar_css(islands, v, f"mac-{v}")
+        part = css[css.index("taskbar: islands"):]
+        assert "#panel.panel-bottom" in part and "background-color: transparent;" in part, v
+        island = part[part.index(".caramos-look .panel-bottom .grouped-window-list-box,"):].split("}")[0]
+        assert "border-radius: 999px;" in island and line in island, v
+    css, _ = bar_css({**islands, "transparency": 100}, "light", "mac-light")
+    island = css[css.index("taskbar: islands"):]
+    island = island[island.index(".caramos-look .panel-bottom .grouped-window-list-box,"):].split("}")[0]
+    assert "rgba(247, 243, 233, 0)" in island and "box-shadow: none;" in island
+    # CaramOS's own theme draws them: at its defaults nothing, at 100 % the colour and the line go.
+    css, _ = bar_css({"transparency": 100}, "light", "caramos-classic")
+    part = css[css.index("taskbar: islands"):]
+    assert "#panel" not in part and "rgba(247, 243, 233, 0)" in part and "box-shadow: none;" in part
+
+
 def test_lotus_reads_the_islands_own_colour_on_xfce():
     """The islands' panels are clear (their CSS paints them): the colour picked for them is what Lotus's V stands on, a
     white V on deep blue islands in the light look. At "Tự động" the mode decides, as before; xfce4-panel paints

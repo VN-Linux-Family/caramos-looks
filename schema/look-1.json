@@ -1216,7 +1216,7 @@
         "transparency": {
          "type": "integer",
          "minimum": 0,
-         "maximum": 90
+         "maximum": 100
         },
         "active_color": {
          "type": "string",
