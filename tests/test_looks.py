@@ -1928,7 +1928,7 @@ def test_space_between_icons_on_the_bar_and_the_dock():
     for gap, grey, accent in ((16, 17, 12), (32, 25, 20), (4, 11, 6)):
         sel = engine.resolve(MODS, active_look("win-light", taskbar={"gap": gap})["modules"], "light")
         css = engine.compose(MODS, sel, "light", build=False)[0]
-        assert f"background-position: {grey}px 33px;" in css and f"background-position: {accent}px 33px;" in css
+        assert f"background-position: {grey}px 32px;" in css and f"background-position: {accent}px 32px;" in css
     # The Unity bar is vertical: its buttons are as wide as the bar, and the taskbar keeps their padding there. The
     # space goes above and below the tiles, drawn for 10 px (as before) and moved to the middle of the taller button.
     o = next(o for o in MODS["taskbar"]["unity"]["options"] if o["key"] == "gap")
@@ -1964,13 +1964,13 @@ def test_the_solid_bar_at_the_top():
     bar = bar[:bar.index("/* =====", 10)] if "/* =====" in bar[10:] else bar
     assert ".panel-bottom" not in bar and "#panel.panel-top {" in bar
     assert "border-bottom: 1px solid" in bar and "border-radius: 0 0 0px 0px;" in bar
-    assert "background-position: 17px 4px;" in bar and "background-position: 12px 4px;" in bar  # the pills
+    assert "background-position: 17px 3px;" in bar and "background-position: 12px 3px;" in bar  # the pills
     bottom = engine.resolve(MODS, active_look("win-light")["modules"], "light")
     css = engine.compose(MODS, bottom, "light", build=False)[0]
-    assert "background-position: 17px 33px;" in css and "background-position: 12px 33px;" in css  # as before
+    assert "background-position: 17px 32px;" in css and "background-position: 12px 32px;" in css  # as before, centred on its 39 px button
     assert engine.layout(MODS, bottom)["panels-enabled"] == ["1:0:bottom"]
     dot = engine.resolve(MODS, active_look("win-light", taskbar={"position": "top", "indicator": "dot"})["modules"], "light")
-    assert "background-position: 18px 3px;" in engine.compose(MODS, dot, "light", build=False)[0]
+    assert "background-position: 18px 2px;" in engine.compose(MODS, dot, "light", build=False)[0]
     # Xfce: the panel on the top edge, the window list's marks at its top.
     panels = engine.xfce_layout(MODS, sel)
     assert [(p["slot"], p["position"], p["length"]) for p in panels] == [("taskbar", engine.XFCE_EDGES["top"], 100)]
@@ -5810,17 +5810,39 @@ def test_an_island_under_the_pointer_on_xfce_is_a_soft_glow():
         assert "@define-color caramos_island_hover mix(@caramos_island, @caramos_island_fg, 0.08);" in xcss, v
 
 
-def test_the_windows_bar_takes_big_icons_and_grows_with_them():
-    """Owner (17/12): on the Windows look the icons stayed small (32 px at most, on a 48 px bar). Now up to 48 px;
-    the bar is then at least the icons and 12 px tall (36 px with the 24 px icons, its lowest). The height chosen
-    stays as it was: smaller icons again give the bar its own height back."""
+def test_the_windows_bar_is_its_icons_and_the_space_around_them():
+    """Owner (17/12): on the Windows look the icons stayed small (32 px at most); now up to 48 px. Then, the mark under
+    an open app was cut off with 40 px icons on a 54 px bar: "không có khái niệm chiều cao taskbar, chỉ có khoảng cách
+    từ taskbar đến icon và kích thước icon". The bar is the icons and "Khoảng cách tới biểu tượng" above and below;
+    a look saved with the old "Chiều cao" keeps its bar, never with less than 9 px (the mark's room)."""
     mods = engine.load_modules()
-    icon = next(o for o in mods["taskbar"]["bar"]["options"] if o["key"] == "icon")
-    assert icon["max"] == 48
-    for icon, height, shown in ((48, 48, 60), (24, 40, 40), (40, 40, 52), (24, 48, 48)):
-        sel = engine.resolve(mods, {"taskbar": {"use": "bar", "icon": icon, "height": height}}, "dark")
-        assert sel["taskbar"]["height"] == height
-        assert engine.layout(mods, sel)["panels-height"][0] == f"1:{shown}", icon
+    opts = {o["key"]: o for o in mods["taskbar"]["bar"]["options"]}
+    assert "height" not in opts and opts["icon"]["max"] == 48 and opts["pad"]["min"] == 9
+    assert opts["pad"]["label"]["vi"] == "Khoảng cách tới biểu tượng"
+    for chosen, pad, shown in (({"icon": 24}, 12, 48), ({"icon": 40, "pad": 10}, 10, 60), ({"icon": 48, "pad": 16}, 16, 80),
+                               ({"icon": 24, "height": 40}, 9, 42), ({"icon": 40, "height": 54}, 9, 58),
+                               ({"icon": 24, "height": 56}, 16, 56)):
+        sel = engine.resolve(mods, {"taskbar": {"use": "bar", **chosen}}, "dark")
+        assert sel["taskbar"]["pad"] == pad and "height" not in sel["taskbar"], chosen
+        assert engine.layout(mods, sel)["panels-height"][0] == f"1:{shown}", chosen
+
+
+def test_the_mark_under_an_open_app_stays_in_its_button():
+    """Owner (17/12, a picture): the line under the app in use was cut off under the bar. The taskbar's copy makes its
+    buttons as tall as the look says (-caramos-tile), and the mark sits inside that height."""
+    import apply
+    assert "get_length('-caramos-tile')" in apply.GWL_HEIGHT
+    for icon in (16, 24, 32, 40, 48):
+        for pad in (9, 12, 16):
+            for indicator, h in (("pill", 3), ("dot", 5)):
+                sel = engine.resolve(MODS, {"taskbar": {"use": "bar", "icon": icon, "pad": pad, "indicator": indicator}}, "dark")
+                css = engine.compose(MODS, sel, "dark", build=False)[0]
+                tile = icon + 2 * pad - 9
+                assert f"-caramos-tile: {tile}px;" in css
+                rules = re.findall(r"grouped-window-list-item-box:(?:active|focus) \{[^}]*?background-position: \d+px (\d+)px", css)
+                assert len(rules) == 2, (icon, pad, indicator)
+                for y in map(int, rules):
+                    assert 0 <= y and y + h <= tile, (icon, pad, indicator, y, tile)
 
 
 def test_the_windows_right_corner_stays_as_it_was():
@@ -5857,10 +5879,12 @@ def test_a_task_button_is_never_taller_than_the_bar():
     import apply
     check = f"""
 const global = {{ui_scale: 1}};
-const run = (iconSize, panelHeight) => {{ const self = {{actor: {{}}, iconSize}};
+const run = (iconSize, panelHeight, tile) => {{ const self = {{actor: {{connect: () => 1}}, iconSize,
+  state: {{appletActor: {{get_theme_node: () => ({{get_length: (name) => name === '-caramos-tile' ? tile : 0}})}}}}}};
   (function () {{ {apply.GWL_HEIGHT.replace('this.', 'self.')} }})(); return self.actor.height; }};
-console.log(JSON.stringify([run(24, 48), run(40, 52), run(48, 60), run(60, 52)]));"""
+console.log(JSON.stringify([run(24, 48, 0), run(40, 52, 0), run(48, 60, 0), run(60, 52, 0), run(40, 58, 49)]));"""
     check = check.replace("this.", "self.")
     r = subprocess.run(["node", "-e", check], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
-    assert json.loads(r.stdout) == [38, 43, 51, 60]
+    # Without the look's -caramos-tile (another look's CSS), as before; with it, its height.
+    assert json.loads(r.stdout) == [38, 43, 51, 60, 49]
