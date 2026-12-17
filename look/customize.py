@@ -31,8 +31,14 @@ import engine  # noqa: E402
 import motion  # noqa: E402
 from words import bare, listing, megabytes, pick, tr  # noqa: E402
 
+# Words (owner 17/12, UX review): one term a thing. "Biểu tượng", never "icon", as CaramOS says it elsewhere; "khoá",
+# "xoá" (the spelling this repo uses most). A value that keeps what is there says where from, the same way in every
+# module: "Như trong cài đặt" (the system's settings: what System Settings has, "… Chuột" when it is that page);
+# "Như kiểu này" (the style picked here has its own: its frame, its tray order); "Như CaramOS", "Như Windows", "Như
+# macOS" only for a way of its own named after them. The sidebar names a part by its module (or the value that names
+# it, when the module's name is only the part's), " (đã chỉnh)" after it when it is not as the look has it.
 SLOT_INFO = {
-    "icons": (tr("Icon"), "applications-graphics-symbolic"),
+    "icons": (tr("Biểu tượng"), "applications-graphics-symbolic"),
     "cursor": (tr("Con trỏ chuột"), "input-mouse-symbolic"),
     "wallpaper": (tr("Hình nền"), "preferences-desktop-wallpaper-symbolic"),
     "taskbar": (tr("Thanh tác vụ"), "view-app-grid-symbolic"),
@@ -45,7 +51,7 @@ SLOT_INFO = {
     "clock": (tr("Đồng hồ"), "preferences-system-time-symbolic"),
     "windows": (tr("Cửa sổ"), "focus-windows-symbolic"),
     "fonts": (tr("Phông chữ"), "preferences-desktop-font-symbolic"),
-    "files": (tr("Tệp"), "folder-symbolic"),
+    "files": (tr("Quản lý tệp"), "folder-symbolic"),
 }
 OWN_COLOUR, OTHER_COLOUR = "own", "other"  # a bar's colour: the look's own, or one from the colour picker
 SWATCH_NAMES = {OWN_COLOUR: tr("Theo kiểu"), "green": tr("Xanh lá"), "caramel": tr("Cam"), "blue": tr("Xanh dương"),
@@ -89,7 +95,7 @@ def window_size(screens):
 LOOK_FILE = ".caramos-look"
 OTHER_PICTURE = "\x00other"  # the value of the "Ảnh khác…" tile on the Hình nền page: never a file's name
 OTHER_SOLID = "\x00solid"  # the value of its "Màu khác…" tile ("Màu trơn")
-KINDS = {"themes": tr("cửa sổ"), "icons": tr("icon và con trỏ chuột")}
+KINDS = {"themes": tr("cửa sổ"), "icons": tr("biểu tượng và con trỏ chuột")}
 # CaramOS's root helper for "Mọi tài khoản": engine.py system set|clear, with its own polkit message. From a checkout, the
 # engine itself through pkexec.
 SYSTEM_HELPER = pathlib.Path("/usr/share/caramos-ota/look-system/caramos-look-system-helper")
@@ -384,7 +390,7 @@ class Window(Adw.ApplicationWindow):
                 .format(listed=listing(engine.missing_names(missing))), timeout=12))
         elif gone:
             self.toasts.add_toast(Adw.Toast(
-                title=tr("Ảnh “{name}” đã bị xóa hoặc chuyển chỗ. Bấm Áp dụng để dùng hình nền của kiểu.")
+                title=tr("Ảnh “{name}” đã bị xoá hoặc chuyển chỗ. Bấm Áp dụng để dùng hình nền của kiểu.")
                 .format(name=gone.name), timeout=10))
         self.sidebar.select_row(self.sidebar.get_row_at_index(0))
         self._sync_buttons()
@@ -681,7 +687,7 @@ class Window(Adw.ApplicationWindow):
             elif row.key in self._kept():
                 row.sub.set_label(tr("Bạn tự đổi"))
             else:
-                row.sub.set_label(self._summary(row.key, sel[row.key]))
+                row.sub.set_label(self._part_line(row.key, sel))
             i += 1
         self._sync_variant()
 
@@ -717,6 +723,11 @@ class Window(Adw.ApplicationWindow):
         self.variant_buttons["auto"].set_tooltip_text(tr("Không dùng với CaramOS cổ điển") if restore else
                                                       self._auto_line(auto))
 
+    def _part_line(self, key, sel):
+        """A page's line in the sidebar (and on Chọn nhanh): its part's name (_summary), " (đã chỉnh)" after it when
+        a part of the page is not as the look has it (Đặt lại phần này would change it)."""
+        return self._summary(key, sel[key]) + ("" if self._is_reset(page_slots(key)) else tr(" (đã chỉnh)"))
+
     def _summary(self, slot, chosen):
         """What the sidebar shows for a part: the module's name, or its main value when the name says nothing."""
         m = self.mods[slot][chosen["use"]]
@@ -730,16 +741,6 @@ class Window(Adw.ApplicationWindow):
                 return OS_WALLPAPER_NAMES[pathlib.Path(chosen["file"]).name]
             return "CaramOS" if chosen.get("file") == "caramos" else tr(pathlib.Path(chosen.get("file", "")).stem)
         opts = m.get("options", [])
-        if XFCE and slot in engine.XFCE_NO_STYLES:  # no style to name there: how many tiles of the set are on
-            o = next((o for o in opts if o["type"] == "set"), None)
-            if o:
-                on = [c for c in o["choices"] if c["value"] in (chosen.get(o["key"]) or [])]
-                return tr("Như CaramOS") if len(on) == len(o["choices"]) else \
-                    tr("{on}/{all} ô").format(on=len(on), all=len(o["choices"]))
-        if slot == "today" and chosen["use"] != "none":  # its only words are samples ("Thứ Tư"): on, and how
-            return tr("Có") if chosen.get("lunar", True) else tr("Không âm lịch")
-        if slot == "status" and any(chosen.get(o["key"], o.get("default")) != o.get("default") for o in opts):
-            return tr("Đã chỉnh")  # "Như CaramOS" no more once an option is changed
         if m.get("summary"):  # the option that names the part (the top bar's style, not where its clock sits)
             o = next(o for o in opts if o["key"] == m["summary"])
             value = chosen.get(o["key"], o.get("default"))
@@ -939,7 +940,7 @@ class Window(Adw.ApplicationWindow):
                 continue
             row = Adw.ActionRow(title=PAGE_TITLES.get(key, SLOT_INFO[key][0]), activatable=True, css_classes=["part-row"])
             row.add_prefix(Gtk.Image(icon_name=SLOT_INFO[key][1]))
-            row.add_suffix(Gtk.Label(label=tr("Bạn tự đổi") if key in self._kept() else self._summary(key, sel[key]),
+            row.add_suffix(Gtk.Label(label=tr("Bạn tự đổi") if key in self._kept() else self._part_line(key, sel),
                                      css_classes=["dim-label"]))
             row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
             row.connect("activated", lambda _r, n=i: self.sidebar.select_row(self.sidebar.get_row_at_index(n)))
@@ -2185,7 +2186,7 @@ class Window(Adw.ApplicationWindow):
         """Bộ đã tải về (design 7.8): each part of a look downloaded for this account, its size, "Có bản mới" with
         Cập nhật, and Xoá for those no look in use needs."""
         group = Adw.PreferencesGroup(description=tr(
-            "Bộ icon, theme, con trỏ và hình nền CaramOS Looks đã tải cho tài khoản này. Bộ của kiểu đang dùng tự cập nhật "
+            "Bộ biểu tượng, theme, con trỏ và hình nền CaramOS Looks đã tải cho tài khoản này. Bộ của kiểu đang dùng tự cập nhật "
             "khi mở CaramOS Looks; bộ đã xoá thì tải lại khi áp kiểu cần nó."))
         page = Adw.PreferencesPage()
         page.add(group)
@@ -2262,7 +2263,7 @@ class Window(Adw.ApplicationWindow):
                              version=source.get('version', tr('đang phát triển')).removeprefix('v')),
                              css_classes=["dim-label"]))
         top.append(Gtk.Label(label=tr("Đổi giao diện CaramOS: chọn nhanh cả một kiểu, hoặc đổi từng phần như thanh tác "
-                                      "vụ, menu Start, icon, con trỏ chuột, hình nền."),
+                                      "vụ, menu Start, biểu tượng, con trỏ chuột, hình nền."),
                              wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=44, margin_top=6))
         head = Adw.PreferencesGroup()
         head.add(top)
@@ -2279,7 +2280,7 @@ class Window(Adw.ApplicationWindow):
         link(made, tr("Báo lỗi"), tr("Trên GitHub; cũng có thể gửi qua Feedback & Help của CaramOS"), repo + "/issues")
         page.add(made)
         thanks = Adw.PreferencesGroup(title=tr("Ghi công"),
-                                      description=tr("Các bộ giao diện và icon lấy từ những dự án này, CaramOS chỉnh "
+                                      description=tr("Các bộ giao diện và biểu tượng lấy từ những dự án này, CaramOS chỉnh "
                                                      "lại cho hợp và giữ nguyên giấy phép."))
         for c in credits:
             link(thanks, f"{c['name']}, {KINDS.get(c['kind'], c['kind'])}", f"{c['author']} · {c['license']}",

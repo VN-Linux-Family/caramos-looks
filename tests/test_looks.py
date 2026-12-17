@@ -4453,6 +4453,45 @@ def GLib_remove(page):
         page.auto_timer = 0
 
 
+def test_one_word_for_a_thing_everywhere():
+    """Owner (17/12), UX review: "Icon" in the sidebar, "biểu tượng" in the options; "Tệp" for the file manager's page;
+    four ways to say "as it is" ("Như trong cài đặt", "Như CaramOS", "Như kiểu này", "Như kiểu thanh"); "khóa" and
+    "khoá". One word a thing (the rule in customize.py, over SLOT_INFO): "Biểu tượng", "Quản lý tệp", "khoá", "xoá";
+    a value that keeps the system's settings says "Như trong cài đặt", one that keeps the style's own "Như kiểu này"."""
+    import customize
+    assert customize.SLOT_INFO["icons"][0] == "Biểu tượng" and customize.SLOT_INFO["files"][0] == "Quản lý tệp"
+    vi = list(json.loads((LOOK / "en.json").read_text(encoding="utf-8")))
+    for f in sorted((ROOT / "look" / "modules").glob("*/*/module.json")) + sorted((ROOT / "look" / "presets").glob("*.json")):
+        text = f.read_text(encoding="utf-8")
+        vi += re.findall(r'"vi": "([^"]*)"', text)
+        for o in json.loads(text).get("options", []):
+            for c in o.get("choices", []):
+                said = c["label"]["vi"]
+                if said.startswith("Như "):
+                    assert said.startswith("Như trong cài đặt") or said in (
+                        "Như kiểu này", "Như CaramOS", "Như Windows", "Như macOS", "Như ảnh trên",
+                        "Như đồng hồ trên thanh", "Như thường"), (f, o["key"], said)
+    for text in vi:
+        assert not re.search(r"\bicon\b", text, re.I), text
+        assert not re.search(r"khóa|xóa", text, re.I), text
+    for f in (ROOT / "look").glob("*.js"):
+        assert not re.search(r"khóa|xóa", f.read_text(encoding="utf-8"), re.I), f.name
+
+
+def test_the_sidebar_says_when_a_part_is_not_the_looks():
+    """Owner (17/12), one rule for the sidebar: the part's name, " (đã chỉnh)" after it when it is not as the look has
+    it, for a page of two parts (Ngày giờ) when either is not."""
+    win = engine.load_preset("win-light")
+    page = _window_logic("win-light", win["modules"])
+    sel = page._sel()
+    assert page._part_line("taskbar", sel) == "Dải liền" and not page._part_line("clock", sel).endswith(" (đã chỉnh)")
+    page.state["modules"]["taskbar"] = {"use": "bar", "icon": 40}
+    page.state["modules"]["today"] = {"use": "none"}
+    sel = page._sel()
+    assert page._part_line("taskbar", sel) == "Dải liền (đã chỉnh)"
+    assert page._part_line("clock", sel).endswith(" (đã chỉnh)")
+
+
 def test_quick_patch_keeps_hidden_rows_hidden(copies):
     """The quick layout only moves the Control Center's own rows: a row that hides itself (no backlight: no
     brightness; no DDC monitor) stays hidden, and the rows the inline panels open under stay the ones they know."""

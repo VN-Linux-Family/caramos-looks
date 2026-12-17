@@ -1360,7 +1360,7 @@ def panel_size(m, o, lay):
     return h, z
 
 
-# The tray's order each style had: "Thứ tự góc phải: Như CaramOS" of each.
+# The tray's order each style had: "Thứ tự góc phải: Như kiểu này" of each.
 STYLE_TRAY_ORDER = {"bar": "windows", "dock": "mac", "unity": "mac", "islands": "caramos", "shelf": "caramos"}
 WORKSPACES_PLACE = {"none": "none", "left": "after-start", "right": "before-tray"}
 
@@ -3706,7 +3706,7 @@ def without_missing_sets(mods, sel, variant):
 
 
 # The parts a look picked with no network waits for (missing_parts()), as CaramOS Looks and the chooser name them.
-MISSING_NAMES = {"windows": tr("theme cửa sổ"), "fonts": tr("phông chữ"), "icons": tr("bộ icon"),
+MISSING_NAMES = {"windows": tr("theme cửa sổ"), "fonts": tr("phông chữ"), "icons": tr("bộ biểu tượng"),
                  "cursor": tr("con trỏ chuột"), "wallpaper": tr("hình nền")}
 
 
