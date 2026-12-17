@@ -514,6 +514,15 @@ def clean(o, value, variant):
     return default
 
 
+OFF = "off"  # a part switched off: what it had (resolve)
+
+
+def switched(mods):
+    """The one style of a part shown as a switch, on or off ("none" and one other: the top bar, Hôm nay); None."""
+    others = [mid for mid in mods if mid != "none"]
+    return others[0] if "none" in mods and len(others) == 1 else None
+
+
 def replaced(mods, slot, mid):
     """(module, values) that took the place of a part's module no longer there ("replaces": the Start button's "Như
     CaramOS" is the logo choice "Như CaramOS" of the one module since 17/12); None."""
@@ -576,6 +585,11 @@ def resolve(mods, chosen, variant):
                 by = {k: v[out[slot][k]] for k, v in o["default_by"].items() if out[slot].get(k) in v}
                 if by:
                     out[slot][o["key"]] = clean({**o, "default": next(iter(by.values()))}, None, variant)
+        # Owner (17/12): a part switched off ("Không có": the top bar, Hôm nay) keeps what was set in "off" (active.json
+        # keeps it), back as it was when switched on again. A look without it ({"use": "none"}) as before.
+        off = want.get(OFF)
+        if mid == "none" and isinstance(off, dict) and off.get("use") in mods[slot] and off["use"] != "none":
+            out[slot][OFF] = resolve(mods, {slot: off}, variant)[slot]
     # Cinnamon has one panel an edge: a taskbar on top ("Vị trí") takes the top bar's place. The top bar it took waits
     # in the top bar's "under" (active.json keeps it), back with the taskbar at the bottom.
     under = (chosen.get("topbar") or {}).get("under")
@@ -2716,6 +2730,9 @@ def with_variant(mods, look, variant):
     under = (new.get("modules") or {}).get("topbar", {}).get("under")
     if isinstance(under, dict):
         parts.append(("topbar", under))  # the top bar a taskbar on top took: in the new tone when it comes back
+    for slot, chosen in list(parts):
+        if isinstance(chosen.get(OFF), dict):
+            parts.append((slot, chosen[OFF]))  # a part switched off: in the new tone when switched on
     for slot, chosen in parts:
         m = mods.get(slot, {}).get(chosen.get("use"))
         for o in (m or {}).get("options", []):
@@ -3124,6 +3141,9 @@ def export_look(look, path):
     topbar = (data.get("modules") or {}).get("topbar")
     if isinstance(topbar, dict):
         topbar.pop("under", None)  # the top bar a taskbar on top took: of this computer's past, not of the look
+    for part in (data.get("modules") or {}).values():
+        if isinstance(part, dict):
+            part.pop(OFF, None)  # what a part switched off had: of this computer's past too
     wallpaper = (data.get("modules") or {}).get("wallpaper")
     if isinstance(wallpaper, dict) and str(wallpaper.get("file", "")).startswith("/"):
         # A picture of the user's own ("Ảnh khác…"): its path is in their home. Opened, the file has its look's.
