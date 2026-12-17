@@ -1174,28 +1174,38 @@ class Window(Adw.ApplicationWindow):
             row.set_tooltip_text(text)
         return row
 
+    @staticmethod
+    def _what_it_does(o):
+        """An option's "description" (what it does), as plain text; "" without one."""
+        return pick(o["description"]) if o.get("description") else ""
+
     def _option_row(self, slot, o, value):
+        """Owner (17/12), UX review: what an option does was lost or only in a tooltip. Its description is the row's
+        second line, as written (not read as markup); _applying puts why it does not apply there instead."""
         t = o["type"]
         title = pick(o["label"])
+        about = self._what_it_does(o)
+        plain = {"use_markup": False} if about else {}
         if t == "switch":
-            row = Adw.SwitchRow(title=title, active=bool(value))
-            hint = pick(o["off_hint"]) if o.get("off_hint") else ""  # what to do without it ("Ứng dụng trên thanh")
+            # what to do without it ("Ứng dụng trên thanh"): said while off, the description while on
+            hint = pick(o["off_hint"]) if o.get("off_hint") else ""
+            row = Adw.SwitchRow(title=title, active=bool(value), **plain)
 
             def toggled(r, _p):
-                r.set_subtitle("" if r.get_active() else hint)
+                r.set_subtitle(about if r.get_active() or not hint else hint)
                 self._set(slot, o["key"], r.get_active())
-            row.set_subtitle("" if value else hint)
+            row.set_subtitle(about if value or not hint else hint)
             row.connect("notify::active", toggled)
             return row
         if t == "choice":
             labels = [pick(c["label"]) for c in o["choices"]]
             values = [c["value"] for c in o["choices"]]
-            row = Adw.ComboRow(title=title, model=Gtk.StringList.new(labels))
+            row = Adw.ComboRow(title=title, subtitle=about, **plain, model=Gtk.StringList.new(labels))
             row.set_selected(values.index(value) if value in values else 0)
             row.connect("notify::selected", lambda r, _p: self._set(slot, o["key"], values[r.get_selected()]))
             return row
         if t == "int":
-            row = Adw.ActionRow(title=title)
+            row = Adw.ActionRow(title=title, subtitle=about, **plain)
             unit = o.get("unit", "")
             label = Gtk.Label(label=f"{value} {unit}".strip(), css_classes=["value", "dim-label"], xalign=1)
             scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, o["min"], o["max"], o.get("step", 1))
@@ -1216,7 +1226,7 @@ class Window(Adw.ApplicationWindow):
         if t == "color" and o.get("swatches"):
             return self._swatch_row(slot, o, value)
         if t == "color":
-            row = Adw.ActionRow(title=title)
+            row = Adw.ActionRow(title=title, subtitle=about, **plain)
             rgba = Gdk.RGBA()
             rgba.parse(value)
             btn = Gtk.ColorDialogButton(dialog=Gtk.ColorDialog(with_alpha=False), rgba=rgba, valign=Gtk.Align.CENTER)
@@ -1242,8 +1252,15 @@ class Window(Adw.ApplicationWindow):
         format): the time it gives shows after it, and one GLib cannot read is refused (the row turns red), so the
         clock is never blank."""
         row = Adw.EntryRow(title=pick(o["label"]), text=str(value), show_apply_button=True)
-        if o.get("description"):
-            row.set_tooltip_text(pick(o["description"]))
+        if self._what_it_does(o):
+            # An entry has no second line: a button shows the description (the clock's "%H giờ, %M phút…"), which a
+            # tooltip hid from whoever did not hover there.
+            text = Gtk.Label(label=self._what_it_does(o), wrap=True, max_width_chars=40, xalign=0, margin_top=6,
+                             margin_bottom=6, margin_start=6, margin_end=6)
+            info = Gtk.MenuButton(icon_name="help-about-symbolic", valign=Gtk.Align.CENTER, css_classes=["flat"],
+                                  tooltip_text=tr("Giải thích"), popover=Gtk.Popover(child=text))
+            info.update_property([Gtk.AccessibleProperty.LABEL], [tr("Giải thích")])
+            row.add_suffix(info)
         shown = Gtk.Label(css_classes=["dim-label"], valign=Gtk.Align.CENTER)
         clock = o.get("check") == "strftime"
         if clock:
@@ -1308,6 +1325,8 @@ class Window(Adw.ApplicationWindow):
         named = Gtk.Label(css_classes=["dim-label"], xalign=1)  # the colour's name: colour is not the only sign
         head.append(named)
         box.append(head)
+        if self._what_it_does(o):
+            box.append(Gtk.Label(label=self._what_it_does(o), xalign=0, wrap=True, css_classes=["dim-label", "caption"]))
         flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=7, min_children_per_line=7,
                            column_spacing=4, row_spacing=4, halign=Gtk.Align.START)
         other = {"colour": value if current == OTHER_COLOUR else None}
@@ -1397,6 +1416,8 @@ class Window(Adw.ApplicationWindow):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=12, margin_bottom=12,
                       margin_start=12, margin_end=12)
         box.append(Gtk.Label(label=pick(o["label"]), xalign=0))
+        if self._what_it_does(o):
+            box.append(Gtk.Label(label=self._what_it_does(o), xalign=0, wrap=True, css_classes=["dim-label", "caption"]))
         flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6, min_children_per_line=3,
                            column_spacing=6, row_spacing=6, homogeneous=True)
         frames = []
@@ -1462,6 +1483,8 @@ class Window(Adw.ApplicationWindow):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=12, margin_bottom=12,
                       margin_start=12, margin_end=12)
         box.append(Gtk.Label(label=pick(o["label"]), xalign=0))
+        if self._what_it_does(o):
+            box.append(Gtk.Label(label=self._what_it_does(o), xalign=0, wrap=True, css_classes=["dim-label", "caption"]))
         flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4, min_children_per_line=2,
                            column_spacing=6, row_spacing=6, homogeneous=True)
         folder = engine.HERE / o["folder"]
