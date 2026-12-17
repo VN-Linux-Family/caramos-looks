@@ -5821,3 +5821,29 @@ def test_the_windows_bar_takes_big_icons_and_grows_with_them():
     assert sel["taskbar"]["height"] == 40
     sel = engine.resolve(mods, {"taskbar": {"use": "bar", "icon": 40, "height": 40}}, "dark")
     assert sel["taskbar"]["height"] == 52
+
+
+def test_the_right_corner_grows_with_the_icons():
+    """Owner (17/12): "icon thì cái to cái nhỏ ở góc phải". On the Windows bar the tray is two thirds of the icons
+    (16 px at 24, 32 px at 48), and the Control Center's Wi-Fi, sound and battery take the tray's size."""
+    mods = engine.load_modules()
+    for icon, tray in ((24, 16), (32, 20), (40, 26), (48, 32)):
+        sel = engine.resolve(mods, {"taskbar": {"use": "bar", "icon": icon}}, "dark")
+        z = engine.panel_expr(mods["taskbar"]["bar"]["panel"]["zones"], {k: v for k, v in sel["taskbar"].items() if k != "use"})
+        assert (z[1], z[2], z[5]) == (icon, tray, tray), icon
+        css = engine.status_icons_css(mods, sel)
+        assert (f"icon-size: {tray}px;" in css) == (tray != 16), icon
+
+
+def test_the_start_button_among_the_apps_is_as_big_as_they_are():
+    """Owner (17/12): "lệch size ở giữa". On the Windows look the Start button sits with the apps; it takes their
+    "Cỡ biểu tượng" and not its own "Cỡ" (24 px). Elsewhere (macOS: its own place at the left) its own size stays."""
+    import apply
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in apply.GS}}
+    p = engine.load_preset("win-dark")
+    for icon in (24, 40, 48):
+        mods = {**p["modules"], "taskbar": {**p["modules"]["taskbar"], "icon": icon}}
+        sel = engine.resolve(MODS, mods, "dark")
+        assert engine.build_look(MODS, sel, "dark", orig, None)["menu"]["menu-icon-size"] == icon
+    sel = engine.resolve(MODS, {**p["modules"], "taskbar": {**p["modules"]["taskbar"], "start_place": "left"}}, "dark")
+    assert engine.build_look(MODS, sel, "dark", orig, None)["menu"]["menu-icon-size"] == 24

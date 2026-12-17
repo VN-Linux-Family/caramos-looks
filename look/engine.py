@@ -664,7 +664,24 @@ def compose(mods, sel, variant, build=True, labels=None):
     if right_split_css(mods, sel, variant):  # after the bars' own, so it paints over their islands and pills
         css_parts.append(over_theme(right_split_css(mods, sel, variant)))
     css_parts.append(over_theme(SOFT_HOVER.replace("@GLOW@", GLOW[variant])))
+    if status_icons_css(mods, sel):
+        css_parts.append(over_theme(status_icons_css(mods, sel)))
     return "\n".join(css_parts), "\n".join(gtk_parts)
+
+
+def status_icons_css(mods, sel):
+    """Owner (17/12): "icon thì cái to cái nhỏ". The Control Center's Wi-Fi, sound and battery at the right of a bar
+    are 16 px in its own stylesheet, whatever the bar's icons; they take the size of the bar's right zone (its tray's,
+    the last of "zones") as the tray beside them does."""
+    out = []
+    for side, m, o, _lay in bars(mods, sel):
+        zones = m.get("panel", {}).get("zones")
+        if not zones:
+            continue
+        size = panel_expr(zones, {k: v for k, v in o.items() if k != "use"})[-1]
+        if size != 16:
+            out.append(f".panel-{side} .caramos-cc-panel-icon {{\n  icon-size: {size}px;\n}}\n")
+    return "/* ===== the status icons as big as the tray ===== */\n" + "".join(out) if out else ""
 
 
 # Owner (17/12): "mọi cử chỉ hover chỉ là sáng nhẹ lên thôi". The lines of the applets' menus (right click, the
@@ -2089,8 +2106,11 @@ def build_look(mods, sel, variant, orig, pins):
     look["spin"] = menu.get("menu-icon") == CARAMOS_LOGO  # "Như CaramOS": the person's own logo, if it is CaramOS's
     if sb["use"] == "khe":
         logo, look["spin"] = start_logo(mods, sel, variant)
-        menu.update({"menu-icon": str(logo), "menu-icon-size-custom": True,
-                     "menu-icon-size": sb["size"]})
+        # Owner (17/12): "lệch size ở giữa". With the apps (start_place "apps", as on Windows 11) the Start button is
+        # one of them: as big as their icons ("Cỡ biểu tượng"), not its own "Cỡ".
+        tb = sel["taskbar"]
+        size = int(tb["icon"]) if tb.get("start_place") == "apps" and "icon" in tb else sb["size"]
+        menu.update({"menu-icon": str(logo), "menu-icon-size-custom": True, "menu-icon-size": size})
     sm = sel["start-menu"]["use"]
     menu.update({apply.START_KEY: False, apply.LP_KEY: sm == "launchpad", apply.WS_KEY: sm == "win11",
                  apply.LN_KEY: sm == "launcher"})
