@@ -1338,6 +1338,20 @@ def block_items(o, name):
     return (["today"] if o.get("today_place") == "tray" else []) + tray + ["show-desktop"]
 
 
+def blocks_on_top(mods, sel):
+    """The blocks of the taskbar in blocks that the top bar holds ("Nút Start ở thanh trên", "Khay, Control Center
+    và giờ ở thanh trên"): the page greys their look there, says so and has "Đưa về thanh dưới". {block: option}."""
+    top = mods["topbar"].get(sel["topbar"]["use"], {})
+    if "blocks" not in mods["taskbar"].get(sel["taskbar"]["use"], {}) or "layout" not in top:
+        return {}
+    moves = top.get("moves", {})
+    out = {}
+    for block, key in (("start", "start_here"), ("tray", "tray_here")):
+        if key in moves and sel["topbar"].get(key, True):
+            out[block] = key
+    return out
+
+
 def blocks_lay(o, wanted, claimed):
     """{zone: items} of a taskbar in blocks (bars()). Each block goes to the zone of its "Chỗ trên thanh", blocks in
     one zone side by side in the order Start, apps, tray. "Hôm nay" at the left end ("Đầu trái thanh") comes after a

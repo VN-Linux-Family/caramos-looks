@@ -7190,7 +7190,7 @@ def test_a_block_sharing_a_place_is_greyed_with_why():
     """Start and the apps in the middle: the apps' colour and shape do nothing (the middle has Start's background).
     Greyed with the one line of why, never hidden."""
     tb = {"use": "blocks", "start_place": "center", "apps_place": "center"}
-    page, shim, widgets, Adw, Gtk = taskbar_page({"taskbar": tb})
+    page, shim, widgets, Adw, Gtk = taskbar_page({"taskbar": tb, "topbar": {"use": "none"}})
     why = "Start và Ứng dụng đang chung một chỗ nên dùng chung nền"
     apps, = [e for e in widgets(Adw.ExpanderRow) if e.get_title() == "Ứng dụng"]
     rows = [r for r in widgets(Adw.PreferencesRow) if r.get_ancestor(Adw.ExpanderRow) is apps and r is not apps]
@@ -7264,7 +7264,7 @@ def test_on_xfce_the_taskbar_page_greys_what_xfce_cannot_do_and_says_why():
     assert {"start_glass", "tray_place", "today_place", "tray_split", "tray_radius"} <= {o["key"] for o in off}
     assert all(o.get("xfce_why", {}).get("vi") and o["xfce_why"].get("en") for o in off if o.get("xfce") is False)
     assert "tray_icon" not in {o["key"] for o in off}  # Xfce's tray follows it (xfce_layout's "tray")
-    page, shim, widgets, Adw, Gtk = taskbar_page({"taskbar": {"use": "blocks"}}, xfce=True)
+    page, shim, widgets, Adw, Gtk = taskbar_page({"taskbar": {"use": "blocks"}, "topbar": {"use": "none"}}, xfce=True)
     tray, = [e for e in widgets(Adw.ExpanderRow) if e.get_title() == "Khay"]
     rows = {r.get_title(): r for r in widgets(Adw.PreferencesRow) if r.get_ancestor(Adw.ExpanderRow) is tray}
     place = rows["Chỗ trên thanh"]
@@ -7285,3 +7285,46 @@ def test_xfces_tray_icons_follow_the_trays_size():
         p = engine.load_preset(pid)
         s = engine.resolve(MODS, p["modules"], p["variant"])
         assert engine.xfce_layout(MODS, s) == engine.xfce_layout(MODS, engine.legacy_sel(MODS, s, p["variant"])), pid
+
+
+def test_the_top_bar_takes_a_whole_block():
+    """Design, section 4: "Khay … ở thanh trên" takes the tray block, "Nút Start ở thanh trên" the Start block. "Hiện
+    màn hình nền" stays at the end of the taskbar, and "Hôm nay" in the tray with it: a look saved with the Windows
+    bar under a top bar had it there (test_old_looks_keep_their_layout_in_blocks)."""
+    p = engine.load_preset("mac-light")
+    modules = json.loads(json.dumps(p["modules"]))
+    modules["taskbar"] = {**engine.resolve(MODS, modules, "light")["taskbar"], "today_place": "tray",
+                          "tray_show_desktop": True}
+    modules["today"] = {"use": "today"}
+    sel = engine.resolve(MODS, modules, "light")
+    lay = {m["slot"]: lay for _side, m, _o, lay in engine.bars(MODS, sel)}
+    assert lay["topbar"]["left"][0] == "start" and lay["topbar"]["right"][0] == "tray"
+    assert [i for z in lay["taskbar"].values() for i in z if i in ("tray", "start", "clock")] == []
+    assert lay["taskbar"]["right"] == ["today", "show-desktop"]
+    assert engine.blocks_on_top(MODS, sel) == {"start": "start_here", "tray": "tray_here"}
+    sel["topbar"] = {**sel["topbar"], "start_here": False}
+    assert engine.blocks_on_top(MODS, sel) == {"tray": "tray_here"}
+    assert engine.blocks_on_top(MODS, {**sel, "topbar": {"use": "none"}}) == {}
+
+
+def test_a_block_on_the_top_bar_is_shown_greyed_with_a_way_back():
+    """The page keeps a block the top bar holds: "Đang ở Thanh trên", its look greyed with "chỉnh ở trang Thanh
+    trên", never hidden; "Đưa về thanh dưới" turns the top bar's switch off."""
+    p = engine.load_preset("mac-light")
+    page, shim, widgets, Adw, Gtk = taskbar_page(p["modules"])
+    folds = {e.get_title(): e for e in widgets(Adw.ExpanderRow) if e.get_title() in ("Start", "Ứng dụng", "Khay")}
+    assert folds["Start"].get_subtitle() == folds["Khay"].get_subtitle() == "Đang ở Thanh trên"
+    assert folds["Ứng dụng"].get_subtitle() != "Đang ở Thanh trên"
+    why = "Đang ở Thanh trên: chỉnh ở trang Thanh trên"
+    tray = [r for r in widgets(Adw.PreferencesRow) if r.get_ancestor(Adw.ExpanderRow) is folds["Khay"]
+            and r is not folds["Khay"]]
+    rows = {r.get_title(): r for r in tray}
+    assert not rows["Chỗ trên thanh"].get_sensitive() and rows["Chỗ trên thanh"].get_subtitle() == why
+    assert not rows["Trong suốt"].get_sensitive() and all(r.get_visible() for r in tray)
+    assert rows["Nút hiện màn hình nền ở cuối thanh"].get_sensitive()  # it stays on the taskbar
+    sets = []
+    shim._set = lambda slot, key, value: sets.append((slot, key, value))
+    back = rows["Đưa về thanh dưới"]
+    button, = [w for w in widgets(Gtk.Button) if w.get_ancestor(Adw.ActionRow) is back]
+    button.emit("clicked")
+    assert sets == [("topbar", "tray_here", False)]
