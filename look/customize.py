@@ -2451,6 +2451,9 @@ class Window(Adw.ApplicationWindow):
 
 
 ICON = "caramos-customize"  # caramos-customize.desktop's (caramos-ota, on the CaramOS apps' plate): the window's icon in Xfce's window list too
+# The window's WM_CLASS, as the menu entry's name: started as customize.py, Xfce's top bar named it "customize.py" and
+# the taskbars did not match the window to caramos-customize.desktop (VM, 18/12).
+GLib.set_prgname(ICON)
 
 
 class App(Adw.Application):

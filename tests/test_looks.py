@@ -6760,6 +6760,10 @@ def test_the_app_has_the_caramos_apps_icon():
     assert customize.ICON == "caramos-customize"
     for f in ("customize.py", "engine.py", "motion.py"):
         assert "preferences-desktop-theme" not in (LOOK / f).read_text(encoding="utf-8"), f
+    # Its window's WM_CLASS is caramos-customize, as its menu entry: Xfce's top bar named it "customize.py" and the
+    # taskbars could not match the window to caramos-customize.desktop (VM, 18/12).
+    from gi.repository import GLib
+    assert GLib.get_prgname() == "caramos-customize"
 
 
 def test_a_change_applies_by_itself_and_what_came_while_applying_follows():
