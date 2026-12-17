@@ -7348,3 +7348,25 @@ def test_xfce_has_hom_nay_where_the_blocks_put_it(monkeypatch):
     win = engine.load_preset("win-light")
     sel = engine.resolve(MODS, {**win["modules"], "today": {"use": "today"}}, "light")
     assert sum(engine.XFCE_TODAY in x["plugins"] for x in engine.xfce_layout(MODS, sel)) == 1  # once, as before
+
+
+def test_a_setting_the_running_applet_threw_on_reloads_the_applet(tmp_path, monkeypatch):
+    """VM (18/12): CaramOS with Hôm nay, then CaramOS on a plain colour, then Windows sáng: the date pill's copy went,
+    the calendar was reloaded, and the clock's format sent to it reached the instance just taken off. That one threw
+    (this._applet_label.clutter_text is null), the look stopped half way and the bar had no clock. The setting is in
+    the file already: an applet that throws on it is reloaded, and reads it from there."""
+    import apply
+    from gi.repository import GLib
+    sent = []
+
+    def dbus(method, sig, args):
+        sent.append((method, args))
+        if method == "updateSetting":
+            raise GLib.Error("GDBus.Error:org.gnome.gjs.JSError.TypeError: this._applet_label.clutter_text is null")
+    monkeypatch.setattr(apply, "dbus", dbus)
+    spice = tmp_path / "13.json"
+    spice.write_text(json.dumps({"custom-format": {"value": "%d/%m"}}))
+    monkeypatch.setattr(apply, "spice_file", lambda uuid, inst: spice)
+    assert apply.write_setting(("calendar@cinnamon.org", 13), "custom-format", "%H:%M") is True
+    assert json.loads(spice.read_text())["custom-format"]["value"] == "%H:%M"
+    assert sent[-1] == ("ReloadXlet", ("calendar@cinnamon.org", "APPLET"))
