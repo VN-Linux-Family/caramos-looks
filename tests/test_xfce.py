@@ -1966,8 +1966,8 @@ def test_today_starts_the_windows_bar_with_the_plugin(xf):
     assert engine.XFCE_ITEMS["tray"] in right and engine.XFCE_ITEMS["start"] not in right
     sel, panel = bar(today="none")
     assert engine.XFCE_TODAY not in panel["plugins"]
-    sel, panel = bar("caramos")  # the shelf has no "Hôm nay" in its layout
-    assert engine.XFCE_TODAY not in panel["plugins"]
+    sel, panel = bar("caramos")  # CaramOS's look: after Start, as Cinnamon has it (owner's check 18/12)
+    assert panel["plugins"][:2] == [engine.XFCE_ITEMS["start"], engine.XFCE_TODAY]
     xfce.write_own([{"own": [[engine.XFCE_TODAY, "caramos-today", {}]]}])
     assert xf.own[("xfce4-panel", "/plugins/plugin-270")] == "caramos-today"
 
