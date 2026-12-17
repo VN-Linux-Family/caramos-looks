@@ -1007,7 +1007,7 @@
         "transparency": {
          "type": "integer",
          "minimum": 0,
-         "maximum": 60
+         "maximum": 100
         },
         "indicator": {
          "enum": [
@@ -1092,7 +1092,7 @@
         "transparency": {
          "type": "integer",
          "minimum": 0,
-         "maximum": 90
+         "maximum": 100
         },
         "indicator": {
          "enum": [
@@ -1329,7 +1329,7 @@
         "transparency": {
          "type": "integer",
          "minimum": 0,
-         "maximum": 90
+         "maximum": 100
         },
         "radius": {
          "type": "integer",
@@ -1428,7 +1428,7 @@
         "transparency": {
          "type": "integer",
          "minimum": 0,
-         "maximum": 60
+         "maximum": 100
         },
         "trash": {
          "type": "boolean"
