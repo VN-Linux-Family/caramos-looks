@@ -5903,3 +5903,12 @@ def test_the_islands_draw_no_empty_island_when_the_top_bar_took_its_items():
     assert lay["taskbar"]["center"] == [] and "clock" in sum(lay["topbar"].values(), [])
     css = engine.compose(MODS, both, "dark", build=False)[0]
     assert "Đồng hồ ở giữa thanh" not in css and "Nothing left at the right" in css
+
+
+def test_the_app_has_the_caramos_apps_icon():
+    """Owner (17/12): every CaramOS app one kind of icon (VN-Linux-Family/CaramOS#224): CaramOS Looks is the shirt on
+    the indigo plate, caramos-customize (caramos-ota), in its window, its notices and its menu entry."""
+    import customize
+    assert customize.ICON == "caramos-customize"
+    for f in ("customize.py", "engine.py", "motion.py"):
+        assert "preferences-desktop-theme" not in (LOOK / f).read_text(encoding="utf-8"), f
