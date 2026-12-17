@@ -5937,3 +5937,38 @@ def test_today_and_the_clock_are_one_page():
     assert customize.PAGE_TITLES["clock"] == "Ngày giờ"
     if not customize.XFCE:
         assert customize.page_slots("clock") == ["clock", "today"]
+
+
+def test_libadwaita_apps_take_the_window_buttons_of_the_macos_and_windows_looks(tmp_path, monkeypatch):
+    """Owner (17/12), on the macOS look: App Center's buttons were still libadwaita's grey circles. libadwaita apps
+    read no GTK theme, only ~/.config/gtk-4.0/gtk.css: the theme's window button rules go there, their pictures by
+    full path; CaramOS's own look leaves the apps as they are, and a file of the user's own stays."""
+    import apply
+    import engine
+    import frames
+    theme = tmp_path / "themes" / "t-dark" / "gtk-4.0"
+    theme.mkdir(parents=True)
+    (theme / "gtk.css").write_text(
+        "/* x { } */\nwindow { color: red; }\n"
+        "headerbar windowcontrols button.close {\n  background-image: -gtk-scaled(url(\"windows-assets/c.png\"), "
+        "url(\"windows-assets/c@2.png\"));\n}\n@media (prefers-color-scheme: dark) { }\n"
+        "headerbar windowcontrols { border-spacing: 6px; }\n")
+    monkeypatch.setattr(frames, "BASES", [tmp_path / "themes"])
+    css = apply.app_buttons_css("t-dark")
+    assert "window { color" not in css and "border-spacing: 6px" in css
+    assert f'url("{(theme / "windows-assets/c.png").as_uri()}")' in css and 'url("windows-assets' not in css
+    assert apply.app_buttons_css("none-such") is None
+
+    monkeypatch.setattr(apply, "USER_GTK4", tmp_path / "gtk-4.0" / "gtk.css")
+    apply.user_gtk4("t-dark")
+    assert apply.USER_GTK4.read_text().startswith(apply.MARK) and "button.close" in apply.USER_GTK4.read_text()
+    apply.user_gtk4(None)
+    assert not apply.USER_GTK4.exists()
+    apply.USER_GTK4.parent.mkdir(exist_ok=True)
+    apply.USER_GTK4.write_text("/* mine */")
+    apply.user_gtk4("t-dark")
+    assert apply.USER_GTK4.read_text() == "/* mine */"
+
+    mods = engine.load_modules()
+    for use, want in (("mactahoe", "caramos-mactahoe-dark"), ("fluent", "caramos-fluent-round-dark"), ("caramos", None)):
+        assert engine.app_buttons(mods, {"windows": {"use": use}}, "dark") == want
