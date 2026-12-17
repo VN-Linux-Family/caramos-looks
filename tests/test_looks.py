@@ -5823,15 +5823,18 @@ def test_the_windows_bar_takes_big_icons_and_grows_with_them():
 
 
 def test_the_right_corner_grows_with_the_icons():
-    """Owner (17/12): "icon thì cái to cái nhỏ ở góc phải". On the Windows bar the tray is two thirds of the icons
-    (16 px at 24, 32 px at 48), and the Control Center's Wi-Fi, sound and battery take the tray's size."""
+    """Owner (17/12): "icon thì cái to cái nhỏ ở góc phải", "mỗi cái 1 size". On the Windows bar the tray is two
+    thirds of the icons (16 px at 24, 32 px at 48; 22 px at 32, not 20: Fcitx draws its 22 px picture there and the
+    tray cut it; under 32 px icons the tray stays 16 px, as Fcitx draws 22 px from 17 px up) and the Control Center's Wi-Fi, sound and battery take its size; the symbolic ones (help, a whole
+    circle) a touch smaller; the time and the battery's per cent grow from 20 px."""
     mods = engine.load_modules()
-    for icon, tray in ((24, 16), (32, 20), (40, 26), (48, 32)):
+    for icon, tray, sym, pt in ((24, 16, 16, None), (30, 16, 16, None), (32, 22, 18, "10.5pt"), (40, 26, 22, "11.5pt"), (48, 32, 26, "12.5pt")):
         sel = engine.resolve(mods, {"taskbar": {"use": "bar", "icon": icon}}, "dark")
         z = engine.panel_expr(mods["taskbar"]["bar"]["panel"]["zones"], {k: v for k, v in sel["taskbar"].items() if k != "use"})
-        assert (z[1], z[2], z[5]) == (icon, tray, tray), icon
+        assert (z[1], z[2], z[5]) == (icon, tray, sym), icon
         css = engine.status_icons_css(mods, sel)
         assert (f"icon-size: {tray}px;" in css) == (tray != 16), icon
+        assert (pt is None and "font-size" not in css) or (pt and f"font-size: {pt};" in css), icon
 
 
 def test_the_start_button_among_the_apps_is_as_big_as_they_are():
