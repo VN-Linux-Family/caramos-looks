@@ -248,6 +248,7 @@ class Window(Adw.ApplicationWindow):
         self.dirty = False  # changes not applied yet
         self.applying = False
         self.auto_timer = 0
+        self.auto_applying = False  # the apply running is one that started by itself (_auto_apply)
         self.keep_timer = 0
         # A look for every account, locked by an admin (engine.system_look): nothing to change here.
         self.locked = engine.system_look()[1] and not engine.is_admin()
@@ -441,7 +442,7 @@ class Window(Adw.ApplicationWindow):
         self.notes = [n for n in self.notes if n[0].get_root() is not None]
         for widget, setter, keys in self.notes:
             self._show_note(widget, setter, keys)
-        if self.dirty and not self.applying:
+        if self._waits_for_button() and not self.applying:
             self.status.set_label(self._dirty_text())
 
     def _in_use(self):
@@ -579,9 +580,6 @@ class Window(Adw.ApplicationWindow):
         self.dirty = self._needs_apply()
         if not self.dirty:
             self.state["edited"] = self._initial_state()["edited"]
-        self._sync_buttons()
-        if not self.applying:
-            self.status.set_label(self._dirty_text() if self.dirty else "")
         self._refresh_sidebar()
         self._schedule_auto()
 
@@ -595,12 +593,23 @@ class Window(Adw.ApplicationWindow):
         # then, it kept the risky look without anyone pressing Giữ. Giữ applies it (_keep); Quay lại drops it.
         if self.dirty and not self.locked and not self.keep_timer and not download.wanted(self.mods, self._sel()):
             self.auto_timer = GLib.timeout_add(AUTO_APPLY_MS, self._auto_apply)
+        self._sync_buttons()
+        if not self.applying:
+            self.status.set_label(self._dirty_text() if self._waits_for_button() else "")
+
+    def _waits_for_button(self):
+        """Owner (17/12), UX review: a change applies by itself, yet "Áp dụng" stayed in the header and "Có thay đổi
+        chưa áp dụng" flashed for the wait. They show only when a change waits for the button: what has to be
+        downloaded first, an apply that failed, a file opened, a look an admin locked; not while the change is about
+        to apply by itself or applies so, nor while "Giữ giao diện này?" asks (Giữ applies it)."""
+        return self.dirty and not self.auto_timer and not self.auto_applying and not self.keep_timer
 
     def _auto_apply(self):
         self.auto_timer = 0
         if self.applying:  # the change waits: _apply's done applies what is chosen then
             return False
         if self.dirty and not self.locked:
+            self.auto_applying = True
             self._apply(None)
         return False
 
@@ -614,6 +623,7 @@ class Window(Adw.ApplicationWindow):
             self._data()["auto"] != autodark.settings(engine.CONF)
 
     def _sync_buttons(self):
+        self.apply_btn.set_visible(self._waits_for_button())
         self.apply_btn.set_sensitive(self.dirty and not self.applying and not self.locked)
         self.variant_box.set_sensitive(not self.locked)
         self.undo_btn.set_sensitive(bool(engine.history()) and not self.applying and not self.locked)
@@ -1114,14 +1124,12 @@ class Window(Adw.ApplicationWindow):
         GLib.idle_add(lambda: self._rerender() and False)
 
     def _motion_group(self):
-        """Hiệu ứng chuyển động (design 7.21): of this machine, not of the look, so it changes at once, without
-        Áp dụng, and stays when the look changes."""
+        """Hiệu ứng chuyển động (design 7.21): of this machine, not of the look, so it stays when the look changes."""
         choice = motion.load().get("choice")
         choice = choice if choice in motion.CHOICES else "auto"
         m = motion.machine()
         level, reason = motion.auto_level(m)
-        g = Adw.PreferencesGroup(title=tr("Hiệu ứng chuyển động"),
-                                 description=tr("Đổi là có tác dụng ngay, không cần bấm Áp dụng."))
+        g = Adw.PreferencesGroup(title=tr("Hiệu ứng chuyển động"))
         subtitles = {"auto": motion.why(level, reason, m), "full": "",
                      "light": tr("Bỏ hiệu ứng mở, đóng, thu nhỏ cửa sổ"), "off": tr("Không có hiệu ứng nào")}
         first = None
@@ -1800,11 +1808,11 @@ class Window(Adw.ApplicationWindow):
                     self._ask_keep()
                 elif not self.dirty:
                     self._applied_toast()
+            if self.dirty and code == 0:
+                self._schedule_auto()
             self._sync_buttons()
-            if self.dirty:
+            if self._waits_for_button():
                 self.status.set_label(self._dirty_text())
-                if code == 0:
-                    self._schedule_auto()
 
         # Xfce: a look that moves the bars restarts xfce4-panel (design 7.12): say so before it happens.
         status = tr("Đang áp dụng… Thanh tác vụ sẽ chớp một lần.") if XFCE and big else tr("Đang áp dụng…")
@@ -1850,6 +1858,7 @@ class Window(Adw.ApplicationWindow):
 
     def _finished(self, code, err, done):
         self.applying = False
+        self.auto_applying = False
         self.spinner.stop()
         self.status.set_label("")
         if code not in (0, engine.DOWNLOAD_FAILED, engine.NOTHING_TO_UNDO, *PKEXEC_CANCELLED):

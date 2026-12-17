@@ -4379,6 +4379,76 @@ def test_the_pointer_size_is_not_hidden_under_advanced():
         assert o["label"]["vi"] == "Cỡ con trỏ" and not o.get("advanced"), mid
 
 
+def test_apply_shows_only_when_a_change_waits_for_it(monkeypatch):
+    """Owner (17/12), UX review: a change applies by itself (AUTO_APPLY_MS), yet "Áp dụng" stayed in the header and
+    "Có thay đổi chưa áp dụng" flashed for the wait. Both show only when a change waits for the button: what has to
+    be downloaded first, an apply that failed, a file opened; not while the change is about to apply by itself, nor
+    while "Giữ giao diện này?" asks. The motion page no longer says "không cần bấm Áp dụng"."""
+    import customize
+
+    class Widget:
+        def __init__(self):
+            self.visible, self.sensitive, self.label = True, True, ""
+
+        def set_visible(self, v):
+            self.visible = v
+
+        def set_sensitive(self, v):
+            self.sensitive = v
+
+        def set_label(self, v):
+            self.label = v
+
+        def set_enabled(self, v):
+            pass
+    page = _window_logic("win-light", engine.load_preset("win-light")["modules"])
+    page.apply_btn, page.undo_btn, page.status, page.variant_box = Widget(), Widget(), Widget(), Widget()
+    page.actions = {"open-look": Widget(), "restore-own": Widget()}
+    page.dirty = page.applying = page.locked = False
+    page.auto_timer = page.keep_timer = 0
+    page.auto_applying = False
+    page.manifest, page.online, page.notes, page.hand = None, None, [], {}
+    page._needs_apply = lambda: True
+    page._initial_state = lambda: {"edited": False}
+    del page._changed  # the real one
+    wanted = []
+    monkeypatch.setattr(customize.download, "wanted", lambda *_a: list(wanted))
+    monkeypatch.setattr(customize.engine, "history", lambda: [])
+    try:
+        page._changed()  # applies by itself in a moment: nothing to press, nothing to say
+        assert page.auto_timer and not page.apply_btn.visible and page.status.label == ""
+        page.auto_applying = True  # _auto_apply: applying, then the engine failed
+        GLib_remove(page)
+        page._sync_buttons()
+        assert not page.apply_btn.visible
+        page.auto_applying = False  # _finished; the change is still to apply: the button, to try again
+        page._sync_buttons()
+        assert page.apply_btn.visible and page.apply_btn.sensitive
+        wanted.append("icons/caramos-icons")  # to download first: the button, with what it takes
+        page._changed()
+        assert not page.auto_timer and page.apply_btn.visible and page.status.label.startswith("Có thay đổi chưa áp dụng")
+        wanted.clear()
+        page.keep_timer = 1  # "Giữ giao diện này?": its bar answers, Giữ applies the change after
+        page._changed()
+        assert not page.auto_timer and not page.apply_btn.visible and page.status.label == ""
+    finally:
+        GLib_remove(page)
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert "không cần bấm Áp dụng" not in src and "without\n        Áp dụng" not in src
+    auto = src[src.index("    def _auto_apply(self):"):src.index("    def _needs_apply(self):")]
+    assert "self.auto_applying = True" in auto
+    finished = src[src.index("    def _finished(self"):src.index("    def _downloading(")]
+    assert "self.auto_applying = False" in finished
+
+
+def GLib_remove(page):
+    """The auto-apply timer a test started, gone."""
+    from gi.repository import GLib
+    if page.auto_timer:
+        GLib.source_remove(page.auto_timer)
+        page.auto_timer = 0
+
+
 def test_quick_patch_keeps_hidden_rows_hidden(copies):
     """The quick layout only moves the Control Center's own rows: a row that hides itself (no backlight: no
     brightness; no DDC monitor) stays hidden, and the rows the inline panels open under stay the ones they know."""
