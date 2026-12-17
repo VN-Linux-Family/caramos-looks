@@ -718,9 +718,54 @@ class Window(Adw.ApplicationWindow):
             i += 1
         return False
 
+    @staticmethod
+    def _all(widget, cls):
+        """Every cls inside widget, in the order they are drawn."""
+        out, todo = [], [widget]
+        while todo:
+            w = todo.pop(0)
+            if isinstance(w, cls):
+                out.append(w)
+            child = w.get_first_child()
+            kids = []
+            while child is not None:
+                kids.append(child)
+                child = child.get_next_sibling()
+            todo = kids + todo
+        return out
+
+    def _page_state(self):
+        """Where the page shown is scrolled to and which of its folds are open: owner (17/12), once a change applied,
+        the page came back at its top with "Nâng cao" folded, so they scrolled down and opened it again each time."""
+        old = self.toasts.get_child()
+        if old is None:
+            return None
+        scrolled = self._all(old, Gtk.ScrolledWindow)
+        return {"y": scrolled[0].get_vadjustment().get_value() if scrolled else 0,
+                "open": [e.get_expanded() for e in self._all(old, Adw.ExpanderRow)]}
+
+    def _keep_state(self, page, state):
+        """The page drawn again (_rerender) as it was: the same folds open, scrolled as far (once it has its size)."""
+        for e, was in zip(self._all(page, Adw.ExpanderRow), state["open"]):
+            e.set_expanded(was)
+        scrolled = self._all(page, Gtk.ScrolledWindow)
+        if not scrolled or not state["y"]:
+            return
+        adj = scrolled[0].get_vadjustment()
+        tries = [0]
+
+        def scroll():
+            tries[0] += 1
+            if adj.get_upper() - adj.get_page_size() >= state["y"] or tries[0] > 20:
+                adj.set_value(min(state["y"], max(0, adj.get_upper() - adj.get_page_size())))
+                return False
+            return True  # not laid out yet: its height is not there to scroll to
+        GLib.timeout_add(15, scroll)
+
     def _on_page(self, box, row):
         if row is None:
             return
+        state = self._page_state() if row.key == getattr(self, "current", None) else None
         page = Adw.PreferencesPage()
         self._widen(page)
         if row.key == "presets":
@@ -740,6 +785,8 @@ class Window(Adw.ApplicationWindow):
         self.lock_banner.set_revealed(self.locked and row.key != "machine")
         self.toasts.set_child(page)
         self.current = row.key
+        if state:
+            self._keep_state(page, state)
 
     @staticmethod
     def _widen(page):

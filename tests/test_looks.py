@@ -5976,3 +5976,14 @@ def test_libadwaita_apps_take_the_window_buttons_of_the_macos_and_windows_looks(
     for use, want in (("mactahoe", "caramos-mactahoe-dark"), ("fluent", "caramos-fluent-round-dark"), ("caramos", None)):
         assert engine.app_buttons(mods, {"windows": {"use": use}}, "dark") == want
 
+
+def test_a_page_drawn_again_keeps_its_scroll_and_its_open_folds():
+    """Owner (17/12): once a change applied, the page came back at its top with "Nâng cao" folded; they scrolled down
+    and opened it again each time. Drawn again (the same page), it keeps where it was scrolled to and its open folds;
+    another page opens at its top."""
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    page = src[src.index("    def _on_page(self, box, row):"):src.index("    @staticmethod\n    def _widen(page):")]
+    assert 'state = self._page_state() if row.key == getattr(self, "current", None) else None' in page
+    assert "self._keep_state(page, state)" in page
+    keep = src[src.index("    def _keep_state(self, page, state):"):src.index("    def _on_page(self, box, row):")]
+    assert "e.set_expanded(was)" in keep and "adj.set_value(" in keep
