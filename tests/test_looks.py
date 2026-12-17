@@ -5721,3 +5721,30 @@ def test_a_floating_bar_fully_see_through_leaves_no_line_or_shadow():
         assert "'none' if transparency >= 100 else LINE" in text, path
     dock = (LOOK / "modules/taskbar/dock/dock.svg.in").read_text(encoding="utf-8")
     assert "0 if transparency >= 100 else 0.6" in dock
+
+
+def test_the_icon_size_grows_the_tray_too():
+    """Owner (17/12, the Hyprland-like look: no apps on the bar): "Cỡ biểu tượng" made nothing bigger, the tray's
+    icons stayed at 18/16 px. They grow with it past the default and stay as before at it."""
+    for mid, at_default in (("islands", (18, 16)), ("shelf", (18, 18)), ("bar", (16, 16))):
+        z = MODS["taskbar"][mid]["panel"]["zones"]
+        default = next(o["default"] for o in MODS["taskbar"][mid]["options"] if o["key"] == "icon")
+        sizes = engine.panel_expr(z, {"icon": default})
+        assert (sizes[2], sizes[5]) == at_default, mid
+        big = engine.panel_expr(z, {"icon": 40})
+        assert big[2] > sizes[2] and big[5] > sizes[5], mid
+
+
+def test_the_quick_control_center_takes_the_accent_picked():
+    """Owner (17/12): red picked in the Control Center, the CaramOS quick settings stayed green, and a slider under the
+    pointer showed a grey square. Its green is the accent green's only; the other accents, orange with its class, and
+    a colour of one's own (on the tile itself: St ranks an applet's stylesheet under the theme's) colour the tiles."""
+    css = (LOOK / "modules/control-center/quick/style.css").read_text(encoding="utf-8")
+    assert ".caramos-cc-quick.caramos-cc-accent-green .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active" in css
+    for key, colour in (("red", "#e0353b"), ("orange", "#f59f22"), ("blue", "#3584e4")):
+        block = css[css.index(f".caramos-cc-quick.caramos-cc-accent-{key} .caramos-cc-grid-row .caramos-cc-split-tile"):]
+        assert f"background-color: {colour};" in block[:400], key
+    assert ".caramos-cc-quick .caramos-cc-slider-item:hover" in css
+    import apply
+    news = "\n".join(new for _old, new in apply.CC_QUICK)
+    assert "} else if (key !== 'custom') {" in news and "_caramosPaintTiles" in news and "set_style(" in news
