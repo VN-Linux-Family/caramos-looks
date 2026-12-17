@@ -68,6 +68,9 @@ PAGE_SLOTS = {"clock": ["clock", "today"]}
 # block sharing a place with one before it shares its background, so these do nothing there (engine.shared_place).
 BLOCK_NAMES = {"start": tr("Start"), "apps": tr("Ứng dụng"), "tray": tr("Khay")}
 BLOCK_LOOK = ("color", "transparency", "radius", "border", "border_color", "glass")
+# A block the top bar holds (engine.blocks_on_top): what of it still does something on the taskbar. "Hiện màn hình
+# nền" stays at its end; "Hôm nay" goes with the tray, or to the bar's left end.
+ON_TOP_STAYS = ("tray_show_desktop", "today_place")
 PAGE_TITLES = {"clock": tr("Ngày giờ")}
 # CaramOS's own pictures (engine.OS_WALLPAPERS) by the names System Settings > Backgrounds gives them in English
 OS_WALLPAPER_NAMES = {"01-paper-dawn-2k.jpg": tr("Rạng đông"), "02-indigo-night-2k.jpg": tr("Đêm chàm"),
@@ -1111,15 +1114,28 @@ class Window(Adw.ApplicationWindow):
             g.add(exp)
         page.add(g)
         g = Adw.PreferencesGroup(title=tr("Các khối"))
-        shared = engine.shared_place(self.mods, sel)
+        shared = engine.shared_place(self.mods, self._sel())
+        top = engine.blocks_on_top(self.mods, self._sel())
         for b in m["blocks"]:
             mine = [o for o in opts if o.get("block") == b]
             place = next((o for o in mine if o["key"] == f"{b}_place"), None)
             where = next((pick(c["label"]) for c in place["choices"] if c["value"] == sel[place["key"]]), "") \
                 if place else ""
-            exp = Adw.ExpanderRow(title=BLOCK_NAMES[b], subtitle=where)
+            exp = Adw.ExpanderRow(title=BLOCK_NAMES[b], subtitle=tr("Đang ở Thanh trên") if b in top else where)
             why = None
-            if b in shared:  # sharing a zone with a block before it: its background, the first one's
+            if b in top:
+                # The top bar holds it (design, section 4): its look is the top bar's there, its place too; shown,
+                # greyed with why, and a way back.
+                why = tr("Đang ở Thanh trên: chỉnh ở trang Thanh trên")
+                back = Adw.ActionRow(title=tr("Đưa về thanh dưới"),
+                                     subtitle=pick(next(o["label"] for o in self.mods["topbar"][self._sel()["topbar"][
+                                         "use"]]["options"] if o["key"] == top[b])) + ": " + tr("Tắt"))
+                button = Gtk.Button(label=tr("Đưa về"), valign=Gtk.Align.CENTER)
+                button.connect("clicked", lambda _b, k=top[b]: self._bring_down(k))
+                back.add_suffix(button)
+                back.set_activatable_widget(button)
+                exp.add_row(back)
+            elif b in shared:  # sharing a zone with a block before it: its background, the first one's
                 why = tr("{first} và {second} đang chung một chỗ nên dùng chung nền").format(
                     first=BLOCK_NAMES[shared[b]], second=BLOCK_NAMES[b])
             for o in mine:
@@ -1128,9 +1144,12 @@ class Window(Adw.ApplicationWindow):
                 if o["key"] == "today_place":  # Hôm nay's switch, then where it goes
                     exp.add_row(self._today_row())
                 row = self._block_row(slot, o, opts, sel)
-                if why and o["key"] == f"{b}_place":
+                if b in top and o["key"] not in ON_TOP_STAYS and row.get_sensitive():
+                    row.set_sensitive(False)
+                    self._say_why(row, why)
+                elif why and b not in top and o["key"] == f"{b}_place" and row.get_sensitive():
                     row.set_subtitle(why)
-                elif why and o["key"].removeprefix(f"{b}_") in BLOCK_LOOK:
+                elif why and b not in top and o["key"].removeprefix(f"{b}_") in BLOCK_LOOK:
                     row.set_sensitive(False)
                     self._say_why(row, why)
                 elif o["key"] == "today_place" and self._sel()["today"]["use"] == "none":
@@ -1150,7 +1169,7 @@ class Window(Adw.ApplicationWindow):
                 inner = Adw.ExpanderRow(title=tr("Nâng cao"))
                 for o in more:
                     row = self._block_row(slot, o, opts, sel)
-                    if why and o["key"].removeprefix(f"{b}_") in BLOCK_LOOK:
+                    if why and (b in top or o["key"].removeprefix(f"{b}_") in BLOCK_LOOK):
                         row.set_sensitive(False)
                         self._say_why(row, why)
                     inner.add_row(row)
@@ -1178,6 +1197,11 @@ class Window(Adw.ApplicationWindow):
             row.set_sensitive(False)
             self._say_why(row, pick(o["xfce_why"]) if o.get("xfce_why") else tr("Xfce chưa làm được lựa chọn này"))
         return row
+
+    def _bring_down(self, key):
+        """"Đưa về thanh dưới": the top bar lets the block go (its "start_here" or "tray_here" off)."""
+        self._set("topbar", key, False)
+        GLib.idle_add(self._rerender)
 
     def _today_row(self):
         """Hôm nay, in the tray's fold: the same switch as on Ngày giờ (the part "today"), one setting for both."""
@@ -1488,7 +1512,8 @@ class Window(Adw.ApplicationWindow):
         self._changed()
         # an option whose default follows this one, or one that applies only with some of its values ("Cách hiện"
         # of Đồng hồ: "Ngày âm lịch", engine.lunar_unused)
-        if follow or (slot, key) == ("clock", "format") or any(
+        # a block's place: blocks sharing one share its background (engine.shared_place), the page says so
+        if follow or (slot, key) == ("clock", "format") or (slot == "taskbar" and key.endswith("_place")) or any(
                 key in o.get("applies", {}) or key in o.get("applies_not", {}) or key in o.get("applies_not_all", {})
                          for o in self.mods[slot][before["use"]].get("options", [])):
             GLib.idle_add(lambda: self._rerender() and False)
