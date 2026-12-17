@@ -51,6 +51,8 @@ const ESSENTIAL = ['Cinnamenu@json', 'grouped-window-list@cinnamon.org'];  // en
 const SCOPE = 'caramos-look';  // engine.SCOPE: every selector of the look's stylesheet starts with it, to outweigh the theme
 const CHECK_AFTER = 4;  // seconds after enable: Cinnamon has settled, and a look being applied has written its mark
 const SPIN = GLib.build_filenamev([DIR, 'start-spin']);
+// "Nút Start: Ẩn" (engine.START_HIDDEN): the Start applet's button hidden, the applet kept, so Super opens its menu.
+const START_HIDDEN = GLib.build_filenamev([DIR, 'start-hidden']);
 const AUTO_DARK_NEXT = GLib.build_filenamev([DIR, 'auto-dark.next']);  // autodark.NEXT
 const NO_TASKS = GLib.build_filenamev([DIR, 'no-tasks']);  // engine.NO_TASKS: the look has no window list
 const ACTIVE = GLib.build_filenamev([DIR, 'active.json']);
@@ -102,6 +104,7 @@ function unload() {
 
 function load() {
     timer = 0;
+    hookLater();  // a new look: "Nút Start" may have changed without the Start applet reloading
     const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
     let css = '';
     try {
@@ -237,8 +240,10 @@ function hookStart() {
     hookTimer = 0;
     unhookStart();
     const running = imports.ui.appletManager.getRunningInstancesForUuid(START);
+    const hidden = GLib.file_test(START_HIDDEN, GLib.FileTest.EXISTS);
     for (const applet of running) {
         const actor = applet.actor;
+        actor.visible = !hidden;
         const ids = [
             actor.connect('enter-event', () => { spin(applet); return Clutter.EVENT_PROPAGATE; }),
             actor.connect('button-press-event', () => { spin(applet); return Clutter.EVENT_PROPAGATE; }),
@@ -740,6 +745,7 @@ function disable() {
     gtkThemeId = 0;
     iface = null;
     unhookStart();
+    for (const applet of imports.ui.appletManager.getRunningInstancesForUuid(START)) applet.actor.visible = true;
     if (monitor) {
         monitor.disconnect(monitorId);
         monitor.cancel();

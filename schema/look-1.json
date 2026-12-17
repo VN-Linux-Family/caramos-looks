@@ -594,6 +594,12 @@
         "use": {
          "const": "caramos"
         },
+        "button": {
+         "enum": [
+          "shown",
+          "hidden"
+         ]
+        },
         "label": {
          "enum": [
           "none",
@@ -612,6 +618,12 @@
        "properties": {
         "use": {
          "const": "khe"
+        },
+        "button": {
+         "enum": [
+          "shown",
+          "hidden"
+         ]
         },
         "icon": {
          "enum": [
