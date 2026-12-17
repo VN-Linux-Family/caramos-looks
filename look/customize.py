@@ -64,6 +64,10 @@ AUTO_COLOUR = "auto"  # its "Tự động" beside it, when "Không nền" is the
 POINTERS = ("left_ptr", "hand2", "xterm", "watch")  # what a cursor module's card shows; tools/previews.py draws the same
 # Owner (17/12): "Hôm nay" and "Đồng hồ" on one page, "Ngày giờ": the clock first, the date at the bar's left after.
 PAGE_SLOTS = {"clock": ["clock", "today"]}
+# The blocks of the taskbar (module "blocks") as the page names them, and the options a block's look is made of: a
+# block sharing a place with one before it shares its background, so these do nothing there (engine.shared_place).
+BLOCK_NAMES = {"start": tr("Start"), "apps": tr("Ứng dụng"), "tray": tr("Khay")}
+BLOCK_LOOK = ("color", "transparency", "radius", "border", "border_color", "glass")
 PAGE_TITLES = {"clock": tr("Ngày giờ")}
 # CaramOS's own pictures (engine.OS_WALLPAPERS) by the names System Settings > Backgrounds gives them in English
 OS_WALLPAPER_NAMES = {"01-paper-dawn-2k.jpg": tr("Rạng đông"), "02-indigo-night-2k.jpg": tr("Đêm chàm"),
@@ -731,15 +735,18 @@ class Window(Adw.ApplicationWindow):
 
     def _part_line(self, key, sel):
         """A page's line in the sidebar (and on Chọn nhanh): its part's name (_summary), " (đã chỉnh)" after it when
-        a part of the page is not as the look has it (Đặt lại phần này would change it)."""
-        return self._summary(key, sel[key]) + ("" if self._is_reset(page_slots(key)) else tr(" (đã chỉnh)"))
+        a part of the page is not as the look has it (Đặt lại phần này would change it). A taskbar no quick pick is
+        says "Tùy chỉnh", once."""
+        name = self._summary(key, sel[key])
+        return name + ("" if name == tr("Tùy chỉnh") or self._is_reset(page_slots(key)) else tr(" (đã chỉnh)"))
 
     def _summary(self, slot, chosen):
         """What the sidebar shows for a part: the module's name, or its main value when the name says nothing."""
         m = self.mods[slot][chosen["use"]]
         if "blocks" in m and all(o["key"] in chosen for o in m["options"]):
-            # the taskbar in blocks: the style before the blocks nearest it ("Tùy chỉnh" with the new page, part 3)
-            m = self.mods[slot][engine.style_from_blocks(self.mods, chosen)[1]["use"]]
+            # the taskbar in blocks: the quick pick it is exactly, else "Tùy chỉnh" (design, section 5)
+            style = engine.quick_match(self.mods, chosen, self.state["variant"])
+            return pick(self.mods[slot][style]["name"]) if style else tr("Tùy chỉnh")
         name = pick(m["name"])
         if slot == "wallpaper":
             if engine.solid_colour(chosen.get("file")):
@@ -1010,6 +1017,8 @@ class Window(Adw.ApplicationWindow):
         """The groups of a part. heading: its name over them, on a page of more than one part (PAGE_SLOTS)."""
         sel = self._sel()[slot]
         mods = self.mods[slot]
+        if "blocks" in mods.get(sel["use"], {}):
+            return self._taskbar_page(page, slot, sel)
         other = engine.switched(mods)
         if any("preview_icons" in m or "preview_cursor" in m for m in mods.values()):
             page.add(self._preview_group(slot, mods, sel["use"]))
@@ -1079,6 +1088,160 @@ class Window(Adw.ApplicationWindow):
         if not opts and len(mods) <= 1 and slot != "windows":
             g = Adw.PreferencesGroup(description=tr("Phần này không có gì để chỉnh."))
             page.add(g)
+
+    # ------------------------------------------------------------ the taskbar in blocks
+    def _taskbar_page(self, page, slot, sel):
+        """The taskbar in three blocks (docs/superpowers/specs/2026-12-17-taskbar-blocks-design.md, section 5): Chọn
+        nhanh fills in the whole bar, then Cả thanh and a fold for each block (Start, Ứng dụng, Khay), set alike. Owner
+        (17/12): "mỗi cái là 1 cục riêng, mỗi cái cài như nhau thôi". What does nothing as it is now is greyed, with
+        why; nothing is hidden."""
+        m = self.mods[slot][sel["use"]]
+        opts = [engine.xfce_option(o) if XFCE else o for o in engine.module_options(m) if not o.get("hidden")]
+        page.add(self._quick_group(slot, sel))
+        whole = [o for o in opts if not o.get("block")]
+        g = Adw.PreferencesGroup(title=tr("Cả thanh"))
+        for o in whole:
+            if not o.get("advanced"):
+                g.add(self._block_row(slot, o, opts, sel))
+        adv = [o for o in whole if o.get("advanced")]
+        if adv:
+            exp = Adw.ExpanderRow(title=tr("Nâng cao"))
+            for o in adv:
+                exp.add_row(self._block_row(slot, o, opts, sel))
+            g.add(exp)
+        page.add(g)
+        g = Adw.PreferencesGroup(title=tr("Các khối"))
+        shared = engine.shared_place(self.mods, sel)
+        for b in m["blocks"]:
+            mine = [o for o in opts if o.get("block") == b]
+            place = next((o for o in mine if o["key"] == f"{b}_place"), None)
+            where = next((pick(c["label"]) for c in place["choices"] if c["value"] == sel[place["key"]]), "") \
+                if place else ""
+            exp = Adw.ExpanderRow(title=BLOCK_NAMES[b], subtitle=where)
+            why = None
+            if b in shared:  # sharing a zone with a block before it: its background, the first one's
+                why = tr("{first} và {second} đang chung một chỗ nên dùng chung nền").format(
+                    first=BLOCK_NAMES[shared[b]], second=BLOCK_NAMES[b])
+            for o in mine:
+                if o.get("advanced"):
+                    continue
+                if o["key"] == "today_place":  # Hôm nay's switch, then where it goes
+                    exp.add_row(self._today_row())
+                row = self._block_row(slot, o, opts, sel)
+                if why and o["key"] == f"{b}_place":
+                    row.set_subtitle(why)
+                elif why and o["key"].removeprefix(f"{b}_") in BLOCK_LOOK:
+                    row.set_sensitive(False)
+                    self._say_why(row, why)
+                elif o["key"] == "today_place" and self._sel()["today"]["use"] == "none":
+                    row.set_sensitive(False)
+                    self._say_why(row, tr("Chỉ dùng khi bật {name}").format(name=pick(
+                        self.mods["today"][engine.switched(self.mods["today"])]["name"])))
+                exp.add_row(row)
+            if b == "tray":  # what the tray shows is the page Khay và trạng thái's: said there once, not twice
+                link = Adw.ActionRow(title=tr("Biểu tượng trong khay, số % pin"),
+                                     subtitle=tr("Chỉnh ở trang {page}").format(page=SLOT_INFO["status"][0]),
+                                     activatable=True)
+                link.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+                link.connect("activated", lambda _r: self.show_page("status"))
+                exp.add_row(link)
+            more = [o for o in mine if o.get("advanced")]
+            if more:
+                inner = Adw.ExpanderRow(title=tr("Nâng cao"))
+                for o in more:
+                    row = self._block_row(slot, o, opts, sel)
+                    if why and o["key"].removeprefix(f"{b}_") in BLOCK_LOOK:
+                        row.set_sensitive(False)
+                        self._say_why(row, why)
+                    inner.add_row(row)
+                exp.add_row(inner)
+            g.add(exp)
+        page.add(g)
+
+    @staticmethod
+    def _say_why(row, why):
+        """A greyed row's one line of why: its subtitle; a colour's row, which has none, its line under the name
+        (_swatch_row) and its tooltip."""
+        if hasattr(row, "set_subtitle"):
+            row.set_subtitle(why)
+            return
+        row.set_tooltip_text(why)
+        if getattr(row, "why", None) is not None:
+            row.why.set_label(why)
+            row.why.set_visible(True)
+
+    def _block_row(self, slot, o, opts, sel):
+        """An option of the taskbar in blocks: greyed with why when it does nothing now ("applies"), or on Xfce when
+        Xfce cannot do it ("xfce": false, its "xfce_why"); never hidden (design, section 7)."""
+        row = self._applying(self._option_row(slot, o, sel[o["key"]]), o, opts, sel)
+        if XFCE and engine.xfce_off(o):
+            row.set_sensitive(False)
+            self._say_why(row, pick(o["xfce_why"]) if o.get("xfce_why") else tr("Xfce chưa làm được lựa chọn này"))
+        return row
+
+    def _today_row(self):
+        """Hôm nay, in the tray's fold: the same switch as on Ngày giờ (the part "today"), one setting for both."""
+        mods = self.mods["today"]
+        other = engine.switched(mods)
+        on = self._sel()["today"]["use"] != "none"
+        row = Adw.SwitchRow(title=pick(mods[other]["name"]), subtitle=pick(mods[other].get("description", "")),
+                            active=on)
+        row.connect("notify::active", lambda r, _p: self._switch_part("today", other, r.get_active()))
+        return row
+
+    def _quick_group(self, slot, sel):
+        """Chọn nhanh: the five styles before the blocks as tiles. One fills in the whole bar and its blocks
+        (engine.quick_pick); the tile of the one the bar is exactly has the picked border, none once changed."""
+        g = Adw.PreferencesGroup(title=tr("Chọn nhanh"),
+                                 description=tr("Bấm một kiểu để điền sẵn cả thanh, rồi chỉnh tiếp từng khối."))
+        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=5, min_children_per_line=2,
+                           column_spacing=8, row_spacing=8, homogeneous=True)
+        now = engine.quick_match(self.mods, sel, self.state["variant"])
+        tiles = []
+        for style in engine.QUICK_PICKS:
+            m = self.mods[slot][style]
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, css_classes=["pick", "card"])
+            card.append(Gtk.Label(label=pick(m["name"]), xalign=0, css_classes=["heading"], margin_start=8,
+                                  margin_top=6, margin_end=8))
+            card.append(Gtk.Label(label=pick(m.get("description", "")), xalign=0, wrap=True, max_width_chars=24,
+                                  css_classes=["dim-label", "caption"], margin_start=8, margin_end=8,
+                                  margin_bottom=8, vexpand=True, yalign=0))
+            tiles.append((card, style, pick(m["name"]), style == now))
+        _add, show = pick_flow(flow, tiles, lambda style: self._quick_pick(slot, style, show))
+        g.add(flow)
+        return g
+
+    def _quick_pick(self, slot, style, show):
+        """A quick pick: over the person's own changes only once they said so ("Thay"); "Giữ" leaves the bar as it
+        is (and its tile, none)."""
+        sel = self._sel()[slot]
+        name = pick(self.mods[slot][style]["name"])
+        if engine.quick_match(self.mods, sel, self.state["variant"]) == style:
+            return
+        if engine.quick_match(self.mods, sel, self.state["variant"]) is None and not self._is_reset([slot]):
+            d = Adw.AlertDialog(heading=tr("Thay các chỉnh của bạn bằng kiểu {name}?").format(name=name))
+            d.add_response("keep", tr("Giữ"))
+            d.add_response("replace", tr("Thay"))
+            d.set_response_appearance("replace", Adw.ResponseAppearance.DESTRUCTIVE)
+            d.set_default_response("keep")
+            d.set_close_response("keep")
+
+            def answered(_d, response):
+                if response == "replace":
+                    self._fill_quick(slot, style)
+                else:
+                    show(engine.quick_match(self.mods, self._sel()[slot], self.state["variant"]))
+            d.connect("response", answered)
+            d.present(self)
+            return
+        self._fill_quick(slot, style)
+
+    def _fill_quick(self, slot, style):
+        v = self.state["variant"]
+        filled = engine.quick_pick(self.mods, style, self._sel()[slot])
+        self.state["modules"][slot] = {k: engine.by_variant(x, v) for k, x in filled.items()}
+        self._changed()
+        GLib.idle_add(self._rerender)
 
     # ------------------------------------------------------------ Đặt lại phần này
     def _reset_base(self):
@@ -1340,11 +1503,7 @@ class Window(Adw.ApplicationWindow):
             return row
         if o.get("cannot"):  # a shared option this style cannot do (engine.module_options): greyed, and why
             row.set_sensitive(False)
-            text = tr("{name} không có lựa chọn này").format(name=pick(o["cannot"]))
-            if hasattr(row, "set_subtitle"):
-                row.set_subtitle(text)
-            else:
-                row.set_tooltip_text(text)
+            Window._say_why(row, tr("{name} không có lựa chọn này").format(name=pick(o["cannot"])))
             return row
         unmet = engine.not_applying(o, sel)
         if not unmet:
@@ -1369,10 +1528,8 @@ class Window(Adw.ApplicationWindow):
         text = tr("Chỉ dùng khi chọn {needs}").format(needs="; ".join(needs)) if needs else \
             tr("Chỉ dùng khi bật {name}").format(name="; ".join(on)) if on else \
             tr("Không dùng khi chọn {needs}").format(needs="; ".join(nots)) if nots else ""
-        if text and hasattr(row, "set_subtitle"):
-            row.set_subtitle(text)
-        elif text:
-            row.set_tooltip_text(text)
+        if text:
+            Window._say_why(row, text)
         return row
 
     @staticmethod
@@ -1555,6 +1712,9 @@ class Window(Adw.ApplicationWindow):
         box.append(head)
         if self._what_it_does(o):
             box.append(Gtk.Label(label=self._what_it_does(o), xalign=0, wrap=True, css_classes=["dim-label", "caption"]))
+        # why it is greyed (_say_why), under its name as on the other rows: a tooltip alone was never seen
+        row.why = Gtk.Label(xalign=0, wrap=True, visible=False, css_classes=["dim-label", "caption"])
+        box.append(row.why)
         per_line = max(7, len(colours) + 1)  # one line: the colours and the picker
         flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=per_line,
                            min_children_per_line=per_line, column_spacing=4, row_spacing=4, halign=Gtk.Align.START)

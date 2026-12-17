@@ -1652,6 +1652,30 @@
       ]
      },
      {
+      "kind": "Label",
+      "label": "",
+      "tooltip-text": null,
+      "css-classes": [
+       "dim-label",
+       "caption"
+      ],
+      "xalign": 0.0,
+      "visible": false,
+      "sensitive": true,
+      "width-request": -1,
+      "height-request": -1,
+      "margin-top": 0,
+      "margin-bottom": 0,
+      "margin-start": 0,
+      "margin-end": 0,
+      "halign": 0,
+      "valign": 0,
+      "hexpand": false,
+      "vexpand": false,
+      "ellipsize": 0,
+      "max-width-chars": -1
+     },
+     {
       "kind": "FlowBox",
       "tooltip-text": null,
       "css-classes": [
