@@ -797,6 +797,12 @@ def build_assets(slot, m, env, build=True, zones=()):
 OWN_THEMES = ("Cinnamon-Delight", "Cinnamon-Delight-Dark")
 
 
+# A part switched off whose CSS stays in the look's theme (compose): owner (18/12, real machine), Hôm nay on or off
+# made the bar jump, as its lines came and went and Cinnamon loaded the whole theme again. They only style its own
+# applet, which is then not there.
+CSS_WHEN_OFF = {"today": "today"}
+
+
 def compose(mods, sel, variant, build=True, labels=None):
     """-> (css, gtk_css, layout pieces and settings) for apply.apply(). labels: 'light' or 'dark' desktop labels
     (dark ones on a light wallpaper); by default those of the variant."""
@@ -811,7 +817,7 @@ def compose(mods, sel, variant, build=True, labels=None):
     # the show-desktop corner.
     held = {m["slot"]: lay for _side, m, _o, lay in bars(mods, sel)}
     for slot in SLOTS:
-        m = mods[slot][sel[slot]["use"]]
+        m = mods[slot][CSS_WHEN_OFF.get(slot, sel[slot]["use"]) if sel[slot]["use"] == "none" else sel[slot]["use"]]
         if "css" not in m and "gtk" not in m:
             continue
         lay = held.get(slot, {})
