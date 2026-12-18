@@ -7470,3 +7470,41 @@ def test_the_solid_bar_keeps_its_colours_settable():
     apps = {r.get_title(): r for r in inside("Ứng dụng")}
     assert not apps["Trong suốt"].get_sensitive()
     assert apps["Trong suốt"].get_subtitle().endswith("chỉnh ở khối Start")
+
+
+def test_a_see_through_top_bar_takes_its_text_colour_from_the_wallpaper():
+    """Owner (18/12): macOS light, and the whole top bar's icons and text stayed black where the picture under it is
+    dark. The macOS top bar is see-through (transparency 100): as on a Mac, its text follows the picture's top strip
+    (with_top_tone), unless the bar is mostly opaque or its text colour was set by hand."""
+    p = engine.load_preset("mac-light")
+    fg = next(o for o in MODS["topbar"]["menubar"]["options"] if o["key"] == "fg")["default"]
+    sel = engine.resolve(MODS, p["modules"], "light")
+    assert engine.with_top_tone(MODS, sel, "light", "dark")["topbar"]["fg"] == fg["dark"]
+    assert engine.with_top_tone(MODS, sel, "light", "light")["topbar"]["fg"] == fg["light"]
+    assert engine.with_top_tone(MODS, sel, "light", None)["topbar"]["fg"] == fg["light"]  # the picture unread
+    assert sel["topbar"]["fg"] == fg["light"]  # the selection itself untouched
+    css = engine.compose(MODS, engine.with_top_tone(MODS, sel, "light", "dark"), "light", build=False)[0]
+    assert f"color: {fg['dark']}" in css[css.index("topbar: menubar"):].split("/* =====")[0]
+    dark = engine.resolve(MODS, p["modules"], "dark")
+    assert engine.with_top_tone(MODS, dark, "dark", "light")["topbar"]["fg"] == fg["light"]
+    solid = engine.resolve(MODS, {**p["modules"], "topbar": {"use": "menubar", "transparency": 20}}, "light")
+    assert engine.with_top_tone(MODS, solid, "light", "dark")["topbar"]["fg"] == fg["light"]
+    mine = engine.resolve(MODS, {**p["modules"], "topbar": {"use": "menubar", "fg": "#123456"}}, "light")
+    assert engine.with_top_tone(MODS, mine, "light", "dark")["topbar"]["fg"] == "#123456"
+    none = engine.resolve(MODS, {**p["modules"], "topbar": {"use": "none"}}, "light")
+    assert engine.with_top_tone(MODS, none, "light", "dark") == none
+    # Xfce: Lotus's V among the words, white on the dark picture
+    xsel = engine.with_top_tone(MODS, sel, "light", "dark")
+    assert engine.xfce_look(MODS, xsel, "light", {}, "")["lotus"] == "Dark"
+    assert engine.xfce_look(MODS, sel, "light", {}, "")["lotus"] == "Auto"
+
+
+def test_the_top_strip_of_a_picture_has_its_own_tone(tmp_path):
+    from PIL import Image
+    im = Image.new("RGB", (400, 300), "white")
+    im.paste((20, 30, 25), (0, 0, 400, 20))  # a dark strip along the top of a white picture
+    im.save(tmp_path / "a.png")
+    assert engine.top_tone(tmp_path / "a.png") == "dark"
+    Image.new("RGB", (400, 300), (240, 238, 230)).save(tmp_path / "b.png")
+    assert engine.top_tone(tmp_path / "b.png") == "light"
+    assert engine.top_tone(tmp_path / "missing.png") is None
