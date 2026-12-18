@@ -7926,3 +7926,40 @@ def test_xfce_draws_the_macos_dots_too(monkeypatch):
     assert "#ff5f57" not in engine.compose_xfce(MODS, engine.resolve(MODS, modules, "light"), "light", None, None)
     opt = next(o for o in MODS["topbar"]["menubar"]["options"] if o["key"] == "max_buttons")
     assert opt.get("xfce") == "appname-2"  # with the plugin's window buttons, as "Ẩn thanh tiêu đề khi phóng to"
+
+
+def test_caramos_apps_get_a_macos_tile_in_the_mactahoe_sets(tmp_path, monkeypatch):
+    """Owner 18/12: the macOS dock mixed MacTahoe's icons with App Center's orange one, which MacTahoe has not. As macOS
+    Tahoe does with an icon not made for it, CaramOS's own apps that the set lacks get a rounded macOS tile with their
+    icon inside, light or dark as the set, in the account's copy of the set; the set's own icons stay."""
+    import apply
+    sys_icons = tmp_path / "hicolor"
+    (sys_icons / "scalable/apps").mkdir(parents=True)
+    (sys_icons / "64x64/apps").mkdir(parents=True)
+    (sys_icons / "scalable/apps/caramos-app-center.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    (sys_icons / "64x64/apps/caramos-customize.png").write_bytes(b"\x89PNG fake")
+    (sys_icons / "scalable/apps/caramos-logo.svg").write_text("<svg/>")  # the logo is no app
+    (sys_icons / "scalable/apps/caramos-business.svg").write_text("<svg/>")
+    user = tmp_path / "icons"
+    for v in ("light", "dark"):
+        (user / f"caramos-mactahoe-{v}/apps/scalable").mkdir(parents=True)
+        (user / f"caramos-mactahoe-{v}/index.theme").write_text("[Icon Theme]\nName=x\n")
+    (user / "caramos-mactahoe-light/apps/scalable/caramos-business.svg").write_text("<svg>own</svg>")
+    monkeypatch.setattr(apply, "USER_ICONS", user)
+    monkeypatch.setattr(apply, "HICOLOR", sys_icons)
+    monkeypatch.setattr(apply, "icon_cache_again", lambda d: None)
+    made = apply.mac_app_tiles("caramos-mactahoe-light")
+    tiles = user / "caramos-mactahoe-light/apps/scalable"
+    assert sorted(made) == ["caramos-app-center", "caramos-customize"]
+    tile = (tiles / "caramos-customize.svg").read_text()
+    assert "data:image/png;base64," in tile and "#ffffff" in tile
+    assert "data:image/svg+xml;base64," in (tiles / "caramos-app-center.svg").read_text()
+    assert (tiles / "caramos-business.svg").read_text() == "<svg>own</svg>" and not (tiles / "caramos-logo.svg").exists()
+    assert apply.mac_app_tiles("caramos-mactahoe-light") == []  # made once
+    assert "#2c2c2e" in (user / "caramos-mactahoe-dark/apps/scalable").joinpath("caramos-customize.svg").read_text() \
+        if apply.mac_app_tiles("caramos-mactahoe-dark") else False
+    assert apply.mac_app_tiles("caramos-mactahoe-light-tray-white") == []  # the tray set takes the light set's
+    assert apply.mac_app_tiles("Tela-circle-light") == []
+    src = (LOOK / "engine.py").read_text(encoding="utf-8")
+    assert "apply.mac_app_tiles(" in src
+    assert "apply.mac_app_tiles(theme)" in src[src.index("def refresh():"):src.index("def refresh_layer(")]  # login

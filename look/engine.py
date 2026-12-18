@@ -4448,9 +4448,11 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
                 xfce_look(mods, shown, variant, orig,
                           compose_xfce(mods, shown, variant, labels, pins or xfce_own_pins(orig)), pins))
         if not restore and look.get("icons"):
+            apply.mac_app_tiles(look["icons"])
             look["icons"] = xfce_tray_icons(mods, shown, look["icons"])
     elif not restore:
         look = build_look(mods, shown, variant, orig, pins)
+        apply.mac_app_tiles(look.get("icons") or "")
         spin = look.pop("spin")  # the Start logo turns on hover: the extension reads SPIN
         summary = look.pop("notify-summary", None)  # the extension reads NOTIFY_SUMMARY
         titleless = look.pop("titleless", False)  # the extension and the app name read TITLELESS
@@ -4538,6 +4540,8 @@ def refresh():
     try:
         lost = apply.refresh_copies()
         extension_files()
+        for theme in apply.MAC_SETS:  # CaramOS's apps added since, or an update before the tiles were made
+            apply.mac_app_tiles(theme)
         try:
             a = json.loads(ACTIVE.read_text(encoding="utf-8"))
         except (OSError, ValueError):
