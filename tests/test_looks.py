@@ -7668,3 +7668,11 @@ def test_the_see_through_macos_top_bar_is_white_in_light_mode_too():
     # Xfce: Lotus's V white among the words
     assert engine.xfce_look(MODS, white, "light", {}, "")["lotus"] == "Dark"
     assert engine.xfce_look(MODS, sel, "light", {}, "")["lotus"] == "Auto"
+
+
+def test_today_takes_the_bar_s_text_colour():
+    """Owner (18/12): Hôm nay's words were dark on the dark Unity bar. They set no colour of their own on Cinnamon:
+    they take the bar's, as the clock does."""
+    css = (ROOT / "look/modules/today/today/style.css").read_text(encoding="utf-8")
+    for rule in (".caramos-today-day {", ".caramos-today-lunar {"):
+        assert "color" not in css[css.index(rule):].split("}")[0], rule
