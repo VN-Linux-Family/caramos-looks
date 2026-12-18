@@ -2105,7 +2105,7 @@ def test_the_solid_bar_at_the_top():
     bar = css[css.index("taskbar: blocks"):]
     bar = bar[:bar.index("/* =====", 10)] if "/* =====" in bar[10:] else bar
     assert ".panel-bottom" not in bar and "#panel.panel-top {" in bar
-    assert "border-bottom: 1px solid" in bar and "border-radius: 0 0 0px 0px;" in bar
+    assert "border-bottom: 1px solid" in bar and "border-radius: 0px;" in bar
     focus = engine.render((ROOT / "look/modules/taskbar/blocks/h-f.svg.in").read_text(encoding="utf-8"),
                           blocks_svg_env(sel), "f")
     assert 'y="0" width="16" height="3"' in focus and 'y="5"' in focus  # the mark at the top, the plate below it
@@ -5457,9 +5457,9 @@ def test_every_bar_takes_its_shape():
         part = part[part.index("Liền một thanh"):]
         return part[part.index("#panel.panel-bottom {"):].split("}")[0]
     css, xcss = bar_css({}, "light")
-    assert "border-radius: 0px 0px 0 0;" in panel(css) and "strip.svg" not in css and "strip.svg" not in xcss
+    assert "border-radius: 0px;" in panel(css) and "strip.svg" not in css and "strip.svg" not in xcss
     css, xcss = bar_css({"radius": 12}, "light")
-    assert "border-radius: 12px 12px 0 0;" in panel(css)
+    assert "border-radius: 12px;" in panel(css)  # all four corners (owner 18/12)
     css, xcss = bar_css({"radius": 12, "float": 8, "border": "accent"}, "light")
     assert "border: 8px solid transparent;" in panel(css) and "strip.svg\") 20 20 20 20;" in panel(css)
     assert "background-color: transparent;" in css[css.index(".caramos-look #panel.panel-bottom,"):].split("}")[0]
@@ -5582,7 +5582,7 @@ def test_every_horizontal_taskbar_goes_on_top():
     assert ".panel-bottom" not in shelf and "#panel.panel-top {" in shelf
     panel = shelf[shelf.index("Liền một thanh"):]
     panel = panel[panel.index("#panel.panel-top {"):].split("}")[0]
-    assert "border-radius: 0 0 12px 12px;" in panel and "border-bottom: 1px solid #2b6a44;" in panel
+    assert "border-radius: 12px;" in panel and "border-bottom: 1px solid #2b6a44;" in panel
     assert "inset 0 -1px 0 0" in xcss
     mark = drawn({"position": "top"}, "caramos", "h-f")
     assert 'y="5"' in mark and 'y="0" width="16"' in mark  # the plate a little lower, the line at the screen's edge
