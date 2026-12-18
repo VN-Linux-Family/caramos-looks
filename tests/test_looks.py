@@ -7703,3 +7703,39 @@ def test_the_finder_style_never_paints_the_desktop():
                 sel = sel.strip()
                 assert not re.fullmatch(r"\.nemo-window(\.background)?( paned(\.horizontal)?)?", sel), sel
 
+
+
+def test_tray_icons_take_the_bars_white_in_a_light_icon_set(tmp_path, monkeypatch):
+    """Owner's machine (18/12): macOS light has white text on its see-through top bar, but Flameshot's tray icon came
+    from MacTahoe Light, a dark grey drawing for light bars. With white tray text and a light set that has a dark
+    sibling, the look uses a small set of the account's own: the light set, with the dark set's status icons."""
+    import apply
+    user = tmp_path / "icons"
+    for v, colour in (("light", "#363636"), ("dark", "#f2f2f2")):
+        (user / f"caramos-mactahoe-{v}/status/22").mkdir(parents=True)
+        (user / f"caramos-mactahoe-{v}/status/22/flameshot-tray.svg").write_text(f'<svg fill="{colour}"/>')
+        (user / f"caramos-mactahoe-{v}/index.theme").write_text(
+            f"[Icon Theme]\nName=MacTahoe {v}\nInherits=hicolor,Tela-circle-{v}\nDirectories=status/22\n\n"
+            "[status/22]\nSize=22\nContext=Status\nType=Fixed\n")
+    monkeypatch.setattr(apply, "USER_ICONS", user)
+    assert apply.tray_icon_theme("caramos-mactahoe-light", "Auto") == "caramos-mactahoe-light"
+    assert apply.tray_icon_theme("caramos-mactahoe-light", "Light") == "caramos-mactahoe-light"
+    assert apply.tray_icon_theme("caramos-mactahoe-dark", "Dark") == "caramos-mactahoe-dark"
+    assert apply.tray_icon_theme("Tela-circle-light", "Dark") == "Tela-circle-light"  # no dark sibling of the account
+    name = apply.tray_icon_theme("caramos-mactahoe-light", "Dark")
+    assert name == "caramos-mactahoe-light-tray-white"
+    own = user / name
+    index = (own / "index.theme").read_text()
+    assert "Inherits=caramos-mactahoe-light,hicolor\n" in index and "Directories=status/22\n" in index
+    assert "Name=MacTahoe light\n" not in index
+    assert (own / "status/22/flameshot-tray.svg").read_text() == '<svg fill="#f2f2f2"/>'
+    assert apply.tray_icon_theme("caramos-mactahoe-light", "Dark") == name  # again: the same, nothing breaks
+
+
+def test_the_white_tray_set_is_not_a_change_by_hand(monkeypatch):
+    """The look's own "<set>-tray-white" (apply.tray_icon_theme) is the look's set, not one picked by hand."""
+    monkeypatch.setattr(engine, "live_parts", lambda: {"icons": "caramos-mactahoe-light-tray-white"})
+    a = {"set": {"icons": "caramos-mactahoe-light"}, "modules": {}}
+    assert engine.by_hand(a) == {}
+    monkeypatch.setattr(engine, "live_parts", lambda: {"icons": "Papirus"})
+    assert engine.by_hand(a) == {"icons": "Papirus"}
