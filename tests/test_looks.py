@@ -7667,6 +7667,36 @@ def test_the_solid_bar_keeps_its_colours_settable():
     assert shim._sel()["taskbar"].get("apps_transparency") != 40
 
 
+def test_the_see_through_top_bar_takes_the_ink_its_picture_needs(tmp_path):
+    """Owner 18/12: macOS turns the menu bar's text and icons white or black by how light the picture under it is,
+    whatever the mode: white text over a light picture could not be read. The top band of the picture decides; a
+    picture that cannot be read keeps the white text."""
+    from PIL import Image
+    fg = next(o for o in MODS["topbar"]["menubar"]["options"] if o["key"] == "fg")["default"]
+    light, dark, sky = tmp_path / "light.png", tmp_path / "dark.png", tmp_path / "sky.png"
+    Image.new("RGB", (400, 225), (245, 245, 240)).save(light)
+    Image.new("RGB", (400, 225), (20, 30, 40)).save(dark)
+    pic = Image.new("RGB", (400, 225), (250, 250, 250))  # light below, MacTahoe's mid blue at the top: white
+    pic.paste((120, 150, 200), (0, 0, 400, 12))
+    pic.save(sky)
+    assert engine.wallpaper_top_tone(light) == "light" and engine.wallpaper_top_tone(dark) == "dark"
+    assert engine.wallpaper_top_tone(sky) == "dark"
+    assert engine.wallpaper_top_tone(tmp_path / "none.png") is None
+    for variant in ("light", "dark"):
+        sel = engine.resolve(MODS, engine.load_preset(f"mac-{variant}")["modules"], variant)
+        assert engine.white_on_see_through(MODS, sel, variant, "light")["topbar"]["fg"] == fg["light"], variant
+        assert engine.white_on_see_through(MODS, sel, variant, "dark")["topbar"]["fg"] == fg["dark"], variant
+    sel = engine.resolve(MODS, engine.load_preset("mac-light")["modules"], "light")
+    assert engine.white_on_see_through(MODS, sel, "light", None)["topbar"]["fg"] == fg["dark"]  # as before
+    hand = engine.resolve(MODS, {**engine.load_preset("mac-light")["modules"],
+                                 "topbar": {"use": "menubar", "fg": "#123456"}}, "light")
+    assert engine.white_on_see_through(MODS, hand, "light", "light") == hand  # coloured by hand: its own
+    # the owner's look kept the light mode's text colour as a value: in dark mode it is not a colour by hand
+    saved = engine.resolve(MODS, {**engine.load_preset("mac-dark")["modules"],
+                                  "topbar": {"use": "menubar", "fg": fg["light"]}}, "dark")
+    assert engine.white_on_see_through(MODS, saved, "dark", "dark")["topbar"]["fg"] == fg["dark"]
+
+
 def test_the_see_through_macos_top_bar_is_white_in_light_mode_too():
     """Owner (18/12): macOS light, and the whole top bar's icons and text were black; "ở macOS lúc nào tụi nó cũng là
     icon màu trắng hết". The see-through strip takes the dark mode's white text (white_on_see_through), with a soft
