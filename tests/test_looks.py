@@ -7734,6 +7734,9 @@ def test_tray_icons_take_the_bars_white_in_a_light_icon_set(tmp_path, monkeypatc
     assert apply.tray_icon_theme("caramos-mactahoe-light", "Auto") == "caramos-mactahoe-light"
     assert apply.tray_icon_theme("caramos-mactahoe-light", "Light") == "caramos-mactahoe-light"
     assert apply.tray_icon_theme("caramos-mactahoe-dark", "Dark") == "caramos-mactahoe-dark"
+    black = apply.tray_icon_theme("caramos-mactahoe-dark", "Light")  # black text on the dark set: the light set's
+    assert black == "caramos-mactahoe-dark-tray-black"
+    assert (user / black / "status/22/flameshot-tray.svg").read_text() == '<svg fill="#363636"/>'
     assert apply.tray_icon_theme("Tela-circle-light", "Dark") == "Tela-circle-light"  # no dark sibling of the account
     name = apply.tray_icon_theme("caramos-mactahoe-light", "Dark")
     assert name == "caramos-mactahoe-light-tray-white"
@@ -7750,5 +7753,33 @@ def test_the_white_tray_set_is_not_a_change_by_hand(monkeypatch):
     monkeypatch.setattr(engine, "live_parts", lambda: {"icons": "caramos-mactahoe-light-tray-white"})
     a = {"set": {"icons": "caramos-mactahoe-light"}, "modules": {}}
     assert engine.by_hand(a) == {}
+    monkeypatch.setattr(engine, "live_parts", lambda: {"icons": "caramos-mactahoe-light-tray-black"})
+    assert engine.by_hand(a) == {}
     monkeypatch.setattr(engine, "live_parts", lambda: {"icons": "Papirus"})
     assert engine.by_hand(a) == {"icons": "Papirus"}
+
+
+def test_flameshot_starts_again_when_the_icon_set_changes(monkeypatch):
+    """Owner 18/12: Flameshot reads its tray icon once, when it starts: after a switch between light and dark it kept
+    the other mode's icon, white among black ones or black among white. A change of icon set starts it again, only
+    when it runs."""
+    import apply
+    calls = []
+    monkeypatch.setattr(apply, "LIVE", True)
+    alive = {"flameshot": True}
+
+    def fake_run(cmd, **k):
+        calls.append(("run", cmd))
+        if cmd[0] == "pkill":
+            alive["flameshot"] = False  # gone: the new one may start
+        return types.SimpleNamespace(returncode=0 if cmd[0] != "pgrep" or alive["flameshot"] else 1, stdout="")
+    monkeypatch.setattr(apply.subprocess, "run", fake_run)
+    monkeypatch.setattr(apply.subprocess, "Popen", lambda cmd, **k: calls.append(("start", cmd)))
+    monkeypatch.setattr(apply.subprocess, "Popen", lambda cmd, **k: calls.append(("start", cmd)))
+    assert apply.tray_apps_again("Tela-circle-light", "Tela-circle-light") is False and calls == []
+    assert apply.tray_apps_again("caramos-mactahoe-dark", "caramos-mactahoe-light-tray-white") is True
+    assert ("run", ["pkill", "-x", "flameshot"]) in calls and ("start", ["flameshot"]) in calls
+    calls.clear()
+    monkeypatch.setattr(apply.subprocess, "run", lambda cmd, **k: calls.append(("run", cmd)) or
+                        types.SimpleNamespace(returncode=1, stdout=""))  # not running
+    assert apply.tray_apps_again("a", "b") is False and not any(c[0] == "start" for c in calls)

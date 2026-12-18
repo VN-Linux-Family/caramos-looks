@@ -4204,7 +4204,7 @@ def by_hand(a=None):
             if now.get(p) and now[p] != v and not (p == "cursor" and apply.same_cursor(now[p], v))
             and not (p == "wallpaper" and shows and same_folder(now[p], v))
             and not (p == "windows" and frames.is_copy_of(now[p], v))
-            and not (p == "icons" and now[p] == f"{v}-tray-white")}  # apply.tray_icon_theme: the look's own
+            and not (p == "icons" and now[p] in (f"{v}-tray-white", f"{v}-tray-black"))}  # apply.tray_icon_theme: the look's own
 
 
 def same_folder(now, was):
