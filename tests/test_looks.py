@@ -7410,3 +7410,23 @@ def test_a_long_part_name_never_slides_the_sidebar():
     assert row.get_preferred_size()[0].width <= 300  # min_sidebar_width
     sw = customize.side_scroll(Gtk.ListBox())
     assert sw.get_policy()[0] == Gtk.PolicyType.NEVER
+
+
+def test_switching_today_on_and_off_leaves_the_other_applets_where_they_are():
+    """Owner (18/12, real machine): Hôm nay on or off made the bar jump. Today came in before the apps in the left
+    zone, so the apps went from order 1 to 2, and Cinnamon took a changed order for another applet: it took the
+    window list off and put it back. The applets that stay keep their numbers; a new one goes in a gap between them
+    (the numbers are spaced out once when there is none)."""
+    import apply
+    start, today, gwl = "Cinnamenu@json:0", "caramos-today@caramos:23", "grouped-window-list@cinnamon.org:1"
+    cal = "calendar@cinnamon.org:7"
+    off = [f"panel1:left:0:{start}", f"panel1:left:1:{gwl}", f"panel1:center:0:{cal}"]
+    on = [f"panel1:left:0:{start}", f"panel1:left:1:{today}", f"panel1:left:2:{gwl}", f"panel1:center:0:{cal}"]
+    first = apply.keep_orders(off, on)  # no gap between 0 and 1: spaced out, once
+    assert [a.split(":", 3)[3] for a in first] == [start, today, gwl, cal]
+    assert [int(a.split(":")[2]) for a in first[:3]] == sorted({int(a.split(":")[2]) for a in first[:3]})
+    back = apply.keep_orders(first, off)  # Hôm nay off: start and the apps keep their numbers
+    assert back == [a for a in first if today not in a]
+    again = apply.keep_orders(back, on)  # and on again: Hôm nay in the gap, the others as they were
+    assert again == first
+    assert apply.keep_orders([], on) == on  # nothing on the panel yet: as the look says
