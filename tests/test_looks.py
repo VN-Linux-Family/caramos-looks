@@ -7689,3 +7689,17 @@ def test_today_takes_the_bar_s_text_colour():
     css = (ROOT / "look/modules/today/today/style.css").read_text(encoding="utf-8")
     for rule in (".caramos-today-day {", ".caramos-today-lunar {"):
         assert "color" not in css[css.index(rule):].split("}")[0], rule
+
+
+def test_the_finder_style_never_paints_the_desktop():
+    """Owner's machine (18/12): the floating sidebar's files colour went on the Nemo window and its pane, and the
+    desktop, a Nemo window with a pane too, turned white over the wallpaper (black in dark mode). Only the toolbar,
+    the gap and the card's own shadow carry it."""
+    import re
+    css = re.sub(r"/\*.*?\*/", "", (ROOT / "look/modules/files/finder/gtk.css").read_text(encoding="utf-8"), flags=re.S)
+    for rule in re.findall(r"([^{}]+)\{([^}]*)\}", css):
+        if "theme_base_color" in rule[1] and "background-color" in rule[1]:
+            for sel in rule[0].split(","):
+                sel = sel.strip()
+                assert not re.fullmatch(r"\.nemo-window(\.background)?( paned(\.horizontal)?)?", sel), sel
+
