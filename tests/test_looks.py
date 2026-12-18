@@ -2030,7 +2030,7 @@ def test_an_edited_look_keeps_its_parts_in_the_dark():
     assert new["preset"] == "mac-dark" and new["variant"] == "dark" and new["modules"]["topbar"]["use"] == "none"
     # what the user left alone follows the dark look: its wallpaper and its white Start logo
     sel = engine.resolve(mods, new["modules"], "dark")
-    assert sel["wallpaper"]["file"] == "Đồi kính tối.jpg" and engine.start_logo(mods, sel, "dark")[0].stem == "khe-white"
+    assert sel["wallpaper"]["file"] == "Sóng xanh tối.jpg" and engine.start_logo(mods, sel, "dark")[0].stem == "khe-white"
     # colours chosen for light go back to the dark default: the module's, or the dark look's own (the Dock's 84 %)
     dark = engine.blocks_look(mods, engine.load_preset("mac-dark")["modules"])
     for slot, chosen in new["modules"].items():
@@ -7963,3 +7963,17 @@ def test_caramos_apps_get_a_macos_tile_in_the_mactahoe_sets(tmp_path, monkeypatc
     src = (LOOK / "engine.py").read_text(encoding="utf-8")
     assert "apply.mac_app_tiles(" in src
     assert "apply.mac_app_tiles(theme)" in src[src.index("def refresh():"):src.index("def refresh_layer(")]  # login
+
+
+def test_a_wallpaper_the_downloaded_set_lacks_falls_back_to_caramos_own(tmp_path, monkeypatch):
+    """The macOS looks' "Sóng xanh" came after some accounts downloaded the wallpapers: applied there, the desktop got a
+    picture that was not there (an empty desktop until the next picture). A picture the set lacks takes CaramOS's own."""
+    import apply
+    walls = tmp_path / "set" / apply.WALLS
+    walls.mkdir(parents=True)
+    (walls / "Đồi kính sáng.jpg").write_bytes(b"x")
+    monkeypatch.setattr(apply, "wallpapers", lambda: tmp_path / "set")
+    assert engine.for_mode({"wallpaper": {"file": "Đồi kính sáng.jpg"}}, "light")["wallpaper"]["file"] == "Đồi kính sáng.jpg"
+    assert engine.for_mode({"wallpaper": {"file": "Sóng xanh sáng.jpg"}}, "light")["wallpaper"]["file"] == "caramos"
+    assert engine.for_mode({"wallpaper": {"file": "x", "dark_file": "Đồi kính sáng.jpg"}}, "dark")["wallpaper"][
+        "file"] == "Đồi kính sáng.jpg"

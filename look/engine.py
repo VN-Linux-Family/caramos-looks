@@ -374,6 +374,14 @@ def for_mode(sel, variant):
     if sel.get("wallpaper", {}).get("file") == DAILY:  # today's photo; CaramOS's own before the first one came
         photo = daily_picture()
         sel = {**sel, "wallpaper": {**sel["wallpaper"], "file": str(photo) if photo else "caramos"}}
+    own = str(sel.get("wallpaper", {}).get("file") or "")
+    if own and not own.startswith("/") and ":" not in own and own != "caramos":
+        import apply
+        walls = apply.wallpapers() / apply.WALLS
+        # a picture newer than the wallpapers downloaded (the macOS looks' "Sóng xanh"): CaramOS's own until the set
+        # comes again, not an empty desktop
+        if walls.is_dir() and not (walls / own).is_file():
+            sel = {**sel, "wallpaper": {**sel["wallpaper"], "file": "caramos"}}
     colour = solid_colour(sel.get("wallpaper", {}).get("file"))
     if colour:
         import wallimg
