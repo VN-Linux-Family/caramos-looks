@@ -3713,9 +3713,12 @@ def read_look_json(raw, mods):
         if slot not in SLOTS or not isinstance(chosen, dict) or chosen.get("use") not in mods[slot]:
             dropped.append(str(slot)[:40])
             continue
-        keys = {o["key"] for o in mods[slot][chosen["use"]].get("options", [])}
-        base[slot] = {"use": chosen["use"], **{k: v for k, v in chosen.items() if k in keys}}
-        unknown += [f"{slot}.{str(k)[:40]}" for k in chosen if k != "use" and k not in keys]
+        opts = mods[slot][chosen["use"]].get("options", [])
+        keys = {o["key"] for o in opts}
+        # the options an option took the place of ("was": the top bar's "float" before "gap"): resolve() reads them
+        was = {k for o in opts if isinstance(o.get("was"), str) for k in re.findall(r"[a-z_]+", o["was"])} - keys
+        base[slot] = {"use": chosen["use"], **{k: v for k, v in chosen.items() if k in keys | was}}
+        unknown += [f"{slot}.{str(k)[:40]}" for k in chosen if k != "use" and k not in keys | was]
     if unknown:
         print(f"look-file: left out {', '.join(unknown[:20])}", file=sys.stderr)
     sel = resolve(mods, base, variant)
