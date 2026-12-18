@@ -1926,6 +1926,25 @@ def clock_time(fmt, hours, seconds):
     return fmt.replace("%H:%M", time)
 
 
+TIME_PART = re.compile(r"%[-_0^#]?[OE]?[HIklMSpPrRTX]")
+DATE_PART = re.compile(r"%[-_0^#]?[OE]?[aAbBcdeFhjmuwxyYD]")
+
+
+def vertical_clock(fmt):
+    """A clock format for a bar down the side, no line wider than the bar (owner's machine, 18/12: "8/12 10/1…"
+    cut at both ends): each word of the time on its own line ("9:41" over "AM"), the day and month under it when the
+    format shows a date. Cinnamon's own clock does the same there ("%H%n%M"), but not with a format of the look's."""
+    parts = fmt.split()
+    time = [w for w in parts if TIME_PART.search(w)]
+    lines = time + (["%d/%m"] if any(DATE_PART.search(w) for w in parts if w not in time) else [])
+    return "%n".join(lines) or fmt
+
+
+def vertical_items(mods, sel):
+    """The items on a bar down the side of the screen (the taskbar on the left), none without one."""
+    return {i for side, _m, _o, lay in bars(mods, sel) if side in ("left", "right") for z in lay.values() for i in z}
+
+
 CLOCK_TIP = {"vi": "%A, ngày %-e tháng %-m năm %Y", "en": "%A, %B %-e, %Y"}
 XFCE_ITEMS = {"start": 1, "tasks": 2, "tray": 3, "control-center": 5, "clock": 5, "help": 6, "show-desktop": 15}
 XFCE_SEPARATORS = 100
@@ -2987,8 +3006,11 @@ def build_look(mods, sel, variant, orig, pins):
         look["cc-tiles"] = hidden
     split = right_split(mods, sel)
     chunks = {"chunks": split[2]} if split and split[2] != "one" else {}
-    if status_choices(mods, sel) or chunks:  # "Khay và trạng thái", "Viên ở góc phải": the Control Center's copy
-        look["cc-status"] = {**status_choices(mods, sel), **chunks}
+    # A bar down the side (owner's machine, 18/12): the Control Center's icons one under another, not in a row wider
+    # than the bar (the copy follows the bar's side itself, also when it moves).
+    upright = {"vertical": True} if "control-center" in vertical_items(mods, sel) else {}
+    if status_choices(mods, sel) or chunks or upright:  # "Khay và trạng thái", "Viên ở góc phải": the Control Center's copy
+        look["cc-status"] = {**status_choices(mods, sel), **chunks, **upright}
     if notify_choice(sel):  # "Thông báo mới trên thanh": the notifications applet's copy
         look["notify"] = notify_choice(sel)
     if max_titleless(mods, sel):  # "Ẩn thanh tiêu đề khi phóng to": the extension and the app name (TITLELESS)
@@ -3010,6 +3032,8 @@ def build_look(mods, sel, variant, orig, pins):
     else:
         # "thg" (tháng) is Vietnamese: English dates show the month's short name, "Thu 10 Dec  09:41".
         fmt_ = clock_time(fmt_, hours, seconds)
+        if "clock" in vertical_items(mods, sel):
+            fmt_ = vertical_clock(fmt_)
         look["clock"] = fmt_ if words.TIME_LANG == "vi" else fmt_.replace(" thg %m", " %b")
         look["clock-tip"] = CLOCK_TIP[words.TIME_LANG]
     w = sel["windows"]

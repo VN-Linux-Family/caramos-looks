@@ -171,6 +171,9 @@
 /*@end@*/
 .panel-@POS@ .applet-label {
   font-weight: @{ 500 if tray_pill_color != 'none' else 'normal' }@;
+/*@if VERT@*/
+  text-align: center;  /* a bar down the side: the clock's lines (time over date) centred in its width */
+/*@end@*/
 }
 
 /*@if workspaces != 'none'@*/
