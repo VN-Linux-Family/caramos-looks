@@ -7835,3 +7835,57 @@ def test_the_window_waits_while_a_look_applies():
     fin = src[src.index("    def _finished(self"):src.index("    def _failed(self")]
     dl = src[src.index("    def _downloading(self"):src.index("    # ---", src.index("    def _downloading(self"))]
     assert "self._busy(status)" in run and "self._busy(None)" in fin and dl.count("self._busy(") == 2
+
+
+def test_the_new_daily_photo_is_not_a_change_by_hand(monkeypatch, tmp_path):
+    """"Việt Nam mỗi ngày": caramos-daily-wallpaper puts each day's photo on the desktop by itself. The look then counted
+    it as a wallpaper changed by hand ("Theo kiểu"), and kept it so at the next apply."""
+    monkeypatch.setattr(engine, "DAILY_DIR", tmp_path / "Việt Nam mỗi ngày")
+    day = (tmp_path / "Việt Nam mỗi ngày").as_uri()
+    a = {"set": {"wallpaper": day + "/2026-12-17%20H%E1%BB%99i%20An.jpg"},
+         "modules": {"wallpaper": {"use": "picture", "file": "daily"}}}
+    monkeypatch.setattr(engine, "live_parts", lambda: {"wallpaper": day + "/2026-12-18%20Sa%20Pa.jpg"})
+    assert engine.by_hand(a) == {}
+    monkeypatch.setattr(engine, "live_parts", lambda: {"wallpaper": "file:///home/a/Ảnh/núi.jpg"})
+    assert engine.by_hand(a) == {"wallpaper": "file:///home/a/Ảnh/núi.jpg"}
+    a["modules"]["wallpaper"]["file"] = "/home/a/Ảnh/biển.jpg"  # a picture of the folder, without "daily": by hand
+    monkeypatch.setattr(engine, "live_parts", lambda: {"wallpaper": day + "/2026-12-18%20Sa%20Pa.jpg"})
+    assert engine.by_hand(a) == {"wallpaper": day + "/2026-12-18%20Sa%20Pa.jpg"}
+
+
+def test_a_new_daily_photo_of_another_tone_applies_the_look_again(monkeypatch, tmp_path):
+    """Owner 18/12: the top bar's text follows the picture (white_on_see_through). Each day's photo of "Việt Nam mỗi
+    ngày" came without the look, so a bright photo kept yesterday's white text. engine.py daily-photo
+    (caramos-daily-wallpaper, after it changed the picture): the look again, in the same variant, only when the new
+    photo needs other text, on the bar or the desktop."""
+    folder = tmp_path / "Việt Nam mỗi ngày"
+    folder.mkdir()
+    old, new = folder / "2026-12-17 Hội An.jpg", folder / "2026-12-18 Sa Pa.jpg"
+    old.write_bytes(b"x")
+    new.write_bytes(b"x")
+    monkeypatch.setattr(engine, "DAILY_DIR", folder)
+    active = tmp_path / "active.json"
+    monkeypatch.setattr(engine, "ACTIVE", active)
+    look = {"preset": "mac-light", "variant": "dark", "modules": {"wallpaper": {"file": "x", "dark_file": "daily"}},
+            "set": {"wallpaper": old.as_uri()}}
+    active.write_text(json.dumps(look))
+    ran = []
+    monkeypatch.setattr(engine, "run", lambda *a, **k: ran.append((a, k)))
+    tones = {old: "dark", new: "light"}
+    monkeypatch.setattr(engine, "wallpaper_top_tone", lambda p: tones[pathlib.Path(p)])
+    monkeypatch.setattr(engine, "wallpaper_tone", lambda p: "dark")
+    engine.daily_photo()
+    assert len(ran) == 1 and ran[0][0][:2] == (look["modules"], "dark") and ran[0][1]["css_late"]
+    tones[new] = "dark"  # the same text: nothing to do
+    engine.daily_photo()
+    assert len(ran) == 1
+    look["variant"] = "light"  # the light picture is not "Việt Nam mỗi ngày"
+    tones[new] = "light"
+    active.write_text(json.dumps(look))
+    engine.daily_photo()
+    assert len(ran) == 1
+    active.write_text(json.dumps({"restore": True}))
+    engine.daily_photo()
+    assert len(ran) == 1
+    src = (LOOK / "engine.py").read_text(encoding="utf-8")
+    assert 'elif cmd == "daily-photo":' in src and "locked(daily_photo)()" in src
