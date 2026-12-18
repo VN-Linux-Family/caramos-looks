@@ -1103,7 +1103,7 @@ class Window(Adw.ApplicationWindow):
             g.add(exp)
         page.add(g)
         g = Adw.PreferencesGroup(title=tr("Các khối"))
-        shared = engine.shared_place(self.mods, self._sel())
+        shared = engine.shared_place(self.mods, sel)  # the taskbar's options (not the whole look: every block "shared")
         top = engine.blocks_on_top(self.mods, self._sel())
         for b in m["blocks"]:
             mine = [o for o in opts if o.get("block") == b]
@@ -1125,7 +1125,7 @@ class Window(Adw.ApplicationWindow):
                 back.set_activatable_widget(button)
                 exp.add_row(back)
             elif b in shared:  # sharing a zone with a block before it: its background, the first one's
-                why = tr("{first} và {second} đang chung một chỗ nên dùng chung nền").format(
+                why = tr("{first} và {second} đang chung một chỗ nên dùng chung nền: chỉnh ở khối {first}").format(
                     first=BLOCK_NAMES[shared[b]], second=BLOCK_NAMES[b])
             for o in mine:
                 if o.get("advanced"):
