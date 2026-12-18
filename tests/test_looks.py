@@ -7181,12 +7181,16 @@ def test_the_taskbar_page_is_quick_picks_the_whole_bar_and_three_blocks():
     p = engine.load_preset("mac-light")
     page, shim, widgets, Adw, Gtk = taskbar_page(p["modules"])
     titles = [g.get_title() for g in widgets(Adw.PreferencesGroup)]
-    assert titles == ["Chọn nhanh", "Cả thanh", "Các khối"]
+    assert titles == ["Chọn nhanh", "", "Các khối"]
+    # Cả thanh a fold of its own (owner 18/12: "nên cho thu lại mở ra"), open the first time, saying where the bar is
+    whole, = [e for e in widgets(Adw.ExpanderRow) if e.get_title() == "Cả thanh"]
+    assert whole.get_expanded() and whole.get_subtitle().startswith("Dưới")
+    assert any(r.get_title() == "Nâng cao" for r in widgets(Adw.ExpanderRow) if r.is_ancestor(whole))
     tiles = [b for b in widgets(Gtk.Box) if b.has_css_class("pick") and b.has_css_class("card")]
     assert len(tiles) == 5 and [t.has_css_class("picked") for t in tiles] == [False, True, False, False, False]
     folds = [e for e in widgets(Adw.ExpanderRow) if e.get_title() in ("Start", "Ứng dụng", "Khay")]
     assert [e.get_title() for e in folds] == ["Start", "Ứng dụng", "Khay"]
-    assert not any(e.get_expanded() for e in widgets(Adw.ExpanderRow))
+    assert not any(e.get_expanded() for e in widgets(Adw.ExpanderRow) if e is not whole)
     tray = folds[2]
     rows = [r for r in widgets(Adw.PreferencesRow) if r.get_ancestor(Adw.ExpanderRow) is tray]
     today, = [r for r in rows if isinstance(r, Adw.SwitchRow) and r.get_title() == "Hôm nay"]
@@ -7465,9 +7469,10 @@ def test_the_solid_bar_keeps_its_colours_settable():
     tb = {k: engine.by_variant(v, "light") for k, v in engine.quick_pick(MODS, "bar").items()}
     page, shim, widgets, Adw, Gtk = taskbar_page({"taskbar": tb, "topbar": {"use": "none"}})
     rows = list(widgets(Adw.PreferencesRow))
-    whole = {r.get_title(): r for r in rows if r.get_ancestor(Adw.ExpanderRow) is None}
+    fold, = [e for e in widgets(Adw.ExpanderRow) if e.get_title() == "Cả thanh"]
+    whole = {r.get_title(): r for r in rows if r.get_ancestor(Adw.ExpanderRow) is fold}
     assert whole["Trong suốt của thanh"].get_sensitive() and whole["Bo góc thanh"].get_sensitive()
-    colour = next(r for r in rows if getattr(r, "why", None) is not None and r.get_ancestor(Adw.ExpanderRow) is None)
+    colour = next(r for r in rows if getattr(r, "why", None) is not None and r.get_ancestor(Adw.ExpanderRow) is fold)
     assert colour.get_sensitive()
     folds = {e.get_title(): e for e in widgets(Adw.ExpanderRow) if e.get_title() in ("Start", "Ứng dụng", "Khay")}
     assert folds["Start"].get_subtitle() == "Giữa"

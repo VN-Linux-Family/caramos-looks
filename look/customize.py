@@ -1091,16 +1091,27 @@ class Window(Adw.ApplicationWindow):
         opts = [engine.xfce_option(o) if XFCE else o for o in engine.module_options(m) if not o.get("hidden")]
         page.add(self._quick_group(slot, sel))
         whole = [o for o in opts if not o.get("block")]
-        g = Adw.PreferencesGroup(title=tr("Cả thanh"))
+        # Owner (18/12): "cái chỗ cả thanh nên cho thu lại mở ra". A fold of its own, open at first, its subtitle what
+        # the bar is (where, joined); _keep_state keeps it as the user left it when the page is drawn again.
+        g = Adw.PreferencesGroup()
+        said = []
+        for key in ("position",):
+            o = next((o for o in whole if o["key"] == key), None)
+            if o:
+                said += [pick(c["label"]) for c in o.get("choices", []) if c["value"] == sel.get(key)]
+        if sel.get("joined"):
+            said.append(tr("Liền một thanh"))
+        fold = Adw.ExpanderRow(title=tr("Cả thanh"), subtitle=" · ".join(said), expanded=True)
         for o in whole:
             if not o.get("advanced"):
-                g.add(self._block_row(slot, o, opts, sel))
+                fold.add_row(self._block_row(slot, o, opts, sel))
         adv = [o for o in whole if o.get("advanced")]
         if adv:
             exp = Adw.ExpanderRow(title=tr("Nâng cao"))
             for o in adv:
                 exp.add_row(self._block_row(slot, o, opts, sel))
-            g.add(exp)
+            fold.add_row(exp)
+        g.add(fold)
         page.add(g)
         g = Adw.PreferencesGroup(title=tr("Các khối"))
         shared = engine.shared_place(self.mods, sel)  # the taskbar's options (not the whole look: every block "shared")
