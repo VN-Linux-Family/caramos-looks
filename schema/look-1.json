@@ -2156,6 +2156,12 @@
         "max_titleless": {
          "type": "boolean"
         },
+        "max_buttons": {
+         "enum": [
+          "icons",
+          "dots"
+         ]
+        },
         "color": {
          "type": "string",
          "pattern": "^#[0-9a-fA-F]{6}$"
