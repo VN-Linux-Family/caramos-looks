@@ -149,7 +149,7 @@ def xf(tmp_path, monkeypatch):
     fake.own[("xfce4-desktop", "/backdrop/screen0/monitorVirtual-1/workspace0/last-image")] = "/srv/ảnh/nhà.jpg"
     fake.lotus = []  # never the Lotus of the account running the tests
     monkeypatch.setattr(xfce, "lotus_now", lambda: "Auto")
-    monkeypatch.setattr(xfce, "set_lotus", lambda value, own=False: fake.lotus.append((value, own) if own else value))
+    monkeypatch.setattr(xfce, "set_lotus", lambda value, own=False, redraw=False: fake.lotus.append((value, own) if own else value))
     return fake
 
 
@@ -955,7 +955,7 @@ def test_the_login_step_knows_the_engine_s_files():
 def test_a_finder_look_hides_nemo_s_bars_and_caramos_gives_them_back(xf, monkeypatch):
     monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
     gs = {f"{s} {k}": "true" for s, k in xfce.NEMO_KEYS}
-    monkeypatch.setattr(xfce, "gget", lambda s, k: gs[f"{s} {k}"])
+    monkeypatch.setattr(xfce, "gget", lambda s, k: gs.get(f"{s} {k}"))
     monkeypatch.setattr(xfce, "gset", lambda s, k, v: gs.__setitem__(f"{s} {k}", v))
     orig = xfce.save_orig()
     look, _ = look_for("mac-light")
