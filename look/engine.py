@@ -206,15 +206,14 @@ def wallpaper_tone(path):
 
 # A top bar this see-through or more shows the picture through it (white_on_see_through).
 SEE_THROUGH_FROM = 60
-# How dark (%) the film behind those white words is, on a bar left all see-through.
-SEE_THROUGH_FILM = 22
 
 
 def white_on_see_through(mods, sel, variant):
     """Owner (18/12): "ở macOS lúc nào tụi nó cũng là icon màu trắng hết". The see-through strip of the macOS top bar
     has white words and icons in light mode too (the dark mode's text colour), with a soft shadow under them for a
     light picture (menubar/style.css); a bar mostly opaque, the islands (light pills) or text coloured by hand keep
-    their own. -> a new selection (sel untouched)."""
+    their own. No dark film behind them: owner (18/12, real machine), "vẫn có nét mờ mờ" at 100; a bar left all
+    see-through is all see-through. -> a new selection (sel untouched)."""
     top = sel.get("topbar", {})
     m = mods.get("topbar", {}).get(top.get("use"))
     if variant == "dark" or not m or top.get("style", "strip") != "strip" or \
@@ -223,11 +222,7 @@ def white_on_see_through(mods, sel, variant):
     default = next((o["default"] for o in m.get("options", []) if o["key"] == "fg"), None)
     if not isinstance(default, dict) or top.get("fg") != default.get(variant):
         return sel
-    film = {}
-    colour = next((o["default"] for o in m.get("options", []) if o["key"] == "color"), None)
-    if top.get("transparency") == 100 and isinstance(colour, dict) and top.get("color") == colour.get(variant):
-        film = {"color": "#000000", "transparency": 100 - SEE_THROUGH_FILM}  # the words read on a white sky too
-    return {**sel, "topbar": {**top, "fg": default["dark"], **film}}
+    return {**sel, "topbar": {**top, "fg": default["dark"]}}
 
 
 # A picture of the user's own, picked with "Ảnh khác…" on the Hình nền page: kept as its path, read where it is (as
