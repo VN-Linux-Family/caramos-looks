@@ -1417,6 +1417,56 @@ CAL_APPLET = [
         this._calendar.setDate(new Date(), this._caramosGridDay !== today);
         this._caramosGridDay = today;
 """),
+    ("        this.events_manager.start_events();\n        this._resetCalendar();\n",
+     """        this.events_manager.start_events();
+        this._resetCalendar();
+        // CaramOS Looks: the first opening after the applet loads (at login, at every change of look) held Cinnamon
+        // 150 to 220 ms on a 2016 laptop, later ones 30 to 60: Cinnamon maps the popup's 300 widgets for the first
+        // time and styles them all again for its size limit (setMaxHeight) and for :focus. Shown once, fully
+        // transparent, and hidden again in the same turn of the main loop while Cinnamon is idle: nothing is painted
+        // in between. Below the bar first, where opening puts it: as the last actor of Main.uiGroup it has
+        // :last-child, and the next popup added there would take that away and have the whole popup styled again.
+        // Again after a new theme or a new class on Main.uiGroup (the look's), which style every closed popup again.
+        if (!this._caramosWarm) {
+            this._caramosWarm = () => {
+                if (this._caramosWarmId) return;
+                this._caramosWarmId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
+                    this._caramosWarmId = 0;
+                    let actor = this.menu.actor;
+                    if (this.menu.isOpen || actor.visible || !actor.get_stage()) return GLib.SOURCE_REMOVE;
+                    let opacity = actor.opacity;
+                    try {
+                        let panel = this.menu.getPanel();
+                        if (panel && panel.get_parent() === Main.uiGroup) Main.uiGroup.set_child_below_sibling(actor, panel);
+                        this.menu.setMaxHeight();
+                        actor.opacity = 0;
+                        actor.show();
+                        actor.add_style_pseudo_class('focus');
+                        actor.remove_style_pseudo_class('focus');
+                        actor.get_preferred_size();
+                    } catch (e) {
+                        global.logError(e);
+                    }
+                    actor.hide();
+                    actor.opacity = opacity;
+                    return GLib.SOURCE_REMOVE;
+                });
+            };
+            let context = St.ThemeContext.get_for_stage(global.stage);
+            this._caramosWarmSignals = [[context, context.connect('changed', this._caramosWarm)],
+                [Main.uiGroup, Main.uiGroup.connect('notify::style-class', this._caramosWarm)]];
+        }
+        this._caramosWarm();
+"""),
+    ('        Main.keybindingManager.removeXletHotKey(this, "calendar-open");\n',
+     """        Main.keybindingManager.removeXletHotKey(this, "calendar-open");
+        // CaramOS Looks: the popup's warm-up (on_applet_added_to_panel)
+        if (this._caramosWarmId) GLib.source_remove(this._caramosWarmId);
+        this._caramosWarmId = 0;
+        (this._caramosWarmSignals || []).forEach(([object, id]) => object.disconnect(id));
+        this._caramosWarmSignals = null;
+        this._caramosWarm = null;
+"""),
 ]
 CAL_CALENDAR = [("' color: #d1493f;'", "' color: #e8930c;'")]
 
