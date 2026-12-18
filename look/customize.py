@@ -1125,20 +1125,28 @@ class Window(Adw.ApplicationWindow):
                 back.set_activatable_widget(button)
                 exp.add_row(back)
             elif b in shared:  # sharing a zone with a block before it: its background, the first one's
-                why = tr("{first} và {second} đang chung một chỗ nên dùng chung nền: chỉnh ở khối {first}").format(
+                why = tr("{first} và {second} đang chung một chỗ nên dùng chung nền").format(
                     first=BLOCK_NAMES[shared[b]], second=BLOCK_NAMES[b])
             for o in mine:
                 if o.get("advanced"):
                     continue
                 if o["key"] == "today_place":  # Hôm nay's switch, then where it goes
                     exp.add_row(self._today_row())
-                row = self._block_row(slot, o, opts, sel)
-                if b in top and o["key"] not in ON_TOP_STAYS and row.get_sensitive():
+                src = self._shared_option(b, o, opts, shared) if b not in top else None
+                row = self._block_row(slot, src or o, opts, sel)
+                if src:
+                    # Owner (18/12): the apps' colour, transparency and corners greyed while sharing Start's zone.
+                    # Live here too: they show and set the first block's, the one look of the zone.
+                    row.set_title(pick(o["label"]))
+                if src and row.get_sensitive():  # greyed for its own why (no colour yet): that why stays
+                    self._say_why(row, tr("Dùng chung với khối {first}, vì đang chung một chỗ").format(
+                        first=BLOCK_NAMES[shared[b]]))
+                elif b in top and o["key"] not in ON_TOP_STAYS and row.get_sensitive():
                     row.set_sensitive(False)
                     self._say_why(row, why)
                 elif why and b not in top and o["key"] == f"{b}_place" and row.get_sensitive():
                     row.set_subtitle(why)
-                elif why and b not in top and o["key"].removeprefix(f"{b}_") in BLOCK_LOOK:
+                elif why and not src and b not in top and o["key"].removeprefix(f"{b}_") in BLOCK_LOOK:
                     row.set_sensitive(False)
                     self._say_why(row, why)
                 elif o["key"] == "today_place" and self._sel()["today"]["use"] == "none":
@@ -1157,8 +1165,14 @@ class Window(Adw.ApplicationWindow):
             if more:
                 inner = Adw.ExpanderRow(title=tr("Nâng cao"))
                 for o in more:
-                    row = self._block_row(slot, o, opts, sel)
-                    if why and (b in top or o["key"].removeprefix(f"{b}_") in BLOCK_LOOK):
+                    src = self._shared_option(b, o, opts, shared) if b not in top else None
+                    row = self._block_row(slot, src or o, opts, sel)
+                    if src:
+                        row.set_title(pick(o["label"]))
+                    if src and row.get_sensitive():
+                        self._say_why(row, tr("Dùng chung với khối {first}, vì đang chung một chỗ").format(
+                            first=BLOCK_NAMES[shared[b]]))
+                    elif why and not src and (b in top or o["key"].removeprefix(f"{b}_") in BLOCK_LOOK):
                         row.set_sensitive(False)
                         self._say_why(row, why)
                     inner.add_row(row)
@@ -1186,6 +1200,15 @@ class Window(Adw.ApplicationWindow):
             row.set_sensitive(False)
             self._say_why(row, pick(o["xfce_why"]) if o.get("xfce_why") else tr("Xfce chưa làm được lựa chọn này"))
         return row
+
+    @staticmethod
+    def _shared_option(b, o, opts, shared):
+        """The first block's option in place of this block's look option (BLOCK_LOOK) when they share a zone, else
+        None: one look for the zone, set from either fold."""
+        part = o["key"].removeprefix(f"{b}_")
+        if b not in shared or part not in BLOCK_LOOK:
+            return None
+        return next((p for p in opts if p["key"] == f"{shared[b]}_{part}"), None)
 
     def _bring_down(self, key):
         """"Đưa về thanh dưới": the top bar lets the block go (its "start_here" or "tray_here" off)."""

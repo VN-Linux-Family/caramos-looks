@@ -7197,19 +7197,20 @@ def test_the_taskbar_page_is_quick_picks_the_whole_bar_and_three_blocks():
 
 
 def test_a_block_sharing_a_place_is_greyed_with_why():
-    """Start and the apps in the middle: the apps' colour and shape do nothing (the middle has Start's background).
-    Greyed with the one line of why, never hidden."""
+    """Start and the apps in the middle share Start's background. Owner (18/12): the apps' colour, transparency and
+    corners were greyed; they are live in the apps' fold too, set Start's, and say so (never hidden)."""
     tb = {"use": "blocks", "start_place": "center", "apps_place": "center"}
     page, shim, widgets, Adw, Gtk = taskbar_page({"taskbar": tb, "topbar": {"use": "none"}})
-    why = "Start và Ứng dụng đang chung một chỗ nên dùng chung nền: chỉnh ở khối Start"
+    why = "Start và Ứng dụng đang chung một chỗ nên dùng chung nền"
+    shared = "Dùng chung với khối Start, vì đang chung một chỗ"
     apps, = [e for e in widgets(Adw.ExpanderRow) if e.get_title() == "Ứng dụng"]
     rows = [r for r in widgets(Adw.PreferencesRow) if r.get_ancestor(Adw.ExpanderRow) is apps and r is not apps]
     place, = [r for r in rows if r.get_title() == "Chỗ trên thanh"]
     assert place.get_sensitive() and place.get_subtitle() == why
-    said = [r for r in rows if (getattr(r, "get_subtitle", lambda: None)() or r.get_tooltip_text()) == why]
-    assert len([r for r in said if not r.get_sensitive()]) == 3  # its colour, transparency, corners
+    said = [r for r in rows if (getattr(r, "get_subtitle", lambda: None)() or r.get_tooltip_text()) == shared]
+    assert len([r for r in said if r.get_sensitive()]) >= 3  # its colour, transparency, corners
     colour, = [r for r in said if not hasattr(r, "get_subtitle")]
-    assert colour.why.get_visible() and colour.why.get_label() == why  # seen, not only a tooltip
+    assert colour.why.get_visible() and colour.why.get_label() == shared  # seen, not only a tooltip
     assert all(r.get_visible() for r in rows)
     start, = [e for e in widgets(Adw.ExpanderRow) if e.get_title() == "Start"]
     assert all(r.get_sensitive() for r in widgets(Adw.PreferencesRow) if r.get_ancestor(Adw.ExpanderRow) is start)
@@ -7477,8 +7478,16 @@ def test_the_solid_bar_keeps_its_colours_settable():
     tray = {r.get_title(): r for r in inside("Khay")}
     assert tray["Trong suốt"].get_sensitive() and "chung một chỗ" not in (tray["Chỗ trên thanh"].get_subtitle() or "")
     apps = {r.get_title(): r for r in inside("Ứng dụng")}
-    assert not apps["Trong suốt"].get_sensitive()
-    assert apps["Trong suốt"].get_subtitle().endswith("chỉnh ở khối Start")
+    # Owner (18/12): "ở khối ứng dụng vẫn không có chọn trong suốt được của màu nền và bo góc". The shared zone's look
+    # is live in either fold: the apps' rows show and set Start's values, and say they are shared.
+    for title in ("Trong suốt", "Bo góc"):
+        assert apps[title].get_sensitive(), title
+    assert all(r.get_sensitive() for r in inside("Ứng dụng") if getattr(r, "why", None) is not None)  # its colour
+    assert "Dùng chung với khối Start" in apps["Trong suốt"].get_subtitle()
+    scale, = [w for w in widgets(Gtk.Scale) if w.is_ancestor(apps["Trong suốt"])]
+    scale.set_value(40)
+    assert shim._sel()["taskbar"]["start_transparency"] == 40
+    assert shim._sel()["taskbar"].get("apps_transparency") != 40
 
 
 def test_the_see_through_macos_top_bar_is_white_in_light_mode_too():
