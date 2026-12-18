@@ -7993,3 +7993,12 @@ def test_the_top_bar_page_is_set_out_in_blocks():
     assert where["color"] == where["transparency"] == where["style"] == "bar"
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     assert 'o.get("section")' in src[src.index("    def _slot_page("):src.index("    def _taskbar_page(")]
+
+
+def test_the_picture_is_picked_after_the_wallpapers_came():
+    """Xfce VM 18/12: the first macOS look on an account downloads the wallpapers in run(); for_mode ran before, saw no
+    set and kept "Sóng xanh sáng.jpg", which the downloaded set lacks: a bare navy desktop. for_mode after the download."""
+    src = (LOOK / "engine.py").read_text(encoding="utf-8")
+    body = src[src.index("\ndef run("):]
+    body = body[:body.index("\ndef ", 1)]
+    assert body.index("download.ensure(download.wanted(mods, sel)") < body.index("for_mode(sel, variant)")
