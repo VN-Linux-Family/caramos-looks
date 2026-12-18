@@ -4842,9 +4842,9 @@ def test_options_that_apply_only_with_some_values():
                 have = {True, False} if opts[key]["type"] == "switch" else {c["value"] for c in opts[key]["choices"]}
                 assert set(values) <= have, (mid, o["key"])
     menubar = {o["key"]: o for o in MODS["topbar"]["menubar"]["options"]}
-    assert engine.not_applying(menubar["radius"], {"style": "strip"}) == {"style": ["floating"]}
-    assert engine.not_applying(menubar["radius"], {"style": "floating"}) == {}
-    assert engine.not_applying(menubar["float"], {"style": "islands"}) == {}
+    assert engine.not_applying(menubar["corners"], {"style": "islands"}) == {"style": ["strip", "floating"]}
+    assert engine.not_applying(menubar["corners"], {"style": "strip"}) == {}
+    assert engine.not_applying(menubar["gap"], {"style": "strip"}) == {}
     assert engine.not_applying(menubar["transparency"], {"style": "strip"}) == {}
     shelf = {o["key"]: o for o in MODS["taskbar"]["shelf"]["options"]}
     assert engine.not_applying(shelf["border_color"], {"border": "auto"}) == {"border": ["custom"]}
@@ -4861,9 +4861,9 @@ def test_options_that_apply_only_with_some_values():
         pytest.skip("no display")
     Adw.init()
     opts = list(menubar.values())
-    row = customize.Window._applying(Adw.ActionRow(title="Bo góc"), menubar["radius"], opts, {"style": "strip"})
-    assert not row.get_sensitive() and row.get_subtitle() == "Chỉ dùng khi chọn Dáng thanh: Một dải nổi"
-    row = customize.Window._applying(Adw.ActionRow(title="Bo góc"), menubar["radius"], opts, {"style": "floating"})
+    row = customize.Window._applying(Adw.ActionRow(title="Bo góc"), menubar["corners"], opts, {"style": "islands"})
+    assert not row.get_sensitive() and row.get_subtitle() == "Chỉ dùng khi chọn Dáng thanh: Một dải liền, Một dải nổi"
+    row = customize.Window._applying(Adw.ActionRow(title="Bo góc"), menubar["corners"], opts, {"style": "strip"})
     assert row.get_sensitive() and not row.get_subtitle()
 
 
@@ -5609,6 +5609,8 @@ def test_every_horizontal_taskbar_goes_on_top():
                                 "taskbar": {**engine.load_preset("mac-light")["modules"]["taskbar"], "position": "top"}},
                          "light")
     assert sel["topbar"]["use"] == "none" and sel["topbar"]["under"]["use"] == "menubar"
+
+
 def test_the_top_bar_icons_take_their_size():
     """Owner (18/12, real machine, macOS light): "icon thì lại quá nhỏ không chỉnh to ra tý được". "Cỡ biểu tượng" of
     the top bar: the tray, the status icons, the Control Center's and the Start button, on Cinnamon and Xfce; the bar
@@ -5660,6 +5662,51 @@ def test_the_top_bar_icons_take_their_size():
     assert look["menu"]["menu-icon-size"] == 18  # Start on the taskbar: its own "Cỡ"
 
 
+def test_the_top_bar_strip_floats_and_rounds():
+    """Owner (18/12, real machine): "cách mép màn hình và bo góc đang bị ẩn đi" with "Một dải liền". They work with it
+    now: "Cách mép màn hình" above 0 floats the strip off the screen's edges, as "Một dải nổi"; "Bo góc" rounds its
+    ends. 0 and 0, the strip's defaults, keep it as it was, across the top. The islands and the floating strip keep
+    their own (4 px, 10 px)."""
+    opts = {o["key"]: o for o in MODS["topbar"]["menubar"]["options"]}
+    assert [opts[k]["label"]["vi"] for k in ("gap", "corners")] == ["Cách mép màn hình", "Bo góc"]
+
+    def top(variant="light", **changes):
+        modules = json.loads(json.dumps(engine.load_preset("mac-light")["modules"]))
+        modules["topbar"] = {"use": "menubar", **changes}
+        sel = engine.resolve(MODS, modules, variant)
+        css = engine.compose(MODS, sel, variant, build=False)[0]
+        return (sel["topbar"], css[css.index("topbar: menubar"):].split("/* =====")[0],
+                engine.layout(MODS, sel)["panels-height"][-1], engine.xfce_strip_spec(MODS, sel, variant, "topbar"))
+    o, css, height, spec = top()
+    assert (o["gap"], o["corners"], height, spec) == (0, 0, "2:26", None) and "strip.svg" not in css
+    for style, gap, corners in (("islands", 4, 10), ("floating", 4, 10)):
+        assert (top(style=style)[0]["gap"], top(style=style)[0]["corners"]) == (gap, corners), style
+    o, css, height, spec = top(gap=6)
+    assert height == "2:38" and "border: 6px solid transparent;" in css and "strip.svg\") 8 8 8 8;" in css
+    assert spec is not None and spec[2] == 6  # Xfce: xfce4-panel paints the strip's picture, 6 px in
+    o, css, height, spec = top(corners=8)
+    assert height == "2:26" and "border: 0px solid transparent;" in css and "strip.svg\") 8 8 8 8;" in css
+    assert spec is not None and spec[2] == 0
+    # The strip's picture all see-through at 100, as the strip itself (owner 18/12: no film, no line); 85 % opaque
+    # only for "Một dải nổi", as before.
+    svg = engine.render((MODS["topbar"]["menubar"]["dir"] / "strip.svg.in").read_text(encoding="utf-8"),
+                        {**{k: v for k, v in top(gap=6)[0].items() if k != "use"}, "VARIANT": "light", "LINE": "#ddd"},
+                        "strip")
+    assert 'fill-opacity="0"' in svg and "stroke=\"none\"" in svg and "feGaussianBlur" not in svg
+    floating = engine.render((MODS["topbar"]["menubar"]["dir"] / "strip.svg.in").read_text(encoding="utf-8"),
+                             {**{k: v for k, v in top(style="floating")[0].items() if k != "use"}, "VARIANT": "light",
+                              "LINE": "#ddd"}, "strip")
+    assert 'fill-opacity="0.85"' in floating and 'stroke="#ddd"' in floating
+    # A look saved before: the strip's 4 and 10 did nothing, they stay so; the islands' and the floating strip's carry.
+    assert {k: top(style="strip", float=4, radius=10)[0][k] for k in ("gap", "corners")} == {"gap": 0, "corners": 0}
+    assert top(style="islands", float=6)[0]["gap"] == 6
+    assert {k: top(style="floating", float=8, radius=12)[0][k] for k in ("gap", "corners")} == {"gap": 8,
+                                                                                               "corners": 12}
+    data = {"schema": 1, "kind": "caramos-look", "preset": "mac-light",
+            "modules": {"topbar": {"use": "menubar", "style": "islands", "float": 6}}}
+    assert engine.read_look_json(json.dumps(data).encode(), MODS)[0]["modules"]["topbar"]["gap"] == 6
+
+
 def test_the_top_bar_has_islands_or_floats():
     """Step 1.4 of docs/building-blocks-gap.md: the top bar (macOS's menu bar) as two islands, left and right, or one
     floating strip, off the screen's edge; the panel is that much higher. Cinnamon only for now. One strip as before by
@@ -5674,19 +5721,19 @@ def test_the_top_bar_has_islands_or_floats():
     css, heights = topbar()
     assert "panelLeft,\n.panel-top .panelRight {\n  background-color" not in css and "strip.svg" not in css
     assert heights[-1] == "2:26"
-    css, heights = topbar(style="islands", float=6)
+    css, heights = topbar(style="islands", gap=6)
     assert heights[-1] == "2:38"
     islands = css[css.index("/* \"Hai đảo\""):]
     assert "background-color: rgba(255, 255, 255, 0.85);" in islands and "border-radius: 13px;" in islands
     assert "margin: 6px;" in islands and "box-shadow: inset 0 0 0 1px" in islands
     css, _ = topbar(style="islands", transparency=40)
     assert "rgba(255, 255, 255, 0.6)" in css
-    css, heights = topbar(style="floating", float=4, radius=12)
+    css, heights = topbar(style="floating", gap=4, corners=12)
     assert heights[-1] == "2:34" and "border: 4px solid transparent;" in css and "strip.svg\") 16 16 16 16;" in css
     # Xfce draws the islands (two panels) and the floating strip: xfce4-panel paints strip.svg under the panel.
     opts = {o["key"]: o for o in MODS["topbar"]["menubar"]["options"]}
     assert [c["value"] for c in engine.xfce_option(opts["style"])["choices"]] == ["strip", "islands", "floating"]
-    assert "xfce" not in opts["radius"] and "xfce" not in opts["float"]
+    assert "xfce" not in opts["corners"] and "xfce" not in opts["gap"]
 
     def xfce(**changes):
         modules = json.loads(json.dumps(engine.load_preset("mac-light")["modules"]))
@@ -5698,11 +5745,11 @@ def test_the_top_bar_has_islands_or_floats():
     assert [(p["position"], p["length"]) for p in panels] == [(11, 100)] and "Hai đảo" not in xcss
     # One panel as before, float px higher above and below (4 by default); its picture: xfce_look (test_xfce_strips).
     assert xfce(style="floating")[0] == [{**panels[0], "size": panels[0]["size"] + 8}]
-    floating = xfce(style="floating", float=4)[1]
+    floating = xfce(style="floating", gap=4)[1]
     if draws_svg():
         assert "#systray-3 > * {" in floating
         assert "Control Center: the colour of its panel" not in floating  # the strip shows through it
-    panels, xcss = xfce(style="islands", float=6)
+    panels, xcss = xfce(style="islands", gap=6)
     start, tray, cc, help_ = (engine.XFCE_ITEMS[k] for k in ("start", "tray", "control-center", "help"))
     assert [(p["position"], p["length"], p["size"], p["plugins"], p["background"]) for p in panels] == [
         (6, 1, 38, [start], [0.0, 0.0, 0.0, 0.0]), (2, 1, 38, [tray, cc, help_], [0.0, 0.0, 0.0, 0.0])]

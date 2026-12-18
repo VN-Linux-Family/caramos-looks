@@ -245,25 +245,25 @@
       ]
     },
     {
-      "key": "float",
+      "key": "gap",
       "type": "int",
       "label": {
         "vi": "Cách mép màn hình",
         "en": "Gap from the screen edge"
       },
-      "applies": {
-        "style": [
-          "islands",
-          "floating"
-        ]
-      },
       "default": 4,
       "min": 0,
       "max": 12,
-      "unit": "px"
+      "unit": "px",
+      "default_by": {
+        "style": {
+          "strip": 0
+        }
+      },
+      "was": "float if style != 'strip' else 0"
     },
     {
-      "key": "radius",
+      "key": "corners",
       "type": "int",
       "label": {
         "vi": "Bo góc",
@@ -271,13 +271,20 @@
       },
       "applies": {
         "style": [
+          "strip",
           "floating"
         ]
       },
       "default": 10,
       "min": 0,
       "max": 18,
-      "unit": "px"
+      "unit": "px",
+      "default_by": {
+        "style": {
+          "strip": 0
+        }
+      },
+      "was": "radius if style != 'strip' else 0"
     },
     {
       "key": "height",
@@ -378,7 +385,7 @@
     "height": "max(height, icon + 10)"
   },
   "panel": {
-    "height": "height + (2 * float if style != 'strip' else 0)",
+    "height": "height + 2 * gap",
     "zones": [
       "icon + 2",
       "icon",
@@ -405,12 +412,12 @@
     "css": "xfce.css",
     "clock_bold": false,
     "strip": {
-      "when": "style == 'floating'",
+      "when": "style == 'floating' or (style == 'strip' and (gap or corners))",
       "svg": "strip.svg.in",
-      "edge": "float + max(radius, 2)",
-      "inset": "float",
+      "edge": "gap + max(corners, 2)",
+      "inset": "gap",
       "start": {
-        "v": "max(1, (height - icon - 6) // 2) + float",
+        "v": "max(1, (height - icon - 6) // 2) + gap",
         "h": "4",
         "hover": "rgba(fg, 0.1)"
       }
