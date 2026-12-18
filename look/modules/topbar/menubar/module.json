@@ -269,22 +269,29 @@
         "vi": "Bo góc",
         "en": "Rounded corners"
       },
-      "applies": {
-        "style": [
-          "strip",
-          "floating"
-        ]
-      },
       "default": 10,
       "min": 0,
       "max": 18,
       "unit": "px",
       "default_by": {
         "style": {
-          "strip": 0
+          "strip": 0,
+          "islands": 18
         }
       },
-      "was": "radius if style != 'strip' else 0"
+      "was": "radius if style != 'strip' else 0",
+      "xfce_grey": {
+        "applies": {
+          "style": [
+            "strip",
+            "floating"
+          ]
+        },
+        "why": {
+          "vi": "Trên Xfce, hai đảo luôn bo tròn hai đầu",
+          "en": "On Xfce the two islands always have round ends"
+        }
+      }
     },
     {
       "key": "height",
