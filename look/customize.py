@@ -253,6 +253,10 @@ def no_wheel(scale):
     return scale
 
 
+# The taskbar strip's own options: shown in its Nền thanh fold, not in Cả thanh.
+STRIP_KEYS = ("bar_color", "bar_transparency", "bar_radius", "bar_border", "bar_border_color", "bar_glass")
+
+
 class Window(Adw.ApplicationWindow):
     def __init__(self, app):
         import firstrun  # its screens(): the monitors' sizes
@@ -737,8 +741,10 @@ class Window(Adw.ApplicationWindow):
         m = self.mods[slot][chosen["use"]]
         if "blocks" in m and all(o["key"] in chosen for o in m["options"]):
             # the taskbar in blocks: the quick pick it is exactly, else "Tùy chỉnh" (design, section 5)
-            style = engine.quick_match(self.mods, chosen, self.state["variant"])
-            return pick(self.mods[slot][style]["name"]) if style else tr("Tùy chỉnh")
+            # Owner (18/12): styles only on Chọn nhanh. Where the bar is, and its strip when it has one.
+            o = next(o for o in m["options"] if o["key"] == "position")
+            where = next((pick(c["label"]) for c in o["choices"] if c["value"] == chosen["position"]), "")
+            return where + (" · " + tr("Một dải liền") if chosen.get("joined") else "")
         name = pick(m["name"])
         if slot == "wallpaper":
             if engine.solid_colour(chosen.get("file")):
@@ -1089,8 +1095,9 @@ class Window(Adw.ApplicationWindow):
         why; nothing is hidden."""
         m = self.mods[slot][sel["use"]]
         opts = [engine.xfce_option(o) if XFCE else o for o in engine.module_options(m) if not o.get("hidden")]
-        page.add(self._quick_group(slot, sel))
-        whole = [o for o in opts if not o.get("block")]
+        # Owner (18/12): "việc setup nhanh chỉ là ở cái Chọn nhanh duy nhất thôi": no styles on this page. The bar's
+        # own background (a strip behind the blocks) is a block of its own, Nền thanh, so nothing greys out here.
+        whole = [o for o in opts if not o.get("block") and o["key"] not in STRIP_KEYS + ("joined",)]
         # Owner (18/12): "cái chỗ cả thanh nên cho thu lại mở ra". A fold of its own, open at first, its subtitle what
         # the bar is (where, joined); _keep_state keeps it as the user left it when the page is drawn again.
         g = Adw.PreferencesGroup()
@@ -1099,8 +1106,6 @@ class Window(Adw.ApplicationWindow):
             o = next((o for o in whole if o["key"] == key), None)
             if o:
                 said += [pick(c["label"]) for c in o.get("choices", []) if c["value"] == sel.get(key)]
-        if sel.get("joined"):
-            said.append(tr("Liền một thanh"))
         fold = Adw.ExpanderRow(title=tr("Cả thanh"), subtitle=" · ".join(said), expanded=True)
         for o in whole:
             if not o.get("advanced"):
@@ -1114,6 +1119,7 @@ class Window(Adw.ApplicationWindow):
         g.add(fold)
         page.add(g)
         g = Adw.PreferencesGroup(title=tr("Các khối"))
+        g.add(self._strip_fold(slot, opts, sel))
         shared = engine.shared_place(self.mods, sel)  # the taskbar's options (not the whole look: every block "shared")
         top = engine.blocks_on_top(self.mods, self._sel())
         for b in m["blocks"]:
@@ -1203,6 +1209,34 @@ class Window(Adw.ApplicationWindow):
             row.why.set_label(why)
             row.why.set_visible(True)
 
+    def _strip_fold(self, slot, opts, sel):
+        """Nền thanh: the strip behind the blocks, a block like Start, Ứng dụng and Khay. Its switch first; its colour,
+        transparency, corners, outline and glass show only while it is on (owner 18/12: nothing greys out because of
+        a style). Turning it on or off shows or hides them at once."""
+        joined = next(o for o in opts if o["key"] == "joined")
+        exp = Adw.ExpanderRow(title=tr("Nền thanh"),
+                              subtitle=tr("Một dải liền sau các khối") if sel.get("joined") else tr("Không có"))
+        switch = self._block_row(slot, joined, opts, sel)
+        exp.add_row(switch)
+        rows = [self._block_row(slot, o, opts, sel) for o in opts if o["key"] in STRIP_KEYS and not o.get("advanced")]
+        adv = [o for o in opts if o["key"] in STRIP_KEYS and o.get("advanced")]
+        if adv:
+            more = Adw.ExpanderRow(title=tr("Nâng cao"))
+            for o in adv:
+                more.add_row(self._block_row(slot, o, opts, sel))
+            rows.append(more)
+        for r in rows:
+            exp.add_row(r)
+            r.set_visible(bool(sel.get("joined")))
+
+        def toggled(r, _p):
+            on = r.get_active()
+            for x in rows:
+                x.set_visible(on)
+            exp.set_subtitle(tr("Một dải liền sau các khối") if on else tr("Không có"))
+        switch.connect("notify::active", toggled)
+        return exp
+
     def _block_row(self, slot, o, opts, sel):
         """An option of the taskbar in blocks: greyed with why when it does nothing now ("applies"), or on Xfce when
         Xfce cannot do it ("xfce": false, its "xfce_why"); never hidden (design, section 7)."""
@@ -1235,60 +1269,6 @@ class Window(Adw.ApplicationWindow):
                             active=on)
         row.connect("notify::active", lambda r, _p: self._switch_part("today", other, r.get_active()))
         return row
-
-    def _quick_group(self, slot, sel):
-        """Chọn nhanh: the five styles before the blocks as tiles. One fills in the whole bar and its blocks
-        (engine.quick_pick); the tile of the one the bar is exactly has the picked border, none once changed."""
-        g = Adw.PreferencesGroup(title=tr("Chọn nhanh"),
-                                 description=tr("Bấm một kiểu để điền sẵn cả thanh, rồi chỉnh tiếp từng khối."))
-        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=5, min_children_per_line=2,
-                           column_spacing=8, row_spacing=8, homogeneous=True)
-        now = engine.quick_match(self.mods, sel, self.state["variant"])
-        tiles = []
-        for style in engine.QUICK_PICKS:
-            m = self.mods[slot][style]
-            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, css_classes=["pick", "card"])
-            card.append(Gtk.Label(label=pick(m["name"]), xalign=0, css_classes=["heading"], margin_start=8,
-                                  margin_top=6, margin_end=8))
-            card.append(Gtk.Label(label=pick(m.get("description", "")), xalign=0, wrap=True, max_width_chars=24,
-                                  css_classes=["dim-label", "caption"], margin_start=8, margin_end=8,
-                                  margin_bottom=8, vexpand=True, yalign=0))
-            tiles.append((card, style, pick(m["name"]), style == now))
-        _add, show = pick_flow(flow, tiles, lambda style: self._quick_pick(slot, style, show))
-        g.add(flow)
-        return g
-
-    def _quick_pick(self, slot, style, show):
-        """A quick pick: over the person's own changes only once they said so ("Thay"); "Giữ" leaves the bar as it
-        is (and its tile, none)."""
-        sel = self._sel()[slot]
-        name = pick(self.mods[slot][style]["name"])
-        if engine.quick_match(self.mods, sel, self.state["variant"]) == style:
-            return
-        if engine.quick_match(self.mods, sel, self.state["variant"]) is None and not self._is_reset([slot]):
-            d = Adw.AlertDialog(heading=tr("Thay các chỉnh của bạn bằng kiểu {name}?").format(name=name))
-            d.add_response("keep", tr("Giữ"))
-            d.add_response("replace", tr("Thay"))
-            d.set_response_appearance("replace", Adw.ResponseAppearance.DESTRUCTIVE)
-            d.set_default_response("keep")
-            d.set_close_response("keep")
-
-            def answered(_d, response):
-                if response == "replace":
-                    self._fill_quick(slot, style)
-                else:
-                    show(engine.quick_match(self.mods, self._sel()[slot], self.state["variant"]))
-            d.connect("response", answered)
-            d.present(self)
-            return
-        self._fill_quick(slot, style)
-
-    def _fill_quick(self, slot, style):
-        v = self.state["variant"]
-        filled = engine.quick_pick(self.mods, style, self._sel()[slot])
-        self.state["modules"][slot] = {k: engine.by_variant(x, v) for k, x in filled.items()}
-        self._changed()
-        GLib.idle_add(self._rerender)
 
     # ------------------------------------------------------------ Đặt lại phần này
     def _reset_base(self):
