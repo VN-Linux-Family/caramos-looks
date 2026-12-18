@@ -4889,6 +4889,19 @@ def test_the_top_bar_islands_take_bo_goc():
     assert "border-radius: 6px;" in css(corners=6) and "border-radius: 13px;" not in css(corners=6)
 
 
+def test_the_maximised_windows_buttons_may_be_macos_dots():
+    """Owner 18/12: with the title bar of maximised windows hidden, macOS showed grey x - o on its top bar while the
+    windows have red, yellow and green dots. "Ba chấm màu" draws the dots; macOS's looks pick them."""
+    def css(**o):
+        modules = json.loads(json.dumps(engine.load_preset("mac-light")["modules"]))
+        modules["topbar"].update(max_titleless=True, **o)
+        out = engine.compose(MODS, engine.resolve(MODS, modules, "light"), "light", build=False)[0]
+        return out[out.index("topbar: menubar"):].split("/* =====")[0]
+    assert "#ff5f57" in css() and "#28c840" in css()  # the macOS looks' own
+    assert "#ff5f57" not in css(max_buttons="icons") and "#e5484d" in css(max_buttons="icons")
+    assert engine.load_preset("mac-dark")["modules"]["topbar"]["max_buttons"] == "dots"
+
+
 def test_options_that_apply_only_with_some_values():
     """"applies" (module.json, gap doc 15.1 #5): an option that changes nothing with the part as it is, such as "Bo góc"
     of the top bar in "Một dải liền", names the option and values it needs; CaramOS Looks greys it out and says so.
