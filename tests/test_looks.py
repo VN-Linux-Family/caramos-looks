@@ -7192,7 +7192,7 @@ def test_a_block_sharing_a_place_is_greyed_with_why():
     Greyed with the one line of why, never hidden."""
     tb = {"use": "blocks", "start_place": "center", "apps_place": "center"}
     page, shim, widgets, Adw, Gtk = taskbar_page({"taskbar": tb, "topbar": {"use": "none"}})
-    why = "Start và Ứng dụng đang chung một chỗ nên dùng chung nền"
+    why = "Start và Ứng dụng đang chung một chỗ nên dùng chung nền: chỉnh ở khối Start"
     apps, = [e for e in widgets(Adw.ExpanderRow) if e.get_title() == "Ứng dụng"]
     rows = [r for r in widgets(Adw.PreferencesRow) if r.get_ancestor(Adw.ExpanderRow) is apps and r is not apps]
     place, = [r for r in rows if r.get_title() == "Chỗ trên thanh"]
@@ -7444,3 +7444,29 @@ def test_switching_today_on_and_off_keeps_the_cinnamon_theme_as_it_is():
         on = engine.resolve(MODS, {**p["modules"], "today": {"use": "today"}}, variant)
         off = engine.resolve(MODS, {**p["modules"], "today": {"use": "none"}}, variant)
         assert engine.compose(MODS, on, variant, build=False)[0] == engine.compose(MODS, off, variant, build=False)[0]
+
+
+def test_the_solid_bar_keeps_its_colours_settable():
+    """Owner (18/12): "chọn thanh tác vụ dải liền thì không chọn được màu nền và độ trong suốt nữa". The page asked
+    shared_place() with the whole look instead of the taskbar's options: no block had a place, so every block after
+    Start "shared" it, the apps' and the tray's colours greyed whatever their places. With the Windows bar (joined),
+    the bar's colour and transparency are live in Cả thanh; Start and the apps share the middle, the apps' look is
+    Start's (said so, pointing there); the tray, alone at the right, keeps its own."""
+    tb = {k: engine.by_variant(v, "light") for k, v in engine.quick_pick(MODS, "bar").items()}
+    page, shim, widgets, Adw, Gtk = taskbar_page({"taskbar": tb, "topbar": {"use": "none"}})
+    rows = list(widgets(Adw.PreferencesRow))
+    whole = {r.get_title(): r for r in rows if r.get_ancestor(Adw.ExpanderRow) is None}
+    assert whole["Trong suốt của thanh"].get_sensitive() and whole["Bo góc thanh"].get_sensitive()
+    colour = next(r for r in rows if getattr(r, "why", None) is not None and r.get_ancestor(Adw.ExpanderRow) is None)
+    assert colour.get_sensitive()
+    folds = {e.get_title(): e for e in widgets(Adw.ExpanderRow) if e.get_title() in ("Start", "Ứng dụng", "Khay")}
+    assert folds["Start"].get_subtitle() == "Giữa"
+
+    def inside(fold):
+        return [r for r in rows if r.get_ancestor(Adw.ExpanderRow) is folds[fold] and r is not folds[fold]]
+    assert all(r.get_sensitive() for r in inside("Start") if r.get_title() != "Kính mờ")
+    tray = {r.get_title(): r for r in inside("Khay")}
+    assert tray["Trong suốt"].get_sensitive() and "chung một chỗ" not in (tray["Chỗ trên thanh"].get_subtitle() or "")
+    apps = {r.get_title(): r for r in inside("Ứng dụng")}
+    assert not apps["Trong suốt"].get_sensitive()
+    assert apps["Trong suốt"].get_subtitle().endswith("chỉnh ở khối Start")
