@@ -846,7 +846,7 @@ def compose(mods, sel, variant, build=True, labels=None):
         env = {"VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])), "OWN_THEME": tset["theme"] in OWN_THEMES,
                "CENTER_CLOCK": "clock" in lay.get("center", ["clock"]),
                "RIGHT_EMPTY": bool(lay) and not [i for i in lay.get("right", []) if i != "show-desktop"],
-               **palette, **by_variant(m.get("vars", {}), variant), **sel[slot]}
+               **palette, **by_variant(m.get("vars", {}), variant), **derived(m, sel[slot])}
         env.pop("use", None)
         zones = []
         if "blocks" in m:
@@ -957,7 +957,7 @@ def xfce_strip_spec(mods, sel, variant, slot):
         return None
     theme = mods["windows"][sel["windows"]["use"]]
     env = {"VARIANT": variant, "THEMEDIR": str(theme_dir(theme["set"][variant]["theme"])), **theme["palette"][variant],
-           **by_variant(m.get("vars", {}), variant), **xfce_options(m, sel[slot], variant)}
+           **by_variant(m.get("vars", {}), variant), **derived(m, xfce_options(m, sel[slot], variant))}
     env.pop("use", None)
     if not Expr(env).eval(spec["when"]):
         return None
@@ -1144,10 +1144,13 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # The drawings compose() made; at login (refresh_layer) the folder it made when the look was applied.
         drawn = ASSETS_NOW.get((slot, m["id"])) or build_assets(slot, m, {
             "VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])), **palette,
-            **by_variant(m.get("vars", {}), variant), **{k: v for k, v in sel[slot].items() if k != "use"}}, build=False)
+            **by_variant(m.get("vars", {}), variant), **{k: v for k, v in derived(m, sel[slot]).items() if k != "use"}},
+            build=False)
         env = {"VARIANT": variant, "ASSETS": str(drawn), "THEMEDIR": str(theme_dir(tset["theme"])),
-               **has, **palette, **by_variant(m.get("vars", {}), variant), **xfce_options(m, sel[slot], variant)}
+               **has, **palette, **by_variant(m.get("vars", {}), variant), **derived(m, xfce_options(m, sel[slot], variant))}
         env.pop("use", None)
+        if slot == "start-button" and top_start_size(mods, sel):
+            env["size"] = top_start_size(mods, sel)  # on the top bar: as big as its icons have it (build_look)
         css = render((m["dir"] / m["xfce"]["css"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/xfce")
         if css.strip():  # nothing for the options picked (the clock without seconds): no heading either
             parts.append(f"/* ===== {slot}: {m['id']} ===== */\n{css}")
@@ -1253,6 +1256,15 @@ window.caramos-cc-plug > box {{
 def panel_expr(spec, env):
     ex = Expr(env)
     return [int(ex.eval(v)) if isinstance(v, str) else int(v) for v in spec]
+
+
+def derived(m, o):
+    """A part's options as its drawings read them: those of its "derive" ({option: expr}) worked out from the rest.
+    The top bar's "Chiều cao" grows to hold its "Cỡ biểu tượng" (owner 18/12): 26 px holds 16 px icons."""
+    if not m.get("derive"):
+        return o
+    ex = Expr({k: v for k, v in o.items() if k != "use"})
+    return {**o, **{k: int(ex.eval(v)) for k, v in m["derive"].items()}}
 
 
 # "Thứ tự góc phải" (gap doc 3.1): the status pill (the Control Center) first, or the clock last as on Windows; "caramos"
@@ -1457,7 +1469,7 @@ def panel_size(m, o, lay):
         icon = max(s[0] for z, s in sizes.items() if where[z]) if any(where.values()) else 32
         h = icon + 2 * int(o.get("pad", 8)) + (2 if o.get("joined") else 1) * int(o.get("float", 0))
         return h, [sizes[z][0] for z in ("left", "center", "right")] + [sizes[z][1] for z in ("left", "center", "right")]
-    env = {k: v for k, v in o.items() if k != "use"}
+    env = {k: v for k, v in derived(m, o).items() if k != "use"}
     h = panel_expr([m["panel"]["height"]], env)[0]
     z = panel_expr(m["panel"]["zones"], env)
     if o.get("clock_place") == "center" and lay["center"] == ["clock"] and len(z) == 6:
@@ -2188,8 +2200,9 @@ def xfce_layout(mods, sel, pins=None, trays=None):
         base["fill"] = shown if shown and painted else [0.0, 0.0, 0.0, 0.0]
         base["background"] = "theme" if paint == "theme" else [0.0, 0.0, 0.0, 0.0] if paint == "clear" else base["fill"]
         if kind == "islands":
-            # The right island's icons are the tray's, 16 px (CaramOS's panel-3).
-            panels += [{**base, "position": pos, "length": 1, "plugins": ids[z], **({"icon": 16} if z == "right" else {})}
+            # The right island's icons are the tray's, 16 px (CaramOS's panel-3); the top bar's its "Cỡ biểu tượng".
+            panels += [{**base, "position": pos, "length": 1, "plugins": ids[z],
+                        **({"icon": 16} if z == "right" and m["slot"] != "topbar" else {})}
                        for z, pos in (XFCE_ISLANDS_TOP if side == "top" else XFCE_ISLANDS) if ids[z]]
         elif kind == "dock" and side in ("bottom", "top") and (ids["left"] or ids["right"]):
             # With no top bar the Start button, the tray and the clock come down to the dock: on Cinnamon they sit at
@@ -2932,6 +2945,18 @@ def app_buttons(mods, sel, variant):
     return m["set"][variant]["theme"] if m.get("app_buttons") else None
 
 
+def top_start_size(mods, sel):
+    """The Start button's size on the top bar: its "Cỡ" grown or shrunk as much as the bar's "Cỡ biểu tượng" is from
+    its default (owner 18/12: the top bar's icons bigger, the Start button with them). None: Start is not there."""
+    for _side, m, o, lay in bars(mods, sel):
+        if m["slot"] == "topbar" and any("start" in items for items in lay.values()):
+            opt = next((x for x in m.get("options", []) if x["key"] == "icon"), None)
+            size = next(x for x in mods["start-button"]["khe"]["options"] if x["key"] == "size")
+            grow = int(o["icon"]) - int(opt["default"]) if opt else 0
+            return max(size["min"], min(size["max"], int(sel["start-button"]["size"]) + grow))
+    return None
+
+
 def build_look(mods, sel, variant, orig, pins):
     import apply
     theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
@@ -2951,7 +2976,8 @@ def build_look(mods, sel, variant, orig, pins):
         # Owner (17/12): "lệch size ở giữa". With the apps (start_place "apps", as on Windows 11) the Start button is
         # one of them: as big as their icons ("Cỡ biểu tượng"), not its own "Cỡ".
         tb = sel["taskbar"]
-        size = int(tb["apps_icon"]) if tb.get("start_place") == tb.get("apps_place") else sb["size"]
+        size = top_start_size(mods, sel) or (
+            int(tb["apps_icon"]) if tb.get("start_place") == tb.get("apps_place") else sb["size"])
         menu.update({"menu-icon": str(logo), "menu-icon-size-custom": True, "menu-icon-size": size})
     sm = sel["start-menu"]["use"]
     menu.update({apply.START_KEY: False, apply.LP_KEY: sm == "launchpad", apply.WS_KEY: sm == "win11",

@@ -2137,6 +2137,11 @@
          "minimum": 22,
          "maximum": 36
         },
+        "icon": {
+         "type": "integer",
+         "minimum": 14,
+         "maximum": 24
+        },
         "transparency": {
          "type": "integer",
          "minimum": 0,

@@ -293,6 +293,18 @@
       "unit": "px"
     },
     {
+      "key": "icon",
+      "type": "int",
+      "label": {
+        "vi": "Cỡ biểu tượng",
+        "en": "Icon size"
+      },
+      "default": 16,
+      "min": 14,
+      "max": 24,
+      "unit": "px"
+    },
+    {
       "key": "transparency",
       "type": "int",
       "label": {
@@ -362,15 +374,18 @@
       "advanced": true
     }
   ],
+  "derive": {
+    "height": "max(height, icon + 10)"
+  },
   "panel": {
     "height": "height + (2 * float if style != 'strip' else 0)",
     "zones": [
-      18,
-      16,
-      16,
-      16,
-      16,
-      16
+      "icon + 2",
+      "icon",
+      "icon",
+      "icon",
+      "icon",
+      "icon"
     ]
   },
   "css": "style.css",
@@ -395,7 +410,7 @@
       "edge": "float + max(radius, 2)",
       "inset": "float",
       "start": {
-        "v": "max(1, (height - 22) // 2) + float",
+        "v": "max(1, (height - icon - 6) // 2) + float",
         "h": "4",
         "hover": "rgba(fg, 0.1)"
       }

@@ -5609,6 +5609,57 @@ def test_every_horizontal_taskbar_goes_on_top():
                                 "taskbar": {**engine.load_preset("mac-light")["modules"]["taskbar"], "position": "top"}},
                          "light")
     assert sel["topbar"]["use"] == "none" and sel["topbar"]["under"]["use"] == "menubar"
+def test_the_top_bar_icons_take_their_size():
+    """Owner (18/12, real machine, macOS light): "icon thì lại quá nhỏ không chỉnh to ra tý được". "Cỡ biểu tượng" of
+    the top bar: the tray, the status icons, the Control Center's and the Start button, on Cinnamon and Xfce; the bar
+    grows when the icons need it. 16 px, as before, by default."""
+    opts = {o["key"]: o for o in MODS["topbar"]["menubar"]["options"]}
+    icon = opts["icon"]
+    assert (icon["type"], icon["default"], icon["min"], icon["max"], icon["unit"]) == ("int", 16, 14, 24, "px")
+    assert icon["label"] == {"vi": "Cỡ biểu tượng", "en": "Icon size"}
+    orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {f"{s} {k}": "'x'" for s, k in __import__("apply").GS}}
+
+    def top(name="mac-light", **changes):
+        p = engine.load_preset(name)
+        modules = json.loads(json.dumps(p["modules"]))
+        modules["topbar"].update(changes)
+        sel = engine.resolve(MODS, modules, p["variant"])
+        css = engine.compose(MODS, sel, p["variant"], build=False)[0]
+        bar = [b for b in engine.bars(MODS, sel) if b[1]["slot"] == "topbar"][0]
+        xf = [x for x in engine.xfce_layout(MODS, sel) if x["slot"] == "topbar"]
+        return (sel, css, engine.panel_size(bar[1], bar[2], bar[3]), xf, engine.compose_xfce(MODS, sel, p["variant"]),
+                engine.build_look(MODS, sel, p["variant"], orig, None))
+    for name in ("mac-light", "mac-dark", "unity-light", "unity-dark"):  # as before
+        sel, css, size, xf, xcss, look = top(name)
+        assert size == (26, [18, 16, 16, 16, 16, 16]) and xf[0]["size"] == 26, name
+        assert xf[0]["icon"] == 16 and xf[0]["tray"] == 16 and "#caramos-cc-indicator image {" not in xcss, name
+        assert ".panel-top .caramos-cc-panel-icon" not in css and "-caramos-tray-icon" not in css, name
+        assert "margin: 2px 0;" in css[css.index("topbar: menubar"):], name
+    sel, css, size, xf, xcss, look = top()
+    assert look["menu"]["menu-icon-size"] == 18 and "scale(1.125)" in xcss
+    sel, css, size, xf, xcss, look = top(icon=22)
+    assert size == (32, [24, 22, 22, 22, 22, 22])  # 26 px holds 16 px icons: 32 px holds 22 px ones
+    assert ".panel-top .caramos-cc-panel-icon {\n  icon-size: 22px;" in css
+    bar = css[css.index("topbar: menubar"):].split("/* =====")[0]
+    assert "margin: 2px 0;" in bar  # the hover patch as far from the bar's edges as before
+    # Cinnamon's tray (systray@cinnamon.org) keeps its icons at 16 px whatever the panel's: the look's extension lifts
+    # that to the size the stylesheet names on it.
+    assert ".panel-top .systray {\n  -caramos-tray-icon: 22px;" in bar
+    js = (LOOK / "extension" / engine.EXT_UUID / "extension.js").read_text(encoding="utf-8")
+    assert "lookup_length('-caramos-tray-icon'" in js and "'systray@cinnamon.org'" in js
+    assert look["menu"]["menu-icon-size"] == 24  # the Start button's "Cỡ" (18) grows with them
+    assert [(x["size"], x["icon"], x["tray"]) for x in xf] == [(32, 22, 22)]
+    assert "scale(1.09091)" in xcss  # Xfce's Start: 24 px on a panel of 22 px icons
+    assert "#caramos-cc-indicator image {\n  -gtk-icon-transform: scale(1.375);\n  margin: 0 3px;" in xcss
+    sel, css, size, xf, xcss, look = top(icon=22, height=36)
+    assert size[0] == 36  # a bar already high enough keeps its height
+    assert "margin: 4px 0;" in css[css.index("topbar: menubar"):].split("/* =====")[0]
+    sel, css, size, xf, xcss, look = top(icon=20, style="islands")
+    assert {x["icon"] for x in xf} == {20}  # both islands, the tray's too
+    sel, css, size, xf, xcss, look = top(icon=22, start_here=False)
+    assert look["menu"]["menu-icon-size"] == 18  # Start on the taskbar: its own "Cỡ"
+
+
 def test_the_top_bar_has_islands_or_floats():
     """Step 1.4 of docs/building-blocks-gap.md: the top bar (macOS's menu bar) as two islands, left and right, or one
     floating strip, off the screen's edge; the panel is that much higher. Cinnamon only for now. One strip as before by

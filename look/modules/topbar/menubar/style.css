@@ -65,7 +65,7 @@
 .panel-top .applet-box {
   border-radius: 6px;
   padding: 0 8px;
-  margin: @{ max(1, (height - 22) // 2) }@px 0;
+  margin: @{ max(1, (height - icon - 6) // 2) }@px 0;
 }
 /* The colour too: MacTahoe's .applet-box:checked:hover, as specific as the plain rule, is white on this light bar. */
 .panel-top .applet-box:hover,
@@ -83,6 +83,13 @@
 .panel-top .caramos-appname .applet-label {
   font-weight: bold;
 }
+/*@if icon != 16@*/
+/* "Cỡ biểu tượng": Cinnamon's tray keeps its icons at 16 px whatever the bar's; the look's extension (trayCap) gives
+   them the size named here. */
+.panel-top .systray {
+  -caramos-tray-icon: @icon@px;
+}
+/*@end@*/
 /*@if not bold@*/
 .panel-top .caramos-appname .applet-label { font-weight: normal; }
 /*@end@*/
