@@ -37,10 +37,10 @@
 #panel.panel-@POS@ {
   background-color: @{ rgba(BAR, BALPHA) }@;
 /*@if POS == 'bottom'@*/
-  border-radius: @bar_radius@px @bar_radius@px 0 0;
+  border-radius: @bar_radius@px;  /* all four (owner 18/12: the corners at the screen's edge too) */
 /*@end@*/
 /*@if POS == 'top'@*/
-  border-radius: 0 0 @bar_radius@px @bar_radius@px;
+  border-radius: @bar_radius@px;
 /*@end@*/
 /*@if BLINE != 'none' and POS == 'bottom'@*/
   border-top: 1px solid @BLINE@;
