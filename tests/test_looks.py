@@ -2031,13 +2031,13 @@ def test_an_edited_look_keeps_its_parts_in_the_dark():
     # what the user left alone follows the dark look: its wallpaper and its white Start logo
     sel = engine.resolve(mods, new["modules"], "dark")
     assert sel["wallpaper"]["file"] == "Đồi kính tối.jpg" and engine.start_logo(mods, sel, "dark")[0].stem == "khe-white"
-    # colours chosen for light go back to the dark default: the module's, or the dark look's own (the Dock's 52 %)
+    # colours chosen for light go back to the dark default: the module's, or the dark look's own (the Dock's 84 %)
     dark = engine.blocks_look(mods, engine.load_preset("mac-dark")["modules"])
     for slot, chosen in new["modules"].items():
         for o in mods[slot][chosen["use"]].get("options", []):
             if isinstance(o["default"], dict) and o["key"] in chosen:
                 assert chosen[o["key"]] == dark[slot][o["key"]], (slot, o["key"])
-    assert sel["taskbar"]["apps_transparency"] == 52
+    assert sel["taskbar"]["apps_transparency"] == 84
 
 
 def test_space_between_icons_on_the_bar_and_the_dock():
@@ -7182,11 +7182,11 @@ def test_every_block_has_the_same_options():
 
 
 def test_a_value_may_differ_in_light_and_dark():
-    """A look made from a style keeps the style's own defaults in each half: the Dock's glass, 64 % see-through in
-    light, 52 % in dark."""
+    """A look made from a style keeps the style's own defaults in each half: the Dock's glass, 70 % see-through in
+    light, 84 % in dark."""
     tb = engine.blocks_from_style(MODS, "dock", {})
-    assert tb["apps_transparency"] == {"light": 64, "dark": 52}
-    for variant, want in (("light", 64), ("dark", 52)):
+    assert tb["apps_transparency"] == {"light": 70, "dark": 84}
+    for variant, want in (("light", 70), ("dark", 84)):
         sel = engine.resolve(MODS, {"taskbar": {"use": "blocks", **tb}}, variant)
         assert sel["taskbar"]["apps_transparency"] == want
 

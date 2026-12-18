@@ -64,9 +64,9 @@
       "tiles": [
         "wifi",
         "bluetooth",
-        "power-mode",
-        "night-light",
         "dark",
+        "night-light",
+        "power-mode",
         "dnd"
       ]
     },
