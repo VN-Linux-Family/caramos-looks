@@ -5585,7 +5585,8 @@ def test_every_horizontal_taskbar_goes_on_top():
     assert 'cy="2.5"' in drawn({"position": "top"}, "mac-light", "h-r")  # the dock's dots at the top
     assert "margin: 12px 0 4px;" in xcss
     css, _ = bar_css({"position": "top"}, "light", "caramos-classic")
-    assert ".panel-top" in css[css.index("taskbar: blocks"):] and ".panel-bottom" not in css[css.index("taskbar: blocks"):]
+    rest = re.sub(r"/\* ===== today: today ===== \*/.*?(?=/\* =====|$)", "", css[css.index("taskbar: blocks"):], flags=re.S)
+    assert ".panel-top" in rest and ".panel-bottom" not in rest  # Hôm nay's lines stay, for either edge (CSS_WHEN_OFF)
 
     def xpanels(pid, **taskbar):
         modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
@@ -7410,3 +7411,36 @@ def test_a_long_part_name_never_slides_the_sidebar():
     assert row.get_preferred_size()[0].width <= 300  # min_sidebar_width
     sw = customize.side_scroll(Gtk.ListBox())
     assert sw.get_policy()[0] == Gtk.PolicyType.NEVER
+
+
+def test_switching_today_on_and_off_leaves_the_other_applets_where_they_are():
+    """Owner (18/12, real machine): Hôm nay on or off made the bar jump. Today came in before the apps in the left
+    zone, so the apps went from order 1 to 2, and Cinnamon took a changed order for another applet: it took the
+    window list off and put it back. The applets that stay keep their numbers; a new one goes in a gap between them
+    (the numbers are spaced out once when there is none)."""
+    import apply
+    start, today, gwl = "Cinnamenu@json:0", "caramos-today@caramos:23", "grouped-window-list@cinnamon.org:1"
+    cal = "calendar@cinnamon.org:7"
+    off = [f"panel1:left:0:{start}", f"panel1:left:1:{gwl}", f"panel1:center:0:{cal}"]
+    on = [f"panel1:left:0:{start}", f"panel1:left:1:{today}", f"panel1:left:2:{gwl}", f"panel1:center:0:{cal}"]
+    first = apply.keep_orders(off, on)  # no gap between 0 and 1: spaced out, once
+    assert [a.split(":", 3)[3] for a in first] == [start, today, gwl, cal]
+    assert [int(a.split(":")[2]) for a in first[:3]] == sorted({int(a.split(":")[2]) for a in first[:3]})
+    back = apply.keep_orders(first, off)  # Hôm nay off: start and the apps keep their numbers
+    assert back == [a for a in first if today not in a]
+    again = apply.keep_orders(back, on)  # and on again: Hôm nay in the gap, the others as they were
+    assert again == first
+    assert apply.keep_orders([], on) == on  # nothing on the panel yet: as the look says
+
+
+def test_switching_today_on_and_off_keeps_the_cinnamon_theme_as_it_is():
+    """Owner (18/12, real machine): Hôm nay on or off made the bar jump. Its eight lines of CSS came and went, so the
+    look's cinnamon.css changed and Cinnamon loaded the whole theme again (140-176 ms). They stay in it while Hôm nay
+    is off: they only style .caramos-today, which is then not there. (Where Hôm nay is a block of its own, the Windows
+    and macOS bars, its zone's drawing still comes and goes with it.)"""
+    for preset in ("caramos", "caramos-dark"):
+        p = engine.load_preset(preset)
+        variant = "dark" if preset.endswith("dark") else "light"
+        on = engine.resolve(MODS, {**p["modules"], "today": {"use": "today"}}, variant)
+        off = engine.resolve(MODS, {**p["modules"], "today": {"use": "none"}}, variant)
+        assert engine.compose(MODS, on, variant, build=False)[0] == engine.compose(MODS, off, variant, build=False)[0]

@@ -2024,6 +2024,52 @@ def write_setting(applet, key, value):
     return True
 
 
+ORDER_STEP = 10  # the gap keep_orders leaves between applets when it numbers a zone afresh
+
+
+def keep_orders(cur, new):
+    """new (enabled-applets) with the order numbers of cur for the applets that stay in the same panel and zone.
+    Owner (18/12, real machine): Hôm nay on or off made the bar jump. It came in before the apps, the apps went from
+    order 1 to 2, and Cinnamon took the changed order for a new applet: it took the window list off and put it back.
+    A new applet goes in the gap between its neighbours' numbers; with no gap the zone is numbered afresh, ORDER_STEP
+    apart, once (a change then, none after)."""
+    def parts(a):
+        p = a.split(":")
+        return (p[0], p[1]), ":".join(p[3:]), int(p[2])
+
+    had = {(zone, applet): order for zone, applet, order in map(parts, cur)}
+    zones = {}
+    for a in new:
+        zone, applet, _ = parts(a)
+        zones.setdefault(zone, []).append(applet)
+    numbered = {}
+    for zone, applets in zones.items():
+        nums, last = [], -1
+        for applet in applets:  # the staying ones in a rising row keep theirs
+            n = had.get((zone, applet))
+            nums.append(n if n is not None and n > last else None)
+            last = nums[-1] if nums[-1] is not None else last
+        ok, low = True, -1
+        for i, n in enumerate(nums):
+            if n is not None:
+                low = n
+                continue
+            high = next((m for m in nums[i + 1:] if m is not None), None)
+            pick = low + 1 if high is None else (low + high) // 2 if high - low > 1 else None
+            if pick is None or pick <= low:
+                ok = False
+                break
+            nums[i] = low = pick
+        if not ok:
+            nums = [i * ORDER_STEP for i in range(len(applets))]
+        numbered[zone] = iter(nums)
+    out = []
+    for a in new:
+        zone, applet, _ = parts(a)
+        out.append(f"{zone[0]}:{zone[1]}:{next(numbered[zone])}:{applet}")
+    return out
+
+
 def first_step(cur, new):
     """enabled-applets before the panels change: the applets of cur that keep their panel in the new layout.
     Cinnamon pairs the old and new lists by instance id alone when it works out what leaves the panel: an applet
@@ -2255,6 +2301,7 @@ def apply(look):
     # Applets the new layout drops (or moves to another panel) go first: a horizontal-only applet still sitting on a
     # panel that turns vertical makes Cinnamon ask what to do with it.
     cur = re.findall(r"'([^']+)'", run("gsettings", "get", "org.cinnamon", "enabled-applets"))
+    look["enabled-applets"] = keep_orders(cur, look["enabled-applets"])
     pre = first_step(cur, look["enabled-applets"])
     # Cinnamon deletes their settings as it takes them off: the user's own Start menu and clock settings went back
     # to the defaults whenever a look put them on another panel.
