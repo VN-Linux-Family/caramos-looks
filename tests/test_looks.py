@@ -2227,10 +2227,13 @@ def test_the_status_says_applying_once_the_download_is_done():
     ns = {"tr": lambda s: s, "megabytes": lambda n: f"{n / 1e6:.1f}"}
     exec(compile(ast.Module(body=[fn], type_ignores=[]), "customize.py", "exec"), ns)
     shown = []
-    win = types.SimpleNamespace(busy_status="Đang áp dụng…", status=types.SimpleNamespace(set_label=shown.append))
+    covered = []
+    win = types.SimpleNamespace(busy_status="Đang áp dụng…", status=types.SimpleNamespace(set_label=shown.append),
+                                _busy=covered.append)
     ns["_downloading"](win, 2_900_000, 10_500_000)
     ns["_downloading"](win, 10_500_000, 10_500_000)
     assert shown == ["Đang tải phần còn thiếu của kiểu này… 2.9 / 10.5 MB", "Đang áp dụng…"]
+    assert covered == shown  # the cover over the window says the same (test_the_window_waits_while_a_look_applies)
     assert "self.busy_status = status" in src
     # Once applied, the cards and parts whose sets came with it lose their "Tải … MB".
     fin = src[src.index("    def _finished(self, code, err, done):"):src.index("    def _downloading(")]
@@ -7813,3 +7816,22 @@ def test_flameshot_starts_again_when_the_icon_set_changes(monkeypatch):
     monkeypatch.setattr(apply.subprocess, "run", lambda cmd, **k: calls.append(("run", cmd)) or
                         types.SimpleNamespace(returncode=1, stdout=""))  # not running
     assert apply.tray_apps_again("a", "b") is False and not any(c[0] == "start" for c in calls)
+
+
+def test_the_window_waits_while_a_look_applies():
+    """Owner 18/12: after Áp dụng the window could still be changed, and once the look was on, Áp dụng was gone with
+    changes left. While the engine runs, a cover over the whole window takes the pointer and says what goes on (the
+    download's MB too); it goes when the engine is done."""
+    import customize
+    page = _page_of_window()
+    page.blocker, page.blocker_label = customize.busy_cover()
+    assert not page.blocker.get_visible() and page.blocker.get_can_target()
+    page._busy("Đang áp dụng…")
+    assert page.blocker.get_visible() and page.blocker_label.get_label() == "Đang áp dụng…"
+    page._busy(None)
+    assert not page.blocker.get_visible()
+    src = (ROOT / "look/customize.py").read_text(encoding="utf-8")
+    run = src[src.index("    def _run_engine(self"):src.index("    def _finished(self")]
+    fin = src[src.index("    def _finished(self"):src.index("    def _failed(self")]
+    dl = src[src.index("    def _downloading(self"):src.index("    # ---", src.index("    def _downloading(self"))]
+    assert "self._busy(status)" in run and "self._busy(None)" in fin and dl.count("self._busy(") == 2
