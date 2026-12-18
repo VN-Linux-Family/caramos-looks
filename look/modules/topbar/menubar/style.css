@@ -160,15 +160,15 @@
 /*@end@*/
 /*@if style == 'strip' and transparency >= 60 and light(fg)@*/
 /* White on the see-through strip in both modes, as on a Mac (engine.white_on_see_through): a soft shadow keeps the
-   words and icons readable on a light picture. */
+   words and icons readable on a light picture, with no film behind them (owner 18/12: none at 100). */
 #panel.panel-top .applet-label,
 #panel.panel-top .caramos-appname,
 #panel.panel-top StLabel {
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 #panel.panel-top .applet-icon,
 #panel.panel-top .system-status-icon,
 #panel.panel-top StIcon {
-  icon-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  icon-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 /*@end@*/

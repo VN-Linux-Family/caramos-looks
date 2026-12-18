@@ -7499,7 +7499,9 @@ def test_the_see_through_macos_top_bar_is_white_in_light_mode_too():
     sel = engine.resolve(MODS, p["modules"], "light")
     white = engine.white_on_see_through(MODS, sel, "light")
     assert white["topbar"]["fg"] == fg["dark"] and sel["topbar"]["fg"] == fg["light"]
-    assert white["topbar"]["color"] == "#000000" and white["topbar"]["transparency"] == 78  # a light dark film
+    # Owner (18/12, real machine): "vẫn có nét mờ mờ" at 100. No film: the bar all see-through, as set.
+    assert white["topbar"]["color"] == sel["topbar"]["color"] and white["topbar"]["transparency"] == 100
+    assert white["topbar"] == {**sel["topbar"], "fg": fg["dark"]}
     bar = engine.compose(MODS, white, "light", build=False)[0]
     bar = bar[bar.index("topbar: menubar"):].split("/* =====")[0]
     assert f"color: {fg['dark']}" in bar and "text-shadow" in bar and "icon-shadow" in bar
@@ -7511,8 +7513,7 @@ def test_the_see_through_macos_top_bar_is_white_in_light_mode_too():
     unity = engine.resolve(MODS, engine.load_preset("unity-light")["modules"], "light")
     assert engine.white_on_see_through(MODS, unity, "light") == unity
     xcss = engine.compose_xfce(MODS, white, "light")
-    fill = xcss[xcss.index("Control Center: the colour of its panel"):].split("}")[0]
-    assert "rgba(0, 0, 0, 0);" in fill  # the film once, not again behind the tray and the clock
+    assert "Control Center: the colour of its panel" not in xcss  # all see-through: nothing behind the tray, the clock
     # Xfce: Lotus's V white among the words
     assert engine.xfce_look(MODS, white, "light", {}, "")["lotus"] == "Dark"
     assert engine.xfce_look(MODS, sel, "light", {}, "")["lotus"] == "Auto"
