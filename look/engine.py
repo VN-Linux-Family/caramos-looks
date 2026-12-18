@@ -204,6 +204,49 @@ def wallpaper_tone(path):
     return "dark" if sum(lums) / len(lums) < LABELS_DARK_BELOW else "light"
 
 
+# The top strip of a picture, as a share of its height: what a see-through top bar sits on (top_tone).
+TOP_STRIP = 0.05
+# Below this mean luminance the strip is dark: near-black text reads better above it, white below (contrast).
+TOP_DARK_BELOW = 0.2
+# A top bar this see-through or more shows the picture through it (with_top_tone).
+SEE_THROUGH_FROM = 60
+
+
+def top_tone(path):
+    """'dark' or 'light' for the strip along the top of this picture, where a see-through top bar sits; None when it
+    cannot be read."""
+    import apply
+    try:
+        import gi
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import GdkPixbuf, GLib
+    except (ImportError, ValueError):
+        return None
+    try:
+        pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 192, 108, False)
+    except GLib.Error:
+        return None
+    px, stride, n = pb.get_pixels(), pb.get_rowstride(), pb.get_n_channels()
+    rows = max(1, round(pb.get_height() * TOP_STRIP))
+    lums = [apply.luminance(px[y * stride + x * n:y * stride + x * n + 3]) for y in range(rows)
+            for x in range(pb.get_width())]
+    return "dark" if sum(lums) / len(lums) < TOP_DARK_BELOW else "light"
+
+
+def with_top_tone(mods, sel, variant, tone):
+    """Owner (18/12): macOS light, and the top bar's icons and text stayed black on a dark picture. A see-through top
+    bar's text takes the colour its look gives it on a picture of that tone, as a Mac's menu bar does; a bar mostly
+    opaque, or text coloured by hand, keeps its own. -> a new selection (sel untouched)."""
+    top = sel.get("topbar", {})
+    m = mods.get("topbar", {}).get(top.get("use"))
+    if not tone or tone == variant or not m or top.get("transparency", 0) < SEE_THROUGH_FROM:
+        return sel
+    default = next((o["default"] for o in m.get("options", []) if o["key"] == "fg"), None)
+    if not isinstance(default, dict) or top.get("fg") != default.get(variant):
+        return sel
+    return {**sel, "topbar": {**top, "fg": default[tone]}}
+
+
 # A picture of the user's own, picked with "Ảnh khác…" on the Hình nền page: kept as its path, read where it is (as
 # System Settings > Backgrounds does), never put in a look file (export_look, read_look_json).
 OWN_PICTURE = (".jpg", ".jpeg", ".png")
@@ -3445,14 +3488,20 @@ def xfce_quick(pins):
     return out[:XFCE_QUICK_MAX]
 
 
-def xfce_lotus(panels, variant):
+def xfce_lotus(panels, variant, top_fg=None):
     """Lotus's "Icon Color" for the bar that holds the tray, as apply.lotus_icons_for() on Cinnamon: Lotus picks its
     black or white V by the mode, and the dark top bar of the light Unity look got the black V. A bar that lets the
-    wallpaper through (under half opaque) leaves it to the mode: Auto."""
+    wallpaper through (under half opaque) leaves it to the mode: Auto; a see-through top bar, to its text colour
+    (top_fg, with_top_tone: the macOS bar on a dark picture got the black V among white words, 18/12)."""
     import apply
     holder = next((p for p in panels if XFCE_ITEMS["tray"] in p["plugins"]), None)
-    if holder is None or holder["fill"][3] < 0.5:
+    if holder is None:
         return "Auto"
+    if holder["fill"][3] < 0.5:
+        if holder["slot"] != "topbar" or not isinstance(top_fg, str) or not top_fg.startswith("#"):
+            return "Auto"
+        want = "Dark" if apply.luminance(bytes.fromhex(top_fg[1:7])) > 0.18 else "Light"
+        return "Auto" if want == ("Dark" if variant == "dark" else "Light") else want
     want = "Dark" if apply.luminance([round(c * 255) for c in holder["fill"][:3]]) < 0.18 else "Light"
     return "Auto" if want == ("Dark" if variant == "dark" else "Light") else want
 
@@ -3500,7 +3549,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             **({"menu-options": cinnamenu_options(sel)} if cinnamenu_options(sel) and not cinnamenu_xfce(sel) else {}),
             "whisker": XFCE_WHISKER.get(sel["start-menu"]["use"]),
             "nemo": files.get("nemo", {}), **({"files": files_look(sel)} if files_look(sel) else {}),
-            "panels": xfce_strip_panels(mods, sel, variant, panels), "lotus": xfce_lotus(panels, variant),
+            "panels": xfce_strip_panels(mods, sel, variant, panels), "lotus": xfce_lotus(panels, variant, sel.get("topbar", {}).get("fg")),
             "strips": bool(xfce_strips(mods, sel, variant, panels)),
             "clock": xfce_clock(sel),
             "status-time": xfce_status_time(mods, sel),
@@ -4247,6 +4296,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     if "wallpaper" in kept:
         pic = hand_picture(kept["wallpaper"])
     labels = wallpaper_tone(pic) if pic else None
+    shown = with_top_tone(mods, shown, variant, top_tone(pic) if pic else None)
     css, gtk = compose(mods, shown, variant, build=not dry, labels=labels)
     if dry:
         print(json.dumps({"variant": variant, "selection": sel, "layout": layout(mods, sel)}, ensure_ascii=False, indent=1))
