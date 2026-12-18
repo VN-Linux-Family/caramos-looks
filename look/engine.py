@@ -4360,6 +4360,19 @@ def missing_parts():
         return []
 
 
+def xfce_tray_icons(mods, sel, icons):
+    """Xfce: the icon set for the tray (apply.tray_icon_theme), by the text the look gives the bar holding the tray;
+    the set itself when that bar's text follows the mode ("auto"). Xfce has no running bar to ask, as Cinnamon has."""
+    import apply
+    for _side, _m, o, lay in bars(mods, sel):
+        if any("tray" in items for items in lay.values()):
+            fg = o.get("fg")
+            if not (isinstance(fg, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", fg)):
+                return icons
+            return apply.tray_icon_theme(icons, "Dark" if apply.luminance(bytes.fromhex(fg[1:7])) > 0.18 else "Light")
+    return icons
+
+
 def apply_xfce(look, orig, gtk_text):
     """The look into the Xfce session, ~/.config/gtk-3.0/gtk.css first: xfce.apply() starts the panel again, and the
     new panel (the Control Center in it) reads gtk.css once. Written after, the Control Center's card kept the other
@@ -4369,11 +4382,17 @@ def apply_xfce(look, orig, gtk_text):
     import xfce
     apply.user_gtk4(look.get("app-buttons"))
     try:
+        icons_before = xfce.get("xsettings", "/Net/IconThemeName")
+    except OSError:  # no xfconf-query
+        icons_before = None
+    try:
         apply.user_gtk(gtk_text)
     except SystemExit:
         xfce.apply(look, orig)
         raise
     xfce.apply(look, orig)
+    # Flameshot reads its tray icon when it starts (apply.TRAY_APPS)
+    apply.tray_apps_again(icons_before or "", look.get("icons") or icons_before or "")
 
 
 def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=HAND, partial=False,
@@ -4428,6 +4447,8 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         look = (xfce.caramos_look(own_set(variant == "dark"), variant == "dark") if restore else
                 xfce_look(mods, shown, variant, orig,
                           compose_xfce(mods, shown, variant, labels, pins or xfce_own_pins(orig)), pins))
+        if not restore and look.get("icons"):
+            look["icons"] = xfce_tray_icons(mods, shown, look["icons"])
     elif not restore:
         look = build_look(mods, shown, variant, orig, pins)
         spin = look.pop("spin")  # the Start logo turns on hover: the extension reads SPIN
