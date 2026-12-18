@@ -4139,6 +4139,54 @@ def quick_method(js):
     return js[js.index("    _caramosQuick() {"):js.index("    _buildOverlay() {")]
 
 
+def test_a_vertical_bar_keeps_the_clock_and_the_status_icons_inside_it(copies):
+    """Owner's machine (18/12, 1920x1080): "Thanh dọc Unity" picked on the CaramOS look. The Control Center's time and
+    status icons stood in a row wider than the bar, over the window beside it, and the date pill read "8/12 10/1…",
+    cut at both ends. On a bar down the side every item stays inside its width: the status icons one under another,
+    the clock's time over its date, the date pill's lunar day under the date."""
+    apply = copies
+    orig = {"menu": {}, "pins": [], "calendar": {"use-custom-format": False}, "gs": {}}
+
+    def look(pid, taskbar, **clock):
+        modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
+        modules["taskbar"] = taskbar
+        modules["clock"] = {**modules.get("clock", {}), **clock}
+        sel = engine.resolve(MODS, modules, "light")
+        return sel, engine.build_look(MODS, sel, "light", orig, None)
+    sel, unity = look("caramos", engine.quick_pick(MODS, "unity"))
+    assert sel["taskbar"]["position"] == "left" and sel["clock"]["format"] == "date-lunar"
+    assert unity["cc-status"] == {"vertical": True} and unity["cc-copy"] == "quick"
+    assert unity["clock"] == "%d/%m" and unity["cal-lunar"] is True
+    _sel, bottom = look("caramos", engine.quick_pick(MODS, "shelf"))
+    assert "cc-status" not in bottom
+    # A clock in one line: its time over the day and month, the time alone when it shows no date.
+    for fmt, vertical in (("%H:%M", "%H:%M"), ("%a %d/%m  %H:%M", "%H:%M%n%d/%m"),
+                          ("%a %e thg %m  %H:%M", "%H:%M%n%d/%m"), ("%H:%M  %d/%m/%Y", "%H:%M%n%d/%m")):
+        assert look("caramos", engine.quick_pick(MODS, "unity"), format=fmt)[1]["clock"] == vertical, fmt
+        assert look("caramos", engine.quick_pick(MODS, "shelf"), format=fmt)[1]["clock"] == fmt, fmt
+    assert look("caramos", engine.quick_pick(MODS, "unity"), format="%H:%M", hours="12")[1]["clock"] == "%-I:%M%n%p"
+    # The Control Center's copy stacks its panel icons when its bar stands up, and again when the bar moves.
+    assert apply.cc_copy("quick", (), unity["cc-status"]) is True
+    js = (apply.CC_USER / "applet.js").read_text()
+    assert "    _caramosVertical() {" in js and "    on_orientation_changed(orientation) {" in js
+    assert js.count("this._caramosVertical();") == 2
+    assert "box.vertical = vertical;" in js and "this._panelBattery.vertical = vertical;" in js
+    assert ".caramos-cc-vertical" in (apply.CC_USER / "stylesheet.css").read_text()
+    assert apply.refresh_copies() == [] and apply.cc_status(apply.CC_USER) == {"vertical": True}
+    # The date pill: the lunar day under the date on a vertical bar, without "âm".
+    apply.cal_copy(True)
+    js = (apply.CAL_USER / "applet.js").read_text()
+    assert "this.orientation == St.Side.LEFT || this.orientation == St.Side.RIGHT" in js
+    assert "${vertical ? '\\n' : '  '}" in js and "${vi && !vertical ? ' âm' : ''}" in js
+    # "Hôm nay" there: the moon over short lines ("T6", "18/12", "10/11"), again when the bar moves.
+    today = (LOOK / "caramos-today" / "applet.js").read_text()
+    assert "    on_orientation_changed(orientation) {" in today and "this._box.vertical = this._vertical;" in today
+    assert "`${short}\\n${now.getDate()}/${now.getMonth() + 1}`" in today
+    # The bar's labels (the clock's two lines) centred in its width.
+    css = engine.compose(MODS, sel, "light", build=False)[0]
+    assert re.search(r"\.panel-left \.applet-label \{[^}]*text-align: center;", css)
+
+
 def test_quick_patch_applies_to_caramos_cc(copies):
     """Quick settings of the new look (design 3): a patched copy of CaramOS's Control Center, as the macOS one. The
     status pill shows the time before its icons; the popup has the tiles first, the sliders after them and today's
