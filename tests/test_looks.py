@@ -8002,3 +8002,17 @@ def test_the_picture_is_picked_after_the_wallpapers_came():
     body = src[src.index("\ndef run("):]
     body = body[:body.index("\ndef ", 1)]
     assert body.index("download.ensure(download.wanted(mods, sel)") < body.index("for_mode(sel, variant)")
+
+
+def test_xfce_draws_lotus_again_when_the_mode_changes(monkeypatch):
+    """Xfce VM 18/12: mac-light to mac-dark keeps Lotus on "Auto" both times, so fcitx5 never started again and kept
+    its black V on the dark top bar. As on Cinnamon (redraw), a new mode or icon set starts it again."""
+    import xfce, apply
+    calls = []
+    monkeypatch.setattr(apply, "set_lotus_icons", lambda value, own=False: False)
+    monkeypatch.setattr(apply, "input_method_back_in_tray", lambda applets, restart=False, **k: calls.append(restart))
+    monkeypatch.setattr(__import__("glob"), "glob", lambda p: ["lotus.so"])
+    xfce.set_lotus("Auto")
+    assert calls == []
+    xfce.set_lotus("Auto", redraw=True)
+    assert calls == [True]
