@@ -7889,3 +7889,40 @@ def test_a_new_daily_photo_of_another_tone_applies_the_look_again(monkeypatch, t
     assert len(ran) == 1
     src = (LOOK / "engine.py").read_text(encoding="utf-8")
     assert 'elif cmd == "daily-photo":' in src and "locked(daily_photo)()" in src
+
+
+def test_xfce_tray_icons_take_the_text_of_the_bar_with_the_tray(tmp_path, monkeypatch):
+    """Xfce as on Cinnamon (test_tray_icons_take_the_bars_white_in_a_light_icon_set): white text on the bar holding
+    the tray, in a light set with a dark sibling, gives the "<set>-tray-white" set; Flameshot draws its tray icon so.
+    Xfce has no running bar to ask: the colour is the text the look gives that bar (white_on_see_through)."""
+    import apply
+    user = tmp_path / "icons"
+    for v in ("light", "dark"):
+        (user / f"caramos-mactahoe-{v}/status").mkdir(parents=True)
+        (user / f"caramos-mactahoe-{v}/index.theme").write_text(f"[Icon Theme]\nName=MacTahoe {v}\n")
+    monkeypatch.setattr(apply, "USER_ICONS", user)
+    mods = engine.load_modules()
+    sel = engine.resolve(mods, engine.load_preset("mac-light")["modules"], "light")
+    white = {**sel, "topbar": {**sel["topbar"], "fg": "#f5f5f7"}}
+    assert engine.xfce_tray_icons(mods, white, "caramos-mactahoe-light") == "caramos-mactahoe-light-tray-white"
+    assert engine.xfce_tray_icons(mods, sel, "caramos-mactahoe-light") == "caramos-mactahoe-light"  # black text
+    own = engine.resolve(mods, engine.load_preset("caramos")["modules"], "light")  # tray on the bottom bar, "auto"
+    assert engine.xfce_tray_icons(mods, own, "caramos-mactahoe-light") == "caramos-mactahoe-light"
+    src = (LOOK / "engine.py").read_text(encoding="utf-8")
+    assert 'look["icons"] = xfce_tray_icons(mods, shown, look["icons"])' in src
+    assert "apply.tray_apps_again(" in src[src.index("def apply_xfce("):src.index("def run(")]
+
+
+def test_xfce_draws_the_macos_dots_too(monkeypatch):
+    """"Ba chấm màu" on Xfce (xfce4-caramos-plugin appname-2 names its buttons caramos-appname-min, -max, -close): the
+    red, yellow and green dots, 12 px across in the bar's height, the sign shown when pointed at."""
+    monkeypatch.setattr(engine, "plugin_features", lambda: {*engine.XFCE_FEATURES})
+    modules = json.loads(json.dumps(engine.load_preset("mac-light")["modules"]))
+    modules["topbar"].update(max_titleless=True, max_buttons="dots")
+    sel = engine.resolve(MODS, modules, "light")
+    css = engine.compose_xfce(MODS, sel, "light", None, None)
+    assert "#ff5f57" in css and "#febc2e" in css and "#28c840" in css and ".caramos-appname-min" in css
+    modules["topbar"]["max_buttons"] = "icons"
+    assert "#ff5f57" not in engine.compose_xfce(MODS, engine.resolve(MODS, modules, "light"), "light", None, None)
+    opt = next(o for o in MODS["topbar"]["menubar"]["options"] if o["key"] == "max_buttons")
+    assert opt.get("xfce") == "appname-2"  # with the plugin's window buttons, as "Ẩn thanh tiêu đề khi phóng to"
