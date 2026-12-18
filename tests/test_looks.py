@@ -7370,3 +7370,28 @@ def test_a_setting_the_running_applet_threw_on_reloads_the_applet(tmp_path, monk
     assert apply.write_setting(("calendar@cinnamon.org", 13), "custom-format", "%H:%M") is True
     assert json.loads(spice.read_text())["custom-format"]["value"] == "%H:%M"
     assert sent[-1] == ("ReloadXlet", ("calendar@cinnamon.org", "APPLET"))
+
+
+def test_start_in_the_trays_corner_keeps_the_trays_icon_size():
+    """Owner's machine (18/12): an old Dock look with Start in the right corner and 60 px icons became blocks with
+    "start_icon" 60, and the right zone of panel-zone-icon-sizes went to 60: the Lotus V, Wi-Fi, sound, battery and
+    "98%" all huge. Start there was at that corner's 18 px; a zone holding the tray takes the tray's size, whatever
+    Start's; Hôm nay (the tray's) and the workspaces (the apps') the same."""
+    old = {"use": "dock", "start_place": "right", "icon": 60, "position": "bottom", "radius": 24, "float": 6,
+           "transparency": 52, "indicator": "dot", "trash": True, "glass": "soft", "color": "#262827",
+           "active_color": "auto", "gap": 16, "autohide": "intel", "mark_color": "auto", "right_order": "caramos",
+           "tasks": True}
+    sel = engine.resolve(MODS, {"taskbar": old, "topbar": {"use": "none"}}, "dark")
+    assert sel["taskbar"]["start_icon"] == 18
+    lay = engine.layout(MODS, sel)
+    assert lay["zones"][0][3] == 18 and lay["zones"][0][2] == 60 and lay["panels-height"] == ["1:84"]
+    tb = {**sel["taskbar"], "start_icon": 60}
+    assert engine.layout(MODS, {**sel, "taskbar": tb})["zones"][0][3] == 18  # the tray's, not Start's
+    for icon in (16, 24, 32):
+        z = engine.layout(MODS, {**sel, "taskbar": {**tb, "tray_icon": icon}})["zones"][0]
+        assert z[3] == icon
+    alone = {**tb, "start_place": "left"}  # Start alone in its corner: its own size
+    assert engine.layout(MODS, {**sel, "taskbar": alone})["zones"][0][1] == 60
+    sel = engine.resolve(MODS, {"taskbar": {**tb, "start_place": "left", "today_place": "left"},
+                                "topbar": {"use": "none"}, "today": {"use": "today"}}, "dark")
+    assert engine.layout(MODS, sel)["zones"][0][1] == sel["taskbar"]["tray_icon"]  # Start with Hôm nay: the tray's
