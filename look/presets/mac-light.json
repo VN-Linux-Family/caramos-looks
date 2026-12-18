@@ -37,10 +37,10 @@
       "autohide": "intel",
       "start_icon": 60,
       "apps_color": "#ffffff",
-      "apps_transparency": 64,
+      "apps_transparency": 70,
       "apps_radius": 24,
       "apps_icon": 60,
-      "apps_glass": "soft",
+      "apps_glass": "strong",
       "apps_indicator": "dot",
       "apps_trash": true,
       "apps_active_color": "none",
@@ -60,7 +60,15 @@
       "use": "launchpad"
     },
     "control-center": {
-      "use": "tahoe"
+      "use": "tahoe",
+      "tiles": [
+        "wifi",
+        "bluetooth",
+        "power-mode",
+        "night-light",
+        "dark",
+        "dnd"
+      ]
     },
     "today": {
       "use": "none"
