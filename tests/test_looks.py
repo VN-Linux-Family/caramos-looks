@@ -7977,3 +7977,19 @@ def test_a_wallpaper_the_downloaded_set_lacks_falls_back_to_caramos_own(tmp_path
     assert engine.for_mode({"wallpaper": {"file": "Sóng xanh sáng.jpg"}}, "light")["wallpaper"]["file"] == "caramos"
     assert engine.for_mode({"wallpaper": {"file": "x", "dark_file": "Đồi kính sáng.jpg"}}, "dark")["wallpaper"][
         "file"] == "Đồi kính sáng.jpg"
+
+
+def test_the_top_bar_page_is_set_out_in_blocks():
+    """Owner 18/12: as the taskbar, the top bar in blocks, but only its page: "Cả thanh", then the left, middle and right
+    blocks, each with what is in it (module "sections", an option's "section"). Colours stay the whole bar's."""
+    m = MODS["topbar"]["menubar"]
+    names = [s["id"] for s in m["sections"]]
+    assert names == ["bar", "left", "center", "right"]
+    basic = [o for o in m["options"] if not o.get("advanced")]
+    assert all(o.get("section") in names for o in basic), [o["key"] for o in basic if o.get("section") not in names]
+    where = {o["key"]: o["section"] for o in basic}
+    assert where["start_here"] == where["appname"] == where["max_titleless"] == "left"
+    assert where["clock_place"] == "center" and where["tray_here"] == where["right_split"] == "right"
+    assert where["color"] == where["transparency"] == where["style"] == "bar"
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert 'o.get("section")' in src[src.index("    def _slot_page("):src.index("    def _taskbar_page(")]
