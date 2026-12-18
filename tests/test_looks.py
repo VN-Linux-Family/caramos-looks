@@ -4178,6 +4178,10 @@ def test_a_vertical_bar_keeps_the_clock_and_the_status_icons_inside_it(copies):
     js = (apply.CAL_USER / "applet.js").read_text()
     assert "this.orientation == St.Side.LEFT || this.orientation == St.Side.RIGHT" in js
     assert "${vertical ? '\\n' : '  '}" in js and "${vi && !vertical ? ' âm' : ''}" in js
+    # "Hôm nay" there: the moon over short lines ("T6", "18/12", "10/11"), again when the bar moves.
+    today = (LOOK / "caramos-today" / "applet.js").read_text()
+    assert "    on_orientation_changed(orientation) {" in today and "this._box.vertical = this._vertical;" in today
+    assert "`${short}\\n${now.getDate()}/${now.getMonth() + 1}`" in today
     # The bar's labels (the clock's two lines) centred in its width.
     css = engine.compose(MODS, sel, "light", build=False)[0]
     assert re.search(r"\.panel-left \.applet-label \{[^}]*text-align: center;", css)
