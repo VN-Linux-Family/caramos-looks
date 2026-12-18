@@ -7395,3 +7395,18 @@ def test_start_in_the_trays_corner_keeps_the_trays_icon_size():
     sel = engine.resolve(MODS, {"taskbar": {**tb, "start_place": "left", "today_place": "left"},
                                 "topbar": {"use": "none"}, "today": {"use": "today"}}, "dark")
     assert engine.layout(MODS, sel)["zones"][0][1] == sel["taskbar"]["tray_icon"]  # Start with Hôm nay: the tray's
+
+
+def test_a_long_part_name_never_slides_the_sidebar():
+    """Owner (18/12, real machine): "Menu Start  Bảng ứng dụng CaramOS (đã chỉnh)" was wider than the sidebar, which
+    then scrolled sideways and cut the icons in half. The line under a part shortens with "…" (the whole of it as a
+    tooltip), and the sidebar never scrolls sideways."""
+    import customize
+    from gi.repository import Gtk, Pango
+    row = customize.side_row("view-app-grid-symbolic", "Menu Start")
+    customize.set_side_line(row, "Bảng ứng dụng CaramOS (đã chỉnh) " * 4)
+    assert row.sub.get_ellipsize() == Pango.EllipsizeMode.END
+    assert row.sub.get_tooltip_text().startswith("Bảng ứng dụng CaramOS")
+    assert row.get_preferred_size()[0].width <= 300  # min_sidebar_width
+    sw = customize.side_scroll(Gtk.ListBox())
+    assert sw.get_policy()[0] == Gtk.PolicyType.NEVER
