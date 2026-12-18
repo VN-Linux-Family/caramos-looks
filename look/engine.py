@@ -1404,7 +1404,9 @@ def block_icon(o, names):
     if not names:
         return 16, 16
     pills = o.get("tray_pill_color", AUTO) != NONE
-    if "apps" in names or names[0] == "start":
+    # Owner's machine (18/12): Start in the tray's corner took the zone to Start's 60 px, every tray icon with it.
+    # A zone with the apps has their size; one with the tray (Hôm nay is the tray's) the tray's; Start alone, its own.
+    if "apps" in names or names == ["start"]:
         icon = int(o.get("apps_icon" if "apps" in names else "start_icon", 32))
         # the symbolic ones as each style had them: 16 on a solid bar without pills (Windows, Unity), 20 elsewhere
         solid = (o.get("joined") and not pills) or o.get("position") == "left"
@@ -1594,8 +1596,10 @@ def blocks_from_style(mods, use, options):
                    bar_radius=o["radius"], float=o["float"], bar_glass=o["glass"], pad=o["pad"], bar_border="hairline",
                    start_icon=24 if start != apps_place else icon, tray_icon=16, apps_radius=6, tray_radius=6)
     elif use == "dock":
+        # Start in the right corner was at that zone's 18 px (dock/module.json "zones"), not the dock's icons.
         out.update(none, joined=False, apps_color=o["color"], apps_transparency=o["transparency"],
-                   apps_radius=o["radius"], apps_glass=o["glass"], float=o["float"], pad=9, start_icon=icon,
+                   apps_radius=o["radius"], apps_glass=o["glass"], float=o["float"], pad=9,
+                   start_icon=18 if start == "right" else icon,
                    tray_icon=18, tray_radius=6)
         if o.get("active_color", AUTO) == AUTO:
             out["apps_active_color"] = NONE  # as macOS: no plate under the icon pointed at, nor the one in use
