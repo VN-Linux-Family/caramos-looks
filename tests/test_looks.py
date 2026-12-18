@@ -4119,6 +4119,15 @@ def test_date_lunar_clock_makes_the_calendar_copy(copies):
     # Cinnamon for about 100 ms on a 2016 laptop (measured 17/12), every time the date pill was clicked.
     assert "this._calendar.setDate(new Date(), true);" not in js
     assert "this._calendar.setDate(new Date(), this._caramosGridDay !== today);" in js
+    # The first opening after the applet loaded held Cinnamon 105 to 220 ms there (measured 18/12), later ones 50 to
+    # 90: the popup is mapped once while Cinnamon is idle, transparent, below the bar, and hidden again.
+    warm = js[js.index("this._caramosWarm = () => {"):js.index("this._caramosWarm();")]
+    assert "GLib.idle_add(GLib.PRIORITY_LOW" in warm and "this.menu.isOpen || actor.visible" in warm
+    order = ["Main.uiGroup.set_child_below_sibling(actor, panel);", "this.menu.setMaxHeight();", "actor.opacity = 0;",
+             "actor.show();", "actor.add_style_pseudo_class('focus');", "actor.hide();", "actor.opacity = opacity;"]
+    assert [warm.index(o) for o in order] == sorted(warm.index(o) for o in order)
+    assert "connect('changed', this._caramosWarm)" in warm and "connect('notify::style-class', this._caramosWarm)" in warm
+    assert "GLib.source_remove(this._caramosWarmId);" in js and "object.disconnect(id)" in js
     cal = (apply.CAL_USER / "calendar.js").read_text()
     assert "#d1493f" not in cal and "' color: #e8930c;'" in cal
     assert apply.cal_copy(True) is True  # made again: the running copy changed
