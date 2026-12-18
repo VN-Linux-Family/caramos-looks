@@ -204,47 +204,30 @@ def wallpaper_tone(path):
     return "dark" if sum(lums) / len(lums) < LABELS_DARK_BELOW else "light"
 
 
-# The top strip of a picture, as a share of its height: what a see-through top bar sits on (top_tone).
-TOP_STRIP = 0.05
-# Below this mean luminance the strip is dark: near-black text reads better above it, white below (contrast).
-TOP_DARK_BELOW = 0.2
-# A top bar this see-through or more shows the picture through it (with_top_tone).
+# A top bar this see-through or more shows the picture through it (white_on_see_through).
 SEE_THROUGH_FROM = 60
+# How dark (%) the film behind those white words is, on a bar left all see-through.
+SEE_THROUGH_FILM = 22
 
 
-def top_tone(path):
-    """'dark' or 'light' for the strip along the top of this picture, where a see-through top bar sits; None when it
-    cannot be read."""
-    import apply
-    try:
-        import gi
-        gi.require_version("GdkPixbuf", "2.0")
-        from gi.repository import GdkPixbuf, GLib
-    except (ImportError, ValueError):
-        return None
-    try:
-        pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 192, 108, False)
-    except GLib.Error:
-        return None
-    px, stride, n = pb.get_pixels(), pb.get_rowstride(), pb.get_n_channels()
-    rows = max(1, round(pb.get_height() * TOP_STRIP))
-    lums = [apply.luminance(px[y * stride + x * n:y * stride + x * n + 3]) for y in range(rows)
-            for x in range(pb.get_width())]
-    return "dark" if sum(lums) / len(lums) < TOP_DARK_BELOW else "light"
-
-
-def with_top_tone(mods, sel, variant, tone):
-    """Owner (18/12): macOS light, and the top bar's icons and text stayed black on a dark picture. A see-through top
-    bar's text takes the colour its look gives it on a picture of that tone, as a Mac's menu bar does; a bar mostly
-    opaque, or text coloured by hand, keeps its own. -> a new selection (sel untouched)."""
+def white_on_see_through(mods, sel, variant):
+    """Owner (18/12): "ở macOS lúc nào tụi nó cũng là icon màu trắng hết". The see-through strip of the macOS top bar
+    has white words and icons in light mode too (the dark mode's text colour), with a soft shadow under them for a
+    light picture (menubar/style.css); a bar mostly opaque, the islands (light pills) or text coloured by hand keep
+    their own. -> a new selection (sel untouched)."""
     top = sel.get("topbar", {})
     m = mods.get("topbar", {}).get(top.get("use"))
-    if not tone or tone == variant or not m or top.get("transparency", 0) < SEE_THROUGH_FROM:
+    if variant == "dark" or not m or top.get("style", "strip") != "strip" or \
+            top.get("transparency", 0) < SEE_THROUGH_FROM:
         return sel
     default = next((o["default"] for o in m.get("options", []) if o["key"] == "fg"), None)
     if not isinstance(default, dict) or top.get("fg") != default.get(variant):
         return sel
-    return {**sel, "topbar": {**top, "fg": default[tone]}}
+    film = {}
+    colour = next((o["default"] for o in m.get("options", []) if o["key"] == "color"), None)
+    if top.get("transparency") == 100 and isinstance(colour, dict) and top.get("color") == colour.get(variant):
+        film = {"color": "#000000", "transparency": 100 - SEE_THROUGH_FILM}  # the words read on a white sky too
+    return {**sel, "topbar": {**top, "fg": default["dark"], **film}}
 
 
 # A picture of the user's own, picked with "Ảnh khác…" on the Hình nền page: kept as its path, read where it is (as
@@ -1186,6 +1169,9 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         pass  # on a strip (xfce_strips): the panel's picture shows through, as under the theme's bars
     elif holder and holder["background"] != "theme" and holder["background"][3] > 0:
         r, g, b, a = holder["background"]
+        # A see-through bar's colour is under them already: painted again it made a darker box behind the tray and
+        # the clock (the macOS top bar's film, 18/12). They are then clear.
+        a = a if a >= 0.99 else 0
         parts.append(XFCE_CC_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
     elif holder and holder["background"] == "theme" and holder["fill"][3] > 0:
         # The Python Control Center (xfce4-caramos-plugin 1.x, CaramOS up to 1.5.4.x) draws in a window of its own,
@@ -3492,7 +3478,7 @@ def xfce_lotus(panels, variant, top_fg=None):
     """Lotus's "Icon Color" for the bar that holds the tray, as apply.lotus_icons_for() on Cinnamon: Lotus picks its
     black or white V by the mode, and the dark top bar of the light Unity look got the black V. A bar that lets the
     wallpaper through (under half opaque) leaves it to the mode: Auto; a see-through top bar, to its text colour
-    (top_fg, with_top_tone: the macOS bar on a dark picture got the black V among white words, 18/12)."""
+    (top_fg, white_on_see_through: the macOS bar's white words got the black V beside them, 18/12)."""
     import apply
     holder = next((p for p in panels if XFCE_ITEMS["tray"] in p["plugins"]), None)
     if holder is None:
@@ -4296,7 +4282,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     if "wallpaper" in kept:
         pic = hand_picture(kept["wallpaper"])
     labels = wallpaper_tone(pic) if pic else None
-    shown = with_top_tone(mods, shown, variant, top_tone(pic) if pic else None)
+    shown = white_on_see_through(mods, shown, variant)
     css, gtk = compose(mods, shown, variant, build=not dry, labels=labels)
     if dry:
         print(json.dumps({"variant": variant, "selection": sel, "layout": layout(mods, sel)}, ensure_ascii=False, indent=1))
