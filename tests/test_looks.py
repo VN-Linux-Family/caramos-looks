@@ -4877,6 +4877,18 @@ def test_a_block_row_takes_no_background_and_fully_round(tmp_path):
 
 
 
+def test_the_top_bar_islands_take_bo_goc():
+    """Owner 18/12: "Dáng thanh" greyed "Bo góc" for "Hai đảo". The islands now round by it, at most half their height
+    (round ends, as before, by default)."""
+    def css(**o):
+        modules = json.loads(json.dumps(engine.load_preset("mac-light")["modules"]))
+        modules["topbar"].update(style="islands", **o)
+        out = engine.compose(MODS, engine.resolve(MODS, modules, "light"), "light", build=False)[0]
+        return out[out.index("topbar: menubar"):].split("/* =====")[0]
+    assert "border-radius: 13px;" in css()
+    assert "border-radius: 6px;" in css(corners=6) and "border-radius: 13px;" not in css(corners=6)
+
+
 def test_options_that_apply_only_with_some_values():
     """"applies" (module.json, gap doc 15.1 #5): an option that changes nothing with the part as it is, such as "Bo góc"
     of the top bar in "Một dải liền", names the option and values it needs; CaramOS Looks greys it out and says so.
@@ -4890,8 +4902,9 @@ def test_options_that_apply_only_with_some_values():
                 have = {True, False} if opts[key]["type"] == "switch" else {c["value"] for c in opts[key]["choices"]}
                 assert set(values) <= have, (mid, o["key"])
     menubar = {o["key"]: o for o in MODS["topbar"]["menubar"]["options"]}
-    assert engine.not_applying(menubar["corners"], {"style": "islands"}) == {"style": ["strip", "floating"]}
-    assert engine.not_applying(menubar["corners"], {"style": "strip"}) == {}
+    # owner 18/12: "Bo góc" applies with every "Dáng thanh" (the islands' corners too); only Xfce's islands keep it
+    assert engine.not_applying(menubar["corners"], {"style": "islands"}) == {}
+    assert menubar["corners"]["xfce_grey"]["applies"] == {"style": ["strip", "floating"]}
     assert engine.not_applying(menubar["gap"], {"style": "strip"}) == {}
     assert engine.not_applying(menubar["transparency"], {"style": "strip"}) == {}
     shelf = {o["key"]: o for o in MODS["taskbar"]["shelf"]["options"]}
@@ -4910,7 +4923,13 @@ def test_options_that_apply_only_with_some_values():
     Adw.init()
     opts = list(menubar.values())
     row = customize.Window._applying(Adw.ActionRow(title="Bo góc"), menubar["corners"], opts, {"style": "islands"})
-    assert not row.get_sensitive() and row.get_subtitle() == "Chỉ dùng khi chọn Dáng thanh: Một dải liền, Một dải nổi"
+    assert row.get_sensitive() and not row.get_subtitle()
+    customize.XFCE, was = True, customize.XFCE
+    try:
+        row = customize.Window._applying(Adw.ActionRow(title="Bo góc"), menubar["corners"], opts, {"style": "islands"})
+        assert not row.get_sensitive() and row.get_subtitle() == "Trên Xfce, hai đảo luôn bo tròn hai đầu"
+    finally:
+        customize.XFCE = was
     row = customize.Window._applying(Adw.ActionRow(title="Bo góc"), menubar["corners"], opts, {"style": "strip"})
     assert row.get_sensitive() and not row.get_subtitle()
 
@@ -5727,7 +5746,7 @@ def test_the_top_bar_strip_floats_and_rounds():
                 engine.layout(MODS, sel)["panels-height"][-1], engine.xfce_strip_spec(MODS, sel, variant, "topbar"))
     o, css, height, spec = top()
     assert (o["gap"], o["corners"], height, spec) == (0, 0, "2:26", None) and "strip.svg" not in css
-    for style, gap, corners in (("islands", 4, 10), ("floating", 4, 10)):
+    for style, gap, corners in (("islands", 4, 18), ("floating", 4, 10)):  # islands: round ends, min(18, height // 2)
         assert (top(style=style)[0]["gap"], top(style=style)[0]["corners"]) == (gap, corners), style
     o, css, height, spec = top(gap=6)
     assert height == "2:38" and "border: 6px solid transparent;" in css and "strip.svg\") 8 8 8 8;" in css

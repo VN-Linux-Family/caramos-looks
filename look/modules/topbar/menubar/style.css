@@ -42,7 +42,7 @@
 /*@end@*/
 .panel-top .panelRight {
   background-color: @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@;
-  border-radius: @{ height // 2 }@px;
+  border-radius: @{ min(corners, height // 2) }@px;  /* "Bo góc" (owner 18/12: never greyed by the shape) */
   box-shadow: inset 0 0 0 1px @LINE@;  /* a hairline round it: a light island on a light wallpaper (seen on the VM) */
   margin: @gap@px;
   padding: 0 @{ height // 4 }@px;

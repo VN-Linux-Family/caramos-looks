@@ -1549,6 +1549,11 @@ class Window(Adw.ApplicationWindow):
         if XFCE and engine.not_applying({"applies": o.get("xfce_applies", {})}, sel):
             row.set_visible(False)  # "xfce_applies": not on Xfce with this (Whisker for CaramOS cổ điển's menu)
             return row
+        grey = o.get("xfce_grey")  # what Xfce alone cannot do with this (Bo góc of the top bar's two islands): why
+        if XFCE and grey and engine.not_applying({"applies": grey["applies"]}, sel):
+            row.set_sensitive(False)
+            Window._say_why(row, pick(grey["why"]))
+            return row
         if o.get("cannot"):  # a shared option this style cannot do (engine.module_options): greyed, and why
             row.set_sensitive(False)
             Window._say_why(row, tr("{name} không có lựa chọn này").format(name=pick(o["cannot"])))
