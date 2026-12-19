@@ -2126,7 +2126,7 @@ def test_the_solid_bar_at_the_top():
     assert "border-bottom: 1px solid" in bar and "border-radius: 0px;" in bar
     focus = engine.render((ROOT / "look/modules/taskbar/blocks/h-f.svg.in").read_text(encoding="utf-8"),
                           blocks_svg_env(sel), "f")
-    assert 'y="0" width="16" height="3"' in focus and 'y="5"' in focus  # the mark at the top, the plate below it
+    assert 'y="0" width="16" height="3"' in focus and 'y="3"' in focus  # the mark at the top, the plate below it
     bottom = engine.resolve(MODS, active_look("win-light")["modules"], "light")
     focus = engine.render((ROOT / "look/modules/taskbar/blocks/h-f.svg.in").read_text(encoding="utf-8"),
                           blocks_svg_env(bottom), "f")
@@ -5695,7 +5695,7 @@ def test_every_horizontal_taskbar_goes_on_top():
     assert "border-radius: 12px;" in panel and "border-bottom: 1px solid #2b6a44;" in panel
     assert "inset 0 -1px 0 0" in xcss
     mark = drawn({"position": "top"}, "caramos", "h-f")
-    assert 'y="5"' in mark and 'y="0" width="16"' in mark  # the plate a little lower, the line at the screen's edge
+    assert 'y="3"' in mark and 'y="0" width="16"' in mark  # the plate under the line, the line at the screen's edge
     assert 'y="0" width="6"' in drawn({"position": "top"}, "caramos", "h-r")
     mark = drawn({"position": "top"}, "caramos", "focus")  # Xfce's
     assert 'y="5"' in mark and 'y="0" width="14"' in mark
@@ -8295,9 +8295,9 @@ def test_every_patch_on_a_bar_has_the_bars_shape():
     assert ".panel-bottom .applet-box.caramos-today {\n  margin-top: 4px;\n  margin-bottom: 4px;" in css
     assert ".panel-top .caramos-today { padding: 0 8px; margin-left: 4px; }" in css and "12px 0 8px" not in css
     assert "caramos-today-button.caramos-cc-today {\n  padding: 0 8px;" in gtk
-    # Start: the tile T = 24 + 2 * 12 - 9 = 39 px in the middle of the 47 px under the bar's line, its top 34 px lit
+    # Start: the tile T = 24 + 2 * 12 - 9 = 39 px in the middle of the 47 px under the bar's line, its middle 33 px lit
     start = css[css.index(".panel-bottom .applet-box.cinnamenu-json-applet,"):]
-    assert start.split("}")[0].endswith("{\n  margin: 4px 0 9px;\n  padding: 0 4px;\n  border-radius: 6px;\n")
+    assert start.split("}")[0].endswith("{\n  margin: 7px 0 7px;\n  padding: 0 4px;\n  border-radius: 6px;\n")
     alone = engine.compose(MODS, engine.resolve(MODS, engine.load_preset("caramos")["modules"], "light"), "light",
                            build=False)[0]
     # Start alone at the end of a joined bar (the CaramOS look): a 44 px circle round the khế, as Xfce's ring (owner
@@ -8310,3 +8310,23 @@ def test_every_patch_on_a_bar_has_the_bars_shape():
     square = css[css.index("/* Square zones;"):].split("}")[0]
     assert "border-radius: 0" in square and ".applet-box" not in square.split("*/")[1]
     assert ".panel-top .panelLeft {\n  padding-left: 8px;" in css
+
+
+def test_an_app_s_icon_is_in_the_middle_of_its_tile_on_both():
+    """QA 20/12 (CaramOS and Windows looks, the VMs at 1280x800): the lit tile behind an app was the top T - 5 px of its
+    T px button, the icon in the middle of the button: on Cinnamon the icon 6 px from the tile's top and 1 from its
+    bottom, its 32 px box 1.5 px past it (CaramOS); on Xfce the icon in the middle of the tile, 2.5 px above the
+    tray, the clock and the khế. The tile is now T - 6 px in the middle of the button, round the icon, on both, and the
+    running app's mark under it."""
+    for pid, variant in (("caramos", "light"), ("win-light", "light"), ("win-dark", "dark")):
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], variant)
+        env = blocks_svg_env(sel)
+        t = env["T"]
+        hover = engine.render((ROOT / "look/modules/taskbar/blocks/h-h.svg.in").read_text(encoding="utf-8"), env, "h")
+        assert f'y="3" width="{int(sel["taskbar"]["apps_icon"]) + 8}" height="{t - 6}"' in hover, pid
+        assert 3 + (t - 6) / 2 == t / 2  # the tile's middle is the button's, where the icon is
+        xfce = engine.compose_xfce(MODS, sel, variant)
+        dock = xfce[xfce.index("#docklike-plugin button {\n  padding: 0 4px;"):].split("}")[0]
+        top, bottom = (int(v) for v in re.search(r"border-width: (\d+)px \d+px (\d+)px;", dock).groups())
+        # Xfce's tile in the middle of the bar too: as far from both its sides, the bar's line (Windows) the 1 px more
+        assert top - bottom in (0, 1, -1), (pid, top, bottom)

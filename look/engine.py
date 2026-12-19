@@ -1193,18 +1193,21 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     tm = mods["taskbar"].get(given.get("taskbar", {}).get("use"), {})
     benv = blocks_env(given["taskbar"], {m_["slot"]: lay for _s, m_, _o, lay in bars(mods, given)}.get("taskbar", {}),
                       palette, by_variant(tm.get("vars", {}), variant), variant) if "blocks" in tm else None
-    cinnamon_bar = {"APPS_R": 10, "START_WITH_APPS": False, "TILE_H": 34, "BAR_H": 48, "TILE_W": 32, "TILE_TOP": 5,
-                    "TILE_BOTTOM": 9, "BAR_LINE": None}
+    cinnamon_bar = {"APPS_R": 10, "START_WITH_APPS": False, "TILE_H": 33, "BAR_H": 48, "TILE_W": 32, "TILE_TOP": 8,
+                    "TILE_BOTTOM": 7, "BAR_LINE": None}
     if benv:
         bl = 0 if benv["BLINE"] == "none" else 1  # Cinnamon's line is inside its bar, Xfce's above its plugins
         # Xfce's panel of a joined bar is the bar and its "Cách mép màn hình" above and below (the shelf's and the
         # Windows bar's height in their module.json): the tiles sit that much further from the panel's sides.
         edge = int(given["taskbar"].get("float", 0)) if given["taskbar"].get("joined") else 0
-        top = (benv["H"] - bl - benv["T"]) // 2 + bl + edge
+        # The lit part of Cinnamon's T px tile (blocks/h-h.svg): T - 6 px in its middle, round the icon in the middle
+        # of the tile (QA 20/12: the icon sat 6 px from its top and 1 from its bottom on Cinnamon, and 2.5 px above
+        # everything else on the bar on Xfce).
+        top = (benv["H"] - bl - benv["T"]) // 2 + bl + edge + 3
         bar = Expr.rgba(benv["BAR"], benv["BALPHA"])
-        cinnamon_bar = {"APPS_R": benv["PLATE_R"], "START_WITH_APPS": benv["START_WITH_APPS"], "TILE_H": benv["T"] - 5,
+        cinnamon_bar = {"APPS_R": benv["PLATE_R"], "START_WITH_APPS": benv["START_WITH_APPS"], "TILE_H": benv["T"] - 6,
                         "BAR_H": benv["H"], "TILE_W": int(given["taskbar"]["apps_icon"]) + 8, "TILE_TOP": top,
-                        "TILE_BOTTOM": benv["H"] + 2 * edge - top - (benv["T"] - 5),
+                        "TILE_BOTTOM": benv["H"] + 2 * edge - top - (benv["T"] - 6),
                         "BAR_LINE": bar if not bl else over_colour(benv["BLINE"], bar)}
     for slot in SLOTS:
         m = mods[slot][sel[slot]["use"]]

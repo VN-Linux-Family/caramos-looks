@@ -167,12 +167,13 @@
 /*@if START_WITH_APPS and not VERT@*/
 /* The Start button among the apps (the Windows look): lit as an app's tile, h-h.svg (owner 20/12, "xfce PHẢI GIỐNG
    CINNAMON": it lit the bar's whole height). The tile, T px, in the middle of the bar under its line; its patch the
-   tile's top T - 5 px, the running app's mark under it; 4 px either side of the icon. */
+   tile's middle T - 6 px, round the icon in the middle of it, the running app's mark under it; 4 px either side of
+   the icon. */
 .panel-@POS@ .applet-box.cinnamenu-json-applet,
 .panel-@POS@ .applet-box.menu-cinnamon-org-applet {
-  margin: @{ (H - (0 if BLINE == 'none' else 1) - T) // 2 }@px 0 @{ H - (0 if BLINE == 'none' else 1) - (H - (0 if BLINE == 'none' else 1) - T) // 2 - (T - 5) }@px;
+  margin: @{ (H - (0 if BLINE == 'none' else 1) - T) // 2 + 3 }@px 0 @{ H - (0 if BLINE == 'none' else 1) - (H - (0 if BLINE == 'none' else 1) - T) // 2 - 3 - (T - 6) }@px;
   padding: 0 4px;
-  border-radius: @{ min(PLATE_R, (T - 5) // 2) }@px;
+  border-radius: @{ min(PLATE_R, (T - 6) // 2) }@px;
 }
 /*@end@*/
 /*@if joined and not START_WITH_APPS and not VERT@*/
