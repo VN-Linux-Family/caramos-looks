@@ -8016,3 +8016,18 @@ def test_xfce_draws_lotus_again_when_the_mode_changes(monkeypatch):
     assert calls == []
     xfce.set_lotus("Auto", redraw=True)
     assert calls == [True]
+
+
+def test_the_launcher_is_as_tall_as_its_home_view():
+    """Owner 19/12: at Full HD the launcher of the CaramOS look stood 656 px tall over its groups, about 220 px of it
+    empty. Its home view now sets its height: its own natural height, never more than "Cỡ bảng" or the screen allows,
+    never under MIN_HEIGHT; a search or a folder keeps that height and scrolls. Still kept tall while rows wait to be
+    built (they are longer than the bubble) and with "Cột nhóm bên trái" (its column sets no height of its own)."""
+    js = (LOOK / "launcher.js").read_text(encoding="utf-8")
+    assert "const MIN_HEIGHT = 320;" in js
+    fit = re.search(r"\n    _fitHeight\(\) \{.*?\n    \}\n", js, re.S)[0]
+    for want in ("this.panel.height = -1;", "this.panel.get_preferred_height(", "Math.min(this._maxHeight",
+                 "MIN_HEIGHT", "this._shade.height", "this.bubble.height", "this._rest || this._restId", "this.side"):
+        assert want in fit, want
+    opening = re.search(r"\n    open\(\) \{.*?\n    \}\n", js, re.S)[0]
+    assert opening.index("this._fitHeight();") < opening.index("this._fold(true);")
