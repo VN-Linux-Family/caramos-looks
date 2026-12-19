@@ -799,8 +799,9 @@ def test_xfce_panels_keep_caramos_plugin_ids():
         panels = engine.xfce_layout(MODS, sel)
         ids = [i for q in panels for i in q["plugins"]]
         assert len(ids) == len(set(ids)), pid
-        assert 1 in ids and 2 in ids, f"{pid}: no Start menu or dock"
-        assert set(ids) <= {1, 2, 3, 5, 6, 15, engine.XFCE_TRASH} | set(range(100, 200)), pid
+        assert 1 in ids and (2 in ids or pid.startswith("hypr-")), f"{pid}: no Start menu or dock"  # Hyprland: none
+        assert set(ids) <= {1, 2, 3, 5, 6, 15, engine.XFCE_TRASH, engine.XFCE_CLOCK, engine.XFCE_PAGER} | \
+            set(range(100, 200)), pid
 
 
 def test_pins_of_cinnamon_programs_become_xfce_ones(monkeypatch, tmp_path):
@@ -1318,7 +1319,7 @@ def test_the_launcher_options_come_to_xfce_with_the_plugin(xf):
     assert shown() == []
     engine.PLUGIN_FEATURES.write_text("clock-1\nlauncher-1\n")
     # "Mục đang chọn", "Viền bảng", "Phông chữ" wait for launcher-2 (CSS cannot reach the plugin's launcher.css).
-    assert shown() == [o["key"] for o in menu["options"] if o["key"] not in ("select", "border", "font")]
+    assert shown() == [o["key"] for o in menu["options"] if o["key"] not in ("select", "border", "font", "frame")]
     p = engine.load_preset("caramos-dark")
     modules = json.loads(json.dumps(p["modules"]))
     modules["start-menu"].update(columns=4, place="center", transparency=10, recent=False)
@@ -1394,7 +1395,7 @@ def test_the_launcher_s_select_border_and_font_come_with_launcher_2(xf):
     menu = MODS["start-menu"]["launcher"]
     shown = lambda: [o["key"] for o in menu["options"] if not engine.xfce_off(o)]
     engine.PLUGIN_FEATURES.write_text("clock-1\nlauncher-1\nlauncher-2\n")
-    assert shown() == [o["key"] for o in menu["options"]]
+    assert shown() == [o["key"] for o in menu["options"] if o["key"] != "frame"]  # "Khung bảng": Cinnamon's only
 
     def look(variant="dark", **changes):
         modules = json.loads(json.dumps(engine.load_preset("caramos-dark")["modules"]))

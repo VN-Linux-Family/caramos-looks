@@ -27,6 +27,8 @@
       "caramos",
       "caramos-classic",
       "caramos-dark",
+      "hypr-dark",
+      "hypr-light",
       "mac-dark",
       "mac-light",
       "unity-dark",
@@ -896,6 +898,12 @@
           "outline"
          ]
         },
+        "frame": {
+         "enum": [
+          "round",
+          "square"
+         ]
+        },
         "border": {
          "enum": [
           "none",
@@ -912,7 +920,8 @@
           "Be Vietnam Pro",
           "Noto Sans",
           "DejaVu Sans",
-          "Liberation Sans"
+          "Liberation Sans",
+          "Noto Sans Mono"
          ]
         }
        }
@@ -1485,6 +1494,7 @@
         "workspaces_style": {
          "enum": [
           "dots",
+          "big",
           "numbers"
          ]
         },
