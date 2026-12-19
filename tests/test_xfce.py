@@ -182,11 +182,29 @@ def test_the_layer_over_caramos_theme_leaves_the_islands_out_unless_asked(xf):
     assert css.count("panel-islands") == 1 and "panel-islands-dark.css" in css
 
 
+# Owner 19/12: CaramOS's own look went ChromeOS-like (a see-through pill shelf 4 px off the edges, the tray in groups,
+# a see-through menu of every app, the turning star fruit). The tests of the parts at their defaults keep checking
+# them on the CaramOS look without those choices; test_the_caramos_look_is_like_chromeos checks the look itself.
+GLASS = {"taskbar": ("bar_transparency", "tray_split", "float", "bar_radius"),
+         "start-menu": ("transparency", "flat", "view")}
+
+
+def before_glass(pid, modules):
+    """A copy of a preset's parts; CaramOS's own without its ChromeOS-like choices (GLASS)."""
+    modules = json.loads(json.dumps(modules))
+    if pid in ("caramos", "caramos-dark"):
+        for slot, keys in GLASS.items():
+            for k in keys:
+                modules.get(slot, {}).pop(k, None)
+        modules["start-button"]["icon"] = "khe-circle"
+    return modules
+
+
 def look_for(preset, variant=None, css=False):
     """(the look xfce.apply() gets, orig); css: the modules' own CSS (engine.compose_xfce) in place of a stand-in."""
     p = engine.load_preset(preset)
     variant = variant or p.get("variant", "light")
-    sel = engine.resolve(MODS, p["modules"], variant)
+    sel = engine.resolve(MODS, before_glass(preset, p["modules"]), variant)
     orig = {"wallpapers": {"/backdrop/screen0/monitorVirtual-1/workspace0/last-image": "/srv/ảnh/nhà.jpg"}}
     own = engine.compose_xfce(MODS, sel, variant) if css else "/* modules */\n"
     return engine.xfce_look(MODS, sel, variant, orig, own, p.get("pins")), orig
@@ -1081,7 +1099,7 @@ def test_no_box_behind_the_control_center_on_a_bar_the_layer_paints():
     for preset, style, fill in (("caramos-dark", None, False), ("caramos", None, False), ("caramos-dark", "islands", False),
                                 ("caramos", "islands", False), ("win-dark", None, False), ("unity-dark", None, True)):
         p = engine.load_preset(preset)
-        mods = dict(p["modules"])
+        mods = before_glass(preset, p["modules"])
         if style:
             mods["taskbar"] = {"use": "shelf", "style": style}  # a look from before the blocks: the shelf's "3 đảo"
         variant = p.get("variant", "light")
@@ -1115,7 +1133,7 @@ def test_the_python_control_center_takes_the_shelfs_colour():
     for preset, style, plug in (("caramos-dark", None, "rgba(22, 26, 23, 0.78)"), ("caramos", None, "rgba(238, 243, 239, 0.82)"),
                                 ("win-dark", None, "rgba(32, 32, 32, 0.94)"), ("caramos", "islands", None), ("unity-dark", None, None)):
         p = engine.load_preset(preset)
-        mods = dict(p["modules"])
+        mods = before_glass(preset, p["modules"])
         if style:
             mods["taskbar"] = {"use": "shelf", "style": style}  # a look from before the blocks: the shelf's "3 đảo"
         variant = p.get("variant", "light")
@@ -1321,7 +1339,7 @@ def test_the_launcher_options_come_to_xfce_with_the_plugin(xf):
     # "Mục đang chọn", "Viền bảng", "Phông chữ" wait for launcher-2 (CSS cannot reach the plugin's launcher.css).
     assert shown() == [o["key"] for o in menu["options"] if o["key"] not in ("select", "border", "font", "frame")]
     p = engine.load_preset("caramos-dark")
-    modules = json.loads(json.dumps(p["modules"]))
+    modules = before_glass("caramos-dark", p["modules"])
     modules["start-menu"].update(columns=4, place="center", transparency=10, recent=False)
     sel = engine.resolve(MODS, modules, "dark")
     look = engine.xfce_look(MODS, sel, "dark", {}, "")
@@ -1398,7 +1416,7 @@ def test_the_launcher_s_select_border_and_font_come_with_launcher_2(xf):
     assert shown() == [o["key"] for o in menu["options"] if o["key"] != "frame"]  # "Khung bảng": Cinnamon's only
 
     def look(variant="dark", **changes):
-        modules = json.loads(json.dumps(engine.load_preset("caramos-dark")["modules"]))
+        modules = before_glass("caramos-dark", engine.load_preset("caramos-dark")["modules"])
         modules["start-menu"].update(changes)
         return engine.xfce_look(MODS, engine.resolve(MODS, modules, variant), variant, {}, "")
     assert "launcher-options" not in look() and "launcher-options" not in look(select="fill", border="hairline")
