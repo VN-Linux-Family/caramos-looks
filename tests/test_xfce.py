@@ -2459,7 +2459,9 @@ def test_the_unity_launcher_is_drawn_as_on_cinnamon():
     tiles without Cinnamon's glass rim, 60 px from one to the next (58 on Cinnamon); a 32 px khế lit in a round patch
     (48 px and 63 x 54 px on Cinnamon); the trash at the bottom of the screen, no line before it (after the apps on
     Cinnamon). Cinnamon itself lit the Start button and the trash in black 6 % on the dark bar of the light look.
-    Now the tiles are the same drawings, at the same places; measured 0 px apart on the two VMs."""
+    Now the tiles are the same drawings, at the same places; measured 0 px apart on the two VMs. Round 2: the Start
+    button and the trash lit 63 px wide from the screen's edge (B6), 6 and 14 px round beside the tiles' 11 (B1, B3),
+    on both: now in the tile's shape, 54 x 54 px, 5 px off the edge."""
     for pid in ("unity-light", "unity-dark"):
         variant = engine.load_preset(pid)["variant"]
         sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], variant)
@@ -2479,9 +2481,12 @@ def test_the_unity_launcher_is_drawn_as_on_cinnamon():
         assert "margin: -3px 0 -3px;\n  padding: 6px 0 4px 2px;" in unity
         assert "background-size: 64px 58px;" in unity
         assert "padding-top: 5px;\n  padding-bottom: 14px;" in unity  # the line 10 px below the last button
-        assert "#launcher-230 button {\n  margin: 15px 1px 0 0;" in unity
-        assert "#caramos-launcher-1 #caramos-launcher-button > box {\n  margin: 4px 1px 6px 0;" in unity
-        assert "padding: 3px 8px 3px 7px;" in unity  # 63 px wide, the khế at 7-55 as on Cinnamon
+        assert "#launcher-230 button {\n  margin: 17px 5px 0 5px;\n  border: 2px solid transparent;\n  border-radius: 11px;" in unity
+        assert "#caramos-launcher-1 #caramos-launcher-button > box {\n  margin: 4px 5px 6px 5px;" in unity
+        assert "padding: 3px 3px 3px 3px;\n  border-radius: 11px;" in unity  # 54 x 54 round the 48 px khế
+        tile = ("margin-left: 5px;\n  margin-right: 4px;\n  padding: 3px 0;\n  border-radius: 11px;",
+                "margin: 2px 4px 2px 5px;\n  padding: 3px 0;\n  border-radius: 11px;")
+        assert all(t in cin for t in tile), pid  # Cinnamon: the Start button's applet and the trash's launcher
         assert "background-color: rgba(255, 255, 255, 0.08);" in unity.split("#caramos-launcher-1 #caramos-launcher-button:checked > box {")[1]
         assert "-gtk-icon-transform: scale(1);" in css  # the khế 48 px, as the apps
         dock = engine.xfce_marks(MODS["taskbar"]["unity"], {})

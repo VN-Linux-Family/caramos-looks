@@ -138,6 +138,34 @@
   box-shadow: none;
 }
 /*@end@*/
+/*@if VERT and apps_tile@*/
+/* The bar down the side (Unity): the Start button and the trash lit in the apps' tile's shape (v-h.svg: the icon and
+   3 px round it, 5 px off the screen's edge, as round), not across the bar's whole width (B1, B3, B6; QA 20/12: 63 x 54
+   px from the screen's edge, 6 px round, and 63 x 58 px, 14 px round, beside the apps' 54 x 54 px, 11 px round). The
+   space they take stays as it was. Xfce: taskbar/unity/xfce.css. */
+.panel-@POS@ .applet-box.cinnamenu-json-applet,
+.panel-@POS@ .applet-box.menu-cinnamon-org-applet {
+  margin-left: 5px;
+  margin-right: @{ H - (0 if BLINE == 'none' else 1) - 5 - (apps_icon + 6) }@px;
+  padding: 3px 0;
+  border-radius: @{ round((apps_icon + 6) * 0.2) }@px;
+}
+/* over the tray's corners when lit (.applet-box:hover, below) */
+.panel-@POS@ .applet-box.cinnamenu-json-applet:hover,
+.panel-@POS@ .applet-box.cinnamenu-json-applet:checked,
+.panel-@POS@ .applet-box.menu-cinnamon-org-applet:hover,
+.panel-@POS@ .applet-box.menu-cinnamon-org-applet:checked {
+  border-radius: @{ round((apps_icon + 6) * 0.2) }@px;
+}
+/*@if apps_trash@*/
+.panel-@POS@ .launcher,
+.panel-@POS@ .panel-launchers .launcher {
+  margin: @{ max(0, apps_gap // 2 - 3) }@px @{ H - (0 if BLINE == 'none' else 1) - 5 - (apps_icon + 6) }@px @{ max(0, apps_gap // 2 - 3) }@px 5px;
+  padding: 3px 0;
+  border-radius: @{ round((apps_icon + 6) * 0.2) }@px;
+}
+/*@end@*/
+/*@end@*/
 
 /* The tray: its applets, and the date and status pills (their applets add .caramos-pill). Lit in the theme's hover
    colour as the bar's own colour takes it (engine.hover_on, TRAY_HOVER and APPS_HOVER; Xfce the same). */

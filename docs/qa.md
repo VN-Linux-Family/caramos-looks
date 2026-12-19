@@ -153,3 +153,68 @@ Báo cáo: bảng FAIL trước (mã tiêu chí, thành phần, bản, kiểu, s
 
 - Trả máy ảo về kiểu nó dùng trước khi kiểm, ở độ phân giải cũ.
 - Xoá ảnh chụp tạm.
+
+## 6. Nhật ký soát
+
+Ghi mỗi lần chạy cả ma trận: ngày, `main` ở commit nào, lỗi tìm thấy (Cinnamon riêng, Xfce so với Cinnamon riêng), PR
+đã sửa, và những gì còn lại.
+
+### Lần chạy đầu, 20/12 (trước PR #306)
+
+Xfce so với Cinnamon (kiểu Windows trước, rồi mọi kiểu):
+
+- Góc phải: ô sáng của Control Center có khoảng bên trái, không có bên phải; Lotus không có khoảng; khoảng giữa các
+  icon không đều. Sửa ở #306.
+- Tấm sau icon ứng dụng, nút Start, đường kẻ của thanh, khoảng hai bên icon của Control Center và Góp ý khác
+  Cinnamon. Sửa ở #308.
+- Icon ứng dụng cao hơn đường giữa thanh 2,5 px. Sửa ở #310.
+
+Cinnamon so với tài liệu:
+
+- Hôm nay và nút Start sáng cả bề cao thanh; ô sáng của thanh trên vuông góc; Hôm nay có khoảng bên phải rộng hơn
+  bên trái. Sửa ở #307.
+- Kiểu CaramOS: quả khế sáng một ô vuông; viên giờ lệch; các viên sát nhau; ngày âm mất màu sau mỗi phút. Sửa ở
+  #309.
+- Tấm sau icon ứng dụng lệch trong ô (6 px trên, 1 px dưới). Sửa ở #310.
+
+### Vòng soát 1, 20/12 (`main` sau #311)
+
+Cinnamon so với tài liệu:
+
+- Hyprland: viên bo sai, Control Center cách 8 px thừa, đồng hồ giữa sáng cao hết đảo. Sửa ở #312.
+- Unity: mọi ô sáng của thanh trên thấp 4 px và bị cắt ở mép dưới; khay sáng thành viên tròn trắng. Sửa ở #313.
+- Unity sáng: Start và thùng rác sáng màu đen 6 % trên thanh tối, không thấy. Sửa ở #314.
+
+Xfce so với Cinnamon:
+
+- Hyprland: đảo, viên và chấm không gian làm việc khác chỗ, khác cỡ; chấm của không gian trống bị mờ ở mọi thanh
+  Xfce. Sửa ở #312.
+- macOS, Unity, thanh trên: Control Center và đồng hồ sáng mờ cao hết thanh; nút Start là vòng tròn 16 px; Góp ý
+  hẹp, sát mép. Sửa ở #313.
+- Unity, thanh trái: ô ứng dụng phẳng, cách nhau 60 px; quả khế 32 px; thùng rác ở đáy màn hình. Sửa ở #314.
+
+Không phải lỗi của kiểu: Xfce hiện chữ "Desktop" ở thanh trên khi màn hình nền đang được chọn (Cinnamon cũng hiện
+"Màn hình nền" khi bấm vào màn hình nền; sau khi đăng nhập Cinnamon chưa chọn cửa sổ nào nên không hiện gì). Phím
+Super không mở menu Start trên Xfce: `caramos-super-key` của caramos-ota, ngoài Looks, đã báo.
+
+### Vòng soát 2, 20/12 (`main` ở ff355fc, sau #314)
+
+Cinnamon so với tài liệu:
+
+- Unity: quả khế và thùng rác sáng rộng 63 px từ sát mép màn hình, bo 6 và 14, cạnh ô ứng dụng 54 px bo 11 (B1,
+  B3, B6). Sửa ở PR của vòng này: sáng đúng hình ô.
+- CaramOS cổ điển: chữ đồng hồ cách mép ô sáng 4 px (mọi ô khác 8 px); ô sáng của ứng dụng gần như không thấy, ngả
+  hồng; nút Start không sáng khi trỏ chuột.
+- Windows: nhóm Start và ứng dụng lệch trái 2 px so với giữa màn hình.
+
+Xfce so với Cinnamon:
+
+- macOS: mỗi ứng dụng trên Dock xa hơn ứng dụng trước 4 px (docklike tự đặt khoảng bằng bề dày panel chia 10, ở
+  Dock 84 px là 8 px). CaramOS: 1 px mỗi ứng dụng.
+- macOS, Unity: icon thùng rác sáng lên khi trỏ chuột (hiệu ứng icon của GTK); Cinnamon không.
+- Windows: nhóm Start và ứng dụng lệch phải 4 px so với giữa màn hình.
+- CaramOS cổ điển: nút Start lệch phải 4 px; ô sáng của ứng dụng là vòng tròn xám, Cinnamon là ô gần như không thấy.
+
+Không phải lỗi: máy ảo Xfce dùng giao diện tiếng Anh nên chữ của Hôm nay và viên ngày khác máy Cinnamon ("Sunday,
+20 Dec", "Chủ nhật, 20/12"), nên ô sáng của chúng khác bề ngang. Ở kiểu CaramOS trên Cinnamon, chú thích (tooltip)
+che ô sáng vì máy chủ bận lúc chụp: chạy lại kiểu đó.

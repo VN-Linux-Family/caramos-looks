@@ -5,7 +5,7 @@ góc bao nhiêu, màu nào. Ai sửa CSS của một module, hay thêm một ki�
 Cinnamon và ở Xfce.
 
 Đi cùng: `docs/system-design.md` (đường đi từ kiểu tới màn hình), `docs/acceptance.md` (tiêu chí đo được),
-`docs/qa.md` (cách kiểm). Đối chiếu với `main` ở f3b92b6 (sau PR #310), ngày 20/12/2026.
+`docs/qa.md` (cách kiểm). Đối chiếu với `main` ở ff355fc (sau PR #314, vòng soát 2), ngày 20/12/2026.
 
 ## 0. Dựa trên gì
 
@@ -102,8 +102,10 @@ Vì `patch.pad.x` và `patch.gap` chung, khoảng giữa nội dung của hai th
 
 - Tấm sau icon ứng dụng (`apps.plate`) thấp hơn ô sáng của khay, để chừa chỗ cho dấu ứng dụng đang mở bên dưới.
 - Nút Start đứng cùng các ứng dụng (Windows) thì sáng như một ứng dụng: cùng tấm, cùng chỗ.
-- Nút Start đứng riêng ở đầu thanh liền (CaramOS): một vòng tròn 44 px quanh quả khế 36 px, màu `HOVER` như mọi ô
-  sáng khác (chủ dự án 15/12: không ô vuông).
+- Nút Start đứng riêng ở đầu thanh liền (CaramOS): một vòng tròn 44 px quanh quả khế 36 px, màu `TRAY_HOVER` như mọi
+  ô sáng khác (chủ dự án 15/12: không ô vuông).
+- Thanh dọc (Unity, có ô): Start và thùng rác sáng đúng hình ô của ứng dụng (54 × 54, bo 11), chỉ không có ô lúc nghỉ.
+  Tắt "ô" thì Start sáng 63 × 54 bo 6, thùng rác 63 × 58 bo 14.
 - Hôm nay sáng như một thứ trong khay: `patch.*`.
 
 ### Giá trị theo kiểu
@@ -114,7 +116,7 @@ Vì `patch.pad.x` và `patch.gap` chung, khoảng giữa nội dung của hai th
 | Windows sáng, tối | dải liền sát đáy, đường kẻ trên 1 px | 48 | 39 (40 trừ kẻ), 4, 6 | 16 | 24; 32 × 33, bo 6 | khế kính 24, giữa, cùng ứng dụng |
 | Hyprland sáng, tối | ba đảo nổi, cách mép 6 px | 44 (đảo cao 42) | 30, 6 trong đảo, 10 | 18 | không có ứng dụng trên thanh | ẩn (Super mở menu) |
 | macOS sáng, tối | Dock dưới, nổi 6 px; thanh trên 26 px | Dock 78, thanh trên 26 | thanh trên: 22, 2, 6 | 16 (thanh trên) | 60, không tấm, dấu chấm | khế đơn sắc 18, thanh trên |
-| Unity sáng, tối | thanh trái 64 px tối ở cả hai; thanh trên 26 px tối | 64, 26 | thanh trên: 22, 2, 6; Start 63 × 54, bo 6; thùng rác 63 × 58, bo 14 | 16 (thanh trên) | 48; ô kính 54 × 54, bo 11, cách nhau 58 px; mũi tên trong ô; thùng rác sau một vạch 37 px | khế đơn sắc 48 (bằng icon ứng dụng), đầu thanh trái |
+| Unity sáng, tối | thanh trái 64 px tối ở cả hai; thanh trên 26 px tối | 64, 26 | thanh trên: 22, 2, 6; thanh trái: Start và thùng rác sáng hình ô ứng dụng, 54 × 54, bo 11, cách mép màn hình 5 px | 16 (thanh trên) | 48; ô kính 54 × 54, bo 11, cách nhau 58 px; mũi tên trong ô; thùng rác sau một vạch 37 px | khế đơn sắc 48 (bằng icon ứng dụng), đầu thanh trái |
 | CaramOS cổ điển | đảo sát đáy | 48 | 32, 8, tròn hẳn | 18 | 32; tròn hẳn, dấu chấm | khế CaramOS 32, trái |
 
 Windows bo 6 px chứ không 4 px như điều khiển của Fluent: `tray_radius` và `apps_radius` của kiểu là 6, và PR #304
@@ -136,7 +138,8 @@ Windows bo 6 px chứ không 4 px như điều khiển của Fluent: `tray_radiu
 | `patch.*` của khay, Control Center, đồng hồ, Góp ý | `blocks/style.css`: `.applet-box` trong vùng khay (`@TRAY_ZONE@`), `TRAY_MARGIN`, `TRAY_R` | `xfce.css` của kiểu cũ (`bar`, `shelf`, `islands`, `dock`, `unity`, `topbar/menubar`): `#systray-3 button`, `#caramos-cc-indicator > box`, `#clock-button label`, `#launcher-6 button` |
 | `patch.*` của Hôm nay | cao: `blocks/style.css` `.applet-box.caramos-today` (`TRAY_MARGIN`); padding: `today/today/style.css` | cao, bo góc: `bar/xfce.css` `#caramos-today-270 button`; padding: `today/today/gtk.css` (tầng người dùng, trên CSS của plugin) |
 | Start đứng cùng ứng dụng (`apps.plate`) | `blocks/style.css`, khi `START_WITH_APPS`: `.applet-box.cinnamenu-json-applet` | `bar/xfce.css`: hộp trong nút, `#caramos-launcher-button > box` (`TILE_TOP`, `TILE_BOTTOM`, bo, màu); `taskbar/blocks/gtk.css` (tầng người dùng) bỏ ô tròn của plugin |
-| Start đứng riêng (vòng 44 px) | `blocks/style.css`, khi `joined and not START_WITH_APPS`: `.applet-box.cinnamenu-json-applet`, `border-radius: 999px` | `shelf/xfce.css`: `box-shadow` quanh ảnh của nút `#caramos-launcher-1`, màu `HOVER` |
+| Start đứng riêng (vòng 44 px) | `blocks/style.css`, khi `joined and not START_WITH_APPS`: `.applet-box.cinnamenu-json-applet`, `border-radius: 999px` | `shelf/xfce.css`: `box-shadow` quanh ảnh của nút `#caramos-launcher-1`, màu `TRAY_HOVER` |
+| Thanh dọc (Unity): ô ứng dụng, Start, vạch, thùng rác | `blocks/style.css` khi `VERT`: ảnh `v-*.svg`, `.applet-box.cinnamenu-json-applet` và `.launcher` (hình ô khi `apps_tile`), `.applet-separator` | `unity/xfce.css`: nút docklike vẽ cùng ảnh (`n.svg`, `h.svg`...), margin âm bù khoảng docklike tự đặt; hộp trong nút Start; vạch ở đáy `#docklike-plugin`; `#launcher-230 button` |
 | Viên ở góc phải | `engine.right_split_css()`: `.panelRight .applet-box` (lề `margin` 2 px, padding 10 px, bo theo `tray_radius`), chữ giờ không padding thừa | `engine.right_split_xfce_css()`: lề tính cả "Cách mép màn hình" của kệ; viên của Control Center `margin-left: -6px` từ viên thứ hai, viên cuối `margin-right: 0`; icon `margin: 0 2px`; Góp ý: viền trong suốt 2 px trái, 4 px phải; đảo tách rời: `engine.isles_help()` |
 | Ba đảo Hyprland | `blocks/block.css` (mỗi vùng một đảo, `INNER`, `OUTER`); đồng hồ giữa: `blocks/style.css` `.panelCenter .applet-box.calendar-cinnamon-org-applet`; chấm: `blocks/style.css` `.workspace-button` | `engine.island_geometry()` lấy chỗ của đảo Cinnamon cho `islands/xfce.css`: đồng hồ giữa `@MC_BUTTON@` (đảo) và `@MC_BUTTON@ > box` (ô sáng); chấm `#caramos-workspaces > box` (đảo) và `taskbar/blocks/gtk.css` `.caramos-ws` (cách nhau 8 px, tầng người dùng) |
 | `patch.*` của thanh trên | `topbar/menubar/style.css` `.panel-top .applet-box`: cao `height - icon - 6` (22 px ở thanh 26 px), bo 6, cách nhau 2 px; ba vùng không lề, không padding (theme CaramOS của kiểu Unity đặt lề 4 px); `.panelLeft` padding 8 px | `topbar/menubar/xfce.css`: cùng các luật của thanh dưới; Control Center và đồng hồ chỉ sáng hộp bên trong, nút không sáng; Start: hộp trong nút `#caramos-launcher-button > box`, ô tròn của plugin tắt ở `topbar/menubar/gtk.css` (tầng người dùng); Góp ý: lề icon 8 px, margin phải 8 px |
@@ -201,8 +204,8 @@ Mỗi dòng: thành phần, Cinnamon vẽ bằng gì, Xfce vẽ bằng gì, toke
 |---|---|---|---|
 | Thanh dưới | panel Cinnamon + `blocks/style.css`, `block.css` | xfce4-panel, panel 1 (+ panel 2 cho phần giữa) | `bar.*` |
 | Thanh trên | panel trên + `topbar/menubar/style.css` | panel trên + `topbar/menubar/xfce.css` | `bar.*` thanh trên |
-| Nút Start | applet `caramos-khe`, Cinnamenu hay menu Windows 11 | `caramos-launcher` (plugin 2.20.0) | `apps.plate` cạnh ứng dụng (Windows); vòng 44 px khi đứng riêng (CaramOS) |
-| Ứng dụng | `grouped-window-list` + ảnh SVG | `docklike` | `apps.*` |
+| Nút Start | applet `caramos-khe`, Cinnamenu hay menu Windows 11 | `caramos-launcher` (plugin 2.20.0) | `apps.plate` cạnh ứng dụng (Windows); vòng 44 px khi đứng riêng (CaramOS); hình ô ứng dụng trên thanh dọc (Unity); quả khế cỡ `start_size()` |
+| Ứng dụng | `grouped-window-list` + ảnh SVG | `docklike`; Unity: cùng ảnh SVG làm nền nút | `apps.*` |
 | Hôm nay | applet `caramos-today` | plugin `caramos-today` (270) | `patch.*`, chữ mục 2 |
 | Icon khay (Lotus, ứng dụng) | `systray`, mỗi icon một `.applet-box` | `systray` (3), mỗi icon một nút | `patch.*`, `tray.icon` |
 | Icon khay kiểu cũ (XEmbed) | như trên | cửa sổ con, không nhận CSS | giới hạn, `docs/system-design.md` |
