@@ -1289,13 +1289,13 @@ DOCK_MIN_ICON = 24
 def dock_fit(icon, width, apps, side, gap):
     """The dock's icon size on a screen width px wide (None: unknown, icon as it is), when the corners take side px each
     (engine.XFCE_DOCK_SIDE) and the dock holds apps buttons: the biggest that keeps the dock clear of the corners, never
-    over icon nor under DOCK_MIN_ICON (what 1366 px with the long clock needs). A button is its icon and
-    gap + 3 px (dock/xfce.css: padding and border); the panel adds 2 × 8 px of padding and 2 px of border, and 8 px
-    stay free each side."""
+    over icon nor under DOCK_MIN_ICON (what 1366 px with the long clock needs). An app every icon + gap px, as on
+    Cinnamon (dock/xfce.css); the shelf adds 8 px at each end and the line before the trash 21 px; 8 px stay free each
+    side."""
     if not width or apps <= 0:
         return icon
-    room = width - 2 * side - 2 * 8 - 18
-    return max(DOCK_MIN_ICON, min(icon, room // apps - gap - 3))
+    room = width - 2 * side - 2 * 8 - 2 * 8 - 21
+    return max(DOCK_MIN_ICON, min(icon, room // apps - gap))
 
 
 def fitted(panels, dock):

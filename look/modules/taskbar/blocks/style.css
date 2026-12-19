@@ -133,6 +133,14 @@
 /*@end@*/
   border-radius: @{ min(PLATE_R, 14) }@px;
 }
+/*@if not VERT@*/
+/* No padding of the theme's round the trash's applet (MacTahoe: 8 px each side): the trash as far after the line as
+   the last app before it (apps_gap / 2 + 10 px, 18 on the macOS Dock), and as far from the bar's end as the first app
+   from its start (QA 20/12: 26 and 24 px beside 18 and 16). Xfce: dock/xfce.css. */
+.panel-@POS@ .applet-box.panel-launchers-cinnamon-org-applet {
+  padding: 0;
+}
+/*@end@*/
 .panel-@POS@ .launcher:hover {
   background-color: @{ APPS_HOVER if PLATES else 'transparent' }@;
   box-shadow: none;

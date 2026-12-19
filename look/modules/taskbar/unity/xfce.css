@@ -122,6 +122,9 @@
   box-shadow: none;
 }
 
+#launcher-230 button:hover image {
+  -gtk-icon-effect: none;  /* as on Cinnamon: no brighter icon (QA 20/12) */
+}
 #launcher-230 button:hover {
   background-color: @APPS_HOVER@;
 }

@@ -1184,7 +1184,7 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     given, sel = sel, legacy_sel(mods, sel, variant)  # Xfce draws the taskbar in blocks as the nearest style before them
     theme = mods["windows"][sel["windows"]["use"]]
     palette, tset = theme["palette"][variant], theme["set"][variant]
-    panels = xfce_layout(mods, sel, pins, xfce_trays(mods, given))
+    panels = xfce_fitted(xfce_layout(mods, sel, pins, xfce_trays(mods, given)), sel, pins)
     strips = xfce_strips(mods, sel, variant, panels)
     parts = [XFCE_DESKTOP_LABELS.format(**XFCE_LABEL_COLOURS[labels or variant])]
     # Cinnamon's bar (blocks_env), for what Xfce draws as it: the tiles behind the apps (and the Start button beside
@@ -1229,6 +1229,12 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # TRAY_ICON: the tray's icon size on the panel that holds it (xfce.write_panels puts it in the systray's
         # icon-size), for its buttons to be as wide as Cinnamon's patch round them.
         has["TRAY_ICON"] = next((p.get("tray", 16) for p in panels if XFCE_ITEMS["tray"] in p["plugins"]), 16)
+        # APPS_SPACING: docklike puts its panel's size / 10 between two apps' buttons (Dock.cpp, gtk_box_set_spacing),
+        # where Cinnamon's buttons touch: the bars' xfce.css take it off each button, an app every icon + gap px.
+        has["APPS_SPACING"] = next((p["size"] // 10 for p in panels if XFCE_ITEMS["tasks"] in p["plugins"]), 4)
+        # TRASH_W: the width of "Thùng rác" (a launcher: xfce4-panel makes it a square as wide as its panel is high),
+        # that the dock's shelf is drawn on under (dock/xfce.css).
+        has["TRASH_W"] = next((p["size"] for p in panels if XFCE_TRASH in p["plugins"]), 0)
         has.update(cinnamon_bar)
         # The window list of "Hiện tên cửa sổ" and its pins: GTK 3 matches the panel's plugins by their names only
         # (launcher-201), never by their kind. QUICK: the pins' selectors, each with a comma after it: every number a pin
@@ -3739,6 +3745,17 @@ XFCE_PINS = {"cinnamon-settings.desktop": "xfce-settings-manager.desktop",
              "org.gnome.Terminal.desktop": "xfce4-terminal.desktop"}
 APP_DIRS = (HOME / ".local/share/applications", pathlib.Path("/usr/local/share/applications"),
             pathlib.Path("/usr/share/applications"), pathlib.Path("/var/lib/flatpak/exports/share/applications"))
+
+
+def xfce_fitted(panels, sel, pins):
+    """The panels as xfce.write_panels() writes them: the dock between a panel in each corner (no top bar) with its
+    icons as small as the screen needs (xfce.fitted), its panel that much lower. compose_xfce() takes its sizes from
+    them: docklike's room between two apps, the width of the trash's square."""
+    if not any(p.get("fit") for p in panels):
+        return panels
+    import xfce
+    return xfce.fitted(panels, {"icon": int(sel["taskbar"].get("icon", 32)), "pins": xfce_pins(pins),
+                                "gap": int(sel["taskbar"].get("gap", 16))})[0]
 
 
 def xfce_pins(pins):

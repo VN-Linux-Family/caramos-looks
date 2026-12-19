@@ -99,6 +99,19 @@ Mỗi cặp so: cao, padding, bo góc, màu, và chỗ trên màn hình. Mép tr
 của hai bản không nhất thiết dày bằng nhau. Rộng và chỗ bắt đầu dọc theo thanh (±2 px) chỉ so khi nội dung bằng
 nhau (±2 px): chữ tiếng Việt trên máy này, tiếng Anh trên máy kia thì chỉ so padding.
 
+Thứ không sáng lên khi trỏ chuột thì `report.py` không ghép được: icon trên Dock của kiểu macOS (không có ô sáng,
+như macOS), ô của thanh dọc lúc nghỉ, icon khay lúc nghỉ. So chỗ của chúng bằng `tools/qa/shift.py`: nó tìm mỗi
+hình của ảnh Cinnamon trên ảnh Xfce và in độ lệch.
+
+```bash
+# Dock ở 1280x800: hàng 726-788, giữa từng icon trên ảnh Cinnamon (đọc từ rest.png hay từ cây actor của Cinnamon)
+tools/qa/shift.py qa/mac-light/cinnamon/rest.png qa/mac-light/xfce/rest.png h 726 788 288 364 440 516 592 668 744 820 896 993
+```
+
+Mỗi dòng: chỗ trên ảnh Cinnamon, độ lệch dọc theo thanh (dương là sang phải trên Xfce), độ lệch ngang qua thanh, sai
+khác còn lại. Sai khác trên 10 là hai bản vẽ khác hình ở đó (icon khác, chú thích): độ lệch khi ấy không có nghĩa.
+B25 đòi mọi icon lệch không quá 1 px.
+
 - Dòng FAIL: khác sai số.
 - Dòng WARN: ô sáng chỉ có ở một bản. Nhìn ảnh lúc nghỉ của hai bản: nếu đó là icon của một ứng dụng chỉ chạy trên
   một máy (ví dụ icon cập nhật), ghi vào báo cáo là khác môi trường. Nếu là một thứ của kiểu bị thiếu, đó là lỗi.
@@ -204,16 +217,23 @@ Cinnamon so với tài liệu:
 - Unity: quả khế và thùng rác sáng rộng 63 px từ sát mép màn hình, bo 6 và 14, cạnh ô ứng dụng 54 px bo 11 (B1,
   B3, B6). Sửa ở PR của vòng này: sáng đúng hình ô.
 - CaramOS cổ điển: chữ đồng hồ cách mép ô sáng 4 px (mọi ô khác 8 px); ô sáng của ứng dụng gần như không thấy, ngả
-  hồng; nút Start không sáng khi trỏ chuột.
+  hồng; nút Start không sáng khi trỏ chuột. Kiểu này không qua CSS của Looks (`docs/system-design.md`, "Kiểu CaramOS
+  cổ điển"): ghi lại, sửa ở repo CaramOS khi chủ dự án đồng ý.
+- macOS: thùng rác cách vạch 26 px, vạch cách ứng dụng cuối 18 px; thùng rác cách đầu phải Dock 24 px, icon đầu cách
+  đầu trái 16 px (theme cho applet thùng rác 8 px mỗi bên). Sửa ở #317 (B25).
 - Windows: nhóm Start và ứng dụng lệch trái 2 px so với giữa màn hình. Sửa ở #316 (B24).
 
 Xfce so với Cinnamon:
 
 - macOS: mỗi ứng dụng trên Dock xa hơn ứng dụng trước 4 px (docklike tự đặt khoảng bằng bề dày panel chia 10, ở
-  Dock 84 px là 8 px). CaramOS: 1 px mỗi ứng dụng.
-- macOS, Unity: icon thùng rác sáng lên khi trỏ chuột (hiệu ứng icon của GTK); Cinnamon không.
+  Dock 84 px là 8 px). CaramOS: 1 px mỗi ứng dụng. Thanh Windows đặt ở trên: 4 px; icon 32 px: 1 px; khối tách
+  rời: 6 px (đo CSS). Vạch trước thùng rác cách ứng dụng cuối 21 px (Cinnamon 18), thùng rác lệch 3 px, và hai
+  hộp nằm cạnh nhau đổ bóng lên nhau: một dải xám hai bên vạch. Sửa ở #317: mọi thứ trên Dock cùng chỗ với Cinnamon
+  (lệch 1 px như nhau, do làm tròn chỗ giữa màn hình).
+- macOS, Unity: icon thùng rác sáng lên khi trỏ chuột (hiệu ứng icon của GTK); Cinnamon không. Sửa ở #317.
 - Windows: nhóm Start và ứng dụng lệch phải 4 px so với giữa màn hình. Sửa ở #316.
 - CaramOS cổ điển: nút Start lệch phải 4 px; ô sáng của ứng dụng là vòng tròn xám, Cinnamon là ô gần như không thấy.
+  Như trên: ngoài Looks.
 
 Không phải lỗi: máy ảo Xfce dùng giao diện tiếng Anh nên chữ của Hôm nay và viên ngày khác máy Cinnamon ("Sunday,
 20 Dec", "Chủ nhật, 20/12"), nên ô sáng của chúng khác bề ngang. Ở kiểu CaramOS trên Cinnamon, chú thích (tooltip)
