@@ -4079,6 +4079,57 @@ def repair():
     return True
 
 
+def current_fonts():
+    """The interface and monospace font names the account's settings hold now: {"font", "mono"} ("" when unset)."""
+    if desktop() == "xfce":
+        import xfce
+        return {"font": xfce.get("xsettings", "/Gtk/FontName") or "",
+                "mono": xfce.get("xsettings", "/Gtk/MonospaceFontName") or "",
+                "title": xfce.get("xfwm4", "/general/title_font") or ""}
+    def gs(schema, key):
+        r = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True, check=False)
+        return r.stdout.strip().strip("'") if r.returncode == 0 else ""
+    return {"font": gs("org.cinnamon.desktop.interface", "font-name"),
+            "mono": gs("org.gnome.desktop.interface", "monospace-font-name"),
+            "title": gs("org.cinnamon.desktop.wm.preferences", "titlebar-font")}
+
+
+def own_value(kind):
+    """What "Như trong cài đặt" keeps, said by name (owner 19/12): kind "font-family", "font-size", "mono-family" or
+    "title-family" (the window titles' font, "Như CaramOS") of
+    the account's own font, the one a look's pick replaced while one is on (apply.follow_font's mark), else the
+    settings' now. "" when it cannot tell."""
+    which, part = {"font-family": ("font", "family"), "font-size": ("font", "size"),
+                   "mono-family": ("mono", "family"), "title-family": ("title", "family")}.get(kind, (None, None))
+    if not which:
+        return ""
+    import apply
+    now = current_fonts().get(which, "")
+    try:
+        mark = json.loads({"font": apply.FONT_MARK, "mono": apply.MONO_MARK}[which].read_text(encoding="utf-8"))
+    except (KeyError, OSError, ValueError):  # the window titles' font: the one the look's window style set, as it is
+        mark = None
+    name = (mark.get("before") or now) if mark and mark.get("wrote") == now else now
+    m = re.match(r"^(.*?)\s+(\d+(?:\.\d+)?)$", name.strip())
+    family, size = (m.group(1), m.group(2)) if m else (name.strip(), "")
+    if family.lower() in FONT_ALIASES:
+        family = fc_family(family)
+    return family if part == "family" else size
+
+
+FONT_ALIASES = {"sans", "sans serif", "sans-serif", "serif", "monospace", "mono"}  # fontconfig's "the default one"
+
+
+def fc_family(name):
+    """The family fontconfig gives for a name ("Monospace": "DejaVu Sans Mono"); the name itself when it cannot tell."""
+    try:
+        r = subprocess.run(["fc-match", "-f", "%{family[0]}", name], capture_output=True, text=True, timeout=5,
+                           check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return name
+    return r.stdout.strip() or name
+
+
 def session():
     """Xfce, at the start of a session (CaramOS's autostart entry): what the extension does when Cinnamon starts. A
     big change still waiting for "Giữ" goes back; else broken bars are built again. Quick when there is nothing to
