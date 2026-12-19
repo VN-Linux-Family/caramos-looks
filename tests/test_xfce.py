@@ -2305,13 +2305,13 @@ def test_the_windows_bar_is_drawn_as_on_cinnamon_on_xfce():
         palette = MODS["windows"][sel["windows"]["use"]]["palette"][variant]
         env = engine.blocks_env(o, {"left": ["today"], "center": ["start", "tasks"], "right": ["tray"]}, palette,
                                 engine.by_variant(MODS["taskbar"]["blocks"].get("vars", {}), variant), variant)
-        assert (int(o["apps_icon"]) + 8, env["T"] - 5, env["PLATE_R"], env["START_WITH_APPS"]) == (32, 34, 6, True)
+        assert (int(o["apps_icon"]) + 8, env["T"] - 6, env["PLATE_R"], env["START_WITH_APPS"]) == (32, 33, 6, True)
         dock = css[css.index("/* The tile as Cinnamon's"):].split("}")[0]
         assert "padding: 0 4px;" in dock  # 24 + 4 + 4 = 32
-        assert "border-width: 5px 2px 9px;" in dock  # 48 - 5 - 9 = 34; 32 + 2 + 2 + docklike's 4 = 40 a step
-        assert "border-radius: 8px / 11px 11px 15px 15px;" in dock  # 6 px once the border is off each corner
+        assert "border-width: 8px 2px 7px;" in dock  # 48 - 8 - 7 = 33; 32 + 2 + 2 + docklike's 4 = 40 a step
+        assert "border-radius: 8px / 14px 14px 13px 13px;" in dock  # 6 px once the border is off each corner
         start = css[css.index("#caramos-launcher-1 #caramos-launcher-button > box {"):].split("}")[0]
-        assert "margin: 5px 0 9px 4px;" in start and "padding: 0 4px;" in start and "border-radius: 6px;" in start
+        assert "margin: 8px 0 7px 4px;" in start and "padding: 0 4px;" in start and "border-radius: 6px;" in start
         assert f"@define-color caramos_bar_line {line};" in css  # Cinnamon's line over its bar, as the screen shows it
         assert "border-top: 1px" not in css[css.index("#XfcePanelWindow {"):].split("}")[0]
         assert "#caramos-cc-indicator > box > image {\n  margin: 0 5px;" in css
@@ -2348,8 +2348,8 @@ def test_the_caramos_shelf_is_drawn_as_on_cinnamon_on_both():
         assert "#launcher-6 button {\n  border-style: solid;\n  border-color: transparent;\n  border-width: 0 4px 0 2px;" in right
         assert "> box > .caramos-cc-chunk:last-child {\n  margin-right: 0;" in right
         dock = css[css.index('/* "Kệ liền": the tile behind an app'):].split("}")[0]
-        assert "padding: 0 4px;" in dock and "border-width: 8px 2px 14px;" in dock  # 56 - 8 - 14 = 34, 4 + 4 of float
-        assert "border-radius: 14px / 20px 20px 26px 26px;" in dock  # 12 px once the border is off each corner
+        assert "padding: 0 4px;" in dock and "border-width: 11px 2px 12px;" in dock  # 56 - 11 - 12 = 33, 4 + 4 of float
+        assert "border-radius: 14px / 23px 23px 24px 24px;" in dock  # 12 px once the border is off each corner
         hover = css[css.index("#docklike-plugin button:hover {"):].split("}")[0].split("background-color: ")[1]
         ring = css[css.index("#caramos-launcher-1 button:checked image {"):].split("}")[0]
         assert f"box-shadow: 0 0 0 6px {hover.strip().rstrip(';')};" in ring  # the apps' colour, not a lighter one
