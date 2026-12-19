@@ -5741,14 +5741,14 @@ def test_the_top_bar_icons_take_their_size():
         assert size == (26, [18, 16, 16, 16, 16, 16]) and xf[0]["size"] == 26, name
         assert xf[0]["icon"] == 16 and xf[0]["tray"] == 16 and "#caramos-cc-indicator image {" not in xcss, name
         assert ".panel-top .caramos-cc-panel-icon" not in css and "-caramos-tray-icon" not in css, name
-        assert "margin: 2px 0;" in css[css.index("topbar: menubar"):], name
+        assert "margin: 2px 1px;" in css[css.index("topbar: menubar"):], name  # 2 px between two patches
     sel, css, size, xf, xcss, look = top()
     assert look["menu"]["menu-icon-size"] == 18 and "scale(1.125)" in xcss
     sel, css, size, xf, xcss, look = top(icon=22)
     assert size == (32, [24, 22, 22, 22, 22, 22])  # 26 px holds 16 px icons: 32 px holds 22 px ones
     assert ".panel-top .caramos-cc-panel-icon {\n  icon-size: 22px;" in css
     bar = css[css.index("topbar: menubar"):].split("/* =====")[0]
-    assert "margin: 2px 0;" in bar  # the hover patch as far from the bar's edges as before
+    assert "margin: 2px 1px;" in bar  # the hover patch as far from the bar's edges as before
     # Cinnamon's tray (systray@cinnamon.org) keeps its icons at 16 px whatever the panel's: the look's extension lifts
     # that to the size the stylesheet names on it.
     assert ".panel-top .systray {\n  -caramos-tray-icon: 22px;" in bar
@@ -5760,7 +5760,7 @@ def test_the_top_bar_icons_take_their_size():
     assert "#caramos-cc-indicator image {\n  -gtk-icon-transform: scale(1.375);\n  margin: 0 3px;" in xcss
     sel, css, size, xf, xcss, look = top(icon=22, height=36)
     assert size[0] == 36  # a bar already high enough keeps its height
-    assert "margin: 4px 0;" in css[css.index("topbar: menubar"):].split("/* =====")[0]
+    assert "margin: 4px 1px;" in css[css.index("topbar: menubar"):].split("/* =====")[0]
     sel, css, size, xf, xcss, look = top(icon=20, style="islands")
     assert {x["icon"] for x in xf} == {20}  # both islands, the tray's too
     sel, css, size, xf, xcss, look = top(icon=22, start_here=False)
@@ -8275,3 +8275,30 @@ def test_as_in_the_settings_says_which_font(tmp_path, monkeypatch):
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     # the drop-down keeps its short words; the row's line under its name and the part's line in the list say the font
     assert "subtitle=in_use_words(o, value) or about" in src and "return own_in_use(o, value) or" in src
+
+
+def test_every_patch_on_a_bar_has_the_bars_shape():
+    """Owner 19-20/12 ("hover hình tròn bên này, hình vuông bên kia"; "xfce PHẢI GIỐNG CINNAMON"): on Cinnamon "Hôm nay"
+    lit the bar's whole height and had more room on its right, the Start button among the apps lit the bar's whole
+    height too, the top bar's patches were square (a rule of its zones, more specific than the 6 px corners) and the
+    Start button there touched the screen's edge. Each now has the shape docs/design-system.md gives it: "Hôm nay" as
+    the tray's items, 8 px either side (on Xfce in gtk.css, above the plugin's own padding); Start as an app's tile;
+    the top bar's patches round, 2 px apart, the first one 8 px off the screen's edge."""
+    p = engine.load_preset("win-light")
+    sel = engine.resolve(MODS, p["modules"], "light")
+    css, gtk = engine.compose(MODS, sel, "light", build=False)[:2]
+    assert ".panel-bottom .applet-box.caramos-today {\n  margin-top: 4px;\n  margin-bottom: 4px;" in css
+    assert ".panel-top .caramos-today { padding: 0 8px; margin-left: 4px; }" in css and "12px 0 8px" not in css
+    assert "caramos-today-button.caramos-cc-today {\n  padding: 0 8px;" in gtk
+    # Start: the tile T = 24 + 2 * 12 - 9 = 39 px in the middle of the 47 px under the bar's line, its top 34 px lit
+    start = css[css.index(".panel-bottom .applet-box.cinnamenu-json-applet,"):]
+    assert start.split("}")[0].endswith("{\n  margin: 4px 0 9px;\n  padding: 0 4px;\n  border-radius: 6px;\n")
+    alone = engine.compose(MODS, engine.resolve(MODS, engine.load_preset("caramos")["modules"], "light"), "light",
+                           build=False)[0]
+    assert "applet-box.cinnamenu-json-applet" not in alone  # Start on its own: a tray item's patch
+    p = engine.load_preset("mac-light")
+    css = engine.compose(MODS, engine.resolve(MODS, p["modules"], "light"), "light", build=False)[0]
+    assert ".panel-top .applet-box {\n  border-radius: 6px;\n  padding: 0 8px;\n  margin: 2px 1px;" in css
+    square = css[css.index("/* Square zones;"):].split("}")[0]
+    assert "border-radius: 0" in square and ".applet-box" not in square.split("*/")[1]
+    assert ".panel-top .panelLeft {\n  padding-left: 8px;" in css

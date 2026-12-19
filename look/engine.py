@@ -1586,6 +1586,8 @@ def blocks_env(o, lay, palette, vars_, variant):
             "TRAY_R": corners(o["tray_radius"]),
             "TRAY_MARGIN": 4 if corners(o["tray_radius"]) <= 8 else max(2, (h - 32) // 2),
             "PLATES": o["apps_active_color"] != NONE, "PLATE_R": corners(o["apps_radius"]),
+            # The Start button in the apps' zone (the Windows look): lit as an app's tile (docs/design-system.md, mục 3)
+            "START_WITH_APPS": any("start" in bs and "apps" in bs for bs in where.values()),
             "FOCUSC": palette["FOCUS"] if o["apps_active_color"] in (AUTO, NONE) else o["apps_active_color"],
             # "Tự động": the accent's pill or arrow; a dot as the running ones (the Dock's and the bar's dots were)
             "MARKC": o["apps_mark_color"] if o["apps_mark_color"] != AUTO else
