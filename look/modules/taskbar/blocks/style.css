@@ -158,6 +158,23 @@
   padding: 0 8px;
 }
 /*@end@*/
+/* "Hôm nay" lit as the tray's items: as tall, as far off the bar's long edges (owner 19-20/12: it lit the bar's whole
+   height on Cinnamon, an inset patch on Xfce). Its padding: today/today/style.css. */
+.panel-@POS@ .applet-box.caramos-today {
+  margin-top: @TRAY_MARGIN@px;
+  margin-bottom: @TRAY_MARGIN@px;
+}
+/*@if START_WITH_APPS and not VERT@*/
+/* The Start button among the apps (the Windows look): lit as an app's tile, h-h.svg (owner 20/12, "xfce PHẢI GIỐNG
+   CINNAMON": it lit the bar's whole height). The tile, T px, in the middle of the bar under its line; its patch the
+   tile's top T - 5 px, the running app's mark under it; 4 px either side of the icon. */
+.panel-@POS@ .applet-box.cinnamenu-json-applet,
+.panel-@POS@ .applet-box.menu-cinnamon-org-applet {
+  margin: @{ (H - (0 if BLINE == 'none' else 1) - T) // 2 }@px 0 @{ H - (0 if BLINE == 'none' else 1) - (H - (0 if BLINE == 'none' else 1) - T) // 2 - (T - 5) }@px;
+  padding: 0 4px;
+  border-radius: @{ min(PLATE_R, (T - 5) // 2) }@px;
+}
+/*@end@*/
 /*@if tray_pill_color != 'none'@*/
 .panel-@POS@ .applet-box.caramos-pill {
   background-color: @{ rgba(auto(tray_pill_color, PILL_PALE if light(TRAY_REF) else PILL_DEEP), PILL_PALE_ALPHA if light(TRAY_REF) else PILL_DEEP_ALPHA) }@;

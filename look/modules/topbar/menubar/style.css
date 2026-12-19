@@ -10,6 +10,13 @@
 .panel-top .panelRight .applet-box {
   background-color: transparent;
   box-shadow: none;
+}
+/* Square zones; the applets' patches keep their 6 px corners (.panel-top .applet-box): this rule, more specific, made
+   every patch of the top bar square on Cinnamon, round on Xfce (docs/design-system.md, mục 3). */
+.panel-top .panelLeft,
+.panel-top .panelCenter,
+.panel-top .panelRight,
+.panel-top .grouped-window-list-box {
   border-radius: 0;
 }
 
@@ -48,6 +55,13 @@
   padding: 0 @{ height // 4 }@px;
 }
 /*@end@*/
+/*@if style != 'islands'@*/
+/* The first patch (the Start button) off the screen's left edge as the last one is off its right (owner 20/12, "xfce PHẢI
+   GIỐNG CINNAMON": it touched the edge on Cinnamon, not on Xfce). */
+.panel-top .panelLeft {
+  padding-left: 8px;
+}
+/*@end@*/
 /*@if style == 'floating' or (style == 'strip' and (gap or corners))@*/
 /* "Một dải nổi": the strip is a picture (strip.svg: fill, hairline, soft shadow), cut in nine, inside a see-through
    border of @gap@ px, as the Windows bar floats; 85 % opaque when the strip's own would be all see-through. "Một dải
@@ -79,7 +93,7 @@
 .panel-top .applet-box {
   border-radius: 6px;
   padding: 0 8px;
-  margin: @{ max(1, (height - icon - 6) // 2) }@px 0;
+  margin: @{ max(1, (height - icon - 6) // 2) }@px 1px;  /* 2 px between two patches, as on the taskbar and Xfce */
 }
 /* The colour too: MacTahoe's .applet-box:checked:hover, as specific as the plain rule, is white on this light bar. */
 .panel-top .applet-box:hover,
