@@ -7,7 +7,7 @@ liệu khác:
 - `docs/acceptance.md`: tiêu chí đo được cho từng thành phần, từng trạng thái.
 - `docs/qa.md`: cách kiểm, bằng công cụ trong `tools/qa/`.
 
-Viết ngày 20/12/2026, đối chiếu với `main` ở f3b92b6 (sau PR #310).
+Viết ngày 20/12/2026, đối chiếu với `main` ở ff355fc (sau PR #314, vòng soát 2).
 
 ## 1. Luật gốc
 
@@ -61,6 +61,7 @@ của thanh trong `blocks_env()` và `blocks_zones()`:
 | `PLATE_R` | bo góc tấm sau icon ứng dụng | `apps_radius` |
 | `BAR_R` | bo góc cả thanh | `min(bar_radius, H // 2)` |
 | `INNER`, `OUTER` | lề trong và ngoài của một đảo | `min(4, max(1, pad - 4))`; ngoài: `float` khi đảo tách rời |
+| `TRAY_HOVER`, `APPS_HOVER` | màu ô sáng khi trỏ chuột trên khay, trên ứng dụng | `hover_on()`: `HOVER` của theme, trừ khi khối tối trong chế độ sáng hay khối sáng trong chế độ tối |
 
 Ô sáng của ứng dụng là ảnh SVG (`h-h.svg`, `h-f.svg`...): rộng `apps_icon + 8`, cao `T - 6`, ở giữa ô (cách mép trên
 và dưới của ô 3 px), nên icon ở giữa tấm và ở giữa thanh; dấu ứng dụng đang mở nằm trong 3 px dưới tấm. Ô sáng của
@@ -119,7 +120,7 @@ CSS riêng của plugin đã biết:
 | Plugin | Đặt gì, ở tầng ứng dụng | Looks làm gì |
 |---|---|---|
 | systray (`sn-button.c`, xfce4-panel 4.18) | `#sn-button { padding: 0; border-width: 0 }` | `min-width` = icon + 16 |
-| `caramos-launcher` (`ln-plugin.c`) | ô tròn 999px, `padding: 4px`, `background-clip: content-box`, màu trỏ chuột riêng | Start cạnh ứng dụng: tầng người dùng bỏ padding và nền của nút (`taskbar/blocks/gtk.css`); tầng theme thắp hộp bên trong nút thành tấm như ứng dụng (`bar/xfce.css`). Start đứng riêng ở đầu kệ: vòng `box-shadow` 4 px quanh ảnh, màu `HOVER` (`shelf/xfce.css`). Start trên thanh trên: chưa đổi (mục 5) |
+| `caramos-launcher` (`ln-plugin.c`) | ô tròn 999px, `padding: 4px`, `background-clip: content-box`, màu trỏ chuột riêng | Start cạnh ứng dụng: tầng người dùng bỏ padding và nền của nút (`taskbar/blocks/gtk.css`); tầng theme thắp hộp bên trong nút thành tấm như ứng dụng (`bar/xfce.css`). Start đứng riêng ở đầu kệ: vòng `box-shadow` 4 px quanh ảnh, màu `TRAY_HOVER`. Thanh trên (macOS): `topbar/menubar/gtk.css` và hộp trong nút. Thanh dọc (Unity): như cạnh ứng dụng, hộp trong nút sáng hình ô ứng dụng (`unity/xfce.css`) (`shelf/xfce.css`). Start trên thanh trên: chưa đổi (mục 5) |
 | xfce4-panel 4.18 (`panel-base-window.c`), panel không tự tô nền (`background-style` 0) | `.xfce4-panel.background { border-style: …; border-width: 1px; border-color: shade(<màu nền>, 0.7) }`: đường kẻ 1 px ở cạnh không sát mép màn hình, tối hơn nền 30 % kể cả ở chế độ tối | màu đường kẻ ở tầng người dùng: `#XfcePanelWindow { border-top-color: @caramos_bar_line }` (`taskbar/blocks/gtk.css`); panel tự tô nền (style 1, như panel ở giữa của kiểu Windows) thì không có đường kẻ |
 | `caramos-today` (`style.css` của plugin) | `padding: 0 12px 0 8px` | `today/today/gtk.css` ở tầng người dùng |
 
@@ -145,7 +146,8 @@ Một token là một giá trị người dùng nhìn thấy: chiều cao ô sá
 1. **Tính một lần, trong engine.** Từ lựa chọn của kiểu. Ví dụ `TRAY_MARGIN`, `PLATE_R`.
 2. **Đưa cùng giá trị cho mọi đầu ra.** Mẫu Cinnamon, mẫu Xfce, ảnh SVG. `compose_xfce()` gọi `blocks_env()` của
    thanh tác vụ và đưa cho mẫu Xfce: `APPS_R` (bo của tấm), `START_WITH_APPS`, `TILE_H`, `TILE_W`, `TILE_TOP`,
-   `TILE_BOTTOM` (tấm và chỗ của nó), `BAR_H`, `BAR_LINE` (đường kẻ đã trộn trên màu thanh). Còn lại các ô sáng của
+   `TILE_BOTTOM` (tấm và chỗ của nó), `BAR_H`, `BAR_LINE` (đường kẻ đã trộn trên màu thanh), `TRAY_R`,
+   `TRAY_HOVER`, `APPS_HOVER`, các giá trị của `island_geometry()`, và `START_SIZE` (`start_size()`). Còn lại các ô sáng của
    khay: mẫu Xfce còn viết `4 + float` thay cho `TRAY_MARGIN`. Test so CSS của hai bản giữ chúng bằng nhau cho tới
    khi chuyển xong.
 3. **Mẫu chỉ được đổi giá trị để hợp với bộ công cụ của nó**, và ghi chú vì sao. Ví dụ: xfce4-panel cấp chỗ cho
@@ -178,10 +180,10 @@ Những chỗ Xfce chưa làm được như Cinnamon. Ngoài danh sách này, m�
 | X1 | Icon khay kiểu cũ (XEmbed, ví dụ một số ứng dụng Java, Wine) | Là cửa sổ con (socket) của plugin systray: CSS không vào được bên trong, ô sáng và khoảng cách của chúng do plugin quyết | Icon StatusNotifier (Lotus, hầu hết ứng dụng ngày nay) là nút GTK, nhận đủ luật. Icon XEmbed đứng trước các nút đó, cách 8 px |
 | X2 | Vùng giữa của thanh | xfce4-panel không có vùng giữa | Kiểu Windows: panel thứ hai trong suốt ở giữa, luôn nổi trên thanh (`keep_middle_above`). Dải liền "Ở giữa": giữa phần trống bên trái khay (`xfce_layout`) |
 | X3 | Dải nổi, góc bo của cả thanh | GTK 3 không có `border-image` như St của Cinnamon | Panel vẽ ảnh của dải trải hết bề ngang (`xfce_strips`), plugin ở cửa sổ riêng nhận phần ảnh của chúng (`XFCE_STRIP_UNDER`) |
-| X4 | Dấu ứng dụng đang mở | docklike tự vẽ dấu (cairo), CSS chỉ đổi màu và phía | Ô sáng là nền của nút, cắt bằng viền trong suốt (`background-clip: padding-box`) |
+| X4 | Dấu ứng dụng đang mở | docklike tự vẽ dấu (cairo), CSS chỉ đổi màu và phía | Ô sáng là nền của nút, cắt bằng viền trong suốt (`background-clip: padding-box`). Unity: nền nút là chính ảnh của Cinnamon (mũi tên vẽ trong ảnh), docklike không vẽ dấu (`indicator: none` trong `module.json` của `unity`) |
 | X5 | Menu Start | Không có Cinnamenu trên Xfce | Bảng ứng dụng C của xfce4-caramos-plugin (`caramos-launcher`): lưới, danh sách, kiểu Windows 11; Whisker chỉ cho CaramOS cổ điển |
 | X6 | Chữ đậm trong plugin C | Plugin đặt phông ở tầng dự phòng (`css-fallback`, từ plugin 2.17.0) | Look đặt `font-weight` ở tầng theme; plugin cũ hơn 2.17.0 vẫn giữ chữ đậm của nó |
-| X7 | Khoảng cách giữa icon ứng dụng | Cinnamon tính bề ngang nút trong JavaScript (`-caramos-gap`) | Xfce đổi padding của nút docklike |
+| X7 | Khoảng cách giữa icon ứng dụng | Cinnamon tính bề ngang nút trong JavaScript (`-caramos-gap`). Docklike đặt khoảng giữa hai nút bằng bề dày panel chia 10 (`gtk_box_set_spacing`), CSS không đổi được | Xfce đổi padding của nút docklike. Thanh dọc Unity: margin âm của nút (`-3px` ở panel 64 px) bù khoảng đó, mỗi ô cách ô sau 58 px như Cinnamon |
 | X8 | Góp ý và hỗ trợ | Nút của launcher xfce4-panel không hẹp hơn một ô vuông bằng bề dày panel (plugin xin cỡ đó, `launcher_plugin_size_changed`), và xfce4-panel cho nút của panel padding 1 px ở tầng ứng dụng, nên padding của theme không có tác dụng. Margin của nút và lề của icon thì có: chúng làm nút rộng ra, không hẹp đi (đo 20/12) | Ô sáng vẽ bên trong một viền trong suốt (`background-clip: padding-box`). Kiểu CaramOS: viền 2 px trái, 4 px phải, ô sáng 40 px đúng chỗ của Cinnamon. Kiểu Windows: nút rộng 48 px, ô Góp ý của Cinnamon chiếm 36 px (34 và lề 2): 12 px thừa phải nằm ở đâu đó. Ô sáng 34 px ở giữa nút: cách đồng hồ 8 px thay vì 2 px, cả nhóm bên phải lệch trái 9 đến 15 px so với Cinnamon. Thanh trên 26 px: lề icon 8 px và margin phải 8 px dựng đúng ô 34 px của Cinnamon (đo 20/12, trước đó 22 px). Đảo tách rời (Hyprland): nút cần rộng hơn ô vuông, nên lề của icon (7 px) và margin của nút (4 px trái, 18 px phải) dựng đúng viên 40 px của Cinnamon ở 1222–1262 (`isles_help`) |
 | X9 | Nút Start (mọi thanh) | CSS của plugin `caramos-launcher` ở tầng ứng dụng vẽ ô tròn quanh icon, padding 4 px | `gtk.css` của module (tầng người dùng) tắt ô tròn đó, theme vẽ ô sáng lên hộp trong nút (`#caramos-launcher-button > box`): cạnh ứng dụng (Windows, `taskbar/blocks/gtk.css`), trên thanh trên (macOS, `topbar/menubar/gtk.css`: 34 × 22 px như Cinnamon, đo 20/12). Start đứng riêng ở đầu kệ (CaramOS: vòng 44 px) vẽ bằng `box-shadow` quanh ảnh |
 | X10 | Icon mạng, âm lượng của Control Center | Plugin vẽ icon 16 px cố định (`cc-indicator.c`, `cc_icon_new (…, 16, …)`); Cinnamon kiểu CaramOS dùng 18 px | Mỗi icon trong hộp 20 px như Cinnamon (lề 2 px), nên viên cùng bề ngang và cùng chỗ; icon nhỏ hơn 2 px. Sửa thật: plugin trong repo CaramOS |

@@ -4,9 +4,11 @@
      (n.svg, h.svg...: blocks' v-*.svg under the style's option names), the running and focused arrows in it (docklike
      draws none: module.json). docklike puts the panel's size / 10 px between two buttons; their margins take that
      off, one tile as far from the next as on Cinnamon;
-   - the Start button: the khế as big as the apps' icons (engine.start_size), lit 63 x 54 px, 4 px below the top bar,
-     as Cinnamon's applet; its own round patch is off at the user's level (taskbar/blocks/gtk.css);
-   - the trash: at the end of the apps (engine.xfce_layout), after a thin line, lit as Cinnamon's launcher. */
+   - the Start button: the khế as big as the apps' icons (engine.start_size), 4 px below the top bar, as Cinnamon's
+     applet; its own round patch is off at the user's level (taskbar/blocks/gtk.css);
+   - the trash: at the end of the apps (engine.xfce_layout), after a thin line;
+   - both lit as Cinnamon lights them: with tiles, in the apps' tile's shape (54 x 54 px, 11 px round at 48 px, 5 px
+     off the screen's edge: taskbar/blocks/style.css). */
 /*@if HAS_START@*/
 /* As specific as engine.XFCE_BELOW_TOP's rule after it, whose margin puts the button below the top bar. */
 #whiskermenu-1 button,
@@ -31,10 +33,10 @@
 
 #whiskermenu-1 button,
 #caramos-launcher-1 #caramos-launcher-button > box {
-  margin: 4px 1px @{ (icon + 16) - 4 - (icon + 6) }@px 0;
-  /* as wide as the bar, 1 px off its edge: the picture's place (START_ICON) in its middle */
-  padding: 3px @{ (icon + 15 - START_ICON) - (icon + 15 - START_ICON) // 2 }@px 3px @{ (icon + 15 - START_ICON) // 2 }@px;
-  border-radius: @{ min(TRAY_R, 16) }@px;
+  margin: 4px @{ 5 if tile else 1 }@px @{ (icon + 16) - 4 - (icon + 6) }@px @{ 5 if tile else 0 }@px;
+  /* the picture's place (START_ICON) in the middle: the tile's 54 px, else the bar's width 1 px off its edge */
+  padding: 3px @{ ((icon + 6) if tile else (icon + 15)) - START_ICON - (((icon + 6) if tile else (icon + 15)) - START_ICON) // 2 }@px 3px @{ (((icon + 6) if tile else (icon + 15)) - START_ICON) // 2 }@px;
+  border-radius: @{ round((icon + 6) * 0.2) if tile else min(TRAY_R, 16) }@px;
 }
 
 #whiskermenu-1 button:hover,
@@ -99,15 +101,21 @@
 }
 /*@if HAS_TRASH@*/
 
-/* The trash lit as Cinnamon's launcher, 63 x 58 px, 14 px round, 26 px below the last tile's button (the separator's
-   and the applets' margins there). xfce4-panel gives the launcher's button 1 px of padding at the application's
-   priority: the see-through border makes the rest. */
+/* The trash lit as Cinnamon's launcher, 26 px below the last tile's button (the separator's and the applets' margins
+   there): with tiles in the tile's shape, else 63 x 58 px, 14 px round. xfce4-panel gives the launcher's button 1 px
+   of padding at the application's priority: the see-through border makes the rest. */
 #launcher-230 button {
+/*@if tile@*/
+  margin: @{ 26 - 11 + max(0, gap // 2 - 3) }@px 5px 0 5px;
+  border: 2px solid transparent;
+  border-radius: @{ round((icon + 6) * 0.2) }@px;
+/*@else@*/
   margin: @{ 26 - 11 }@px 1px 0 0;
-  min-width: 0;
-  min-height: 0;
   border: @{ gap // 2 - 1 }@px solid transparent;
   border-radius: 14px;
+/*@end@*/
+  min-width: 0;
+  min-height: 0;
   background-clip: border-box;  /* the theme's padding-box left the see-through border unlit */
   background-color: transparent;
   background-image: none;
