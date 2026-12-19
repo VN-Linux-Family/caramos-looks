@@ -50,7 +50,7 @@
 #caramos-launcher-1 button:hover,
 #whiskermenu-1 button:checked,
 #caramos-launcher-1 button:checked {
-  background-color: @HOVER@;
+  background-color: @APPS_HOVER@;
 }
 /*@end@*/
 
@@ -97,12 +97,12 @@
 #caramos-launcher-1 #caramos-launcher-button:hover > box,
 #caramos-launcher-1 #caramos-launcher-button:active > box,
 #caramos-launcher-1 #caramos-launcher-button:checked > box {
-  background-color: @HOVER@;
+  background-color: @APPS_HOVER@;
 }
 /*@end@*/
 
 #docklike-plugin button:hover {
-  background-color: @HOVER@;
+  background-color: @APPS_HOVER@;
 }
 
 #docklike-plugin button.active_group {
@@ -110,7 +110,7 @@
 }
 
 #docklike-plugin button.active_group:hover {
-  background-color: @HOVER@;
+  background-color: @APPS_HOVER@;
 }
 
 /*@if HAS_TASKLIST@*/
@@ -130,7 +130,7 @@
 }
 
 @QUICK_HOVER@#tasklist-200 button:hover {
-  background-color: @HOVER@;
+  background-color: @APPS_HOVER@;
 }
 
 #tasklist-200 button:checked {
@@ -138,7 +138,7 @@
 }
 
 #tasklist-200 button:checked:hover {
-  background-color: @HOVER@;
+  background-color: @APPS_HOVER@;
 }
 
 #tasklist-200 button label {
@@ -193,7 +193,7 @@
 
 #launcher-6 button:hover,
 #systray-3 button:hover {
-  background-color: @HOVER@;
+  background-color: @TRAY_HOVER@;
 }
 /*@end@*/
 
@@ -222,7 +222,7 @@
 #caramos-cc-indicator:active > box,
 #clock-button:hover label,
 #clock-button:checked label {
-  background-color: @HOVER@;
+  background-color: @TRAY_HOVER@;
 }
 
 #caramos-cc-indicator image,
@@ -259,7 +259,7 @@
 
 #caramos-show-desktop:hover {
   border-left-color: @LINE@;
-  background-color: @HOVER@;
+  background-color: @TRAY_HOVER@;
 }
 /*@if HAS_MIDDLE_CLOCK@*/
 
@@ -276,7 +276,7 @@
 
 @MC_BUTTON@:hover,
 @MC_BUTTON@:checked {
-  background-color: @HOVER@;
+  background-color: @TRAY_HOVER@;
 }
 
 @MC_LABEL@ {

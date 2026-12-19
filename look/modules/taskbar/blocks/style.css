@@ -134,12 +134,13 @@
   border-radius: @{ min(PLATE_R, 14) }@px;
 }
 .panel-@POS@ .launcher:hover {
-  background-color: @{ HOVER if PLATES else 'transparent' }@;
+  background-color: @{ APPS_HOVER if PLATES else 'transparent' }@;
   box-shadow: none;
 }
 /*@end@*/
 
-/* The tray: its applets, and the date and status pills (their applets add .caramos-pill). */
+/* The tray: its applets, and the date and status pills (their applets add .caramos-pill). Lit in the theme's hover
+   colour as the bar's own colour takes it (engine.hover_on, TRAY_HOVER and APPS_HOVER; Xfce the same). */
 .panel-@POS@ .applet-box {
   border-radius: @{ min(TRAY_R, 16) }@px;
 }
@@ -147,7 +148,7 @@
 .panel-@POS@ .applet-box:checked,
 .panel-@POS@ .systray .applet-box:hover,
 .panel-@POS@ .systray .applet-box:checked {
-  background-color: @HOVER@;
+  background-color: @TRAY_HOVER@;
   background-image: none;
   border-radius: @{ min(TRAY_R, 16) }@px;
   box-shadow: none;

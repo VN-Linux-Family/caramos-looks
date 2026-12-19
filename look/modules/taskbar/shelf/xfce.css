@@ -4,7 +4,7 @@
 /*@if style == 'islands'@*/
 @define-color caramos_island @{ rgba(color, 1 - transparency / 100) }@;
 @define-color caramos_island_ring @{ LINE if border == 'hairline' or (border == 'auto' and style == 'islands') else ACCENT if border == 'accent' else border_color if border == 'custom' else 'transparent' }@;
-@define-color caramos_island_hover @HOVER@;
+@define-color caramos_island_hover @TRAY_HOVER@;
 @define-color caramos_island_fg @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
 /*@else@*/
 /*@if STRIP@*/
@@ -100,7 +100,7 @@
 /* The ring in the colour of every other patch on the bar (the apps', the tray's), as Cinnamon's circle. */
 #caramos-launcher-1 button:hover image,
 #caramos-launcher-1 button:checked image {
-  box-shadow: 0 0 0 @{ 4 + (36 - icon) // 2 }@px @HOVER@;
+  box-shadow: 0 0 0 @{ 4 + (36 - icon) // 2 }@px @TRAY_HOVER@;
 }
 
 /* The apps: a 40 px plate under the one in front, a patch when pointed at; docklike draws the marks (an orange bar
@@ -121,7 +121,7 @@
 }
 
 #docklike-plugin button:hover {
-  background-color: @HOVER@;
+  background-color: @APPS_HOVER@;
 }
 
 #docklike-plugin button.active_group,
@@ -162,7 +162,7 @@
 
 #launcher-6 button:hover,
 #systray-3 button:hover {
-  background-color: @HOVER@;
+  background-color: @TRAY_HOVER@;
 }
 
 #launcher-6 button image {
