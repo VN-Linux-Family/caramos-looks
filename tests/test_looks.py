@@ -6638,7 +6638,7 @@ def test_nemo_desktop_starts_again_only_for_its_own_rules():
         assert css["light"] == css["dark"], pid
         sel = engine.for_mode(engine.resolve(mods, p["modules"], "light"), "light")
         tones = [apply.desktop_css(engine.compose(mods, sel, "light", build=False, labels=t)[1]) for t in ("light", "dark")]
-        assert tones[0] != tones[1], pid  # another wallpaper tone: its labels change, it starts again
+        assert tones[0] == tones[1], pid  # white over any picture since 19/12 (as macOS): no start again
     assert apply.desktop_css("/* a, b */ .caramos-cc-card, .dark .caramos-cc-x { color: red; } label { color: blue; }"
                              ).strip() == "label { color: blue; }"
     assert apply.desktop_css(".caramos-cc-card, label { color: red; }") == ".caramos-cc-card, label { color: red; }"
@@ -8149,3 +8149,16 @@ def test_the_caramos_look_is_like_chromeos():
     assert " 28 28 28 28;" in wide  # 32 on a 48 px bar: 24, half of it
     ext = (LOOK / "extension/caramos-look@caramos/extension.js").read_text(encoding="utf-8")
     assert "menu.connect('open-state-changed', (m, open) => { if (open) spin(applet); })" in ext
+
+
+def test_the_desktop_labels_are_white_as_on_macos():
+    """Owner 19/12 ("làm như macOS"): the names under the desktop's icons are white with a dark shadow over any picture,
+    and a picked one sits in a rounded box of the accent colour, on Cinnamon (Nemo) and Xfce (xfdesktop) alike."""
+    for tone in ("light", "dark"):
+        rule = engine.DESKTOP_LABELS[tone]
+        assert "color: #ffffff;" in rule and "rgba(0, 0, 0, 0.9)" in rule
+        assert ".nemo-desktop.nemo-canvas-item:selected {" in rule and "border-radius: 6px;" in rule
+        xfce = engine.XFCE_DESKTOP_LABELS.format(**engine.XFCE_LABEL_COLOURS[tone])
+        label = xfce[xfce.index("XfdesktopIconView.view.label {"):]
+        assert "color: #ffffff;" in label[:label.index("}")]
+        assert "border-radius: 6px;" in xfce[:xfce.index("XfdesktopIconView.view:active")]
