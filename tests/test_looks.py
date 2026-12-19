@@ -8058,3 +8058,38 @@ def test_the_hyprland_look():
     assert "margin-bottom: @{ INNER + OUTER }@px;" in block
     bar = (ROOT / "look/modules/taskbar/blocks/style.css").read_text(encoding="utf-8")
     assert "/*@if not joined and float and not VERT@*/" in bar
+
+
+def test_the_macos_tray_draws_solid_icons(tmp_path, monkeypatch):
+    """Owner 19/12: the macOS look's tray (Wi-Fi, sound, battery, the question mark) drew MacTahoe's thin outlines,
+    thinner and paler than the Windows and Hyprland looks' and than macOS's own. In the account's MacTahoe sets the
+    tray's symbolic status icons move aside (status-thin, which no Directories line names), so CaramOS's solid ones
+    (Tela-circle, which the sets inherit) draw them; the sets' other icons stay. Once; any other set untouched."""
+    import apply
+    user = tmp_path / "icons"
+    for v in ("light", "dark"):
+        for d in ("16", "symbolic"):
+            (user / f"caramos-mactahoe-{v}/status/{d}").mkdir(parents=True)
+        for name in ("network-wireless-signal-good-symbolic", "battery-full-charging-symbolic",
+                     "audio-volume-muted-symbolic", "dialog-question-symbolic", "avatar-default-symbolic",
+                     "network-wireless-signal-good", "flameshot-tray"):
+            (user / f"caramos-mactahoe-{v}/status/symbolic/{name}.svg").write_text("<svg/>")
+        (user / f"caramos-mactahoe-{v}/status/16/audio-volume-high-symbolic.svg").write_text("<svg/>")
+    (user / "Tela-circle-light/status/symbolic").mkdir(parents=True)
+    (user / "Tela-circle-light/status/symbolic/battery-full-symbolic.svg").write_text("<svg/>")
+    monkeypatch.setattr(apply, "USER_ICONS", user)
+    monkeypatch.setattr(apply, "icon_cache_again", lambda d: None)
+    reloads = []
+    monkeypatch.setattr(apply, "icons_reload", lambda: reloads.append(1))
+    monkeypatch.setattr(apply, "LIVE", True)
+    moved = apply.mac_solid_tray()
+    status = user / "caramos-mactahoe-light/status"
+    assert sorted(p.name for p in (status / "symbolic").iterdir()) == [
+        "avatar-default-symbolic.svg", "flameshot-tray.svg", "network-wireless-signal-good.svg"]
+    assert not (status / "16/audio-volume-high-symbolic.svg").exists()
+    assert (status.parent / "status-thin/16/audio-volume-high-symbolic.svg").exists()
+    assert (status.parent / "status-thin/symbolic/dialog-question-symbolic.svg").exists()
+    assert moved == 10 and apply.mac_solid_tray() == 0 and reloads == [1]  # Cinnamon looks them up again, once
+    assert (user / "Tela-circle-light/status/symbolic/battery-full-symbolic.svg").exists()
+    src = (LOOK / "engine.py").read_text(encoding="utf-8")
+    assert src.count("apply.mac_solid_tray()") == 3  # Xfce, Cinnamon, and the login's refresh
