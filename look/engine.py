@@ -1197,11 +1197,14 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
                     "TILE_BOTTOM": 9, "BAR_LINE": None}
     if benv:
         bl = 0 if benv["BLINE"] == "none" else 1  # Cinnamon's line is inside its bar, Xfce's above its plugins
-        top = (benv["H"] - bl - benv["T"]) // 2 + bl
+        # Xfce's panel of a joined bar is the bar and its "Cách mép màn hình" above and below (the shelf's and the
+        # Windows bar's height in their module.json): the tiles sit that much further from the panel's sides.
+        edge = int(given["taskbar"].get("float", 0)) if given["taskbar"].get("joined") else 0
+        top = (benv["H"] - bl - benv["T"]) // 2 + bl + edge
         bar = Expr.rgba(benv["BAR"], benv["BALPHA"])
         cinnamon_bar = {"APPS_R": benv["PLATE_R"], "START_WITH_APPS": benv["START_WITH_APPS"], "TILE_H": benv["T"] - 5,
                         "BAR_H": benv["H"], "TILE_W": int(given["taskbar"]["apps_icon"]) + 8, "TILE_TOP": top,
-                        "TILE_BOTTOM": benv["H"] - top - (benv["T"] - 5),
+                        "TILE_BOTTOM": benv["H"] + 2 * edge - top - (benv["T"] - 5),
                         "BAR_LINE": bar if not bl else over_colour(benv["BLINE"], bar)}
     for slot in SLOTS:
         m = mods[slot][sel[slot]["use"]]
@@ -2627,7 +2630,10 @@ def pill_tones(m, o, variant):
         height = int(o.get("icon", 24)) + 2 * int(o["pad"])
     else:
         height = int(o["height"]) if "height" in o else int(o.get("icon", 32)) + 16
-    return pill, hover, max(2, (height - min(32, height - 8)) // 2)
+    # Xfce's panel of the shelf and of the Windows bar is the bar and its "Cách mép màn hình" above and below (their
+    # module.json): the pills that much further from the panel's sides, as tall as on Cinnamon (32 px, not 40).
+    edge = int(o.get("float", 0)) if o.get("style") == "shelf" or "pad" in o else 0
+    return pill, hover, max(2, (height - min(32, height - 8)) // 2) + edge
 
 
 def right_split_css(mods, sel, variant):
@@ -2647,7 +2653,7 @@ def right_split_css(mods, sel, variant):
 }}
 {p} .panelRight .applet-box,
 {p} .panelRight .applet-box.caramos-pill {{
-  margin: {margin}px 0;
+  margin: {margin}px 2px;  /* 4 px between two pills, the tray's icons too, as on Xfce (the zone's spacing did not) */
   padding: 0 10px;
   border-radius: 999px;
   background-color: {pill};
@@ -2657,6 +2663,11 @@ def right_split_css(mods, sel, variant):
 {p} .panelRight .applet-box.caramos-pill:hover,
 {p} .panelRight .applet-box.caramos-pill:checked {{
   background-color: {hover};
+}}
+/* The time's own space before the icons (the Control Center's one button) is no use in a pill of its own: it was 10 px
+   from the pill's left and 16 from its right. */
+{p} .caramos-cc-chunk .caramos-cc-panel-time {{
+  padding-right: 0;
 }}
 {p} .panelRight .applet-box.caramos-cc-panel-button,
 {p} .panelRight .applet-box.caramos-cc-panel-button:hover,
@@ -2739,6 +2750,30 @@ def right_split_xfce_css(mods, sel, variant):
 }}
 #systray-3 button image {{
   -gtk-icon-transform: scale(0.8);
+}}
+/* As on Cinnamon (right_split_css): each status icon in a box 2 px wider than it on both sides (Cinnamon's 18 px icon
+   in its 20 px box; the plugin's are 16 px), Feedback & Help 40 px wide. xfce4-panel makes the launcher's button
+   the panel's height less 10 px wide whatever its padding (46 px on the CaramOS look's 56 px panel, seen on the VM):
+   a see-through border at its sides, the patch inside it. */
+#caramos-cc-indicator .caramos-cc-chunk .caramos-cc-panel-icon {{
+  margin: 0 2px;
+}}
+/* The plugin keeps 8 px between its pills (its box's spacing, which GTK 3 takes from no CSS): 4 px as between all the
+   others, as on Cinnamon (12 with their margins, seen on the VM). */
+#caramos-cc-indicator > box > .caramos-cc-chunk + .caramos-cc-chunk {{
+  margin-left: -6px;
+}}
+/* Its last pill 4 px from Feedback & Help's, as on Cinnamon: the launcher's patch starts 2 px into its button. */
+#caramos-cc-indicator > box > .caramos-cc-chunk:last-child {{
+  margin-right: 0;
+}}
+/* Feedback & Help's patch 12 px from the screen's edge as Cinnamon's last pill: 4 px of see-through border at the
+   button's right end (the button 8 px from the screen's edge), the rest at its left. */
+#launcher-6 button {{
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0 {min(4, max(0, 2 * margin - 18))}px 0 {max(0, 2 * margin - 18 - min(4, max(0, 2 * margin - 18)))}px;
+  background-clip: padding-box;
 }}
 #clock-button,
 #clock-button:hover,

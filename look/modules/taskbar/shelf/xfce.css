@@ -92,14 +92,15 @@
 /*@end@*/
 
 #caramos-launcher-1 button image {
-  margin: 7px 8px;
+  margin: 7px 8px 7px 5px;  /* the khế 9 px from the bar's end, as on Cinnamon */
   padding: 0;
   border-radius: 999px;
 }
 
+/* The ring in the colour of every other patch on the bar (the apps', the tray's), as Cinnamon's circle. */
 #caramos-launcher-1 button:hover image,
 #caramos-launcher-1 button:checked image {
-  box-shadow: 0 0 0 @{ 4 + (36 - icon) // 2 }@px @PILL_HOVER@;
+  box-shadow: 0 0 0 @{ 4 + (36 - icon) // 2 }@px @HOVER@;
 }
 
 /* The apps: a 40 px plate under the one in front, a patch when pointed at; docklike draws the marks (an orange bar
@@ -127,6 +128,16 @@
 #docklike-plugin button.active_group:hover {
   background-color: @{ rgba(PILL, PILL_ALPHA) if active_color == 'auto' else active_color }@;
 }
+/*@if style == 'shelf' and position != 'top'@*/
+/* "Kệ liền": the tile behind an app as on Cinnamon (blocks/style.css): its size, where it sits (TILE_TOP and
+   TILE_BOTTOM: compose_xfce from blocks_env, the bar's "Cách mép màn hình" in them) and its corners, room for the
+   mark under it; an app every icon + gap px. */
+#docklike-plugin button {
+  padding: 0 4px;
+  border-width: @TILE_TOP@px @{ max(0, (gap - 12) // 2) }@px @TILE_BOTTOM@px;
+  border-radius: @{ min(APPS_R, TILE_H // 2) + max(0, (gap - 12) // 2) }@px / @{ min(APPS_R, TILE_H // 2) + TILE_TOP }@px @{ min(APPS_R, TILE_H // 2) + TILE_TOP }@px @{ min(APPS_R, TILE_H // 2) + TILE_BOTTOM }@px @{ min(APPS_R, TILE_H // 2) + TILE_BOTTOM }@px;
+}
+/*@end@*/
 
 /* The right side on the one bar: tray icons and Feedback & Help light a 32 px round patch; the date and the status
    are pills. "3 đảo" keeps the island pieces of panel-islands.css there (its right island ends round). */
@@ -271,11 +282,12 @@
   font-weight: normal;  /* owner 19/12: regular in every look, the lunar date lighter only */
 }
 
-/* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, as on Cinnamon; mùng 1 and rằm orange. */
+/* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, 62 % as Cinnamon's (its Pango alpha, the
+   calendar copy of apply.CAL_APPLET) and the Control Center's date pill; mùng 1 and rằm orange. */
 #caramos-clock-240 .caramos-cc-clock-lunar {
   margin-left: 0;
   font-weight: normal;
-  opacity: 0.7;
+  opacity: 0.62;
 }
 
 #caramos-clock-240 #clock-button label.caramos-cc-clock-lunar-mark {

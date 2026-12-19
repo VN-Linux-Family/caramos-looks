@@ -1437,8 +1437,12 @@ CAL_APPLET = [
             // On a bar down the side the lunar day goes under the date, without "âm": in one line it was wider than
             // the bar, cut at both ends ("8/12 10/1…", owner's machine, 18/12).
             let vertical = this.orientation == St.Side.LEFT || this.orientation == St.Side.RIGHT;
-            this._applet_label.clutter_text.set_markup(
-                `${GLib.markup_escape_text(label_string, -1)}${vertical ? '\\n' : '  '}<span ${mark}>${l.day}/${l.month}${vi && !vertical ? ' âm' : ''}</span>`);
+            let markup = `${GLib.markup_escape_text(label_string, -1)}${vertical ? '\\n' : '  '}<span ${mark}>${l.day}/${l.month}${vi && !vertical ? ' âm' : ''}</span>`;
+            // Twice: the first, right after set_applet_label changed the words, draws them without the span's alpha
+            // or colour (Cinnamon 6.6, VM 20/12: the lunar date as dark as the date every minute, mùng 1 and rằm not
+            // orange); the same markup again keeps them.
+            this._applet_label.clutter_text.set_markup(markup);
+            this._applet_label.clutter_text.set_markup(markup);
         }
 """),
     ("        this._calendar.setDate(new Date(), true);\n",
