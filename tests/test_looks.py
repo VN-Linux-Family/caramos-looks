@@ -8206,3 +8206,39 @@ def test_caramos_apps_are_round_in_the_round_icon_set(tmp_path, monkeypatch):
     assert apply.round_app_icons() == ["caramos-help"]  # the app's icon changed: made again
     src = (LOOK / "engine.py").read_text(encoding="utf-8")
     assert src.count("apply.round_app_icons()") == 3  # Xfce, Cinnamon, and the login's refresh
+
+
+def test_the_windows_question_mark_is_solid_and_round(tmp_path, monkeypatch):
+    """Owner 19/12 ("windows xấu quá, cái dấu hỏi chấm nó cứ mỏng dính"): in the Windows look's Fluent sets the
+    question mark is Tela's solid round one too, by both names; Fluent's thin ring goes aside. Once."""
+    import apply
+    user = tmp_path / "icons"
+    for theme in apply.FLUENT_SETS:
+        (user / theme / "symbolic/status").mkdir(parents=True)
+        for name in ("dialog-question-symbolic", "xsi-dialog-question-symbolic", "network-wireless-symbolic"):
+            (user / theme / f"symbolic/status/{name}.svg").write_text("<svg>thin</svg>")
+    solid = tmp_path / "tela-question.svg"
+    solid.write_text("<svg>solid</svg>")
+    monkeypatch.setattr(apply, "USER_ICONS", user)
+    monkeypatch.setattr(apply, "SOLID_QUESTION", solid)
+    monkeypatch.setattr(apply, "icon_cache_again", lambda d: None)
+    reloads = []
+    monkeypatch.setattr(apply, "icons_reload", lambda family="mactahoe": reloads.append(family))
+    monkeypatch.setattr(apply, "LIVE", True)
+    assert apply.mac_solid_tray() == 4 and apply.mac_solid_tray() == 0 and reloads == ["fluent"]
+    for theme in apply.FLUENT_SETS:
+        status = user / theme / "symbolic/status"
+        for name in ("dialog-question-symbolic.svg", "xsi-dialog-question-symbolic.svg"):
+            assert (status / name).read_text() == "<svg>solid</svg>"
+            assert (status.parent / "status-thin" / name).read_text() == "<svg>thin</svg>"
+        assert (status / "network-wireless-symbolic.svg").read_text() == "<svg>thin</svg>"  # the rest as Windows draws it
+
+
+def test_the_windows_tray_icons_are_evenly_apart_on_cinnamon():
+    """Owner 19/12 ("windows xấu quá"): on a bar whose right side is one piece (the Windows look) the Control Center's
+    icons 16 px apart, as far as the tray's; the pills of CaramOS and Hyprland keep their own."""
+    css = (LOOK / "modules/taskbar/blocks/style.css").read_text(encoding="utf-8")
+    rule = css[css.index("/*@if tray_split == 'one'@*/"):]
+    assert ".panel-@POS@ .caramos-cc-indicator {\n  spacing: 16px;" in rule[:rule.index("/*@end@*/")]
+    assert engine.load_preset("win-dark")["modules"]["taskbar"].get("tray_split", "one") == "one"
+    assert engine.load_preset("caramos-dark")["modules"]["taskbar"]["tray_split"] == "groups"
