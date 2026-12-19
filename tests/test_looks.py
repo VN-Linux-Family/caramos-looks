@@ -8162,3 +8162,40 @@ def test_the_desktop_labels_are_white_as_on_macos():
         label = xfce[xfce.index("XfdesktopIconView.view.label {"):]
         assert "color: #ffffff;" in label[:label.index("}")]
         assert "border-radius: 6px;" in xfce[:xfce.index("XfdesktopIconView.view:active")]
+
+
+def test_caramos_apps_are_round_in_the_round_icon_set(tmp_path, monkeypatch):
+    """Owner 19/12: "bộ icon của mình làm luôn bộ tròn": in CaramOS's own icon set (Tela-circle, every icon a circle)
+    CaramOS's apps lose their squircle tile corners: the same picture cut to the circle inside its tile, in the
+    account's copy of each Tela-circle set the computer has. Made again when the app's icon changes."""
+    import os
+    import apply
+    sys_icons = tmp_path / "hicolor"
+    (sys_icons / "512x512/apps").mkdir(parents=True)
+    (sys_icons / "scalable/apps").mkdir(parents=True)
+    (sys_icons / "512x512/apps/caramos-help.png").write_bytes(b"\x89PNG fake")
+    (sys_icons / "scalable/apps/caramos-app-center.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    (sys_icons / "512x512/apps/caramos-logo.png").write_bytes(b"\x89PNG logo")  # the logo is no app
+    system = tmp_path / "usr-icons"
+    for t in ("Tela-circle-light", "Tela-circle-dark"):
+        (system / t).mkdir(parents=True)  # Tela-circle itself is not on this computer
+    user = tmp_path / "icons"
+    monkeypatch.setattr(apply, "USER_ICONS", user)
+    monkeypatch.setattr(apply, "HICOLOR", sys_icons)
+    monkeypatch.setattr(apply, "SYSTEM_ICONS", system)
+    monkeypatch.setattr(apply, "LIVE", False)
+    made = apply.round_app_icons()
+    assert sorted(made) == ["caramos-app-center", "caramos-help"]
+    for t in ("Tela-circle-light", "Tela-circle-dark"):
+        icon = (user / t / "scalable/apps/caramos-help.svg").read_text()
+        assert '<circle cx="256" cy="256" r="237"/>' in icon and "data:image/png;base64," in icon
+        assert "data:image/svg+xml;base64," in (user / t / "scalable/apps/caramos-app-center.svg").read_text()
+        assert not (user / t / "scalable/apps/caramos-logo.svg").exists()
+    assert not (user / "Tela-circle").exists()
+    assert apply.round_app_icons() == []  # made once
+    later = (sys_icons / "512x512/apps/caramos-help.png")
+    later.write_bytes(b"\x89PNG new")
+    os.utime(later, (later.stat().st_mtime + 60,) * 2)
+    assert apply.round_app_icons() == ["caramos-help"]  # the app's icon changed: made again
+    src = (LOOK / "engine.py").read_text(encoding="utf-8")
+    assert src.count("apply.round_app_icons()") == 3  # Xfce, Cinnamon, and the login's refresh
