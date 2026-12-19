@@ -22,6 +22,28 @@
 #caramos-launcher-1 button:checked {
   background-color: @{ rgba(fg, 0.1) }@;
 }
+/*@if style != 'islands'@*/
+
+/* caramos-launcher lit as Cinnamon's Start on this bar (style.css: .panel-top .applet-box): a patch 6 px round, 8 px
+   either side of the icon as Cinnamon draws it (START_SIZE: 18 px in the macOS look, where Xfce gives it 16 and draws
+   it bigger), 9 px off the screen's edge (.panelLeft's 8 and the patch's 1). Its own round patch,
+   at the application's priority, is off in ~/.config/gtk-3.0/gtk.css (topbar/menubar/gtk.css): the patch is the box
+   inside the button (QA 20/12: a 16 px circle round the khế, Cinnamon's 34 x 22). */
+#caramos-launcher-1 #caramos-launcher-button {
+  margin: 0;
+}
+
+#caramos-launcher-1 #caramos-launcher-button > box {
+  margin: @{ max(1, (height - icon - 6) // 2) + gap }@px 1px @{ max(1, (height - icon - 6) // 2) + gap }@px 9px;
+  padding: 0 @{ 8 + max(0, START_SIZE - START_ICON) // 2 }@px;
+  border-radius: 6px;
+}
+
+#caramos-launcher-1 #caramos-launcher-button:hover > box,
+#caramos-launcher-1 #caramos-launcher-button:checked > box {
+  background-color: @{ rgba(fg, 0.1) }@;
+}
+/*@end@*/
 /*@end@*/
 
 /*@if HAS_APPNAME@*/
@@ -137,6 +159,21 @@
 #clock-button:checked label {
   background-color: @{ rgba(fg, 0.1) }@;
 }
+/*@if style != 'islands'@*/
+
+/* Pointed at, pressed or open, nothing over the whole button: the base theme's own patch, more specific than the
+   Control Center's fill (XFCE_CC_FILL), lit the bar's whole height round the box's (QA 20/12, the macOS look: a faint
+   70 x 26 px square round the 68 x 22 px patch). */
+#caramos-cc-indicator:hover,
+#caramos-cc-indicator:active,
+#caramos-cc-indicator:checked,
+#clock-button:hover,
+#clock-button:checked {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+/*@end@*/
 
 #caramos-cc-indicator image,
 #caramos-cc-indicator label,
@@ -164,9 +201,10 @@
      The first one stays away from the old XEmbed icons before it, whose spacing is the plugin's own.
    - The Control Center: its box's own 8 px between two parts (cc-indicator.c) and 4 px either side of each: 16 px
      between two icons, as Cinnamon's spacing on the top bar.
-   - Feedback & Help: xfce4-panel's launcher is a square as tall as the bar (26 px), too narrow for Cinnamon's 34 px
-     patch (docs/system-design.md, mục 5): its patch the most the square holds with the icon in its middle, off the
-     screen's edge. */
+   - Feedback & Help: xfce4-panel's launcher is a square as tall as the bar (26 px), its button no narrower, and its
+     padding xfce4-panel's 1 px at the application's priority (docs/system-design.md, X8): the icon's margins make
+     Cinnamon's 34 px patch (1 + 8 + 16 + 8 + 1), the button's margin its 8 px from the screen's edge (caramos-help's
+     own 8 px on Cinnamon; QA 20/12: 22 px, 3 px from the edge). */
 #systray-3 button {
   min-width: @{ TRAY_ICON + 16 }@px;
   padding: 0;
@@ -189,9 +227,13 @@
   margin: 0 1px;
 }
 #launcher-6 button {
-  padding: 0;
+  padding: 0 1px;
   margin-left: 1px;
-  margin-right: 3px;
+  margin-right: 8px;
+}
+#launcher-6 button image {
+  margin: 0 8px;
+  padding: 0;
 }
 #clock-button label {
   padding: 0 8px;

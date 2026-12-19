@@ -2243,8 +2243,8 @@ def test_the_right_end_lights_as_on_cinnamon_on_xfce():
         assert "#clock-button label {\n  margin: 5px 0 4px;  /* as the tray's */\n  padding: 0 8px;" in css
         assert "#systray-3 button {\n  color:" in css and "margin: 5px 1px 4px;" in css
         assert "font-weight: bold" not in css[css.index("#caramos-cc-indicator image,"):].split("}")[0]
-    # The top bar of the macOS and Unity looks: the same patches; Feedback & Help's launcher a square as tall as the bar,
-    # its patch in the middle of it, off the screen's edge.
+    # The top bar of the macOS and Unity looks: the same patches; Feedback & Help's patch Cinnamon's 34 px (the icon's
+    # 8 px margins in the launcher's square), 8 px off the screen's edge (test_the_top_bar_is_drawn_as_on_cinnamon).
     for pid in ("mac-light", "unity-dark"):
         variant = engine.load_preset(pid)["variant"]
         sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], variant)
@@ -2255,7 +2255,7 @@ def test_the_right_end_lights_as_on_cinnamon_on_xfce():
         even = css[css.index("khoảng cách các icon"):]
         for rule in ("#systray-3 button {\n  min-width: 32px;\n  padding: 0;", "#caramos-cc-indicator > box {\n  padding: 0 4px;",
                      "#caramos-cc-indicator > box > * {\n  margin: 0 4px;", "#clock-button label {\n  padding: 0 8px;",
-                     "#launcher-6 button {\n  padding: 0;\n  margin-left: 1px;\n  margin-right: 3px;"):
+                     "#launcher-6 button {\n  padding: 0 1px;\n  margin-left: 1px;\n  margin-right: 8px;"):
             assert rule in even, (pid, rule)
         assert "padding: 0 0 0 8px" not in css
 
@@ -2418,3 +2418,36 @@ def test_the_hyprland_islands_are_drawn_as_on_cinnamon():
     # any other look: the pills as before
     sel = engine.resolve(MODS, {**engine.load_preset("caramos")["modules"]}, "light")
     assert engine.island_geometry(MODS, sel, "light", engine.xfce_layout(MODS, sel, None, [])) == {}
+
+
+def test_the_top_bar_is_drawn_as_on_cinnamon():
+    """QA 20/12 ("xfce PHẢI GIỐNG CINNAMON"), the macOS and Unity looks' top bar, measured on both VMs at 1280 x 800:
+    - Cinnamon, Unity: every patch 20 px at 6-26, cut off at the bar's bottom: CaramOS's own theme (its windows) puts
+      its islands' 4 px margins on the bar's zones; the macOS look's are 22 px at 2-24. The tray's icons lit in that
+      theme's round white pills, the Control Center and the clock in the palette's hover colour, black 5 %, unseen on
+      the dark bar: now the bar's text colour at 10 %, 6 px corners, as on Xfce;
+    - Xfce: the Control Center and the clock lit a faint 70 x 26 px square round their 22 px patch (the base theme's
+      patch on the whole button); the Start button a 16 px circle (caramos-launcher's own, at the application's
+      priority) where Cinnamon lights 34 x 22 px; Feedback & Help 22 px, 3 px from the screen's edge, Cinnamon's 34 px
+      8 px from it.
+    Now as on Cinnamon."""
+    engine.PLUGIN_FEATURES.write_text("css-fallback\nstatus-2\nclock-2\nlauncher-2\n")
+    for pid in ("mac-light", "unity-light"):
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        cin, gtk = engine.compose(MODS, sel, "light", build=False)[:2]
+        zones = cin.split(".panel-top .panelRight {\n  margin: 0;\n  padding: 0;\n}")
+        assert len(zones) == 2, pid
+        lit = cin.split(".panel-top .panelRight > .systray .applet-box:checked {")[1].split("}")[0]
+        fg = engine.derived(MODS["topbar"]["menubar"], sel["topbar"])["fg"]
+        assert f"background-color: {engine.Expr.rgba(fg, 0.1)};" in lit and "border-radius: 6px;" in lit
+        css = engine.compose_xfce(MODS, sel, "light")
+        hover = css.split("#clock-button:checked {\n  background-color: transparent;")
+        assert len(hover) == 2 and "#caramos-cc-indicator:hover," in hover[0].split("/*")[-1]
+        help_ = css.split("#launcher-6 button {\n  padding: 0 1px;\n  margin-left: 1px;\n  margin-right: 8px;\n}")
+        assert len(help_) == 2 and help_[1].startswith("\n#launcher-6 button image {\n  margin: 0 8px;")
+        start = "#caramos-launcher-1 #caramos-launcher-button > box {\n  margin: 2px 1px 2px 9px;\n  padding: 0 9px;"
+        if pid == "mac-light":  # the Start button on the top bar: the box lit, the plugin's patch off at the user's level
+            assert start in css and "#caramos-launcher-1 #caramos-launcher-button:hover > box," in css
+            assert "#caramos-launcher-1 #caramos-launcher-button:checked {\n  padding: 0;\n  background-color: transparent;" in gtk
+        else:  # Unity's Start is on the left bar
+            assert "#caramos-launcher-1 #caramos-launcher-button:checked {" not in gtk
