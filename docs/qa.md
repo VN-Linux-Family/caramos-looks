@@ -1,0 +1,155 @@
+# Kiểm giao diện CaramOS Looks (QA)
+
+Cách kiểm một thay đổi của CaramOS Looks trước khi báo xong. Tiêu chí ở `docs/acceptance.md`, giá trị ở
+`docs/design-system.md`. Phương pháp theo skill design-review (OneRedOak/claude-code-workflows): xem trên màn hình thật
+trước, mọi trạng thái, mọi lỗi có ảnh làm chứng, xếp loại lỗi.
+
+## 1. Chuẩn bị
+
+Hai máy ảo libvirt cài CaramOS bản mới nhất, đã đăng nhập:
+
+- một máy Cinnamon, một máy Xfce;
+- trên máy Xfce: `dpkg-query -W xfce4-caramos-plugin` phải là bản mà CaramOS sắp phát hành mang theo (1.6.0: 2.20.0).
+  Plugin cũ hơn làm menu Start thành Whisker, không phải thứ người dùng nhận;
+- cùng độ phân giải trên hai máy khi so (1280x800, rồi 1920x1080: `xrandr -s 1920x1080` trong phiên);
+- người kiểm cần hai lệnh: một lệnh chạy một script trong máy ảo (ví dụ `vm-dev.sh run` của CaramOS), và quyền
+  `virsh` với máy ảo đó (ảnh màn hình, chuột và bàn phím ảo).
+
+Dựng và đưa bản cần kiểm vào máy ảo:
+
+```bash
+make build                       # dist/look
+make test                        # test đọc dist/look
+# chép dist/look vào ~/deb-push trong máy ảo (rsync), rồi tools/qa/vm/apply.sh đặt nó vào chỗ khi áp kiểu đầu tiên
+```
+
+Ghi lại bản đang chạy trong máy ảo (commit, ngày dựng). Kiểm bản cũ thì không tính.
+
+## 2. Thanh: chạy tự động
+
+```bash
+export QA_RUN="vm-dev.sh run"          # lệnh chạy một script trong máy ảo (của máy Cinnamon)
+export QA_DOMAIN=caram1.5.4n           # tên máy ảo libvirt
+tools/qa/run.sh qa cinnamon caramos caramos-dark win-light win-dark mac-light mac-dark \
+    hypr-light hypr-dark unity-light unity-dark caramos-classic
+# rồi làm lại với QA_RUN, QA_DOMAIN của máy Xfce, tên bản "xfce", và QA_RESTART=1 (dưới đây)
+tools/qa/report.py qa                  # FAIL theo B1-B7 và P1, WARN; qa/<kiểu>/report.md, qa/<kiểu>/sheet.png
+```
+
+Chạy khi máy chủ rảnh: đừng chạy `make test` hay dựng gói cùng lúc. Máy chủ bận thì ảnh chụp đến muộn hơn 0,5 giây,
+chú thích (tooltip) đã hiện và che ô sáng (thấy 20/12: một ô của ứng dụng đo ra rộng 133 px, màu xám tối).
+
+`run.sh` trước hết giữ cho bút cảm ứng ảo (USB tablet) của máy ảo luôn thức (`tools/qa/vm/awake.sh`): khi nó ngủ (USB
+autosuspend), máy ảo bỏ mọi sự kiện chuột từ máy chủ mà không báo gì, không thứ nào sáng lên, mọi ô đều "không đo được".
+
+Trên Xfce, chạy với `QA_RESTART=1` khi bản dựng mới đổi phần `gtk.css` của một module. xfce4-panel chỉ đọc
+`~/.config/gtk-3.0/gtk.css` lúc khởi động. `run.sh` khởi động lại panel một lần, sau kiểu đầu tiên
+(`tools/qa/vm/panel.sh`), như lúc người dùng đăng nhập lại sau khi cập nhật. Các kiểu sau thì đổi khi panel đang
+chạy, như người dùng đổi kiểu, nên vẫn thấy lỗi màu không đổi theo chế độ (B17). Thứ tự nên là một kiểu sáng rồi đúng
+kiểu đó ở chế độ tối.
+
+`run.sh` làm với mỗi kiểu:
+
+1. Áp kiểu trong máy ảo (`tools/qa/vm/apply.sh`), chờ thanh dựng lại.
+2. Đọc các thanh (`tools/qa/vm/bars.sh`): cạnh nào, dày bao nhiêu.
+3. Đưa chuột ra giữa màn hình, chụp màn hình lúc nghỉ (`virsh screenshot`: đúng thứ màn hình hiện, có cả hiệu ứng).
+4. Tìm mọi thứ vẽ trên mỗi thanh (`tools/qa/measure.py items`).
+5. Đưa chuột ra giữa màn hình, rồi trỏ vào từng thứ bằng chuột ảo của máy ảo (QMP `input-send-event`), chụp sau
+   0,3 giây (`vshot.py`), đo ô sáng
+   (`tools/qa/measure.py patch`): khung ô sáng, cao, rộng, khoảng tới hai mép thanh, bo góc, màu, và khung của
+   nội dung bên trong với padding bốn phía.
+6. Bấm Super, chụp menu Start, bấm Esc.
+
+`measure.py` chỉ đọc ảnh, nên số đo của hai bản so được với nhau. Nó đo ô sáng là vùng điểm ảnh đổi màu giữa ảnh lúc
+nghỉ và ảnh lúc trỏ chuột; nội dung là điểm ảnh trong ô sáng khác hẳn màu của ô. Điểm ảnh ở bốn góc, ngoài hình bo
+của ô, và viền khử răng cưa của chính ô sáng không tính là nội dung: ở chế độ tối, thanh ở đó khác hẳn màu ô sáng
+(trước đây một viên tròn đo ra padding phải 1 px). Sửa `measure.py` thì đo lại ảnh đã chụp, không cần máy ảo:
+`tools/qa/remeasure.py OUT [kiểu ...]`. Lưu ý:
+
+- Đồng hồ đổi phút giữa hai ảnh thì vùng chữ đồng hồ cũng đổi: số đo ô sáng của đồng hồ vẫn đúng, nhưng chạy lại
+  nếu báo cáo lạ.
+- Icon âm lượng có sóng nhạt hơn ngưỡng nội dung: viên mạng và âm lượng đo ra lệch 3 px (ví dụ 12 px trái, 15
+  phải) ở cả hai bản. Không phải lỗi khi hai bản cùng lệch như nhau. Icon có hình lệch (một icon khay hình lá)
+  cũng vậy.
+- Chữ giờ đổi theo phút: chữ số 1 hẹp hơn các số khác, nên padding của viên giờ lệch 1 đến 2 px tuỳ giờ.
+- Ô sáng nào trong suốt quá (màu chỉ khác nền dưới 6 trên 255) thì `measure.py` không thấy. Khi một thứ "không có
+  ô sáng" trong báo cáo, mở ảnh `h-*.png` xem bằng mắt trước khi kết luận. Ví dụ: các viên của kiểu CaramOS chỉ
+  tối đi khoảng 10 trên 255 khi trỏ chuột.
+- Chú thích (tooltip) hiện ra sau 0,5 giây, và trên Xfce nó che một phần thanh. Vì thế `run.sh` chụp bằng
+  `vshot.py`, 0,3 giây sau khi trỏ (`virsh screenshot` mất 0,8 giây, đủ để chú thích hiện), và đưa chuột ra khỏi
+  thanh trước mỗi lần trỏ (vừa có chú thích thì GTK hiện chú thích tiếp theo ngay). Một ô sáng rộng hàng trăm điểm
+  ảnh trong báo cáo thường vẫn là chú thích: mở ảnh `h-*.png` mà xem.
+
+`report.py` in lỗi của từng bản trước (dòng `cinnamon:` và `xfce:`, tiêu chí B), rồi lỗi khác nhau giữa hai bản
+(P1). Đọc dòng `cinnamon:` trước: Cinnamon chỉ là mẫu khi chính nó đạt (P0). Cách nó xếp các ô sáng:
+
+- Tấm sau icon ứng dụng: ô gần vuông quanh một icon to từ 18 px, ở ba phần năm giữa thanh, cùng các ô cùng cỡ với
+  nó. Nhóm này được thấp hơn ô của khay (B1), nhưng vẫn phải nằm giữa thanh (B2).
+- Chấm không gian làm việc (ô sáng nhỏ hơn 20 px, không có nội dung riêng): không xét B1-B7, xem bằng mắt (B20).
+- Thanh nổi của Cinnamon (đảo tách rời, "Cách mép màn hình" lớn hơn 0): panel giữ cả khoảng trống phía mép màn
+  hình và lề trong của đảo, nên B2 tính trong phần thanh nhìn thấy (`band()`, đọc từ tệp kiểu).
+
+Để ghép ô sáng của hai bản, `report.py` chia mỗi thanh làm ba phần: một phần ba đầu, khúc giữa, một phần ba cuối.
+Trước hết nó ghép hai ô cùng chỗ (chung ít nhất 60 % bề ngang của ô ngắn hơn): một ô không đo được ở một bản thì
+không đẩy các ô khác đi. Các ô còn lại ở phần đầu ghép theo thứ tự tính từ đầu thanh, ở phần cuối theo thứ tự tính
+từ cuối thanh. Ô sáng ở khúc giữa ghép với ô gần nhất trong 40 px. Làm vậy thì khay có thêm một icon trên một máy
+chỉ đẩy các ô khác đi, không làm ghép sai.
+
+Mỗi cặp so: cao, padding, bo góc, màu, và chỗ trên màn hình. Mép trên và mép dưới so bằng toạ độ màn hình, vì panel
+của hai bản không nhất thiết dày bằng nhau. Rộng và chỗ bắt đầu dọc theo thanh (±2 px) chỉ so khi nội dung bằng
+nhau (±2 px): chữ tiếng Việt trên máy này, tiếng Anh trên máy kia thì chỉ so padding.
+
+- Dòng FAIL: khác sai số.
+- Dòng WARN: ô sáng chỉ có ở một bản. Nhìn ảnh lúc nghỉ của hai bản: nếu đó là icon của một ứng dụng chỉ chạy trên
+  một máy (ví dụ icon cập nhật), ghi vào báo cáo là khác môi trường. Nếu là một thứ của kiểu bị thiếu, đó là lỗi.
+- `sheet.png`: mỗi hàng một cặp ô sáng phóng 3 lần, Cinnamon bên trái, Xfce bên phải.
+
+## 3. Phần kiểm bằng mắt
+
+Với mỗi kiểu, sáng và tối, ở hai bản:
+
+0. **Cinnamon trước (P0).** Soát Cinnamon với mọi tiêu chí dưới đây trước khi so với Xfce. Ghi lỗi của Cinnamon
+   riêng.
+1. **Trạng thái mở (B12).** Bấm nút Control Center, đồng hồ, Hôm nay, nút Start: chụp; ô sáng lúc mở giữ hình của
+   lúc hover. Bấm Esc. Bấm một thứ bên phải rồi một thứ bên trái, xem các ứng dụng giữa thanh còn sáng rõ (B13).
+   Đường kẻ của thanh (B16): lấy màu một điểm của đường kẻ, ngoài các ô sáng, ở hai bản, sáng và tối. Đổi sáng sang
+   tối khi panel đang chạy: không màu nào còn của chế độ trước (B17).
+2. **Khay (B7, B9, B18), không gian làm việc (B20).** Viên ngày của kiểu CaramOS: chờ đồng hồ đổi phút rồi mới chụp;
+   phần âm lịch phải nhạt hơn ngày dương (B18). Kiểu có chấm không gian làm việc (Hyprland): cắt đảo chứa chấm ở
+   hai bản, so cỡ chấm, khoảng cách, màu chấm đang dùng. Cắt góc phải phóng 3 lần. Đo khoảng giữa các icon và chữ (từ mép phải của thứ này tới mép trái
+   của thứ kia). Gọi tên từng icon.
+3. **Chữ (B10).** Phông và độ đậm: Cinnamon `gsettings get org.cinnamon.desktop.interface font-name`, Xfce
+   `xfconf-query -c xsettings -p /Gtk/FontName`; nhìn ảnh cắt: Hôm nay, đồng hồ, phần trăm pin cùng nét thường.
+4. **Tương phản (B11).** Thanh trong suốt: đổi sang một hình nền sáng và một hình nền tối, cắt góc phải, đo màu chữ
+   và màu nền ngay sau nó, tính tỉ lệ tương phản.
+5. **Menu Start (M1-M7).** Ảnh `menu.png` của hai bản đặt cạnh nhau; trỏ vào một ứng dụng trong menu, cắt ô sáng.
+   Xem phía sau menu có hình gì hiện ra không (M7): mở menu khi có icon trên màn hình nền và một cửa sổ phía sau.
+   Phím Super (M5) phải thử bằng bàn phím thật. Trên Xfce, phím Super đi qua xcape (`caramos-super-key` của
+   caramos-ota); phím gửi từ máy chủ (`virsh send-key`) chưa chắc tới được xcape. Để chụp menu thì bấm nút Start
+   bằng chuột ảo.
+6. **Control Center (C1-C4), lịch (C5), thông báo (C6).** Mở, cắt khung và một ô; mở một trang thứ hai (Wi-Fi).
+7. **Cửa sổ (W1-W3), màn hình nền (D1-D3), Tệp (F1).** Mở Tệp, phóng to; xem tiêu đề, nút, thanh bên.
+8. **Chữ trong CaramOS Looks (T1).** Mở từng trang (`caramos-customize --page <phần>`): không có giá trị nào người
+   dùng không biết là gì.
+9. **1920x1080.** Làm lại bước 2 và 3.1 ở 1920x1080 cho ít nhất kiểu CaramOS và kiểu Windows; trả máy về độ phân giải
+   cũ.
+
+Cắt ảnh: cùng một khung ở hai bản, phóng 3 lần (`report.py` làm sẵn cho thanh). Mỗi lỗi một ảnh cắt.
+
+Không tính là lỗi: ngày kiểu "CN 20 thg 12" trong giao diện tiếng Anh của máy ảo Xfce. Máy đó để `LC_TIME` tiếng
+Việt, nên đó là cài đặt của máy, không phải của kiểu.
+
+## 4. Xếp loại và báo cáo
+
+- **Chặn**: hỏng, không đọc được, hay lùi so với trước.
+- **Cao**: chỗ lệch chủ dự án thấy ngay (padding một bên, khác hình ở một bản). Sửa trước khi gộp.
+- **Vừa**: cải thiện cho PR sau.
+- **Nhỏ**: chi tiết rất nhỏ.
+
+Báo cáo: bảng FAIL trước (mã tiêu chí, thành phần, bản, kiểu, sáng hay tối, số đo, đường dẫn ảnh cắt), rồi những gì
+đã sửa (PR), rồi những ô của ma trận chưa kiểm và vì sao. PR gắn `sheet.png` hay ảnh cắt trước và sau.
+
+## 5. Sau khi kiểm
+
+- Trả máy ảo về kiểu nó dùng trước khi kiểm, ở độ phân giải cũ.
+- Xoá ảnh chụp tạm.
