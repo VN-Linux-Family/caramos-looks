@@ -302,11 +302,12 @@
   font-weight: normal;  /* owner 19/12: regular in every look, the lunar date lighter only */
 }
 
-/* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, as on Cinnamon; mùng 1 and rằm orange. */
+/* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, 62 % as Cinnamon's (its Pango alpha, the
+   calendar copy of apply.CAL_APPLET) and the Control Center's date pill; mùng 1 and rằm orange. */
 #caramos-clock-240 .caramos-cc-clock-lunar {
   margin-left: 0;
   font-weight: normal;
-  opacity: 0.7;
+  opacity: 0.62;
 }
 
 #caramos-clock-240 #clock-button label.caramos-cc-clock-lunar-mark {

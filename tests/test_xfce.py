@@ -1151,10 +1151,12 @@ def test_the_python_control_center_takes_the_shelfs_colour():
 
 def test_the_launcher_s_button_has_cinnamon_s_ring():
     """The owner (15/12): a square patch, up to the screen's edge, on the khế while the launcher was open. On the shelf
-    (Kệ liền and 3 đảo) the launcher's button draws nothing but a 4 px ring in PILL_HOVER round the 36 px plate when
-    pointed at and open, as Cinnamon's khế: round the picture's 32 px box (icon 32), so 6 px beyond it."""
+    (Kệ liền and 3 đảo) the launcher's button draws nothing but a 4 px ring round the 36 px plate when pointed at and
+    open, as Cinnamon's khế: round the picture's 32 px box (icon 32), so 6 px beyond it. In the colour of every other
+    patch on the bar, HOVER, as Cinnamon's circle (20/12: PILL_HOVER, lighter than the shelf where the rest darkened
+    it)."""
     for style in ("shelf", "islands"):
-        for variant, hover in (("dark", "#353d37"), ("light", "#cbd8ce")):
+        for variant, hover in (("dark", "rgba(255, 255, 255, 0.06)"), ("light", "rgba(0, 0, 0, 0.05)")):
             p = engine.load_preset("caramos-dark")
             mods = {**p["modules"], "taskbar": {**p["modules"]["taskbar"], "style": style}}
             sel = engine.resolve(MODS, mods, variant)
@@ -1162,7 +1164,7 @@ def test_the_launcher_s_button_has_cinnamon_s_ring():
             ring = css[css.index("#caramos-launcher-1 button:hover image,"):].split("}")[0]
             assert f"box-shadow: 0 0 0 6px {hover};" in ring and "#caramos-launcher-1 button:checked image" in ring
             box = css[css.index("#caramos-launcher-1 button image {\n  margin"):].split("}")[0]
-            assert "margin: 7px 8px;" in box and "border-radius: 999px;" in box
+            assert "margin: 7px 8px 7px 5px;" in box and "border-radius: 999px;" in box  # the khế 9 px from the end
             # caramos-launcher's own patch (its text colour, faint) is see-through: the ring is all that shows.
             assert "#caramos-launcher-1 button {\n  color: transparent;\n}" in css
             calm = css[css.index("#whiskermenu-1 button:hover,"):].split("}")[0]
@@ -2321,3 +2323,47 @@ def test_the_windows_bar_is_drawn_as_on_cinnamon_on_xfce():
         assert "#caramos-launcher-1 #caramos-launcher-button:checked {\n  padding: 0;\n  background-color: transparent;" in own
         parts.append(own)
     assert parts[0] == parts[1] and "rgba(" not in parts[0]
+
+
+def test_the_caramos_shelf_is_drawn_as_on_cinnamon_on_both():
+    """Owner 20/12 ("xfce PHẢI GIỐNG CINNAMON"; Cinnamon checked against docs/design-system.md first), the CaramOS look
+    on the VMs at 1280x800:
+    - Xfce: the pills at the right 40 px tall, Cinnamon's 32 (their margin left out the 4 px of "Cách mép màn hình"
+      above and below the shelf, in xfce4-panel's panel); the app tiles 40 x 40, Cinnamon's 40 x 34 with room for the
+      mark under them, an app every 53 px, Cinnamon's 48; the khế's ring lighter than every other patch; Feedback &
+      Help's pill 46 px wide, Cinnamon's 40; the status icons in 16 px boxes, Cinnamon's 20; the Control Center's
+      pills 12 px apart, the others 4; all of the right side 2 px to the left of Cinnamon's, Feedback & Help 1 px to
+      its right;
+    - Cinnamon: the khế lit as a 52 x 48 square tab (owner 15/12: no square patch), now a 44 px circle as on Xfce; the
+      time's pill 10 px from its left and 16 from its right; the pills touching (the zone's spacing did not reach
+      them) where Xfce's are 4 px apart."""
+    engine.PLUGIN_FEATURES.write_text("status-1\nstatus-2\nclock-1\nlauncher-1\nlauncher-2\nworkspaces-1\ncss-fallback\n")
+    for pid, variant in (("caramos", "light"), ("caramos-dark", "dark")):
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], variant)
+        css = engine.compose_xfce(MODS, sel, variant)
+        right = css[css.index("/* ===== right_split: groups ===== */"):]
+        assert "  margin: 12px 2px;\n  padding: 0 10px;" in right  # (56 - 32) / 2: the panel is the shelf and 4 + 4
+        assert "#caramos-cc-indicator .caramos-cc-chunk .caramos-cc-panel-icon {\n  margin: 0 2px;" in right
+        # Feedback & Help 1228-1268 and the Control Center's pills ending 1224 on both at 1280 px (seen on the VMs)
+        assert "#launcher-6 button {\n  border-style: solid;\n  border-color: transparent;\n  border-width: 0 4px 0 2px;" in right
+        assert "> box > .caramos-cc-chunk:last-child {\n  margin-right: 0;" in right
+        dock = css[css.index('/* "Kệ liền": the tile behind an app'):].split("}")[0]
+        assert "padding: 0 4px;" in dock and "border-width: 8px 2px 14px;" in dock  # 56 - 8 - 14 = 34, 4 + 4 of float
+        assert "border-radius: 14px / 20px 20px 26px 26px;" in dock  # 12 px once the border is off each corner
+        hover = css[css.index("#docklike-plugin button:hover {"):].split("}")[0].split("background-color: ")[1]
+        ring = css[css.index("#caramos-launcher-1 button:checked image {"):].split("}")[0]
+        assert f"box-shadow: 0 0 0 6px {hover.strip().rstrip(';')};" in ring  # the apps' colour, not a lighter one
+        cin = engine.compose(MODS, sel, variant, build=False)[0]
+        start = cin[cin.index(".applet-box.menu-cinnamon-org-applet {\n  margin: 2px"):].split("}")[0]
+        assert "margin: 2px 4px;" in start and "padding: 0 4px;" in start and "border-radius: 999px;" in start
+        assert "#caramos-cc-indicator > box > .caramos-cc-chunk + .caramos-cc-chunk {\n  margin-left: -6px;" in right
+        assert ".caramos-cc-chunk .caramos-cc-panel-time {\n  padding-right: 0;" in cin
+        assert ".panelRight .applet-box.caramos-pill {\n  margin: 8px 2px;" in cin  # 4 px between any two pills
+    win = engine.resolve(MODS, engine.load_preset("win-light")["modules"], "light")
+    assert "margin: 2px 4px;\n  padding: 0 4px;  /* the khế" not in engine.compose(MODS, win, "light", build=False)[0]
+    # The lunar date of "Đồng hồ ở giữa thanh" (caramos-clock) 62 % as everywhere else (Cinnamon's Pango alpha, the
+    # Control Center's date pill); it was 0.7.
+    for f in ("taskbar/shelf", "taskbar/bar", "taskbar/islands", "topbar/menubar"):
+        text = (pathlib.Path(engine.__file__).parent / "modules" / f / "xfce.css").read_text()
+        rule = text[text.index("#caramos-clock-240 .caramos-cc-clock-lunar {"):].split("}")[0]
+        assert "opacity: 0.62;" in rule, f

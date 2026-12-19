@@ -4138,6 +4138,9 @@ def test_date_lunar_clock_makes_the_calendar_copy(copies):
     js = (apply.CAL_USER / "applet.js").read_text()
     assert "this.actor.add_style_class_name('caramos-pill');" in js
     assert "Calendar.caramosLunar(" in js and "clutter_text.set_markup(" in js and "typeof Calendar.caramosLunar" in js
+    # The markup set twice: once, right after set_applet_label changed the words, the lunar date showed as dark as the
+    # date and mùng 1 not orange, every minute (Cinnamon 6.6, VM 20/12); the same markup again keeps the span's look.
+    assert "set_markup(markup);\n            this._applet_label.clutter_text.set_markup(markup);" in js
     # Opening the calendar redraws its month grid only when the day changed since it was drawn: the redraw holds
     # Cinnamon for about 100 ms on a 2016 laptop (measured 17/12), every time the date pill was clicked.
     assert "this._calendar.setDate(new Date(), true);" not in js
@@ -8297,7 +8300,10 @@ def test_every_patch_on_a_bar_has_the_bars_shape():
     assert start.split("}")[0].endswith("{\n  margin: 4px 0 9px;\n  padding: 0 4px;\n  border-radius: 6px;\n")
     alone = engine.compose(MODS, engine.resolve(MODS, engine.load_preset("caramos")["modules"], "light"), "light",
                            build=False)[0]
-    assert "applet-box.cinnamenu-json-applet" not in alone  # Start on its own: a tray item's patch
+    # Start alone at the end of a joined bar (the CaramOS look): a 44 px circle round the khế, as Xfce's ring (owner
+    # 15/12: no square patch), not the bar's whole height
+    alone = alone[alone.index(".panel-bottom .applet-box.cinnamenu-json-applet,"):].split("}")[0]
+    assert "margin: 2px 4px;" in alone and "padding: 0 4px;" in alone and "border-radius: 999px;" in alone
     p = engine.load_preset("mac-light")
     css = engine.compose(MODS, engine.resolve(MODS, p["modules"], "light"), "light", build=False)[0]
     assert ".panel-top .applet-box {\n  border-radius: 6px;\n  padding: 0 8px;\n  margin: 2px 1px;" in css
