@@ -1973,7 +1973,7 @@ def mac_app_tiles(theme):
 # The tray's icons (the Control Center's Wi-Fi, sound, battery, Bluetooth, the microphone, Feedback & Help's question
 # mark, the printers): MacTahoe draws them as thin outlines (mac_solid_tray).
 TRAY_SYMBOLS = ("network-", "nm-", "audio-volume", "audio-input", "microphone-", "battery", "bluetooth",
-                "notification", "dialog-question", "printer", "airplane-mode")
+                "notification", "printer", "airplane-mode")  # not the question mark: MacTahoe's is round (owner 19/12)
 
 
 def mac_solid_tray():
@@ -1987,6 +1987,12 @@ def mac_solid_tray():
         if not status.is_dir():
             continue
         changed = False
+        # Back from status-thin: what is no longer the tray's (the question mark, 19/12: Tela's is a black diamond)
+        for icon in sorted((status.parent / "status-thin").glob("*/*")):
+            if not icon.name.rsplit(".", 1)[0].startswith(TRAY_SYMBOLS) and (status / icon.parent.name).is_dir():
+                icon.replace(status / icon.parent.name / icon.name)
+                moved += 1
+                changed = True
         for folder in sorted(p for p in status.iterdir() if p.is_dir() and not p.is_symlink()):
             for icon in sorted(folder.iterdir()):
                 name = icon.name.rsplit(".", 1)[0]

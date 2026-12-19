@@ -8085,11 +8085,15 @@ def test_the_macos_tray_draws_solid_icons(tmp_path, monkeypatch):
     moved = apply.mac_solid_tray()
     status = user / "caramos-mactahoe-light/status"
     assert sorted(p.name for p in (status / "symbolic").iterdir()) == [
-        "avatar-default-symbolic.svg", "flameshot-tray.svg", "network-wireless-signal-good.svg"]
+        "avatar-default-symbolic.svg", "dialog-question-symbolic.svg", "flameshot-tray.svg",
+        "network-wireless-signal-good.svg"]
     assert not (status / "16/audio-volume-high-symbolic.svg").exists()
     assert (status.parent / "status-thin/16/audio-volume-high-symbolic.svg").exists()
-    assert (status.parent / "status-thin/symbolic/dialog-question-symbolic.svg").exists()
-    assert moved == 10 and apply.mac_solid_tray() == 0 and reloads == [1]  # Cinnamon looks them up again, once
+    assert (status / "symbolic/dialog-question-symbolic.svg").exists()  # MacTahoe's round one stays (owner 19/12)
+    (status.parent / "status-thin/symbolic/dialog-question-symbolic.svg").write_text("<svg/>")  # moved by 294
+    (status / "symbolic/dialog-question-symbolic.svg").unlink()
+    assert apply.mac_solid_tray() == 1 and (status / "symbolic/dialog-question-symbolic.svg").exists()
+    assert moved == 8 and apply.mac_solid_tray() == 0 and reloads == [1, 1]  # Cinnamon looks them up again
     assert (user / "Tela-circle-light/status/symbolic/battery-full-symbolic.svg").exists()
     src = (LOOK / "engine.py").read_text(encoding="utf-8")
     assert src.count("apply.mac_solid_tray()") == 3  # Xfce, Cinnamon, and the login's refresh
