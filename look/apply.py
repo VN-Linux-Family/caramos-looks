@@ -1973,7 +1973,10 @@ def mac_app_tiles(theme):
 # The tray's icons (the Control Center's Wi-Fi, sound, battery, Bluetooth, the microphone, Feedback & Help's question
 # mark, the printers): MacTahoe draws them as thin outlines (mac_solid_tray).
 TRAY_SYMBOLS = ("network-", "nm-", "audio-volume", "audio-input", "microphone-", "battery", "bluetooth",
-                "notification", "printer", "airplane-mode")  # not the question mark: MacTahoe's is round (owner 19/12)
+                "notification", "printer", "airplane-mode", "dialog-question")
+# Owner (19/12): the question mark as solid as its neighbours and round: Tela's (a bold mark in a ring), by both names Cinnamon asks for
+# (xsi- first, which hicolor answers with a black diamond when the set has none).
+SOLID_QUESTION = pathlib.Path("/usr/share/icons/Tela-circle-light/symbolic/status/dialog-question-symbolic.svg")
 
 
 def mac_solid_tray():
@@ -1996,13 +1999,22 @@ def mac_solid_tray():
         for folder in sorted(p for p in status.iterdir() if p.is_dir() and not p.is_symlink()):
             for icon in sorted(folder.iterdir()):
                 name = icon.name.rsplit(".", 1)[0]
-                if not name.endswith("-symbolic") or not name.startswith(TRAY_SYMBOLS):
+                if not name.endswith("-symbolic") or not name.startswith(TRAY_SYMBOLS) or icon.is_symlink():
                     continue
                 aside = status.parent / "status-thin" / folder.name
                 aside.mkdir(parents=True, exist_ok=True)
                 icon.replace(aside / icon.name)
                 moved += 1
                 changed = True
+        symbolic = status / "symbolic"
+        if SOLID_QUESTION.is_file() and symbolic.is_dir() and not symbolic.is_symlink():
+            for name in ("dialog-question-symbolic.svg", "xsi-dialog-question-symbolic.svg"):
+                link = symbolic / name
+                if not link.is_symlink() or link.readlink() != SOLID_QUESTION:
+                    link.unlink(missing_ok=True)
+                    link.symlink_to(SOLID_QUESTION)
+                    moved += 1
+                    changed = True
         if changed:
             icon_cache_again(USER_ICONS / theme)
     if moved and LIVE:

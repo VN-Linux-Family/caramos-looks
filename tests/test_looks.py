@@ -8082,18 +8082,32 @@ def test_the_macos_tray_draws_solid_icons(tmp_path, monkeypatch):
     reloads = []
     monkeypatch.setattr(apply, "icons_reload", lambda: reloads.append(1))
     monkeypatch.setattr(apply, "LIVE", True)
+    solid = tmp_path / "tela-question.svg"
+    solid.write_text("<svg>solid</svg>")
+    monkeypatch.setattr(apply, "SOLID_QUESTION", solid)
     moved = apply.mac_solid_tray()
     status = user / "caramos-mactahoe-light/status"
     assert sorted(p.name for p in (status / "symbolic").iterdir()) == [
         "avatar-default-symbolic.svg", "dialog-question-symbolic.svg", "flameshot-tray.svg",
-        "network-wireless-signal-good.svg"]
+        "network-wireless-signal-good.svg", "xsi-dialog-question-symbolic.svg"]
     assert not (status / "16/audio-volume-high-symbolic.svg").exists()
     assert (status.parent / "status-thin/16/audio-volume-high-symbolic.svg").exists()
-    assert (status / "symbolic/dialog-question-symbolic.svg").exists()  # MacTahoe's round one stays (owner 19/12)
-    (status.parent / "status-thin/symbolic/dialog-question-symbolic.svg").write_text("<svg/>")  # moved by 294
-    (status / "symbolic/dialog-question-symbolic.svg").unlink()
-    assert apply.mac_solid_tray() == 1 and (status / "symbolic/dialog-question-symbolic.svg").exists()
-    assert moved == 8 and apply.mac_solid_tray() == 0 and reloads == [1, 1]  # Cinnamon looks them up again
+    # the question mark: Tela's solid round one by both names (owner 19/12: not thin, not hicolor's diamond)
+    assert (status.parent / "status-thin/symbolic/dialog-question-symbolic.svg").exists()
+    for name in ("dialog-question-symbolic.svg", "xsi-dialog-question-symbolic.svg"):
+        assert (status / "symbolic" / name).read_text() == "<svg>solid</svg>"
+    assert moved == 14 and apply.mac_solid_tray() == 0 and reloads == [1]  # Cinnamon looks them up again, once
     assert (user / "Tela-circle-light/status/symbolic/battery-full-symbolic.svg").exists()
     src = (LOOK / "engine.py").read_text(encoding="utf-8")
     assert src.count("apply.mac_solid_tray()") == 3  # Xfce, Cinnamon, and the login's refresh
+
+
+def test_the_macos_top_bar_words_are_as_heavy_as_its_icons():
+    """Owner 19/12: in the macOS look the date and the time at the right were thinner than the solid icons and the
+    battery's bold per cent beside them."""
+    css = (LOOK / "modules/topbar/menubar/style.css").read_text(encoding="utf-8")
+    rule = css[css.index(".panel-top .panelRight .applet-label,"):]
+    rule = rule[:rule.index("}")]
+    assert ".caramos-cc-panel-time" in rule and ".caramos-cc-panel-battery" in rule and "font-weight: bold" in rule
+    gap = css[css.index(".panel-top .caramos-cc-indicator {"):]
+    assert "spacing: 16px;" in gap[:gap.index("}")]  # as far apart as the icons in the boxes beside them
