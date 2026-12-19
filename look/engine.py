@@ -1176,6 +1176,9 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         has = {f"HAS_{name.upper().replace('-', '_')}": pid in held for name, pid in XFCE_ITEMS.items()}
         # START_ICON: the icon size of the panel that holds the Start button (the Start button's "Cỡ" scales from it).
         has["START_ICON"] = next((p["icon"] for p in panels if XFCE_ITEMS["start"] in p["plugins"]), 0)
+        # TRAY_ICON: the tray's icon size on the panel that holds it (xfce.write_panels puts it in the systray's
+        # icon-size), for its buttons to be as wide as Cinnamon's patch round them.
+        has["TRAY_ICON"] = next((p.get("tray", 16) for p in panels if XFCE_ITEMS["tray"] in p["plugins"]), 16)
         # The window list of "Hiện tên cửa sổ" and its pins: GTK 3 matches the panel's plugins by their names only
         # (launcher-201), never by their kind. QUICK: the pins' selectors, each with a comma after it: every number a pin
         # can have, as refresh_layer() writes the CSS again from the apps installed then, the panel keeps its plugins.
