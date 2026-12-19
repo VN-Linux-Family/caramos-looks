@@ -8242,3 +8242,36 @@ def test_the_windows_tray_icons_are_evenly_apart_on_cinnamon():
     assert ".panel-@POS@ .caramos-cc-indicator {\n  spacing: 16px;" in rule[:rule.index("/*@end@*/")]
     assert engine.load_preset("win-dark")["modules"]["taskbar"].get("tray_split", "one") == "one"
     assert engine.load_preset("caramos-dark")["modules"]["taskbar"]["tray_split"] == "groups"
+
+
+def test_as_in_the_settings_says_which_font(tmp_path, monkeypatch):
+    """Owner 19/12 (Phông chữ): "ghi là như cài đặt... thì là cài đặt gì font gì chứ". The choices that keep the
+    account's own font name it: the family, the size, the monospace family, read from the account's settings, or from
+    what a look's pick replaced while one is on (follow_font's mark)."""
+    import apply
+    monkeypatch.setattr(engine, "desktop", lambda: "cinnamon")
+    now = {"font": "Be Vietnam Pro 10", "mono": "DejaVu Sans Mono 11"}
+    monkeypatch.setattr(engine, "current_fonts", lambda: dict(now))
+    monkeypatch.setattr(apply, "FONT_MARK", tmp_path / "font.json")
+    monkeypatch.setattr(apply, "MONO_MARK", tmp_path / "mono.json")
+    assert engine.own_value("font-family") == "Be Vietnam Pro"
+    assert engine.own_value("font-size") == "10"
+    assert engine.own_value("mono-family") == "DejaVu Sans Mono"
+    # a look's pick is on: the account's own is the one it replaced
+    now["font"] = "Noto Sans 10"
+    apply.FONT_MARK.write_text(json.dumps({"before": "Ubuntu 11", "wrote": "Noto Sans 10"}))
+    assert (engine.own_value("font-family"), engine.own_value("font-size")) == ("Ubuntu", "11")
+    assert engine.own_value("nothing") == ""
+    # fontconfig's names for "the default one" say which font they are (Xfce's own default is "Monospace 10")
+    now["mono"] = "Monospace 10"
+    monkeypatch.setattr(engine, "fc_family", lambda name: {"Monospace": "DejaVu Sans Mono"}.get(name, name))
+    assert engine.own_value("mono-family") == "DejaVu Sans Mono"
+    mod = MODS["fonts"]["fonts"]
+    owns = {o["key"]: o.get("own") for o in mod["options"]}
+    assert owns == {"font": "font-family", "font_size": "font-size", "mono_font": "mono-family",
+                    "title": "title-family"}
+    now["title"] = "Be Vietnam Pro Medium 10"  # "Như CaramOS": the one the window style set
+    assert engine.own_value("title-family") == "Be Vietnam Pro Medium"
+    src = (LOOK / "customize.py").read_text(encoding="utf-8")
+    # the drop-down keeps its short words; the row's line under its name and the part's line in the list say the font
+    assert "subtitle=in_use_words(o, value) or about" in src and "return own_in_use(o, value) or" in src
