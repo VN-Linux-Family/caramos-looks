@@ -311,15 +311,12 @@
    engine.XFCE_PAGER): the plugin draws Cinnamon's switcher itself (at the application's priority before the plugin 2.17.0, below the
    theme since, css-fallback):
    dots of its text colour (currentColor), the one in use longer and filled, or numbers in small pills. The look gives
-   it the bar's text colour, and a workspace with no window is dimmer (caramos-ws-empty, on the button: a button node
-   before the plugin 2.17.0, a caramos-ws-button one since). */
+   it the bar's text colour. A workspace with no window is as dark as the others, as on Cinnamon, whose switcher
+   cannot tell (QA 20/12: half as dark on Xfce only; the plugin marks it caramos-ws-empty). */
 #caramos-workspaces .caramos-ws-mark {
   color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
 }
 
-#caramos-workspaces .caramos-ws-empty:not(:checked) .caramos-ws-mark {
-  opacity: 0.5;
-}
 /*@if CSS_FALLBACK and workspaces != 'dots'@*/
 
 /* The plugin's look below the theme (css-fallback): the number in use filled with the bar's text colour, as on

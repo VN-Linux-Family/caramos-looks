@@ -61,8 +61,9 @@ def plate(m, edge):
 def band(preset, edition):
     """(edge, top, bottom): on the taskbar's edge, the px of its panel's band outside the bar one sees, on the bar's
     two long sides. Cinnamon's panel of blocks apart (Hyprland, macOS's dock) holds "Cách mép màn hình" on the
-    screen's side and the blocks' inner margin (blocks_env INNER) on the other; Xfce's and a joined bar's are the same
-    on both sides. Other bars (the top bar) none."""
+    screen's side and the blocks' inner margin (blocks_env INNER) on the other; Xfce's at the bottom (the Hyprland
+    look's islands, engine.island_geometry) the screen's side only: its islands start at the panel's top. A joined
+    bar's are the same on both sides. Other bars (the top bar) none."""
     look = pathlib.Path(__file__).resolve().parents[2] / "look"
     try:
         tb = json.loads((look / "presets" / f"{preset}.json").read_text())["modules"]["taskbar"]
@@ -72,9 +73,11 @@ def band(preset, edition):
     o = {x["key"]: x.get("default") for x in opts}
     o.update(tb)
     edge = o.get("position") or "bottom"
-    if edition != "cinnamon" or tb.get("use") != "blocks" or o.get("joined") or not int(o.get("float") or 0):
+    if tb.get("use") != "blocks" or o.get("joined") or not int(o.get("float") or 0):
         return edge, 0, 0
     inner, fl = min(4, max(1, int(o.get("pad") or 8) - 4)), int(o["float"])
+    if edition != "cinnamon":
+        return (edge, 0, fl) if edge == "bottom" else (edge, 0, 0)
     return (edge, fl, inner) if edge == "top" else (edge, inner, fl)
 
 

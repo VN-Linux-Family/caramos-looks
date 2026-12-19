@@ -83,6 +83,13 @@ kiểu đó:
 lần, một lần là `TRAY_MARGIN` trong `blocks/style.css`, một lần là `4 + float` trong `bar/xfce.css`. Sửa một chỗ thì
 chỗ kia vẫn cũ.
 
+Kiểu cũ chỉ cho hình dạng chung. Số đo thì `compose_xfce` lấy từ chính thanh của Cinnamon (`blocks_env`):
+
+- `cinnamon_bar`: tấm sau icon ứng dụng, nút Start cạnh ứng dụng, đường kẻ của thanh (kiểu CaramOS, Windows);
+- `island_geometry()`: khối tách rời (Hyprland). Panel Xfce cao 48 px, đảo ở hàng 0–42 của nó như đảo Cinnamon ở
+  752–794; mọi viên và ô sáng 30 px ở 758–788; màu đảo là màu khối đầu tiên có màu (`style_from_blocks`, không
+  phải màu kem của `panel-islands.css`).
+
 Các tầng CSS trên Xfce, từ thấp lên cao (GTK 3 xét tầng trước, độ cụ thể của selector sau):
 
 | Tầng | Độ ưu tiên GTK | Ai viết |
@@ -171,7 +178,7 @@ Những chỗ Xfce chưa làm được như Cinnamon. Ngoài danh sách này, m�
 | X5 | Menu Start | Không có Cinnamenu trên Xfce | Bảng ứng dụng C của xfce4-caramos-plugin (`caramos-launcher`): lưới, danh sách, kiểu Windows 11; Whisker chỉ cho CaramOS cổ điển |
 | X6 | Chữ đậm trong plugin C | Plugin đặt phông ở tầng dự phòng (`css-fallback`, từ plugin 2.17.0) | Look đặt `font-weight` ở tầng theme; plugin cũ hơn 2.17.0 vẫn giữ chữ đậm của nó |
 | X7 | Khoảng cách giữa icon ứng dụng | Cinnamon tính bề ngang nút trong JavaScript (`-caramos-gap`) | Xfce đổi padding của nút docklike |
-| X8 | Góp ý và hỗ trợ | Nút của launcher xfce4-panel rộng cố định (bằng bề dày panel trừ 10 px: 46 px ở panel 56 px của kệ). Margin và padding không thu nhỏ được nút đó (đã thử: panel bỏ qua) | Ô sáng vẽ bên trong một viền trong suốt (`background-clip: padding-box`). Kiểu CaramOS: viền 2 px trái, 4 px phải, ô sáng 40 px đúng chỗ của Cinnamon. Kiểu Windows: nút rộng 48 px, ô Góp ý của Cinnamon chiếm 36 px (34 và lề 2): 12 px thừa phải nằm ở đâu đó. Ô sáng 34 px ở giữa nút: cách đồng hồ 8 px thay vì 2 px, cả nhóm bên phải lệch trái 9 đến 15 px so với Cinnamon. Thanh trên 26 px: ô sáng 22 px thay vì 34 px |
+| X8 | Góp ý và hỗ trợ | Nút của launcher xfce4-panel không hẹp hơn một ô vuông bằng bề dày panel (plugin xin cỡ đó, `launcher_plugin_size_changed`), và xfce4-panel cho nút của panel padding 1 px ở tầng ứng dụng, nên padding của theme không có tác dụng. Margin của nút và lề của icon thì có: chúng làm nút rộng ra, không hẹp đi (đo 20/12) | Ô sáng vẽ bên trong một viền trong suốt (`background-clip: padding-box`). Kiểu CaramOS: viền 2 px trái, 4 px phải, ô sáng 40 px đúng chỗ của Cinnamon. Kiểu Windows: nút rộng 48 px, ô Góp ý của Cinnamon chiếm 36 px (34 và lề 2): 12 px thừa phải nằm ở đâu đó. Ô sáng 34 px ở giữa nút: cách đồng hồ 8 px thay vì 2 px, cả nhóm bên phải lệch trái 9 đến 15 px so với Cinnamon. Thanh trên 26 px: ô sáng 22 px thay vì 34 px. Đảo tách rời (Hyprland): nút cần rộng hơn ô vuông, nên lề của icon (7 px) và margin của nút (4 px trái, 18 px phải) dựng đúng viên 40 px của Cinnamon ở 1222–1262 (`isles_help`) |
 | X9 | Nút Start trên thanh trên (macOS, Unity) | CSS của plugin `caramos-launcher` ở tầng ứng dụng vẽ ô tròn quanh icon | Start cạnh ứng dụng (Windows) và Start đứng riêng ở đầu kệ (CaramOS: vòng 44 px) đã giống Cinnamon. Trên thanh trên, ô sáng của Start và Góp ý hẹp hơn Cinnamon (16 và 22 px thay vì 34) |
 | X10 | Icon mạng, âm lượng của Control Center | Plugin vẽ icon 16 px cố định (`cc-indicator.c`, `cc_icon_new (…, 16, …)`); Cinnamon kiểu CaramOS dùng 18 px | Mỗi icon trong hộp 20 px như Cinnamon (lề 2 px), nên viên cùng bề ngang và cùng chỗ; icon nhỏ hơn 2 px. Sửa thật: plugin trong repo CaramOS |
 | X11 | Khoảng giữa các viên của Control Center | Plugin đặt khoảng 8 px của hộp (`gtk_box_new (…, 8)`); GTK 3 không cho CSS đổi khoảng này | Viên thứ hai trở đi `margin-left: -6px`, viên cuối `margin-right: 0`: 4 px như mọi viên khác |
