@@ -4082,11 +4082,14 @@ def repair():
 def session():
     """Xfce, at the start of a session (CaramOS's autostart entry): what the extension does when Cinnamon starts. A
     big change still waiting for "Giữ" goes back; else broken bars are built again. Quick when there is nothing to
-    do, and leaves no process behind."""
+    do, and leaves no process behind but xfce.panel_above_soon's short wait for the panel."""
     if PENDING.exists():
         undo(pending=True)
     else:
         locked(repair)()
+    if desktop() == "xfce":  # the apps' panel in the middle above the bar's (owner 19/12), once xfce4-panel is up
+        import xfce
+        xfce.panel_above_soon()
 
 
 def repair_notice():
@@ -4740,6 +4743,9 @@ def commands(argv):
         locked(daily_photo)()
     elif cmd == "session":
         session()
+    elif cmd == "panel-above":  # xfce.panel_above_soon
+        import xfce
+        xfce.keep_middle_above()
     elif cmd == "repair-notice":
         repair_notice()
     elif cmd == "repair-undo":
