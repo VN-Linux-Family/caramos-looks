@@ -5572,7 +5572,8 @@ def test_every_bar_takes_its_shape():
     assert "8px solid transparent" not in xcss and "12px 12px 0 0" not in xcss
     if draws_svg():  # the strip is a picture drawn from strip.svg
         # the apps in the middle are in a see-through panel of their own over the strip: nothing painted under them
-        assert "#docklike-2 > * {" not in xcss and "#systray-3 > * {" in xcss
+        # owner 19/12: nor under the tray, in the panel's own window (X-XFCE-Internal=true): twice the strip, a dark box
+        assert "#docklike-2 > * {" not in xcss and "#systray-3 > * {" not in xcss
         assert "#caramos-launcher-1 button {\n  margin-left: 12px;" in xcss
     for picture in ("strip", "strip.svg"):  # the blocks' (Cinnamon) and the shelf's (Xfce)
         name = "strip" if picture == "strip.svg" else picture
@@ -5851,7 +5852,7 @@ def test_the_top_bar_has_islands_or_floats():
     assert xfce(style="floating")[0] == [{**panels[0], "size": panels[0]["size"] + 8}]
     floating = xfce(style="floating", gap=4)[1]
     if draws_svg():
-        assert "#systray-3 > * {" in floating
+        assert "#systray-3 > * {" not in floating  # in the panel's own window: the strip under it already
         assert "Control Center: the colour of its panel" not in floating  # the strip shows through it
     panels, xcss = xfce(style="islands", gap=6)
     start, tray, cc, help_ = (engine.XFCE_ITEMS[k] for k in ("start", "tray", "control-center", "help"))
@@ -8094,6 +8095,10 @@ def test_the_macos_tray_draws_solid_icons(tmp_path, monkeypatch):
                      "network-wireless-signal-good", "flameshot-tray"):
             (user / f"caramos-mactahoe-{v}/status/symbolic/{name}.svg").write_text("<svg/>")
         (user / f"caramos-mactahoe-{v}/status/16/audio-volume-high-symbolic.svg").write_text("<svg/>")
+        # a sized folder's link to the thin panel drawing, which Xfce's 16 px asked for first (owner 19/12, the VM)
+        (user / f"caramos-mactahoe-{v}/status/22").mkdir()
+        (user / f"caramos-mactahoe-{v}/status/22/audio-volume-high-panel.svg").write_text("<svg/>")
+        (user / f"caramos-mactahoe-{v}/status/22/audio-volume-high-symbolic.svg").symlink_to("audio-volume-high-panel.svg")
     (user / "Tela-circle-light/status/symbolic").mkdir(parents=True)
     (user / "Tela-circle-light/status/symbolic/battery-full-symbolic.svg").write_text("<svg/>")
     monkeypatch.setattr(apply, "USER_ICONS", user)
@@ -8115,19 +8120,21 @@ def test_the_macos_tray_draws_solid_icons(tmp_path, monkeypatch):
     assert (status.parent / "status-thin/symbolic/dialog-question-symbolic.svg").exists()
     for name in ("dialog-question-symbolic.svg", "xsi-dialog-question-symbolic.svg"):
         assert (status / "symbolic" / name).read_text() == "<svg>solid</svg>"
-    assert moved == 14 and apply.mac_solid_tray() == 0 and reloads == [1]  # Cinnamon looks them up again, once
+    assert not (status / "22/audio-volume-high-symbolic.svg").is_symlink()
+    assert (status / "22/audio-volume-high-panel.svg").exists()
+    assert moved == 16 and apply.mac_solid_tray() == 0 and reloads == [1]  # Cinnamon looks them up again, once
     assert (user / "Tela-circle-light/status/symbolic/battery-full-symbolic.svg").exists()
     src = (LOOK / "engine.py").read_text(encoding="utf-8")
     assert src.count("apply.mac_solid_tray()") == 3  # Xfce, Cinnamon, and the login's refresh
 
 
-def test_the_macos_top_bar_words_are_as_heavy_as_its_icons():
-    """Owner 19/12: in the macOS look the date and the time at the right were thinner than the solid icons and the
-    battery's bold per cent beside them."""
+def test_the_macos_top_bar_words_are_regular():
+    """Owner 19/12: the macOS look's words at the right as on its Xfce top bar, Be Vietnam Pro regular (bold in the
+    morning, beside the solid icons), the battery's per cent too."""
     css = (LOOK / "modules/topbar/menubar/style.css").read_text(encoding="utf-8")
     rule = css[css.index(".panel-top .panelRight .applet-label,"):]
     rule = rule[:rule.index("}")]
-    assert ".caramos-cc-panel-time" in rule and ".caramos-cc-panel-battery" in rule and "font-weight: bold" in rule
+    assert ".caramos-cc-panel-time" in rule and ".caramos-cc-panel-battery" in rule and "font-weight: normal" in rule
     gap = css[css.index(".panel-top .caramos-cc-indicator {"):]
     assert "spacing: 16px;" in gap[:gap.index("}")]  # as far apart as the icons in the boxes beside them
 

@@ -1707,10 +1707,11 @@ def test_the_workspaces_are_caramos_workspaces_with_the_plugin(xf):
     css = engine.compose_xfce(MODS, engine.resolve(MODS, modules, "light"), "light")
     assert css.index("#caramos-clock-240 .caramos-cc-clock-label {") < css.index(
         "#caramos-clock-240 .caramos-cc-clock-lunar {")
-    assert "#caramos-clock-240 .caramos-cc-clock-label {\n  font-weight: bold;" in css
+    # owner 19/12: every look's tray words regular, the lunar date lighter only
+    assert "#caramos-clock-240 .caramos-cc-clock-label {\n  font-weight: normal;" in css
     modules["clock"]["format"] = "%H:%M"
     css = engine.compose_xfce(MODS, engine.resolve(MODS, modules, "light"), "light")
-    assert "#caramos-clock-240 .caramos-cc-clock-label {\n  font-weight: 500;" in css  # the shelf's labels
+    assert "#caramos-clock-240 .caramos-cc-clock-label {\n  font-weight: normal;" in css  # owner 19/12: regular
     engine.PLUGIN_FEATURES.write_text("workspaces-1\n")
     for pid, slot in (("caramos", "taskbar"), ("caramos-classic", "taskbar"), ("mac-light", "topbar")):
         css = engine.compose_xfce(MODS, look("dots", pid=pid, slot=slot), "light")
@@ -1791,7 +1792,7 @@ def test_the_control_centers_time_is_bold_as_on_cinnamon(xf):
     engine.PLUGIN_FEATURES.write_text("cc-clock-bold\n")
     assert bold("win-light") is bold("caramos") is bold("mac-light") is False and bold("caramos-classic") is None
     css = engine.compose_xfce(MODS, engine.resolve(MODS, engine.load_preset("win-light")["modules"], "light"), "light")
-    assert "font-weight: normal;" in css.split("#clock-button label {")[-1].split("}")[0]
+    assert any("font-weight: normal;" in rule.split("}")[0] for rule in css.split("#clock-button label {")[1:])
     at = ("xfce4-panel", "/plugins/plugin-5/clock-bold")
     xfce.write_clock_bold(False)
     assert xf.own[at] in (False, "false")
@@ -2212,3 +2213,23 @@ def test_the_windows_start_menu_is_the_caramos_launcher_in_the_middle_with_launc
     assert made["launcher"] is True and made["launcher-options"] == engine.XFCE_WIN11_LAUNCHER == {
         "place": "center", "view": "grid", "columns": 6, "groups": "flat", "show-recent": True, "power-buttons": True}
     assert engine.xfce_description(MODS["start-menu"]["win11"]) is None
+
+
+def test_the_tray_items_are_evenly_apart_on_xfce():
+    """Owner 19/12 ("khoảng cách các icon thì lại lệch nhau"): on the macOS and Windows bars the tray's buttons, the
+    Control Center's icons and Feedback & Help about 16 px apart (measured on the VM), the first tray button away from
+    the old XEmbed icons before it; the tray words regular."""
+    for pid in ("mac-light", "win-light"):
+        css = engine.compose_xfce(MODS, engine.resolve(MODS, engine.load_preset(pid)["modules"], "light"), "light")
+        even = css[css.index("khoảng cách các icon"):]
+        assert "#systray-3 button:first-child {\n  margin-left: 8px;" in even
+        assert "#caramos-cc-indicator > box > * {\n  margin: 0 2px;" in even
+        assert "font-weight: bold" not in css[css.index("#caramos-cc-indicator image,"):].split("}")[0]
+
+
+def test_the_right_pills_draw_no_island_round_the_tray_on_xfce():
+    """Owner 19/12 (Hyprland on Xfce): with "Viên ở góc phải" in pills, panel-islands.css's island piece of the tray
+    ended square where the pills began; the tray paints nothing round its pills."""
+    engine.PLUGIN_FEATURES.write_text("status-2\n")
+    css = engine.compose_xfce(MODS, engine.resolve(MODS, engine.load_preset("hypr-dark")["modules"], "dark"), "dark")
+    assert "#systray-3 > box {\n  background: none;\n}" in css
