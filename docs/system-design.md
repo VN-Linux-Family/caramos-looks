@@ -1,0 +1,190 @@
+# Một kiểu giao diện thành màn hình Cinnamon và Xfce như thế nào
+
+Tài liệu này tả đường đi của một kiểu (preset) từ tệp JSON tới màn hình, ở cả hai bản CaramOS. Nó đi cùng ba tài
+liệu khác:
+
+- `docs/design-system.md`: các giá trị (token) và các thành phần, kiểu nào giá trị nào, nằm ở tệp nào.
+- `docs/acceptance.md`: tiêu chí đo được cho từng thành phần, từng trạng thái.
+- `docs/qa.md`: cách kiểm, bằng công cụ trong `tools/qa/`.
+
+Viết ngày 20/12/2026, đối chiếu với `main` ở f3b92b6 (sau PR #310).
+
+## 1. Luật gốc
+
+**Cinnamon là mẫu. Xfce phải giống Cinnamon.** Mọi chỗ Xfce khác Cinnamon là lỗi, trừ khi chỗ đó nằm trong mục
+"Giới hạn đã biết" ở cuối tài liệu này, kèm lý do và cách làm thay.
+
+Khi chính Cinnamon sai một luật của `docs/acceptance.md` (ví dụ ô sáng không cách đều hai bên), sửa ở cả hai bản trong
+cùng một PR. Không sửa một bản rồi để bản kia chờ.
+
+## 2. Đường đi của một kiểu
+
+```
+look/presets/<id>.json            kiểu chọn nhanh: mỗi phần chọn một module và vài lựa chọn
+        |
+engine.resolve()                  điền giá trị mặc định của module, chọn giá trị sáng hay tối
+        |
+        +-- compose()             Cinnamon
+        |     module style.css (mẫu) + block.css mỗi vùng của thanh (blocks_zones)
+        |     + right_split_css + SOFT_HOVER + status_icons_css
+        |     -> stylesheet mà extension caramos-look@caramos nạp; ảnh SVG (build_assets)
+        |     apply.py: panel, applet, theme, icon, con trỏ, hình nền (gsettings)
+        |
+        +-- compose_xfce()        Xfce
+              legacy_sel(): thanh "blocks" đổi thành kiểu cũ gần nhất (bar, dock, islands, shelf, unity)
+              module xfce.css (mẫu) của kiểu cũ đó + các mảnh XFCE_* trong engine.py
+              + right_split_xfce_css + xfce_strip_css
+              -> lớp theme GTK 3 "caramos-look-a/b" (xfce.write_layer)
+              xfce_layout(): panel và plugin trong xfconf; thuộc tính của xfce4-caramos-plugin
+              module "gtk" -> ~/.config/gtk-3.0/gtk.css
+```
+
+Các bước chung:
+
+- `engine.resolve()` trả về `sel`: mỗi phần một module (`use`) và đủ mọi lựa chọn.
+- Mẫu (`*.css`, `*.svg.in`) dùng cú pháp `@tên@`, `@{ biểu thức }@`, `/*@if ...@*/` (README, "Viết một module").
+- Biến của mẫu lấy từ ba chỗ: lựa chọn của module (`derived()`), bảng màu của phần Cửa sổ (`palette` trong
+  `look/modules/windows/<id>/module.json`: `TEXT`, `SUBTEXT`, `HOVER`, `SEL`, `FOCUS`, `ACCENT`, `LINE`...),
+  và các giá trị engine tính thêm.
+
+### Thanh tác vụ trên Cinnamon
+
+Thanh "blocks" (`look/modules/taskbar/blocks/`) là thanh của mọi kiểu chọn nhanh. Engine tính một lần các giá trị
+của thanh trong `blocks_env()` và `blocks_zones()`:
+
+| Giá trị | Nghĩa | Công thức |
+|---|---|---|
+| `H` | chiều cao phần thanh, không kể "Cách mép màn hình" | `panel_size() - float` (thanh liền: `- 2 * float`) |
+| `T` | chiều cao ô của một ứng dụng | `apps_icon + 2 * pad - 9` |
+| `TRAY_MARGIN` | khoảng từ ô sáng ở góc phải tới hai mép dài của thanh | `4` khi `tray_radius <= 8`, không thì `max(2, (H - 32) // 2)` |
+| `TRAY_R` | bo góc ô sáng ở góc phải | `tray_radius`, "Tròn hẳn" là 999 (CSS lấy tối đa 16) |
+| `PLATE_R` | bo góc tấm sau icon ứng dụng | `apps_radius` |
+| `BAR_R` | bo góc cả thanh | `min(bar_radius, H // 2)` |
+| `INNER`, `OUTER` | lề trong và ngoài của một đảo | `min(4, max(1, pad - 4))`; ngoài: `float` khi đảo tách rời |
+
+Ô sáng của ứng dụng là ảnh SVG (`h-h.svg`, `h-f.svg`...): rộng `apps_icon + 8`, cao `T - 6`, ở giữa ô (cách mép trên
+và dưới của ô 3 px), nên icon ở giữa tấm và ở giữa thanh; dấu ứng dụng đang mở nằm trong 3 px dưới tấm. Ô sáng của
+mọi applet khác là `.applet-box:hover` trong `style.css`.
+
+### Thanh tác vụ trên Xfce
+
+Xfce không vẽ thẳng thanh "blocks". `legacy_sel()` đổi nó thành kiểu thanh cũ gần nhất, và Xfce dùng `xfce.css` của
+kiểu đó:
+
+| Kiểu chọn nhanh | Kiểu cũ trên Xfce | Tệp CSS |
+|---|---|---|
+| CaramOS, CaramOS tối | `shelf` | `look/modules/taskbar/shelf/xfce.css` |
+| Windows sáng, tối | `bar` | `look/modules/taskbar/bar/xfce.css` |
+| macOS sáng, tối | `dock` + thanh trên `menubar` | `taskbar/dock/xfce.css`, `topbar/menubar/xfce.css` |
+| Hyprland sáng, tối; CaramOS cổ điển | `islands` | `look/modules/taskbar/islands/xfce.css` |
+| Unity sáng, tối | `unity` + thanh trên `menubar` | `taskbar/unity/xfce.css`, `topbar/menubar/xfce.css` |
+
+Đây là gốc của phần lớn chỗ lệch giữa hai bản: cùng một con số (ví dụ khoảng từ ô sáng tới mép thanh) được viết hai
+lần, một lần là `TRAY_MARGIN` trong `blocks/style.css`, một lần là `4 + float` trong `bar/xfce.css`. Sửa một chỗ thì
+chỗ kia vẫn cũ.
+
+Các tầng CSS trên Xfce, từ thấp lên cao (GTK 3 xét tầng trước, độ cụ thể của selector sau):
+
+| Tầng | Độ ưu tiên GTK | Ai viết |
+|---|---|---|
+| theme | 200 | lớp `caramos-look-a/b`: theme gốc + CSS của các module (`compose_xfce`) |
+| plugin, ứng dụng | 600 | CSS riêng của plugin: ví dụ nút Start `#caramos-launcher-button` (ô tròn 999px), systray; và của chính xfce4-panel: đường kẻ của panel |
+| người dùng | 800 | `~/.config/gtk-3.0/gtk.css`: phần `gtk` của module (`xfce_user_gtk`) |
+
+Một luật ở tầng theme không thắng được CSS riêng của plugin, dù selector cụ thể hơn. Muốn đổi thứ plugin tự vẽ thì:
+
+- viết ở tầng người dùng: tệp `gtk.css` của module (khoá `"gtk"` trong `module.json`), như `today/today/gtk.css`
+  đặt padding của Hôm nay. **Tệp này chỉ được đọc một lần, lúc xfce4-panel (và plugin) khởi động.** Đổi sáng/tối hay
+  đổi một lựa chọn mà panel không khởi động lại thì panel vẫn giữ tệp cũ. Nên trong tệp này chỉ để những gì giống
+  nhau ở mọi chế độ. Màu thì đặt tên ở tầng theme (`@define-color caramos_bar_line …` trong `bar/xfce.css`) và tầng
+  người dùng chỉ gọi tên (`@caramos_bar_line`): theme đổi theo chế độ thì màu đổi ngay. Cỡ, khoảng cách và bo góc
+  thì đặt ở tầng theme, trên phần tử plugin không đặt (ví dụ hộp bên trong nút Start);
+- hoặc đổi thuộc tính khác mà plugin không đặt (ví dụ `min-width` cho nút StatusNotifier, vì `sn-button.c` chỉ đặt
+  `padding` và `border-width`);
+- hoặc thêm một thuộc tính cho plugin (xfconf) và đặc tả nó trong `docs/xfce-plugin-spec-*.md`.
+
+CSS riêng của plugin đã biết:
+
+| Plugin | Đặt gì, ở tầng ứng dụng | Looks làm gì |
+|---|---|---|
+| systray (`sn-button.c`, xfce4-panel 4.18) | `#sn-button { padding: 0; border-width: 0 }` | `min-width` = icon + 16 |
+| `caramos-launcher` (`ln-plugin.c`) | ô tròn 999px, `padding: 4px`, `background-clip: content-box`, màu trỏ chuột riêng | Start cạnh ứng dụng: tầng người dùng bỏ padding và nền của nút (`taskbar/blocks/gtk.css`); tầng theme thắp hộp bên trong nút thành tấm như ứng dụng (`bar/xfce.css`). Start đứng riêng ở đầu kệ: vòng `box-shadow` 4 px quanh ảnh, màu `HOVER` (`shelf/xfce.css`). Start trên thanh trên: chưa đổi (mục 5) |
+| xfce4-panel 4.18 (`panel-base-window.c`), panel không tự tô nền (`background-style` 0) | `.xfce4-panel.background { border-style: …; border-width: 1px; border-color: shade(<màu nền>, 0.7) }`: đường kẻ 1 px ở cạnh không sát mép màn hình, tối hơn nền 30 % kể cả ở chế độ tối | màu đường kẻ ở tầng người dùng: `#XfcePanelWindow { border-top-color: @caramos_bar_line }` (`taskbar/blocks/gtk.css`); panel tự tô nền (style 1, như panel ở giữa của kiểu Windows) thì không có đường kẻ |
+| `caramos-today` (`style.css` của plugin) | `padding: 0 12px 0 8px` | `today/today/gtk.css` ở tầng người dùng |
+
+Các plugin của thanh Xfce trong kiểu Windows (CaramOS Xfce, `xfce4-panel.xml`):
+
+| Id | Plugin | Thành phần |
+|---|---|---|
+| 1 | `caramos-launcher` (hay Whisker) | nút Start |
+| 2 | `docklike` | các ứng dụng |
+| 3 | `systray` | khay: Lotus, icon StatusNotifier, icon XEmbed cũ |
+| 5 | `caramos-control-center` | nút Control Center (`#caramos-cc-indicator`) và đồng hồ (`#clock-button`) |
+| 6 | `launcher` | Góp ý và hỗ trợ (dấu hỏi) |
+| 15 | `caramos-show-desktop` | góc Hiện màn hình nền |
+| 270 | `caramos-today` | Hôm nay |
+
+Kiểu Windows trên Xfce: thanh dưới (panel 1) giữ Hôm nay và góc phải; Start và các ứng dụng nằm trong panel 2, trong
+suốt, ở giữa và nổi trên thanh (`xfce.keep_middle_above`), vì xfce4-panel không có vùng giữa.
+
+## 3. Nguồn duy nhất của một token
+
+Một token là một giá trị người dùng nhìn thấy: chiều cao ô sáng, khoảng cách, bo góc, màu, phông. Luật:
+
+1. **Tính một lần, trong engine.** Từ lựa chọn của kiểu. Ví dụ `TRAY_MARGIN`, `PLATE_R`.
+2. **Đưa cùng giá trị cho mọi đầu ra.** Mẫu Cinnamon, mẫu Xfce, ảnh SVG. `compose_xfce()` gọi `blocks_env()` của
+   thanh tác vụ và đưa cho mẫu Xfce: `APPS_R` (bo của tấm), `START_WITH_APPS`, `TILE_H`, `TILE_W`, `TILE_TOP`,
+   `TILE_BOTTOM` (tấm và chỗ của nó), `BAR_H`, `BAR_LINE` (đường kẻ đã trộn trên màu thanh). Còn lại các ô sáng của
+   khay: mẫu Xfce còn viết `4 + float` thay cho `TRAY_MARGIN`. Test so CSS của hai bản giữ chúng bằng nhau cho tới
+   khi chuyển xong.
+3. **Mẫu chỉ được đổi giá trị để hợp với bộ công cụ của nó**, và ghi chú vì sao. Ví dụ: xfce4-panel cấp chỗ cho
+   plugin từ mép panel, tính cả đường kẻ 1 px, còn Cinnamon tính từ dưới đường kẻ; nên lề trên ở Xfce là
+   `4 + float + 1` khi thanh có đường kẻ ở cạnh đó (`bar/xfce.css`).
+4. **Sáng và tối là hai giá trị của cùng một token**, không phải hai luật CSS riêng.
+5. **Có test.** Test dựng CSS của cả hai bản và so các giá trị người dùng thấy (lề, padding, bo góc). Sửa một bản mà
+   quên bản kia thì test đỏ.
+
+Hôm nay nhiều giá trị của Xfce còn viết tay trong từng `xfce.css` (mục 2). Mỗi lần sửa một thành phần, cho
+`compose_xfce()` đưa giá trị của nó vào mẫu Xfce như `TILE_*` và `BAR_*`, hay tính chung trong một hàm của engine
+cho cả hai bản như `right_split_css()` và `right_split_xfce_css()`. `docs/design-system.md` ghi token nào đã chung
+một nguồn, token nào chưa.
+
+## 4. Thêm hay đổi một token
+
+1. Thêm vào bảng của `docs/design-system.md`: tên, nghĩa, giá trị theo kiểu, chỗ ở Cinnamon, chỗ ở Xfce.
+2. Tính trong engine (`blocks_env` hay hàm của module), đưa vào cả `compose()` và `compose_xfce()`.
+3. Dùng trong cả hai mẫu.
+4. Thêm tiêu chí đo được vào `docs/acceptance.md` nếu người dùng thấy nó.
+5. Thêm test cho CSS dựng ra của cả hai bản.
+6. Chạy `docs/qa.md` trên hai máy ảo, gắn ảnh cắt vào PR.
+
+## 5. Giới hạn đã biết
+
+Những chỗ Xfce chưa làm được như Cinnamon. Ngoài danh sách này, mọi chỗ khác nhau là lỗi.
+
+| Mã | Chỗ | Vì sao | Làm thay |
+|---|---|---|---|
+| X1 | Icon khay kiểu cũ (XEmbed, ví dụ một số ứng dụng Java, Wine) | Là cửa sổ con (socket) của plugin systray: CSS không vào được bên trong, ô sáng và khoảng cách của chúng do plugin quyết | Icon StatusNotifier (Lotus, hầu hết ứng dụng ngày nay) là nút GTK, nhận đủ luật. Icon XEmbed đứng trước các nút đó, cách 8 px |
+| X2 | Vùng giữa của thanh | xfce4-panel không có vùng giữa | Kiểu Windows: panel thứ hai trong suốt ở giữa, luôn nổi trên thanh (`keep_middle_above`). Dải liền "Ở giữa": giữa phần trống bên trái khay (`xfce_layout`) |
+| X3 | Dải nổi, góc bo của cả thanh | GTK 3 không có `border-image` như St của Cinnamon | Panel vẽ ảnh của dải trải hết bề ngang (`xfce_strips`), plugin ở cửa sổ riêng nhận phần ảnh của chúng (`XFCE_STRIP_UNDER`) |
+| X4 | Dấu ứng dụng đang mở | docklike tự vẽ dấu (cairo), CSS chỉ đổi màu và phía | Ô sáng là nền của nút, cắt bằng viền trong suốt (`background-clip: padding-box`) |
+| X5 | Menu Start | Không có Cinnamenu trên Xfce | Bảng ứng dụng C của xfce4-caramos-plugin (`caramos-launcher`): lưới, danh sách, kiểu Windows 11; Whisker chỉ cho CaramOS cổ điển |
+| X6 | Chữ đậm trong plugin C | Plugin đặt phông ở tầng dự phòng (`css-fallback`, từ plugin 2.17.0) | Look đặt `font-weight` ở tầng theme; plugin cũ hơn 2.17.0 vẫn giữ chữ đậm của nó |
+| X7 | Khoảng cách giữa icon ứng dụng | Cinnamon tính bề ngang nút trong JavaScript (`-caramos-gap`) | Xfce đổi padding của nút docklike |
+| X8 | Góp ý và hỗ trợ | Nút của launcher xfce4-panel rộng cố định (bằng bề dày panel trừ 10 px: 46 px ở panel 56 px của kệ). Margin và padding không thu nhỏ được nút đó (đã thử: panel bỏ qua) | Ô sáng vẽ bên trong một viền trong suốt (`background-clip: padding-box`). Kiểu CaramOS: viền 2 px trái, 4 px phải, ô sáng 40 px đúng chỗ của Cinnamon. Kiểu Windows: nút rộng 48 px, ô Góp ý của Cinnamon chiếm 36 px (34 và lề 2): 12 px thừa phải nằm ở đâu đó. Ô sáng 34 px ở giữa nút: cách đồng hồ 8 px thay vì 2 px, cả nhóm bên phải lệch trái 9 đến 15 px so với Cinnamon. Thanh trên 26 px: ô sáng 22 px thay vì 34 px |
+| X9 | Nút Start trên thanh trên (macOS, Unity) | CSS của plugin `caramos-launcher` ở tầng ứng dụng vẽ ô tròn quanh icon | Start cạnh ứng dụng (Windows) và Start đứng riêng ở đầu kệ (CaramOS: vòng 44 px) đã giống Cinnamon. Trên thanh trên, ô sáng của Start và Góp ý hẹp hơn Cinnamon (16 và 22 px thay vì 34) |
+| X10 | Icon mạng, âm lượng của Control Center | Plugin vẽ icon 16 px cố định (`cc-indicator.c`, `cc_icon_new (…, 16, …)`); Cinnamon kiểu CaramOS dùng 18 px | Mỗi icon trong hộp 20 px như Cinnamon (lề 2 px), nên viên cùng bề ngang và cùng chỗ; icon nhỏ hơn 2 px. Sửa thật: plugin trong repo CaramOS |
+| X11 | Khoảng giữa các viên của Control Center | Plugin đặt khoảng 8 px của hộp (`gtk_box_new (…, 8)`); GTK 3 không cho CSS đổi khoảng này | Viên thứ hai trở đi `margin-left: -6px`, viên cuối `margin-right: 0`: 4 px như mọi viên khác |
+| X12 | Menu và bảng bật lên trong suốt | Cinnamon 6.6 và Xfce 4.18 đều không làm mờ thứ phía sau | Chờ chủ dự án chọn (`docs/design-system.md`, mục 4) |
+| X13 | Thanh Xfce cao hơn 1 px | xfce4-panel vẽ đường kẻ trên một hàng ngoài chỗ của plugin; Cinnamon vẽ đường kẻ trong thanh | Đường kẻ cùng màu; các ô sáng cùng chỗ (lề trên ở Xfce thêm 1 px). Nhìn: đường kẻ của Xfce cao hơn 1 px |
+| X14 | Nét chữ trên thanh | Thanh Xfce là GTK 3: chữ khử răng cưa theo điểm ảnh con (`/Xft/RGBA rgb`), viền chữ hơi có màu. Cinnamon vẽ chữ trên thanh bằng thang xám | Giữ: đổi `/Xft/RGBA` thì đổi cả mọi ứng dụng |
+
+Giới hạn của chính Cinnamon (làm thay ở bản Cinnamon):
+
+| Mã | Chỗ | Vì sao | Làm thay |
+|---|---|---|---|
+| C1 | Ô vuông cao hết thanh của applet | `.applet-box` cao bằng thanh | Lề trên dưới (`TRAY_MARGIN`, lề của viên) và bo góc ở `blocks/style.css` |
+| C2 | Markup của chữ trên applet (ngày âm của viên ngày) | `set_markup` ngay sau `set_applet_label` đổi chữ thì mất màu và độ nhạt của `<span>` (thấy trên máy ảo 20/12: ngày âm đậm như ngày dương mỗi phút, mùng 1 và rằm không có màu cam) | Đặt cùng markup hai lần (`apply.CAL_APPLET`) |
+
+Các plugin C (`xfce4-caramos-plugin`) chỉ tới máy người dùng khi gói mới được dựng và phát hành cùng CaramOS. Sửa
+trong plugin thì ghi rõ trong PR: đã dựng gói và cài lên máy ảo chưa.

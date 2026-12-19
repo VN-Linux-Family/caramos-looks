@@ -36,6 +36,8 @@ CaramOS Looks chạy trên cả hai bản CaramOS, Cinnamon và Xfce. Nó đi k�
 | `tools/strip_logos.py` | Tìm và gỡ logo Apple, Windows trong một bộ icon (đã dùng cho các fork) |
 | `schema/look-1.json` | JSON Schema của `look.json` trong tệp `.caramos-look`, do `tools/schema.py` dựng từ các module |
 | `tests/` | Kiểm tra module, kiểu chọn nhanh, mọi giá trị tùy chọn |
+| `docs/design-system.md`, `docs/system-design.md` | Thiết kế: phông, khoảng cách, ô sáng, màu của từng kiểu, và đường đi từ một kiểu tới màn hình Cinnamon và Xfce |
+| `docs/acceptance.md`, `docs/qa.md`, `tools/qa/` | Tiêu chí nghiệm thu và cách kiểm trên hai máy ảo: trỏ chuột vào từng thứ trên thanh, chụp, đo ô sáng, so Cinnamon với Xfce |
 
 ## Dựng và kiểm tra
 
@@ -46,6 +48,8 @@ make build   # ra dist/look và dist/applets
 make test    # dựng rồi chạy test
 make schema  # dựng lại schema/look-1.json sau khi thêm module hay lựa chọn
 ```
+
+Đổi cách một kiểu vẽ (thanh, khay, menu, màu) thì kiểm theo `docs/qa.md` trên cả Cinnamon và Xfce trước khi gộp.
 
 `schema/look-1.json` mô tả một tệp kiểu đúng: mỗi phần là một module có trong repo, mỗi lựa chọn có giá trị module đó cho phép, cộng trường `award` (đợt thi và giải) để dành cho cuộc thi. Thêm module hay lựa chọn mà quên `make schema` thì `make test` báo. Các trường ngoài cùng của bản 1 giữ nguyên. Module và lựa chọn mới chỉ làm schema dài thêm: CaramOS Looks bản cũ gặp chúng thì bỏ qua và ghi nhật ký. Thêm hay đổi nghĩa một trường ngoài cùng thì sang `schema` 2, và CaramOS Looks phải đọc được cả bản 1.
 
@@ -240,5 +244,7 @@ A bar's colour (the Bar, Dock, Unity bar and top bar) offers the look's own, fiv
 The Bar's "Hiện tên cửa sổ" (window names) works on Xfce too: docklike shows no names, so xfce4-panel's own window list (tasklist) takes its place, one button per window with its name, and the pins sit before it as launchers, one each, as Quick Launch did on Windows XP (the window list holds no pins). The pins are the look's, or docklike's, which docklike keeps, so turning names off brings its buttons back. These plugins are numbered from 200 (`engine.XFCE_TASKLIST`, `engine.XFCE_QUICK`); the CSS names each one, as GTK 3 matches the panel's plugins by name only (`#launcher-201`), never by kind.
 
 `schema/look-1.json` is the JSON Schema of look.json, made from the modules by `make schema` (the tests fail when it is out of date). CaramOS Looks reads files more loosely: unknown fields and options are left out and logged (`look-file: left out …`), numbers out of range are brought into it. `caramos-customize --page NAME` opens one page (`presets`, a part such as `taskbar` or `wallpaper`, or `machine`), also in a window already open.
+
+The design contract is in Vietnamese in `docs/`: `design-system.md` (fonts, spacing, lit patches, colours per look, and where each value lives on Cinnamon and on Xfce), `system-design.md` (how a look becomes Cinnamon's and Xfce's output, Cinnamon as the reference, the known Xfce limits), `acceptance.md` (measurable criteria) and `qa.md` (the check on two VMs with `tools/qa/`: point at each item on the bars, take the screen, measure the lit patch, compare the two desktops).
 
 `make build` creates `dist/look`, which CaramOS ships in `caramos-ota` as `/usr/share/caramos-ota/customize`; `make test` builds and checks every module, preset and option value. Window themes, icon packs and cursors for the macOS and Windows looks are built by `make packs` from VN-Linux-Family forks (branch `caramos`; logos removed from the icon packs, GNOME Shell parts left out of the themes) at the commits pinned in `catalog/`; the repo holds no copy of them. No Apple or Windows logos, and no SF or Segoe fonts, are ever shipped. Licence: GPL-3.0.
