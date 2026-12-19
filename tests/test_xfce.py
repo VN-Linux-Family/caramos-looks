@@ -2195,3 +2195,20 @@ def test_the_dark_mode_is_said_where_lotus_and_gtk4_read_it(xf, monkeypatch, pre
     xfce.apply(look, orig)
     assert ("org.gnome.desktop.interface", "color-scheme", scheme) in said
     assert ("org.x.apps.portal", "color-scheme", scheme) in said
+
+
+def test_the_windows_start_menu_is_the_caramos_launcher_in_the_middle_with_launcher_3(xf):
+    """Owner 19/12 ("windows cũng khác"): "Start kiểu Windows 11" on Xfce was Whisker, unlike Cinnamon's. With
+    launcher-3 it is caramos-launcher as Windows 11 sets its menu out: in the middle of the screen, every app in one
+    grid of 6 columns (no groups), the recent apps above it, the power buttons at the bottom. Older plugins: Whisker."""
+    def look():
+        modules = json.loads(json.dumps(engine.load_preset("win-dark")["modules"]))
+        return engine.xfce_look(MODS, engine.resolve(MODS, modules, "dark"), "dark", {}, "")
+    engine.PLUGIN_FEATURES.write_text("launcher-1\nlauncher-2\nlaunchpad-1\n")
+    assert look()["launcher"] is False and "launcher-options" not in look()
+    assert engine.xfce_description(MODS["start-menu"]["win11"])["vi"].startswith("Menu Whisker")
+    engine.PLUGIN_FEATURES.write_text("launcher-1\nlauncher-2\nlaunchpad-1\nlauncher-3\n")
+    made = look()
+    assert made["launcher"] is True and made["launcher-options"] == engine.XFCE_WIN11_LAUNCHER == {
+        "place": "center", "view": "grid", "columns": 6, "groups": "flat", "show-recent": True, "power-buttons": True}
+    assert engine.xfce_description(MODS["start-menu"]["win11"]) is None
