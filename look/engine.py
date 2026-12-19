@@ -1194,7 +1194,8 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     benv = blocks_env(given["taskbar"], {m_["slot"]: lay for _s, m_, _o, lay in bars(mods, given)}.get("taskbar", {}),
                       palette, by_variant(tm.get("vars", {}), variant), variant) if "blocks" in tm else None
     cinnamon_bar = {"APPS_R": 10, "START_WITH_APPS": False, "TILE_H": 33, "BAR_H": 48, "TILE_W": 32, "TILE_TOP": 8,
-                    "TILE_BOTTOM": 7, "BAR_LINE": None}
+                    "TILE_BOTTOM": 7, "BAR_LINE": None, "TRAY_R": 6, "TRAY_HOVER": palette["HOVER"],
+                    "APPS_HOVER": palette["HOVER"]}
     if benv:
         bl = 0 if benv["BLINE"] == "none" else 1  # Cinnamon's line is inside its bar, Xfce's above its plugins
         # Xfce's panel of a joined bar is the bar and its "Cách mép màn hình" above and below (the shelf's and the
@@ -1206,6 +1207,7 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         top = (benv["H"] - bl - benv["T"]) // 2 + bl + edge + 3
         bar = Expr.rgba(benv["BAR"], benv["BALPHA"])
         cinnamon_bar = {"APPS_R": benv["PLATE_R"], "START_WITH_APPS": benv["START_WITH_APPS"], "TILE_H": benv["T"] - 6,
+                        "TRAY_R": benv["TRAY_R"], "TRAY_HOVER": benv["TRAY_HOVER"], "APPS_HOVER": benv["APPS_HOVER"],
                         "BAR_H": benv["H"], "TILE_W": int(given["taskbar"]["apps_icon"]) + 8, "TILE_TOP": top,
                         "TILE_BOTTOM": benv["H"] + 2 * edge - top - (benv["T"] - 6),
                         "BAR_LINE": bar if not bl else over_colour(benv["BLINE"], bar)}
@@ -1222,7 +1224,7 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         has["START_ICON"] = next((p["icon"] for p in panels if XFCE_ITEMS["start"] in p["plugins"]), 0)
         # START_SIZE: the size Cinnamon draws it at; Xfce draws it bigger (start-button/khe/xfce.css) in a place as big as
         # START_ICON, and the patch round it is that much wider on Cinnamon.
-        has["START_SIZE"] = top_start_size(mods, sel) or int(sel["start-button"].get("size", 0))
+        has["START_SIZE"] = start_size(mods, given)
         # TRAY_ICON: the tray's icon size on the panel that holds it (xfce.write_panels puts it in the systray's
         # icon-size), for its buttons to be as wide as Cinnamon's patch round them.
         has["TRAY_ICON"] = next((p.get("tray", 16) for p in panels if XFCE_ITEMS["tray"] in p["plugins"]), 16)
@@ -1246,8 +1248,8 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         env = {"VARIANT": variant, "ASSETS": str(drawn), "THEMEDIR": str(theme_dir(tset["theme"])),
                **has, **palette, **by_variant(m.get("vars", {}), variant), **derived(m, xfce_options(m, sel[slot], variant))}
         env.pop("use", None)
-        if slot == "start-button" and top_start_size(mods, sel):
-            env["size"] = top_start_size(mods, sel)  # on the top bar: as big as its icons have it (build_look)
+        if slot == "start-button":
+            env["size"] = start_size(mods, given)  # as Cinnamon draws it (build_look): the top bar's, the apps' size
         css = render((m["dir"] / m["xfce"]["css"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/xfce")
         if css.strip():  # nothing for the options picked (the clock without seconds): no heading either
             parts.append(f"/* ===== {slot}: {m['id']} ===== */\n{css}")
@@ -1599,6 +1601,15 @@ def ink_on(colour, fg, palette, variant):
     return "#1b1b1b" if light_colour(colour) else "#ffffff"
 
 
+def hover_on(ref, palette, variant):
+    """The colour a patch on a block of colour ref lights in when pointed at: the theme's own, unless the block is dark
+    in the light look or light in the dark one (QA 20/12: the Unity bar is dark in both, and the theme's black 6 % of
+    the light look did not show on it)."""
+    if ref is None or light_colour(ref) == (variant == "light"):
+        return palette["HOVER"]
+    return "rgba(0, 0, 0, 0.06)" if light_colour(ref) else "rgba(255, 255, 255, 0.08)"
+
+
 def corners(value):
     """A block's "Bo góc" in px: "Tròn hẳn" as round as CSS takes it."""
     return 999 if value == PILL else int(value)
@@ -1631,6 +1642,7 @@ def blocks_env(o, lay, palette, vars_, variant):
             "BAR_R": min(int(o["bar_radius"]), h // 2),
             "APPS_INK": ink_on(apps_ref, o["fg"], palette, variant), "APPS_REF": apps_ref or tone,
             "TRAY_REF": tray_ref or tone, "TRAY_ZONE": "panel" + tray_zone.capitalize(),
+            "TRAY_HOVER": hover_on(tray_ref, palette, variant), "APPS_HOVER": hover_on(apps_ref, palette, variant),
             "TRAY_R": corners(o["tray_radius"]),
             "TRAY_MARGIN": 4 if corners(o["tray_radius"]) <= 8 else max(2, (h - 32) // 2),
             "PLATES": o["apps_active_color"] != NONE, "PLATE_R": corners(o["apps_radius"]),
@@ -2258,6 +2270,12 @@ def xfce_layout(mods, sel, pins=None, trays=None):
     panels = []
     for side, m, o, lay in bars(mods, sel):
         o = xfce_options(m, o)
+        if m["id"] == "unity" and any("tasks" in items for items in lay.values()):
+            # Unity's trash at the end of the apps, after a thin line, as on Cinnamon (blocks_from_style; QA 20/12:
+            # it sat at the bottom of the screen): the line and its place are taskbar/unity/xfce.css's.
+            lay = {z: [i for i in items if i != "launchers"] for z, items in lay.items()}
+            zone = next(z for z, items in lay.items() if "tasks" in items)
+            lay[zone].insert(lay[zone].index("tasks") + 1, "launchers")
         if m["slot"] == "taskbar" and side in trays:
             lay = xfce_today(lay, trays[side][1])
         own = []
@@ -3190,6 +3208,16 @@ def app_buttons(mods, sel, variant):
     return m["set"][variant]["theme"] if m.get("app_buttons") else None
 
 
+def start_size(mods, sel):
+    """The size Cinnamon draws the Start button's picture at (build_look): on the top bar as big as the bar's icons
+    (top_start_size); among the apps as big as theirs (owner 17/12, "lệch size ở giữa": Windows, Unity); else its own
+    "Cỡ". sel: the look's modules, the taskbar in blocks (not legacy_sel's)."""
+    tb = sel["taskbar"]
+    return top_start_size(mods, sel) or (
+        int(tb["apps_icon"]) if "apps_icon" in tb and tb.get("start_place") == tb.get("apps_place")
+        else int(sel["start-button"]["size"]))
+
+
 def top_start_size(mods, sel):
     """The Start button's size on the top bar: its "Cỡ" grown or shrunk as much as the bar's "Cỡ biểu tượng" is from
     its default (owner 18/12: the top bar's icons bigger, the Start button with them). None: Start is not there."""
@@ -3220,9 +3248,7 @@ def build_look(mods, sel, variant, orig, pins):
         logo, look["spin"] = start_logo(mods, sel, variant)
         # Owner (17/12): "lệch size ở giữa". With the apps (start_place "apps", as on Windows 11) the Start button is
         # one of them: as big as their icons ("Cỡ biểu tượng"), not its own "Cỡ".
-        tb = sel["taskbar"]
-        size = top_start_size(mods, sel) or (
-            int(tb["apps_icon"]) if tb.get("start_place") == tb.get("apps_place") else sb["size"])
+        size = start_size(mods, sel)
         menu.update({"menu-icon": str(logo), "menu-icon-size-custom": True, "menu-icon-size": size})
     sm = sel["start-menu"]["use"]
     menu.update({apply.START_KEY: False, apply.LP_KEY: sm == "launchpad", apply.WS_KEY: sm == "win11",

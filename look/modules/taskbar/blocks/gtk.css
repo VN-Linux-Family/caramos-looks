@@ -11,8 +11,9 @@
 }
 /*@end@*/
 
-/*@if START_WITH_APPS and not VERT and POS == 'bottom'@*/
-/* The Start button beside the apps: lit as an app's tile, by the theme, not as the plugin's round patch. */
+/*@if START_WITH_APPS and (VERT or POS == 'bottom')@*/
+/* The Start button beside the apps (Windows, Unity): lit as on Cinnamon, by the theme, not as the plugin's round
+   patch. */
 #caramos-launcher-1 #caramos-launcher-button,
 #caramos-launcher-1 #caramos-launcher-button:hover,
 #caramos-launcher-1 #caramos-launcher-button:active,

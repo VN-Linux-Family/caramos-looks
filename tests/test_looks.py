@@ -2081,13 +2081,15 @@ def test_space_between_icons_on_the_bar_and_the_dock():
         assert f'width="{24 + gap}"' in focus and f'x="{(24 + gap) // 2 - 8}"' in focus, gap
     # The Unity bar is vertical: its buttons are as wide as the bar, and the taskbar keeps their padding there. The
     # space goes above and below the tiles, drawn for 10 px (as before) and moved to the middle of the taller button.
-    for gap, shift, border in ((10, "0", 3), (6, "-2", 1), (32, "11", 14)):
+    for gap, shift in ((10, "0"), (6, "-2"), (32, "11")):
         unity = engine.resolve(MODS, active_look("unity-light", taskbar={"apps_gap": gap})["modules"], "light")
         assert unity["taskbar"]["position"] == "left"
         css = engine.compose(MODS, unity, "light", build=False)[0]
         assert "-caramos-gap: " not in css and "-caramos-tile: " not in css and f"padding: {gap // 2}px 0;" in css
-        assert f"#docklike-plugin button {{\n  margin: 0;\n  padding: 0;\n  min-width: 0;\n  min-height: 0;\n  border: {border}px " \
-            in engine.compose_xfce(MODS, unity, "light")
+        # Xfce: each button as tall as Cinnamon's, the same drawing behind it (test_the_unity_launcher_is_drawn_as_on_cinnamon)
+        xcss = engine.compose_xfce(MODS, unity, "light")
+        assert f"padding: {gap // 2 + 1}px 0 {max(0, gap - gap // 2 - 1)}px 2px;" in xcss
+        assert f"background-size: 64px {48 + gap}px;" in xcss
         env = blocks_svg_env(unity)
         for name in ("n", "h", "r", "f", "rh", "fh"):
             svg = engine.render((ROOT / "look/modules/taskbar/blocks" / f"v-{name}.svg.in").read_text(encoding="utf-8"),

@@ -77,7 +77,7 @@ kiểu đó:
 | Windows sáng, tối | `bar` | `look/modules/taskbar/bar/xfce.css` |
 | macOS sáng, tối | `dock` + thanh trên `menubar` | `taskbar/dock/xfce.css`, `topbar/menubar/xfce.css` |
 | Hyprland sáng, tối; CaramOS cổ điển | `islands` | `look/modules/taskbar/islands/xfce.css` |
-| Unity sáng, tối | `unity` + thanh trên `menubar` | `taskbar/unity/xfce.css`, `topbar/menubar/xfce.css` |
+| Unity sáng, tối | `unity` + thanh trên `menubar` | `taskbar/unity/xfce.css` (ô của ứng dụng là chính các hình `n.svg`, `h.svg`, `r.svg`, `f.svg`... của Cinnamon; thùng rác ngay sau ứng dụng: `xfce_layout`), `topbar/menubar/xfce.css` |
 
 Đây là gốc của phần lớn chỗ lệch giữa hai bản: cùng một con số (ví dụ khoảng từ ô sáng tới mép thanh) được viết hai
 lần, một lần là `TRAY_MARGIN` trong `blocks/style.css`, một lần là `4 + float` trong `bar/xfce.css`. Sửa một chỗ thì
@@ -85,7 +85,11 @@ chỗ kia vẫn cũ.
 
 Kiểu cũ chỉ cho hình dạng chung. Số đo thì `compose_xfce` lấy từ chính thanh của Cinnamon (`blocks_env`):
 
-- `cinnamon_bar`: tấm sau icon ứng dụng, nút Start cạnh ứng dụng, đường kẻ của thanh (kiểu CaramOS, Windows);
+- `cinnamon_bar`: tấm sau icon ứng dụng, nút Start cạnh ứng dụng, đường kẻ của thanh (kiểu CaramOS, Windows), màu
+  ô sáng `TRAY_HOVER` và `APPS_HOVER` (`hover_on()`), bo góc `TRAY_R`;
+- `start_size()`: cỡ Cinnamon vẽ quả khế (`build_look`): bằng icon của thanh trên khi nằm trên thanh trên, bằng icon
+  ứng dụng khi đứng cùng ứng dụng (Windows, Unity), còn lại là "Cỡ" của nút Start. Xfce phóng quả khế tới đúng cỡ đó
+  (`START_SIZE`, `start-button/khe/xfce.css`);
 - `island_geometry()`: khối tách rời (Hyprland). Panel Xfce cao 48 px, đảo ở hàng 0–42 của nó như đảo Cinnamon ở
   752–794; mọi viên và ô sáng 30 px ở 758–788; màu đảo là màu khối đầu tiên có màu (`style_from_blocks`, không
   phải màu kem của `panel-islands.css`).

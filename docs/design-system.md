@@ -114,7 +114,7 @@ Vì `patch.pad.x` và `patch.gap` chung, khoảng giữa nội dung của hai th
 | Windows sáng, tối | dải liền sát đáy, đường kẻ trên 1 px | 48 | 39 (40 trừ kẻ), 4, 6 | 16 | 24; 32 × 33, bo 6 | khế kính 24, giữa, cùng ứng dụng |
 | Hyprland sáng, tối | ba đảo nổi, cách mép 6 px | 44 (đảo cao 42) | 30, 6 trong đảo, 10 | 18 | không có ứng dụng trên thanh | ẩn (Super mở menu) |
 | macOS sáng, tối | Dock dưới, nổi 6 px; thanh trên 26 px | Dock 78, thanh trên 26 | thanh trên: 22, 2, 6 | 16 (thanh trên) | 60, không tấm, dấu chấm | khế đơn sắc 18, thanh trên |
-| Unity sáng, tối | thanh trái 64 px; thanh trên 26 px tối | 64, 26 | thanh trên: 22, 2, 6 | 16 (thanh trên) | 48; tròn hẳn, mũi tên | khế đơn sắc 32, đầu thanh trái |
+| Unity sáng, tối | thanh trái 64 px tối ở cả hai; thanh trên 26 px tối | 64, 26 | thanh trên: 22, 2, 6; Start 63 × 54, bo 6; thùng rác 63 × 58, bo 14 | 16 (thanh trên) | 48; ô kính 54 × 54, bo 11, cách nhau 58 px; mũi tên trong ô; thùng rác sau một vạch 37 px | khế đơn sắc 48 (bằng icon ứng dụng), đầu thanh trái |
 | CaramOS cổ điển | đảo sát đáy | 48 | 32, 8, tròn hẳn | 18 | 32; tròn hẳn, dấu chấm | khế CaramOS 32, trái |
 
 Windows bo 6 px chứ không 4 px như điều khiển của Fluent: `tray_radius` và `apps_radius` của kiểu là 6, và PR #304
@@ -170,9 +170,13 @@ Trạng thái của ô sáng trên thanh:
 | Trạng thái | Màu | Hình |
 |---|---|---|
 | Nghỉ | không nền (trừ viên của kiểu có viên) | |
-| Trỏ chuột | `HOVER` | `patch.*` |
-| Bấm, đang mở | `HOVER` (Cinnamon `:checked`, Xfce `:checked`, `:active`) | như lúc trỏ chuột |
+| Trỏ chuột | `HOVER` của theme; trên thanh: `TRAY_HOVER` (khay, Start, đồng hồ), `APPS_HOVER` (ứng dụng, thùng rác) | `patch.*` |
+| Bấm, đang mở | như lúc trỏ chuột (Cinnamon `:checked`, Xfce `:checked`, `:active`) | như lúc trỏ chuột |
 | Ứng dụng đang có cửa sổ trước | tấm màu `FOCUS` của kiểu (`apps_active_color`) | `apps.plate` |
+
+`TRAY_HOVER`, `APPS_HOVER` (`engine.hover_on`): `HOVER` của theme, trừ khi khối tối mà chế độ sáng hay khối sáng mà
+chế độ tối; khi đó đen 6 % trên khối sáng, trắng 8 % trên khối tối. Thanh Unity tối ở cả hai chế độ: trước 20/12 Cinnamon
+sáng Start và thùng rác bằng đen 6 % trên thanh tối, không nhìn thấy. Xfce lấy cùng giá trị (`compose_xfce`).
 
 Độ trong suốt của thanh: `transparency` của kiểu (Windows 6 %). Chữ và icon trên thanh trong suốt phải đọc được trên
 hình nền sáng và tối (tiêu chí B11).

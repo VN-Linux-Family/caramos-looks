@@ -1247,7 +1247,8 @@ def test_the_start_button_takes_its_size_on_xfce():
         css = engine.compose_xfce(MODS, sel, p["variant"])
         return css[css.index("start-button: khe"):] if "start-button: khe" in css else ""
     assert "-gtk-icon-transform: scale(1.125);" in start_css("mac-light")  # 18 px on the top bar's 16
-    assert "-gtk-icon-transform: scale(0.666667);" in start_css("unity-light")  # 32 px on Unity's 48
+    # Among the apps as big as their icons, as on Cinnamon (build_look; QA 20/12: 32 px on Xfce, 48 on Cinnamon)
+    assert "-gtk-icon-transform: scale(1);" in start_css("unity-light")
     assert "-gtk-icon-transform: scale(1.5);" in start_css("mac-light", size=24)
     assert start_css("caramos-classic") == ""
     assert "xfce" not in {o["key"]: o for o in MODS["start-button"]["khe"]["options"]}["size"]
@@ -1267,7 +1268,7 @@ def test_the_dock_has_its_trash_on_xfce(xf):
         assert "Exec=thunar trash:///" in engine.XFCE_TRASH_FILE.read_text()
         engine.compose(MODS, sel, "light", build=False)
         css = engine.compose_xfce(MODS, sel, "light")
-        assert ("#launcher-230 button" in css) == (pid == "mac-light")
+        assert "#launcher-230 button" in css  # Unity's: right after the apps, lit as Cinnamon's (QA 20/12)
     sel = engine.resolve(MODS, {**engine.load_preset("mac-light")["modules"],
                                 "taskbar": {**engine.load_preset("mac-light")["modules"]["taskbar"], "apps_trash": False}},
                          "light")
@@ -2449,5 +2450,39 @@ def test_the_top_bar_is_drawn_as_on_cinnamon():
         if pid == "mac-light":  # the Start button on the top bar: the box lit, the plugin's patch off at the user's level
             assert start in css and "#caramos-launcher-1 #caramos-launcher-button:hover > box," in css
             assert "#caramos-launcher-1 #caramos-launcher-button:checked {\n  padding: 0;\n  background-color: transparent;" in gtk
-        else:  # Unity's Start is on the left bar
-            assert "#caramos-launcher-1 #caramos-launcher-button:checked {" not in gtk
+        else:  # Unity's Start is on the left bar, with the apps: its reset is taskbar/blocks/gtk.css's
+            assert gtk.count("#caramos-launcher-1 #caramos-launcher-button:checked {") == 1
+
+
+def test_the_unity_launcher_is_drawn_as_on_cinnamon():
+    """QA 20/12 ("xfce PHẢI GIỐNG CINNAMON"), the Unity look's left bar at 1280 x 800 on both VMs. Xfce had: flat
+    tiles without Cinnamon's glass rim, 60 px from one to the next (58 on Cinnamon); a 32 px khế lit in a round patch
+    (48 px and 63 x 54 px on Cinnamon); the trash at the bottom of the screen, no line before it (after the apps on
+    Cinnamon). Cinnamon itself lit the Start button and the trash in black 6 % on the dark bar of the light look.
+    Now the tiles are the same drawings, at the same places; measured 0 px apart on the two VMs."""
+    for pid in ("unity-light", "unity-dark"):
+        variant = engine.load_preset(pid)["variant"]
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], variant)
+        cin = engine.compose(MODS, sel, variant, build=False)[0]
+        hover = cin.split(".panel-left .systray .applet-box:checked {\n  background-color: ")[1].split(";")[0]
+        assert hover == "rgba(255, 255, 255, 0.08)", pid  # on the dark bar in both looks
+        panels = engine.xfce_layout(MODS, engine.legacy_sel(MODS, sel, variant), None, engine.xfce_trays(MODS, sel))
+        bar = next(p for p in panels if p["slot"] == "taskbar")
+        assert bar["plugins"] == [1, engine.XFCE_ITEMS["tasks"], engine.XFCE_TRASH], pid  # no separator: trash next
+        css = engine.compose_xfce(MODS, sel, variant)
+        unity = css[css.index("===== taskbar: unity"):]
+        for state, svg in (("", "n"), (":hover", "h"), (".open_group", "r"), (".open_group:hover", "rh"),
+                           (".active_group", "f"), (".active_group:hover", "fh")):
+            rule = unity.split(f"#docklike-plugin button{state} {{")[1].split("}")[0]
+            assert f'/{svg}.svg")' in rule, (pid, state)
+        # 64 px panel: docklike's 6 px between buttons taken off, 58 px a button as Cinnamon's (48 + 10)
+        assert "margin: -3px 0 -3px;\n  padding: 6px 0 4px 2px;" in unity
+        assert "background-size: 64px 58px;" in unity
+        assert "padding-top: 5px;\n  padding-bottom: 14px;" in unity  # the line 10 px below the last button
+        assert "#launcher-230 button {\n  margin: 15px 1px 0 0;" in unity
+        assert "#caramos-launcher-1 #caramos-launcher-button > box {\n  margin: 4px 1px 6px 0;" in unity
+        assert "padding: 3px 8px 3px 7px;" in unity  # 63 px wide, the khế at 7-55 as on Cinnamon
+        assert "background-color: rgba(255, 255, 255, 0.08);" in unity.split("#caramos-launcher-1 #caramos-launcher-button:checked > box {")[1]
+        assert "-gtk-icon-transform: scale(1);" in css  # the khế 48 px, as the apps
+        dock = engine.xfce_marks(MODS["taskbar"]["unity"], {})
+        assert dock == {"indicator": "none", "inactive_indicator": "none"}  # the arrows are in the drawings
