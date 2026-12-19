@@ -2454,6 +2454,30 @@ def test_the_top_bar_is_drawn_as_on_cinnamon():
             assert gtk.count("#caramos-launcher-1 #caramos-launcher-button:checked {") == 1
 
 
+def test_the_middle_group_is_in_the_middle_of_the_screen():
+    """QA 20/12, round 2, the Windows look at 1280 x 800: the Start button and the apps lit from 522 to 754 px on
+    Cinnamon (2 px left of the screen's middle) and from 528 to 760 px on Xfce (4 px right of it). Each app's button
+    has (gap - 8) / 2 px round its tile, the Start button had none before it on Cinnamon; on Xfce the Start button is
+    a square as high as the panel with its tile in its middle, 10 px of room before the tile and 2 px after the last
+    app's. Now as much room before the first tile as after the last one, on both (acceptance B24)."""
+    for pid in ("win-light", "win-dark"):
+        p = engine.load_preset(pid)
+        for gap in (16, 24, 8):
+            sel = engine.resolve(MODS, {**p["modules"], "taskbar": {**p["modules"]["taskbar"], "apps_gap": gap}},
+                                 p["variant"])
+            cin = engine.compose(MODS, sel, p["variant"], build=False)[0]
+            start = cin.split(".applet-box.menu-cinnamon-org-applet {\n  margin: ")[1].split(";")[0].split()
+            assert int(start[3].removesuffix("px")) == (gap - 8) // 2, (pid, gap)  # before it, as after the last tile
+            xcss = engine.compose_xfce(MODS, sel, p["variant"])
+            box = xcss.split("#caramos-launcher-1 #caramos-launcher-button > box {\n")[1].split("}")[0]
+            ml = int(re.search(r"margin: \S+ \S+ \S+ (\d+)px;", box).group(1))
+            tile = int(p["modules"]["taskbar"]["apps_icon"]) + 8
+            side = max(0, (gap - 12) // 2)  # the apps' buttons' see-through sides round their tiles
+            after = int(re.search(r"#docklike-plugin \{\n  margin-right: (\d+)px;", xcss).group(1))
+            before = (48 - tile - ml) // 2 + ml  # the Start button: 48 px, its box and margin in its middle
+            assert before == side + after, (pid, gap, before, side, after)
+
+
 def test_the_unity_launcher_is_drawn_as_on_cinnamon():
     """QA 20/12 ("xfce PHẢI GIỐNG CINNAMON"), the Unity look's left bar at 1280 x 800 on both VMs. Xfce had: flat
     tiles without Cinnamon's glass rim, 60 px from one to the next (58 on Cinnamon); a 32 px khế lit in a round patch

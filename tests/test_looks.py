@@ -1476,7 +1476,9 @@ def test_the_look_keeps_only_small_wallpapers():
     # The look as tools/build.py makes it: the tests' own __pycache__ (Python writes it when they import the look's
     # modules) is not in it. 2.2 MB: the taskbar in blocks (17/12) and its drawings came in beside the five styles it
     # replaces; their own drawings go once Xfce draws the blocks too.
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_260_000  # +60 KB for the Hyprland look (19/12)
+    # +60 KB for the Hyprland look (19/12); +10 KB for the rules the design system's QA rounds add (20/12: 181 bytes were
+    # left, a fix's CSS and its comments are about 1 KB)
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_270_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
@@ -8297,9 +8299,10 @@ def test_every_patch_on_a_bar_has_the_bars_shape():
     assert ".panel-bottom .applet-box.caramos-today {\n  margin-top: 4px;\n  margin-bottom: 4px;" in css
     assert ".panel-top .caramos-today { padding: 0 8px; margin-left: 4px; }" in css and "12px 0 8px" not in css
     assert "caramos-today-button.caramos-cc-today {\n  padding: 0 8px;" in gtk
-    # Start: the tile T = 24 + 2 * 12 - 9 = 39 px in the middle of the 47 px under the bar's line, its middle 33 px lit
+    # Start: the tile T = 24 + 2 * 12 - 9 = 39 px in the middle of the 47 px under the bar's line, its middle 33 px lit;
+    # in the bar's middle 4 px before it, as an app's button has round its tile (B24)
     start = css[css.index(".panel-bottom .applet-box.cinnamenu-json-applet,"):]
-    assert start.split("}")[0].endswith("{\n  margin: 7px 0 7px;\n  padding: 0 4px;\n  border-radius: 6px;\n")
+    assert start.split("}")[0].endswith("{\n  margin: 7px 0 7px 4px;\n  padding: 0 4px;\n  border-radius: 6px;\n")
     alone = engine.compose(MODS, engine.resolve(MODS, engine.load_preset("caramos")["modules"], "light"), "light",
                            build=False)[0]
     # Start alone at the end of a joined bar (the CaramOS look): a 44 px circle round the khế, as Xfce's ring (owner

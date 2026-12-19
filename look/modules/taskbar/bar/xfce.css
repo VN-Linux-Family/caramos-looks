@@ -99,6 +99,14 @@
 #caramos-launcher-1 #caramos-launcher-button:checked > box {
   background-color: @APPS_HOVER@;
 }
+/*@if START_MID@*/
+/* The group in the middle of the screen, as on Cinnamon (acceptance B24; QA 20/12: 4 px right of it). The Start button
+   is as wide as the panel is high, its box (the tile and its margin, above) in its middle: that much room before the
+   tile, where the last app's tile has only its see-through side after it; docklike takes the difference after it. */
+#docklike-plugin {
+  margin-right: @{ max(0, (BAR_H - TILE_W + max(0, BAR_H - 2 * max(0, (gap - 12) // 2) - 8 - TILE_W)) // 2 - max(0, (gap - 12) // 2)) }@px;
+}
+/*@end@*/
 /*@end@*/
 
 #docklike-plugin button:hover {

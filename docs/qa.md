@@ -205,14 +205,14 @@ Cinnamon so với tài liệu:
   B3, B6). Sửa ở PR của vòng này: sáng đúng hình ô.
 - CaramOS cổ điển: chữ đồng hồ cách mép ô sáng 4 px (mọi ô khác 8 px); ô sáng của ứng dụng gần như không thấy, ngả
   hồng; nút Start không sáng khi trỏ chuột.
-- Windows: nhóm Start và ứng dụng lệch trái 2 px so với giữa màn hình.
+- Windows: nhóm Start và ứng dụng lệch trái 2 px so với giữa màn hình. Sửa ở #316 (B24).
 
 Xfce so với Cinnamon:
 
 - macOS: mỗi ứng dụng trên Dock xa hơn ứng dụng trước 4 px (docklike tự đặt khoảng bằng bề dày panel chia 10, ở
   Dock 84 px là 8 px). CaramOS: 1 px mỗi ứng dụng.
 - macOS, Unity: icon thùng rác sáng lên khi trỏ chuột (hiệu ứng icon của GTK); Cinnamon không.
-- Windows: nhóm Start và ứng dụng lệch phải 4 px so với giữa màn hình.
+- Windows: nhóm Start và ứng dụng lệch phải 4 px so với giữa màn hình. Sửa ở #316.
 - CaramOS cổ điển: nút Start lệch phải 4 px; ô sáng của ứng dụng là vòng tròn xám, Cinnamon là ô gần như không thấy.
 
 Không phải lỗi: máy ảo Xfce dùng giao diện tiếng Anh nên chữ của Hôm nay và viên ngày khác máy Cinnamon ("Sunday,
