@@ -502,3 +502,17 @@ def test_going_back_to_caramos_deletes_only_the_downloaded_sets(home, tmp_path, 
     assert set(download.installed()) == {"icons/caramos-mine", "icons/caramos-pk"}
     assert (mine / "index.theme").exists() and (elsewhere / download.MARK).exists() and shared.is_dir()
     assert not leftovers(folders) and PRUNE() == []
+
+
+def test_a_set_here_but_not_in_the_release_does_not_stop_the_others(home, cache):
+    """Owner 19/12 (Hyprland on Xfce): CaramOS's own caramos-dark windows (PACKAGED, in /usr/share/themes, never in the
+    release) with a set that still has to come down. The one here is left out: before, the release's lack of it stopped
+    the whole look with "Bản phát hành mới nhất chưa có bộ caramos-dark"."""
+    folders, rel = home
+    rel.publish()
+    (folders["themes"] / "caramos-dark").mkdir(parents=True)
+    keys = ["icons/caramos-x-light", "themes/caramos-dark"]
+    sets = download.manifest()["sets"]
+    assert download.to_download(keys, sets) == sum(s["size"] for s in rel.sets.values())
+    assert download.ensure(keys) == ["icons/caramos-x", "icons/caramos-x-light"]
+    assert download.to_download(["themes/caramos-y"], sets) is None  # not here and not in the release: still refused
