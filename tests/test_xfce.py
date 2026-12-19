@@ -2233,3 +2233,22 @@ def test_the_right_pills_draw_no_island_round_the_tray_on_xfce():
     engine.PLUGIN_FEATURES.write_text("status-2\n")
     css = engine.compose_xfce(MODS, engine.resolve(MODS, engine.load_preset("hypr-dark")["modules"], "dark"), "dark")
     assert "#systray-3 > box {\n  background: none;\n}" in css
+
+
+def test_the_middle_panel_stays_over_the_bar(monkeypatch):
+    """Owner 19/12 (the Windows look on Xfce): the apps in the middle went pale once the tray was clicked. They are a
+    see-through panel of their own over the bar (xfce_layout), and xfwm4 raised the bar's panel over them on the click.
+    The panels in the middle of an edge, shorter than it, are kept above (_NET_WM_STATE_ABOVE), each time xfce4-panel
+    starts, by a waiter of its own (the panel's windows come a little later)."""
+    wins = [(1, 0, 1280), (2, 508, 264), (3, 0, 100), (4, 1180, 100), (5, 640, 0)]
+    assert xfce.middle_docks(wins, 1280) == [2]
+    assert xfce.middle_docks([(1, 0, 1280)], 1280) == []
+    runs = []
+    monkeypatch.setattr(xfce.subprocess, "Popen", lambda cmd, **kw: runs.append((cmd, kw.get("start_new_session"))))
+    xfce.start_panel()
+    assert runs[0][0] == [xfce.PANEL]
+    assert runs[1][0][-1] == "panel-above" and runs[1][0][-2].endswith("engine.py") and runs[1][1]
+    src = (LOOK / "engine.py").read_text(encoding="utf-8")
+    assert 'elif cmd == "panel-above":' in src and "xfce.keep_middle_above()" in src
+    session = src[src.index("\ndef session("):src.index("\ndef ", src.index("\ndef session(") + 5)]
+    assert "xfce.panel_above_soon()" in session

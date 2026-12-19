@@ -22,6 +22,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import sys
 import time
 
 import motion
@@ -1167,6 +1168,57 @@ def stop_panel():
 def start_panel():
     subprocess.Popen([PANEL], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      start_new_session=True, env=panel_env())
+    panel_above_soon()
+
+
+def panel_above_soon():
+    """keep_middle_above() in a process of its own: xfce4-panel's windows come a while after it starts (or after the
+    session does, at login)."""
+    engine_py = str(pathlib.Path(__file__).with_name("engine.py"))
+    subprocess.Popen([sys.executable or "python3", engine_py, "panel-above"], stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def middle_docks(windows, screen_width):
+    """The panels in the middle of an edge, shorter than it, of [(window id, x, width)]: the see-through panel of the
+    apps over a bar (engine.xfce_layout), the middle island, the dock."""
+    return [i for i, x, width in windows
+            if 0 < width < screen_width - 20 and abs(x + width / 2 - screen_width / 2) <= 2]
+
+
+def keep_middle_above(wait=20.0):
+    """Owner 19/12 (the Windows look): xfwm4 raises a panel that is clicked, so the bar's panel came over the apps'
+    see-through one in its middle and they showed pale through it. The panels in the middle stay above
+    (_NET_WM_STATE_ABOVE). Waits up to `wait` s for xfce4-panel's windows; the number of panels it set."""
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Wnck", "3.0")
+        from gi.repository import Gtk, Wnck
+    except (ImportError, ValueError):
+        return 0
+    screen = Wnck.Screen.get_default()
+    if screen is None:
+        return 0
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        screen.force_update()
+        docks = {w.get_xid(): w for w in screen.get_windows()
+                 if w.get_window_type() == Wnck.WindowType.DOCK
+                 and (w.get_class_instance_name() or w.get_class_group_name() or "").lower() == PANEL}
+        full = any(w.get_geometry()[2] >= screen.get_width() - 20 for w in docks.values())
+        middle = middle_docks([(i, *w.get_geometry()[0:3:2]) for i, w in docks.items()], screen.get_width())
+        if middle and full:
+            for i in middle:
+                if not docks[i].is_above():
+                    docks[i].make_above()
+            while Gtk.events_pending():
+                Gtk.main_iteration()
+            return len(middle)
+        time.sleep(0.5)
+    return 0
 
 
 CARAMOS_XDG = "/etc/xdg/caramos-xfce"  # CaramOS's Xfce defaults: the panels, the menu's favourites, the dock's pins
