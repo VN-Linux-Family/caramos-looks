@@ -1193,7 +1193,7 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     tm = mods["taskbar"].get(given.get("taskbar", {}).get("use"), {})
     benv = blocks_env(given["taskbar"], {m_["slot"]: lay for _s, m_, _o, lay in bars(mods, given)}.get("taskbar", {}),
                       palette, by_variant(tm.get("vars", {}), variant), variant) if "blocks" in tm else None
-    cinnamon_bar = {"APPS_R": 10, "START_WITH_APPS": False, "TILE_H": 33, "BAR_H": 48, "TILE_W": 32, "TILE_TOP": 8,
+    cinnamon_bar = {"APPS_R": 10, "START_WITH_APPS": False, "START_MID": False, "TILE_H": 33, "BAR_H": 48, "TILE_W": 32, "TILE_TOP": 8,
                     "TILE_BOTTOM": 7, "BAR_LINE": None, "TRAY_R": 6, "TRAY_HOVER": palette["HOVER"],
                     "APPS_HOVER": palette["HOVER"]}
     if benv:
@@ -1206,7 +1206,8 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # everything else on the bar on Xfce).
         top = (benv["H"] - bl - benv["T"]) // 2 + bl + edge + 3
         bar = Expr.rgba(benv["BAR"], benv["BALPHA"])
-        cinnamon_bar = {"APPS_R": benv["PLATE_R"], "START_WITH_APPS": benv["START_WITH_APPS"], "TILE_H": benv["T"] - 6,
+        cinnamon_bar = {"APPS_R": benv["PLATE_R"], "START_WITH_APPS": benv["START_WITH_APPS"],
+                        "START_MID": benv["START_MID"], "TILE_H": benv["T"] - 6,
                         "TRAY_R": benv["TRAY_R"], "TRAY_HOVER": benv["TRAY_HOVER"], "APPS_HOVER": benv["APPS_HOVER"],
                         "BAR_H": benv["H"], "TILE_W": int(given["taskbar"]["apps_icon"]) + 8, "TILE_TOP": top,
                         "TILE_BOTTOM": benv["H"] + 2 * edge - top - (benv["T"] - 6),
@@ -1648,6 +1649,8 @@ def blocks_env(o, lay, palette, vars_, variant):
             "PLATES": o["apps_active_color"] != NONE, "PLATE_R": corners(o["apps_radius"]),
             # The Start button in the apps' zone (the Windows look): lit as an app's tile (docs/design-system.md, mục 3)
             "START_WITH_APPS": any("start" in bs and "apps" in bs for bs in where.values()),
+            # ... in the bar's middle: the group in the middle of the screen (acceptance B24)
+            "START_MID": "start" in where["center"] and "apps" in where["center"],
             "FOCUSC": palette["FOCUS"] if o["apps_active_color"] in (AUTO, NONE) else o["apps_active_color"],
             # "Tự động": the accent's pill or arrow; a dot as the running ones (the Dock's and the bar's dots were)
             "MARKC": o["apps_mark_color"] if o["apps_mark_color"] != AUTO else

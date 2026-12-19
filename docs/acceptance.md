@@ -52,6 +52,7 @@ và PR gọi tên. Cột "Đo" ghi: **tự động** (`tools/qa/report.py` báo 
 | B21 | Thanh trên (macOS, Unity): mọi ô sáng cao `height - icon - 6` (22 px ở thanh 26 px), cách mép trên và mép dưới bằng nhau, bo 6, màu là màu chữ của thanh ở 10 % trên cả thanh sáng lẫn thanh tối; nút Start cách mép trái màn hình 9 px, Góp ý cách mép phải 8 px, cả hai rộng 34 px như Cinnamon; khi trỏ vào Control Center hay đồng hồ chỉ ô sáng đó đổi màu, không có vùng mờ cao hết thanh quanh nó | tự động (B1, B2, B3, P1) và mắt |
 | B22 | Thanh dọc (Unity): quả khế, mọi ô của ứng dụng, vạch và thùng rác ở cùng chỗ trên hai bản, ±1 px; ô của ứng dụng là cùng một hình vẽ (viền kính, mũi tên), cách nhau `icon + gap` px (58 px); thùng rác ngay sau ứng dụng, sau một vạch; khi trỏ chuột, quả khế và thùng rác sáng đúng hình ô của ứng dụng (B1, B3), cách mép màn hình như ô | tự động (so ảnh hai bản theo hàng) và mắt |
 | B23 | Ô sáng khi trỏ chuột nhìn thấy được trên chính màu của thanh: thanh tối thì ô sáng hơn thanh, thanh sáng thì ô tối hơn, ở cả chế độ sáng và tối (thanh tối trong chế độ sáng như Unity) | mắt, và tự động (B1–B4 tìm được ô) |
+| B24 | Nhóm Start và ứng dụng ở giữa thanh (kiểu Windows) nằm giữa màn hình: khoảng từ mép trái màn hình tới mép trái tấm đầu (Start) bằng khoảng từ mép phải tấm cuối tới mép phải màn hình, ±1 px, ở cả hai bản | tự động (P1: cùng chỗ trên hai bản) và mắt (cộng hai mép, so với bề ngang màn hình) |
 
 ## M. Menu Start
 

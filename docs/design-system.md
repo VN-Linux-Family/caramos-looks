@@ -78,6 +78,7 @@ Luật:
 | `patch.edge` | khoảng từ ô sáng đầu và cuối thanh tới mép màn hình | thanh dưới 4 px; thanh trên 8 px; có Hiện màn hình nền thì ô cuối đứng ngay trước dải đó |
 | `tray.icon` | cỡ icon khay, icon của nút Control Center | `tray_icon` |
 | `apps.plate` | tấm sau icon ứng dụng: rộng × cao, bo góc | `(apps_icon + 8) × (T - 6)`, `apps_radius`; `T = apps_icon + 2 * pad - 9`. Tấm ở giữa nút cao `T` (cách mép trên và dưới của nút 3 px), nên icon ở giữa tấm và ở giữa thanh |
+| `apps.room` | khoảng trống hai bên tấm, trong nút của một ứng dụng | `(apps_gap - 8) / 2`: nút rộng `apps_icon + apps_gap`, tấm rộng `apps_icon + 8`. Nhóm Start và ứng dụng ở giữa thanh có cùng khoảng trống trước Start, nên nhóm nằm đúng giữa màn hình |
 | `apps.mark` | dấu ứng dụng đang mở | viên 16 × 3 px, chấm, hay mũi tên, trong 3 px dưới tấm (thanh trên: trên tấm) |
 | `bar.line` | đường kẻ 1 px của thanh, ở cạnh phía giữa màn hình | `BLINE`: "Viền mảnh" là `LINE` của bảng màu, vẽ trên màu thanh; không có khi thanh không viền |
 
