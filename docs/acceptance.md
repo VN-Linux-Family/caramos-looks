@@ -49,6 +49,7 @@ và PR gọi tên. Cột "Đo" ghi: **tự động** (`tools/qa/report.py` báo 
 | B18 | Viên ngày (kiểu CaramOS): phần âm lịch nhạt hơn ngày dương (62 %), mùng 1 và rằm màu cam, ở cả sáng và tối, và vẫn vậy sau khi đồng hồ đổi phút (chụp sau khi phút đổi) | mắt |
 | B19 | Icon ứng dụng, quả khế, icon khay và chữ trên một thanh nằm trên cùng một đường giữa của thanh, ±1 px (B2 và B5 của mọi ô sáng đạt thì điều này đạt) | tự động (B2, B5) |
 | B20 | Chấm không gian làm việc: cùng cỡ, cách đều nhau, nằm giữa bề dày của đảo; chấm đang dùng dài hơn, màu theo kiểu (Hyprland: màu dấu ứng dụng); các chấm khác cùng một màu, không gian trống cũng vậy (Cinnamon không phân biệt); trỏ chuột thì chấm đậm hơn, không có ô sáng quanh nó | mắt |
+| B21 | Thanh trên (macOS, Unity): mọi ô sáng cao `height - icon - 6` (22 px ở thanh 26 px), cách mép trên và mép dưới bằng nhau, bo 6, màu là màu chữ của thanh ở 10 % trên cả thanh sáng lẫn thanh tối; nút Start cách mép trái màn hình 9 px, Góp ý cách mép phải 8 px, cả hai rộng 34 px như Cinnamon; khi trỏ vào Control Center hay đồng hồ chỉ ô sáng đó đổi màu, không có vùng mờ cao hết thanh quanh nó | tự động (B1, B2, B3, P1) và mắt |
 
 ## M. Menu Start
 
