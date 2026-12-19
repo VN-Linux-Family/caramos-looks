@@ -1184,6 +1184,8 @@ CC_STATUS_METHODS = r"""    // CaramOS Looks: the status icons on the bar ("Khay
             actor.hide();
             actor.connect('notify::visible', a => { if (a.visible) a.hide(); });
         };
+        // The clock alone in a bar's middle: no second time here, and no empty pill for it (engine "notime").
+        if (s.notime && this._caramosTime) off(this._caramosTime);
         const icons = s.icons || ['network', 'volume', 'vpn', 'mic'];
         if (!icons.includes('network')) off(this._panelNetworkIcon);
         if (!icons.includes('volume')) off(this._panelVolumeIcon);
@@ -1249,7 +1251,8 @@ CC_STATUS_METHODS = r"""    // CaramOS Looks: the status icons on the bar ("Khay
             chunk(w, name);
             return w;
         };
-        if (this._caramosTime) wrap([this._caramosTime], 'time');  // a box: the pill takes the bar's height
+        // a box: the pill takes the bar's height
+        if (this._caramosTime && this._caramosTime.visible) wrap([this._caramosTime], 'time');
         const volume = [this._panelVolumeIcon, ...(this._caramosVolume ? [this._caramosVolume] : [])];
         if (mode === 'each') {
             chunk(this._panelQuietIcon, 'quiet');

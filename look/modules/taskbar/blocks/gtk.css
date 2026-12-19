@@ -21,3 +21,11 @@
   background-color: transparent;
 }
 /*@end@*/
+/*@if not joined and float and not VERT and workspaces != 'none' and workspaces_style == 'big'@*/
+
+/* "Chấm to" in islands apart (the Hyprland look): the dots 8 px apart as on Cinnamon; xfce4-caramos-plugin gives its
+   buttons 3 px each side at the application's priority, above the theme. */
+#caramos-workspaces .caramos-ws {
+  padding: 0 4px;
+}
+/*@end@*/

@@ -158,6 +158,15 @@
   padding: 0 8px;
 }
 /*@end@*/
+/*@if tray_clock == 'center'@*/
+/* The clock alone in the bar's middle ("Đồng hồ ở giữa thanh", the Hyprland look): lit as the tray's items, as tall,
+   as far off its island's top and bottom as off its sides (QA 20/12: it lit the island's whole height, 42 px beside
+   the tray's 30). Xfce: taskbar/islands/xfce.css, the box in the clock's button. */
+.panel-@POS@ .panelCenter .applet-box.calendar-cinnamon-org-applet {
+  margin: @TRAY_MARGIN@px @{ max(0, TRAY_MARGIN - 4) }@px;
+  padding: 0 8px;
+}
+/*@end@*/
 /* "Hôm nay" lit as the tray's items: as tall, as far off the bar's long edges (owner 19-20/12: it lit the bar's whole
    height on Cinnamon, an inset patch on Xfce). Its padding: today/today/style.css. */
 .panel-@POS@ .applet-box.caramos-today {

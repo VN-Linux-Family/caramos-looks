@@ -48,7 +48,7 @@ và PR gọi tên. Cột "Đo" ghi: **tự động** (`tools/qa/report.py` báo 
 | B17 | Đổi sáng sang tối rồi tối sang sáng mà không đăng xuất: mọi màu trên thanh đổi theo ngay (Xfce: không còn màu của chế độ trước ở đường kẻ, ô sáng, nút Start) | mắt |
 | B18 | Viên ngày (kiểu CaramOS): phần âm lịch nhạt hơn ngày dương (62 %), mùng 1 và rằm màu cam, ở cả sáng và tối, và vẫn vậy sau khi đồng hồ đổi phút (chụp sau khi phút đổi) | mắt |
 | B19 | Icon ứng dụng, quả khế, icon khay và chữ trên một thanh nằm trên cùng một đường giữa của thanh, ±1 px (B2 và B5 của mọi ô sáng đạt thì điều này đạt) | tự động (B2, B5) |
-| B20 | Chấm không gian làm việc: cùng cỡ, cách đều nhau, nằm giữa bề dày của đảo; chấm đang dùng dài hơn, màu theo kiểu (Hyprland: màu dấu ứng dụng); trỏ chuột thì chấm đậm hơn, không có ô sáng quanh nó | mắt |
+| B20 | Chấm không gian làm việc: cùng cỡ, cách đều nhau, nằm giữa bề dày của đảo; chấm đang dùng dài hơn, màu theo kiểu (Hyprland: màu dấu ứng dụng); các chấm khác cùng một màu, không gian trống cũng vậy (Cinnamon không phân biệt); trỏ chuột thì chấm đậm hơn, không có ô sáng quanh nó | mắt |
 
 ## M. Menu Start
 

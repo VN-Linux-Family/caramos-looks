@@ -1668,8 +1668,9 @@ def test_the_workspaces_have_numbers_on_xfce(xf):
 
 def test_the_workspaces_are_caramos_workspaces_with_the_plugin(xf):
     """"Không gian làm việc" on Xfce once xfce4-caramos-plugin has workspaces-1: caramos-workspaces in the pager's place
-    (engine.XFCE_PAGER) with its style, drawn as Cinnamon's switcher: the dot in use longer, empty workspaces dimmer;
-    "Số" names no workspace (it draws its numbers). The pager, with its CSS and names, with an older plugin."""
+    (engine.XFCE_PAGER) with its style, drawn as Cinnamon's switcher: the dot in use longer, empty workspaces as dark
+    as the others (Cinnamon's cannot tell them, QA 20/12); "Số" names no workspace (it draws its numbers). The pager,
+    with its CSS and names, with an older plugin."""
     def look(kind, place="left", pid="win-light", slot="taskbar"):
         modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
         if slot == "taskbar":  # the taskbar in blocks: the switcher's place and its style
@@ -1687,7 +1688,8 @@ def test_the_workspaces_are_caramos_workspaces_with_the_plugin(xf):
         assert engine.xfce_look(MODS, sel, "light", {}, "")["workspace-numbers"] is False
         css = engine.compose_xfce(MODS, sel, "light")
         # The class on the button whatever its node: button before the plugin 2.17.0, caramos-ws-button since.
-        assert "#pager-250" not in css and "#caramos-workspaces .caramos-ws-empty:not(:checked)" in css
+        assert "#pager-250" not in css and "#caramos-workspaces .caramos-ws-mark {" in css
+        assert ".caramos-ws-empty:not(:checked)" not in css and ".caramos-ws-empty .caramos-ws-mark" not in css
         # The plugin draws the marks from their colour: the look gives the bar's text colour, never a see-through
         # one (the dots would be gone).
         assert "color: transparent" not in css.split("#caramos-workspaces .caramos-ws-mark {")[1].split("}")[0]
@@ -2367,3 +2369,52 @@ def test_the_caramos_shelf_is_drawn_as_on_cinnamon_on_both():
         text = (pathlib.Path(engine.__file__).parent / "modules" / f / "xfce.css").read_text()
         rule = text[text.index("#caramos-clock-240 .caramos-cc-clock-lunar {"):].split("}")[0]
         assert "opacity: 0.62;" in rule, f
+
+
+def test_the_hyprland_islands_are_drawn_as_on_cinnamon():
+    """QA 20/12 ("xfce PHẢI GIỐNG CINNAMON"), the Hyprland look, measured on both VMs at 1280 x 800:
+    - Cinnamon: the Control Center's and Feedback & Help's pills fully round beside the tray's 10 px corners, the tray's
+      icons round until pointed at; 8 px between the tray and the Control Center (its own time, hidden by CSS only,
+      still took the pills' spacing); the clock lit over its island's whole height, 42 px beside the tray's 30;
+    - Xfce: the islands CaramOS's cream, not the look's #eff1f5; the pills fully round, 32 px tall and 2 px low; the
+      clock's island 134 px and round, lit whole; no island round the workspaces, the dots 8 px and dark, not "Chấm
+      to"'s 16 px with the one in use a 28 px pill in the mark colour; Feedback & Help 47 px at the screen's edge, its
+      icon at the left; empty workspaces half as dark as on Cinnamon.
+    Now the same on both: each island where Cinnamon's is, every lit patch 30 px with 10 px corners."""
+    import apply
+    engine.PLUGIN_FEATURES.write_text("workspaces-1\ncss-fallback\nstatus-2\nclock-2\n")
+    for v, island, mark in (("light", "239, 241, 245", "#7287fd"), ("dark", "30, 30, 46", "#b4befe")):
+        sel = engine.resolve(MODS, engine.load_preset(f"hypr-{v}")["modules"], v)
+        cin = engine.compose(MODS, sel, v, build=False)
+        # Cinnamon: every pill as round as the tray's block, the clock lit as the tray's items
+        assert "border-radius: 999px" not in engine.right_split_css(MODS, sel, v)
+        assert engine.right_split_css(MODS, sel, v).count("border-radius: 10px;") == 2
+        mid = cin[0].split(".panel-bottom .panelCenter .applet-box.calendar-cinnamon-org-applet {")[1].split("}")[0]
+        assert "margin: 6px 2px;" in mid and "padding: 0 8px;" in mid
+        look = engine.build_look(MODS, sel, v, {"menu": {}, "pins": [], "calendar": {}, "gs": {}}, None)
+        assert look["cc-status"]["notime"] is True
+        # Xfce: the islands' colour the look's, each island and pill where Cinnamon's is
+        css = engine.compose_xfce(MODS, sel, v)
+        assert f"@define-color caramos_island rgba({island}, 1);" in css
+        clock = css.split("#caramos-clock-240 #clock-button {")[1].split("}")[0]
+        assert "margin: 0px 0 6px;" in clock and "padding: 0 4px;" in clock and "border-radius: 10px;" in clock
+        lit = css.split("#caramos-clock-240 #clock-button > box {")[1].split("}")[0]
+        assert "margin: 6px 2px;" in lit and "border-radius: 10px;" in lit
+        assert "#caramos-clock-240 #clock-button:hover > box," in css
+        ws = css.split("#caramos-workspaces > box {")[1].split("}")[0]
+        assert "margin: 0px 0 6px 6px;" in ws and "padding: 0 10px;" in ws and "border-radius: 10px;" in ws
+        dot = css.split("#caramos-workspaces.caramos-ws-dots .caramos-ws:checked .caramos-ws-mark {")[1].split("}")[0]
+        assert "min-width: 28px;" in dot and f"background-color: {mark};" in dot
+        pills = css.split("#launcher-6 button,\n#systray-3 button {")[1].split("}")[0]
+        assert "margin: 6px 2px 12px;" in pills and "border-radius: 10px;" in pills
+        help_ = css.split("Feedback & Help 40 px, 18 px from the screen's edge")[1]
+        assert "margin: 6px 18px 12px 4px;" in help_.split("}")[0] and "margin: 0 7px;" in help_.split("}")[1]
+        # the dots 8 px apart: the plugin's padding is at the application's priority, under the person's gtk.css
+        assert "#caramos-workspaces .caramos-ws {\n  padding: 0 4px;\n}" in cin[1]
+    # the Control Center's copy: its own time hidden, no empty pill for it
+    js = (LOOK / "apply.py").read_text(encoding="utf-8")
+    assert "if (s.notime && this._caramosTime) off(this._caramosTime);" in js
+    assert "if (this._caramosTime && this._caramosTime.visible) wrap([this._caramosTime], 'time');" in js
+    # any other look: the pills as before
+    sel = engine.resolve(MODS, {**engine.load_preset("caramos")["modules"]}, "light")
+    assert engine.island_geometry(MODS, sel, "light", engine.xfce_layout(MODS, sel, None, [])) == {}

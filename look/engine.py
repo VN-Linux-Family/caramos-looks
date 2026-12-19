@@ -1209,6 +1209,8 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
                         "BAR_H": benv["H"], "TILE_W": int(given["taskbar"]["apps_icon"]) + 8, "TILE_TOP": top,
                         "TILE_BOTTOM": benv["H"] + 2 * edge - top - (benv["T"] - 6),
                         "BAR_LINE": bar if not bl else over_colour(benv["BLINE"], bar)}
+    cinnamon_bar.update(island_geometry(mods, given, variant, panels) if benv else {})
+    cinnamon_bar.setdefault("ISLES", False)
     for slot in SLOTS:
         m = mods[slot][sel[slot]["use"]]
         if "css" not in m.get("xfce", {}):
@@ -1269,8 +1271,8 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # bar's colour, as see-through as the bar; the C Control Center (2.0) has no such window and gets nothing.
         r, g, b, a = holder["fill"]
         parts.append(XFCE_CC_PLUG_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
-    if right_split_xfce_css(mods, sel, variant):
-        parts.append(right_split_xfce_css(mods, sel, variant))
+    if right_split_xfce_css(mods, sel, variant, cinnamon_bar):
+        parts.append(right_split_xfce_css(mods, sel, variant, cinnamon_bar))
     if xfce_strip_css(mods, sel, variant, panels):
         parts.append(xfce_strip_css(mods, sel, variant, panels))
     return "\n".join(parts)
@@ -1803,7 +1805,9 @@ def style_from_blocks(mods, o):
         use = "islands"
     m = mods["taskbar"][use]
     keys = {x["key"]: x for x in m["options"]}
-    lead = "apps" if not o["joined"] else None
+    # The islands' colour, corners and outline: the apps' block's, or the first block that has a colour (the Hyprland
+    # look's apps have none: its islands took CaramOS's cream from panel-islands.css, not its own #eff1f5, QA 20/12).
+    lead = next((b for b in ("apps", "start", "tray") if o[f"{b}_color"] != NONE), "apps") if not o["joined"] else None
 
     def pick(key, value):
         if key in keys:
@@ -2647,6 +2651,10 @@ def right_split_css(mods, sel, variant):
         return ""
     side, o, _, m = split
     pill, hover, margin = pill_tones(m, o, variant)
+    # The tray's "Bo góc" (the Hyprland look's 10 px): every pill as round as the tray's own icons are when lit
+    # (blocks/style.css). At 999 px the Control Center's and Feedback & Help's were round and the tray's icons round
+    # until pointed at (QA 20/12).
+    r = corners(o.get("tray_radius", PILL))
     p = f".panel-{side}"
     return f"""/* ===== right_split: {split[2]} ===== */
 {p} .panelRight {{
@@ -2658,7 +2666,7 @@ def right_split_css(mods, sel, variant):
 {p} .panelRight .applet-box.caramos-pill {{
   margin: {margin}px 2px;  /* 4 px between two pills, the tray's icons too, as on Xfce (the zone's spacing did not) */
   padding: 0 10px;
-  border-radius: 999px;
+  border-radius: {r}px;
   background-color: {pill};
 }}
 {p} .panelRight .applet-box:hover,
@@ -2683,7 +2691,7 @@ def right_split_css(mods, sel, variant):
 }}
 {p} .caramos-cc-chunk {{
   padding: 0 10px;
-  border-radius: 999px;
+  border-radius: {r}px;
   background-color: {pill};
 }}
 {p} .caramos-cc-chunk-box {{
@@ -2696,7 +2704,60 @@ def right_split_css(mods, sel, variant):
 """
 
 
-def right_split_xfce_css(mods, sel, variant):
+def island_geometry(mods, given, variant, panels):
+    """Cinnamon's blocks apart ("Cách mép màn hình" more than 0, not joined: the Hyprland look) as Xfce's islands
+    draw them, from where they are on Cinnamon's screen: ISL_TOP, ISL_BOTTOM, an island's margins in Xfce's panel
+    (Cinnamon's panel is its biggest icon, "Khoảng cách tới biểu tượng" both sides and the gap under the blocks; a
+    block has the blocks' inner margin above it, blocks_zones INNER); PILL_TOP, PILL_BOTTOM, a pill's ("Viên ở góc
+    phải", pill_tones' margin inside the island's height); MID_MARGIN, the middle clock's patch off its island's edges
+    (the tray's, blocks_env TRAY_MARGIN); PILL_R, ISL_R, LEFT_R, the tray's, the middle clock's (the tray's block) and
+    the left island's corners; FLOAT, the islands off the screen's edges; WS_STYLE, MARKC: the workspaces' style and
+    the apps' mark colour (the one in use of "Chấm to"); ISLES: True. {} for any other bar."""
+    o = given["taskbar"]
+    if o.get("use") != "blocks" or o.get("joined") or not int(o.get("float", 0)) or o.get("position") != "bottom":
+        return {}
+    m = mods["taskbar"]["blocks"]
+    lay = {m_["slot"]: lay for _s, m_, _o, lay in bars(mods, given)}.get("taskbar", {})
+    held = next((p for p in panels if p["slot"] == "taskbar" and not p.get("vertical")), None)
+    if not held:
+        return {}
+    cin = panel_size(m, o, lay)[0]
+    inner, fl = min(4, max(1, int(o["pad"]) - 4)), int(o["float"])
+    top = max(0, held["size"] - (cin - inner))
+    margin = pill_tones(m, o, variant)[2]
+    env = blocks_env(o, lay, mods["windows"][given["windows"]["use"]]["palette"][variant],
+                     by_variant(m.get("vars", {}), variant), variant)
+    return {"ISLES": True, "ISL_TOP": top, "ISL_BOTTOM": fl, "FLOAT": fl, "PILL_TOP": top + margin,
+            "PILL_BOTTOM": fl + margin, "MID_MARGIN": env["TRAY_MARGIN"], "PILL_R": env["TRAY_R"], "ISL_R": env["TRAY_R"],
+            "LEFT_R": corners(o["start_radius"]), "WS_STYLE": o["workspaces_style"], "MARKC": env["MARKC"]}
+
+
+def isles_help(geo):
+    """Feedback & Help in islands apart (the Hyprland look, island_geometry) as Cinnamon's: 40 px, 4 px after the
+    Control Center's last pill, as far from the screen's edge as there (the islands' FLOAT, the zone's padding 4 and
+    the applet's own 8 px, caramos-help@caramos/stylesheet.css: 18 px). xfce4-panel gives a panel's buttons 1 px of
+    padding above the theme, and the launcher is a square as wide as the panel is high: the icon's margins make the
+    pill 40 px (1 + 7 + 4 + 16 + 4 + 7 + 1), the button's margins push the panel's end out to the screen's edge (QA
+    20/12: 47 px, the icon at its left, 2 px from the edge). "" for any other bar."""
+    if not geo:
+        return ""
+    return f"""/* Islands apart: Feedback & Help 40 px, {geo['FLOAT'] + 12} px from the screen's edge, as on Cinnamon. */
+#launcher-6 button {{
+  margin: {geo['PILL_TOP']}px {geo['FLOAT'] + 12}px {geo['PILL_BOTTOM']}px 4px;
+  padding: 0 1px;
+  border-width: 0;
+}}
+#launcher-6 button image,
+#launcher-6 button:hover image,
+#launcher-6 button:active image {{
+  margin: 0 7px;
+  padding: 4px;
+  background: none;
+}}
+"""
+
+
+def right_split_xfce_css(mods, sel, variant, geo=None):
     """Xfce's CSS of "Viên ở góc phải" other than "one", with the plugin's status-2 (chunks): its pills
     (.caramos-cc-chunk), the clock's and Feedback & Help's as pills, and each icon of the tray that is a button
     (StatusNotifier: Lotus, most apps today), as Cinnamon makes every tray icon a pill in both modes. Not the old
@@ -2707,6 +2768,10 @@ def right_split_xfce_css(mods, sel, variant):
         return ""
     _side, o, mode, m = split
     pill, hover, margin = pill_tones(m, o, variant)
+    # Blocks apart (island_geometry): each pill where Cinnamon's is on the screen, as round as the tray's block.
+    geo = geo if geo and geo.get("ISLES") else None
+    margins = f"{geo['PILL_TOP']}px 2px {geo['PILL_BOTTOM']}px" if geo else f"{margin}px 2px"
+    radius = min(geo["PILL_R"], 999) if geo else 999
     return f"""/* ===== right_split: {mode} ===== */
 #caramos-cc-indicator.caramos-cc-chunks-{mode},
 #caramos-cc-indicator.caramos-cc-chunks-{mode}:hover,
@@ -2739,10 +2804,10 @@ def right_split_xfce_css(mods, sel, variant):
 #clock-button label,
 #launcher-6 button,
 #systray-3 button {{
-  margin: {margin}px 2px;
+  margin: {margins};
   padding: 0 10px;
   border: none;
-  border-radius: 999px;
+  border-radius: {radius}px;
   background-color: {pill};
   background-image: none;
   box-shadow: none;
@@ -2778,7 +2843,7 @@ def right_split_xfce_css(mods, sel, variant):
   border-width: 0 {min(4, max(0, 2 * margin - 18))}px 0 {max(0, 2 * margin - 18 - min(4, max(0, 2 * margin - 18)))}px;
   background-clip: padding-box;
 }}
-#clock-button,
+{isles_help(geo)}#clock-button,
 #clock-button:hover,
 #clock-button:checked {{
   padding: 0;
@@ -3185,6 +3250,11 @@ def build_look(mods, sel, variant, orig, pins):
         look["cc-tiles"] = hidden
     split = right_split(mods, sel)
     chunks = {"chunks": split[2]} if split and split[2] != "one" else {}
+    # The clock alone in a bar's middle (the Hyprland look): the copy's own time goes. Only hidden by the CSS
+    # (control-center/quick: CLOCK_MID), its empty pill still took the pills' 4 px spacing (8 px before the status
+    # pill, QA 20/12).
+    if any(b.get("center") == ["clock"] for _s, _m, _o, b in bars(mods, sel)):
+        chunks["notime"] = True
     # A bar down the side (owner's machine, 18/12): the Control Center's icons one under another, not in a row wider
     # than the bar (the copy follows the bar's side itself, also when it moves).
     upright = {"vertical": True} if "control-center" in vertical_items(mods, sel) else {}

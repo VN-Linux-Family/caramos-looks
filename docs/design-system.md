@@ -112,13 +112,22 @@ Vì `patch.pad.x` và `patch.gap` chung, khoảng giữa nội dung của hai th
 |---|---|---|---|---|---|---|
 | CaramOS, CaramOS tối | dải liền nổi, cách mép 4 px, góc bo 24 | 48 | viên: 32, 8, tròn hẳn (16) | 18 | 32; 40 × 33, bo 12 | khế xoay 36, bên trái; trỏ chuột: vòng 44 px |
 | Windows sáng, tối | dải liền sát đáy, đường kẻ trên 1 px | 48 | 39 (40 trừ kẻ), 4, 6 | 16 | 24; 32 × 33, bo 6 | khế kính 24, giữa, cùng ứng dụng |
-| Hyprland sáng, tối | ba đảo nổi, cách mép 6 px | 44 | 32, 6, 10 | 18 | không có ứng dụng trên thanh | ẩn (Super mở menu) |
+| Hyprland sáng, tối | ba đảo nổi, cách mép 6 px | 44 (đảo cao 42) | 30, 6 trong đảo, 10 | 18 | không có ứng dụng trên thanh | ẩn (Super mở menu) |
 | macOS sáng, tối | Dock dưới, nổi 6 px; thanh trên 26 px | Dock 78, thanh trên 26 | thanh trên: 22, 2, 6 | 16 (thanh trên) | 60, không tấm, dấu chấm | khế đơn sắc 18, thanh trên |
 | Unity sáng, tối | thanh trái 64 px; thanh trên 26 px tối | 64, 26 | thanh trên: 22, 2, 6 | 16 (thanh trên) | 48; tròn hẳn, mũi tên | khế đơn sắc 32, đầu thanh trái |
 | CaramOS cổ điển | đảo sát đáy | 48 | 32, 8, tròn hẳn | 18 | 32; tròn hẳn, dấu chấm | khế CaramOS 32, trái |
 
 Windows bo 6 px chứ không 4 px như điều khiển của Fluent: `tray_radius` và `apps_radius` của kiểu là 6, và PR #304
 đưa Hôm nay về cùng 6 px, để mọi ô sáng của thanh cùng một hình.
+
+**Ba đảo của kiểu Hyprland** (khối tách rời, cách mép màn hình 6 px). Đo ở 1280 × 800 trên hai bản (20/12):
+
+| Đảo | Giá trị |
+|---|---|
+| Đảo | cao 42 px (752–794), bo 10, màu `start_color`/`tray_color` của kiểu (#eff1f5 sáng, #1e1e2e tối), không viền |
+| Trái: không gian làm việc | 6–134; chấm 16 px, cách nhau 8 px, chấm đầu và chấm cuối cách mép đảo 14 px; chấm đang dùng là viên 28 px màu dấu ứng dụng (#7287fd sáng, #b4befe tối), chấm khác chữ của thanh ở 35 %; không gian trống cũng đậm như thế |
+| Giữa: đồng hồ | đảo ôm đồng hồ, padding 4 px; trỏ chuột thì sáng một ô 30 px, cách mép đảo 6 px cả bốn phía, bo 10, chữ cách mép ô 8 px |
+| Phải: viên | không có đảo, mỗi thứ một viên 30 px (758–788), bo 10 như ô sáng của khay; Góp ý 1222–1262, cách mép màn hình 18 px (6 của đảo, 4 padding của vùng, 8 của applet Góp ý); mạng và âm lượng 1150–1218 |
 
 ### Chỗ nằm
 
@@ -128,7 +137,8 @@ Windows bo 6 px chứ không 4 px như điều khiển của Fluent: `tray_radiu
 | `patch.*` của Hôm nay | cao: `blocks/style.css` `.applet-box.caramos-today` (`TRAY_MARGIN`); padding: `today/today/style.css` | cao, bo góc: `bar/xfce.css` `#caramos-today-270 button`; padding: `today/today/gtk.css` (tầng người dùng, trên CSS của plugin) |
 | Start đứng cùng ứng dụng (`apps.plate`) | `blocks/style.css`, khi `START_WITH_APPS`: `.applet-box.cinnamenu-json-applet` | `bar/xfce.css`: hộp trong nút, `#caramos-launcher-button > box` (`TILE_TOP`, `TILE_BOTTOM`, bo, màu); `taskbar/blocks/gtk.css` (tầng người dùng) bỏ ô tròn của plugin |
 | Start đứng riêng (vòng 44 px) | `blocks/style.css`, khi `joined and not START_WITH_APPS`: `.applet-box.cinnamenu-json-applet`, `border-radius: 999px` | `shelf/xfce.css`: `box-shadow` quanh ảnh của nút `#caramos-launcher-1`, màu `HOVER` |
-| Viên ở góc phải | `engine.right_split_css()`: `.panelRight .applet-box` (lề `margin` 2 px, padding 10 px), chữ giờ không padding thừa | `engine.right_split_xfce_css()`: lề tính cả "Cách mép màn hình" của kệ; viên của Control Center `margin-left: -6px` từ viên thứ hai, viên cuối `margin-right: 0`; icon `margin: 0 2px`; Góp ý: viền trong suốt 2 px trái, 4 px phải |
+| Viên ở góc phải | `engine.right_split_css()`: `.panelRight .applet-box` (lề `margin` 2 px, padding 10 px, bo theo `tray_radius`), chữ giờ không padding thừa | `engine.right_split_xfce_css()`: lề tính cả "Cách mép màn hình" của kệ; viên của Control Center `margin-left: -6px` từ viên thứ hai, viên cuối `margin-right: 0`; icon `margin: 0 2px`; Góp ý: viền trong suốt 2 px trái, 4 px phải; đảo tách rời: `engine.isles_help()` |
+| Ba đảo Hyprland | `blocks/block.css` (mỗi vùng một đảo, `INNER`, `OUTER`); đồng hồ giữa: `blocks/style.css` `.panelCenter .applet-box.calendar-cinnamon-org-applet`; chấm: `blocks/style.css` `.workspace-button` | `engine.island_geometry()` lấy chỗ của đảo Cinnamon cho `islands/xfce.css`: đồng hồ giữa `@MC_BUTTON@` (đảo) và `@MC_BUTTON@ > box` (ô sáng); chấm `#caramos-workspaces > box` (đảo) và `taskbar/blocks/gtk.css` `.caramos-ws` (cách nhau 8 px, tầng người dùng) |
 | `patch.*` của thanh trên | `topbar/menubar/style.css` `.panel-top .applet-box`: cao `height - icon - 6` (22 px ở thanh 26 px), bo 6, cách nhau 2 px; `.panelLeft` padding 8 px | `topbar/menubar/xfce.css`: cùng các luật của thanh dưới |
 | `apps.plate`, `apps.mark` | ảnh `blocks/h-*.svg.in` (`build_assets`): tấm `y="3"`, cao `T - 6` | `bar/xfce.css`, `shelf/xfce.css` `#docklike-plugin button`: nền cắt bằng viền trong suốt, dày `TILE_TOP` và `TILE_BOTTOM` (`compose_xfce` lấy từ `blocks_env`, cộng 3 px như Cinnamon); dấu do docklike vẽ |
 | `bar.line` | `blocks/style.css` `border-top: 1px solid @BLINE@` | xfce4-panel tự vẽ đường kẻ, trên một hàng ngoài thanh, ở tầng ứng dụng. Màu: `bar/xfce.css` `@define-color caramos_bar_line` (đường kẻ đã trộn trên màu thanh), `taskbar/blocks/gtk.css` đặt nó cho `#XfcePanelWindow` |
