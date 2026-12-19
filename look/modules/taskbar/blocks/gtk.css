@@ -1,0 +1,23 @@
+/* Xfce, at the user's level (~/.config/gtk-3.0/gtk.css): xfce4-panel and the Start button's plugin give their own CSS
+   at the application's, over the theme (docs/system-design.md, mục 2). xfce4-panel reads this file once, when it
+   starts: nothing here changes with the mode; the colours are named in the theme (taskbar/bar/xfce.css). Cinnamon has
+   none of these widgets. */
+
+/*@if joined and not STRIP and not VERT@*/
+/* The bar's 1 px line as Cinnamon's (style.css), over the bar's colour. xfce4-panel draws it on the row beside the
+   bar, in its colour shaded by 0.7: darker than the bar in the dark look too, where Cinnamon's is lighter. */
+#XfcePanelWindow {
+  border-@{ 'top' if POS == 'bottom' else 'bottom' }@-color: @caramos_bar_line;
+}
+/*@end@*/
+
+/*@if START_WITH_APPS and not VERT and POS == 'bottom'@*/
+/* The Start button beside the apps: lit as an app's tile, by the theme, not as the plugin's round patch. */
+#caramos-launcher-1 #caramos-launcher-button,
+#caramos-launcher-1 #caramos-launcher-button:hover,
+#caramos-launcher-1 #caramos-launcher-button:active,
+#caramos-launcher-1 #caramos-launcher-button:checked {
+  padding: 0;
+  background-color: transparent;
+}
+/*@end@*/

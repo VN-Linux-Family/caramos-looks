@@ -465,6 +465,26 @@ NONE = "none"
 PILL = "pill"
 
 
+def css_rgba(colour):
+    """(r, g, b, a) of "#rrggbb", "rgb(…)" or "rgba(…)"."""
+    c = colour.strip()
+    if c.startswith("#"):
+        return (*(int(c[i:i + 2], 16) for i in (1, 3, 5)), 1.0)
+    parts = [float(p) for p in c[c.index("(") + 1:c.rindex(")")].split(",")]
+    return (*parts[:3], parts[3] if len(parts) > 3 else 1.0)
+
+
+def over_colour(top, under):
+    """rgba() of a colour laid over another, as the screen shows them: Xfce's panel draws the bar's line beside the
+    bar, over the wallpaper, where Cinnamon lays it over the bar (taskbar/blocks/gtk.css)."""
+    (r1, g1, b1, a1), (r2, g2, b2, a2) = css_rgba(top), css_rgba(under)
+    a = a1 + a2 * (1 - a1)
+    if not a:
+        return "rgba(0, 0, 0, 0)"
+    r, g, b = (round((c1 * a1 + c2 * a2 * (1 - a1)) / a) for c1, c2 in ((r1, r2), (g1, g2), (b1, b2)))
+    return f"rgba({r}, {g}, {b}, {round(a, 3):g})"
+
+
 def light_colour(hexcolour):
     """Whether dark text reads on a colour: its relative luminance (sRGB) is 0.18 or more."""
     def lin(c):
@@ -690,7 +710,7 @@ def resolve(mods, chosen, variant):
 
 class Expr:
     # auto(option, fallback): a colour option's value, or the fallback while it is "auto".
-    FUNCS = {"min": min, "max": max, "round": round, "int": int, "light": light_colour,
+    FUNCS = {"min": min, "max": max, "round": round, "int": int, "light": light_colour, "over": over_colour,
              "auto": lambda value, fallback: fallback if value == AUTO else value}
 
     def __init__(self, env):
@@ -1167,6 +1187,22 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     panels = xfce_layout(mods, sel, pins, xfce_trays(mods, given))
     strips = xfce_strips(mods, sel, variant, panels)
     parts = [XFCE_DESKTOP_LABELS.format(**XFCE_LABEL_COLOURS[labels or variant])]
+    # Cinnamon's bar (blocks_env), for what Xfce draws as it: the tiles behind the apps (and the Start button beside
+    # them), their corners, and the bar's line, already laid over the bar's colour (xfce4-panel draws it beside the
+    # bar, over the wallpaper: taskbar/blocks/gtk.css).
+    tm = mods["taskbar"].get(given.get("taskbar", {}).get("use"), {})
+    benv = blocks_env(given["taskbar"], {m_["slot"]: lay for _s, m_, _o, lay in bars(mods, given)}.get("taskbar", {}),
+                      palette, by_variant(tm.get("vars", {}), variant), variant) if "blocks" in tm else None
+    cinnamon_bar = {"APPS_R": 10, "START_WITH_APPS": False, "TILE_H": 34, "BAR_H": 48, "TILE_W": 32, "TILE_TOP": 5,
+                    "TILE_BOTTOM": 9, "BAR_LINE": None}
+    if benv:
+        bl = 0 if benv["BLINE"] == "none" else 1  # Cinnamon's line is inside its bar, Xfce's above its plugins
+        top = (benv["H"] - bl - benv["T"]) // 2 + bl
+        bar = Expr.rgba(benv["BAR"], benv["BALPHA"])
+        cinnamon_bar = {"APPS_R": benv["PLATE_R"], "START_WITH_APPS": benv["START_WITH_APPS"], "TILE_H": benv["T"] - 5,
+                        "BAR_H": benv["H"], "TILE_W": int(given["taskbar"]["apps_icon"]) + 8, "TILE_TOP": top,
+                        "TILE_BOTTOM": benv["H"] - top - (benv["T"] - 5),
+                        "BAR_LINE": bar if not bl else over_colour(benv["BLINE"], bar)}
     for slot in SLOTS:
         m = mods[slot][sel[slot]["use"]]
         if "css" not in m.get("xfce", {}):
@@ -1179,6 +1215,7 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # TRAY_ICON: the tray's icon size on the panel that holds it (xfce.write_panels puts it in the systray's
         # icon-size), for its buttons to be as wide as Cinnamon's patch round them.
         has["TRAY_ICON"] = next((p.get("tray", 16) for p in panels if XFCE_ITEMS["tray"] in p["plugins"]), 16)
+        has.update(cinnamon_bar)
         # The window list of "Hiện tên cửa sổ" and its pins: GTK 3 matches the panel's plugins by their names only
         # (launcher-201), never by their kind. QUICK: the pins' selectors, each with a comma after it: every number a pin
         # can have, as refresh_layer() writes the CSS again from the apps installed then, the panel keeps its plugins.

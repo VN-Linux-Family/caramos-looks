@@ -2281,3 +2281,43 @@ def test_the_middle_panel_stays_over_the_bar(monkeypatch):
     assert 'elif cmd == "panel-above":' in src and "xfce.keep_middle_above()" in src
     session = src[src.index("\ndef session("):src.index("\ndef ", src.index("\ndef session(") + 5)]
     assert "xfce.panel_above_soon()" in session
+
+
+def test_the_windows_bar_is_drawn_as_on_cinnamon_on_xfce():
+    """Owner 20/12 ("xfce PHẢI GIỐNG CINNAMON"), the Windows look's bar on Xfce, as VM screenshots showed it:
+    - each app lit on a 38 x 40 px tile with 10 px corners, Cinnamon's 32 x 34 px with 6 px ones (blocks/h-h.svg);
+    - the Start button a round patch, as its plugin draws it, where Cinnamon lights an app's tile;
+    - the bar's line xfce4-panel's own, in the bar's colour shaded by 0.7: darker than the bar in the dark look too,
+      where Cinnamon's is lighter;
+    - Feedback & Help's and the Control Center's icons 8 px from the patch's edge, Cinnamon's 9 (a 16 px icon in an
+      18 px box).
+    Now as on Cinnamon. ~/.config/gtk-3.0/gtk.css (over the plugins' own CSS) is read once, when the panel starts: the
+    same in both modes, the colours named in the theme."""
+    parts = []
+    for pid, variant, line in (("win-light", "light", "rgba(222, 222, 222, 0.945)"),
+                               ("win-dark", "dark", "rgba(51, 51, 51, 0.945)")):
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], variant)
+        css = engine.compose_xfce(MODS, sel, variant)
+        gtk = engine.compose(MODS, sel, variant, build=False)[1]
+        o = sel["taskbar"]
+        palette = MODS["windows"][sel["windows"]["use"]]["palette"][variant]
+        env = engine.blocks_env(o, {"left": ["today"], "center": ["start", "tasks"], "right": ["tray"]}, palette,
+                                engine.by_variant(MODS["taskbar"]["blocks"].get("vars", {}), variant), variant)
+        assert (int(o["apps_icon"]) + 8, env["T"] - 5, env["PLATE_R"], env["START_WITH_APPS"]) == (32, 34, 6, True)
+        dock = css[css.index("/* The tile as Cinnamon's"):].split("}")[0]
+        assert "padding: 0 4px;" in dock  # 24 + 4 + 4 = 32
+        assert "border-width: 5px 2px 9px;" in dock  # 48 - 5 - 9 = 34; 32 + 2 + 2 + docklike's 4 = 40 a step
+        assert "border-radius: 8px / 11px 11px 15px 15px;" in dock  # 6 px once the border is off each corner
+        start = css[css.index("#caramos-launcher-1 #caramos-launcher-button > box {"):].split("}")[0]
+        assert "margin: 5px 0 9px 4px;" in start and "padding: 0 4px;" in start and "border-radius: 6px;" in start
+        assert f"@define-color caramos_bar_line {line};" in css  # Cinnamon's line over its bar, as the screen shows it
+        assert "border-top: 1px" not in css[css.index("#XfcePanelWindow {"):].split("}")[0]
+        assert "#caramos-cc-indicator > box > image {\n  margin: 0 5px;" in css
+        assert "#caramos-cc-indicator > box > box > image {\n  margin: 0 1px;" in css
+        assert "#launcher-6 button {\n  padding: 0;\n  margin-left: 7px;\n  margin-right: 7px;" in css
+        own = gtk[gtk.index("/* Xfce, at the user's level"):]
+        own = own[:own.index("background-color: transparent;\n}") + 33]
+        assert "#XfcePanelWindow {\n  border-top-color: @caramos_bar_line;" in own
+        assert "#caramos-launcher-1 #caramos-launcher-button:checked {\n  padding: 0;\n  background-color: transparent;" in own
+        parts.append(own)
+    assert parts[0] == parts[1] and "rgba(" not in parts[0]

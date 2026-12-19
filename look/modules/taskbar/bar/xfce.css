@@ -1,6 +1,11 @@
 /* Taskbar "Dải liền" on Xfce: one panel along the bottom (engine.xfce_layout), which draws no background of its own
    (background-style 0), so the panel window here is the strip. Floating: a see-through border of @float@ px around
    it, as on Cinnamon; the panel is that much higher. The plugins are CaramOS Xfce's (ids of xfce4-panel.xml). */
+/*@if BAR_LINE@*/
+/* The bar's line as Cinnamon's, for ~/.config/gtk-3.0/gtk.css (taskbar/blocks/gtk.css), which xfce4-panel reads once,
+   when it starts: named here, in the theme, the colour follows the mode at once. */
+@define-color caramos_bar_line @BAR_LINE@;
+/*@end@*/
 #XfcePanelWindow {
   background-color: @{ rgba(color, 1 - transparency / 100) }@;
   background-image: none;
@@ -12,14 +17,8 @@
   background-color: transparent;
   border: none;
 /*@else@*/
-  border: none;
-/*@if position == 'top'@*/
-  border-bottom: 1px solid @LINE@;
+  border: none;  /* the line on the side of the screen's middle: xfce4-panel's own (taskbar/blocks/gtk.css) */
   border-radius: @radius@px;  /* all four, as on Cinnamon (owner 18/12) */
-/*@else@*/
-  border-top: 1px solid @LINE@;
-  border-radius: @radius@px;
-/*@end@*/
 /*@end@*/
 }
 
@@ -71,6 +70,36 @@
   background-image: none;
   box-shadow: none;
 }
+/*@if position != 'top' and not STRIP@*/
+/* The tile as Cinnamon's (blocks/h-h.svg; owner 20/12, "xfce PHẢI GIỐNG CINNAMON"): the icon and 4 px either side,
+   TILE_H high, as far from the bar's line and from its bottom (engine.compose_xfce), 40 px from one icon to the
+   next with docklike's own 4 px between two buttons. The corners as Cinnamon's, round on the lit part: GTK takes the
+   see-through border's widths off each corner, so each corner is as much wider and taller. */
+#docklike-plugin button {
+  padding: 0 4px;
+  border-width: @TILE_TOP@px @{ max(0, (gap - 12) // 2) }@px @TILE_BOTTOM@px;
+  border-radius: @{ min(APPS_R, TILE_H // 2) + max(0, (gap - 12) // 2) }@px / @{ min(APPS_R, TILE_H // 2) + TILE_TOP }@px @{ min(APPS_R, TILE_H // 2) + TILE_TOP }@px @{ min(APPS_R, TILE_H // 2) + TILE_BOTTOM }@px @{ min(APPS_R, TILE_H // 2) + TILE_BOTTOM }@px;
+}
+/*@end@*/
+/*@if START_WITH_APPS and position != 'top' and not STRIP@*/
+/* The Start button beside the apps lit as an app's tile, as on Cinnamon (blocks/style.css). The plugin's own CSS
+   draws a round patch on the button, over the theme: ~/.config/gtk-3.0/gtk.css takes it off (taskbar/blocks/gtk.css),
+   and the box in the button, as wide as the icon, is lit here, where the colours follow the mode. */
+#caramos-launcher-1 #caramos-launcher-button {
+  margin: 0;  /* the whole square: TILE_TOP and TILE_BOTTOM are from the bar's top and bottom */
+}
+#caramos-launcher-1 #caramos-launcher-button > box {
+  /* As far from the first app's tile as two tiles are apart (docklike's 4 px and its buttons' see-through sides) */
+  margin: @TILE_TOP@px 0 @TILE_BOTTOM@px @{ max(0, BAR_H - 2 * max(0, (gap - 12) // 2) - 8 - TILE_W) }@px;
+  padding: 0 4px;
+  border-radius: @{ min(APPS_R, TILE_H // 2) }@px;
+}
+#caramos-launcher-1 #caramos-launcher-button:hover > box,
+#caramos-launcher-1 #caramos-launcher-button:active > box,
+#caramos-launcher-1 #caramos-launcher-button:checked > box {
+  background-color: @HOVER@;
+}
+/*@end@*/
 
 #docklike-plugin button:hover {
   background-color: @HOVER@;
@@ -376,12 +405,20 @@
 #caramos-cc-indicator > box > * {
   margin: 0 4px;
 }
+/* An icon 1 px wider each side, as Cinnamon's status icons (a 16 px icon in an 18 px box: the theme's
+   .system-status-icon): 9 px from the patch's edge, 18 px between two icons. */
+#caramos-cc-indicator > box > image {
+  margin: 0 5px;
+}
+#caramos-cc-indicator > box > box > image {
+  margin: 0 1px;  /* the volume, the bell and the battery: an icon in a box with its words */
+}
 /* Feedback & Help: the launcher is square, as tall as the bar; its lit patch narrower, the icon in its middle (owner
-   19/12: the patch ran on past the icon, the icon far from the corner). */
+   19/12: the patch ran on past the icon, the icon far from the corner), 9 px either side, as Cinnamon's. */
 #launcher-6 button {
   padding: 0;
-  margin-left: 8px;
-  margin-right: 8px;
+  margin-left: 7px;
+  margin-right: 7px;
 }
 /*@if HAS_TODAY@*/
 /* "Hôm nay" lit as the other buttons of the bar: a rounded patch as tall as theirs, not caramos-today's pill nor

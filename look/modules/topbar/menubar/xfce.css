@@ -182,6 +182,12 @@
 #caramos-cc-indicator > box > * {
   margin: 0 4px;
 }
+#caramos-cc-indicator > box > image {
+  margin: 0 5px;  /* 1 px more each side, as Cinnamon's status icons (taskbar/bar/xfce.css) */
+}
+#caramos-cc-indicator > box > box > image {
+  margin: 0 1px;
+}
 #launcher-6 button {
   padding: 0;
   margin-left: 1px;

@@ -2141,7 +2141,9 @@ def test_the_solid_bar_at_the_top():
                             "light")
     xcss = engine.compose_xfce(MODS, labels, "light")
     assert "background-position: center top;" in xcss and "center bottom" not in xcss
-    assert "border-bottom: 1px solid" in xcss
+    # the line under it xfce4-panel's own, in Cinnamon's colour (taskbar/blocks/gtk.css)
+    assert "@define-color caramos_bar_line" in xcss
+    assert "border-bottom-color: @caramos_bar_line;" in engine.compose(MODS, labels, "light", build=False)[1]
     import xfce
     dock = engine.xfce_look(MODS, sel, "light", {"wallpapers": {}}, "", None)["dock"]
     assert xfce.docklike_values(dock)["indicatorOrientation"] == "3"  # docklike's marks at the top too
