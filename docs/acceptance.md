@@ -53,6 +53,7 @@ và PR gọi tên. Cột "Đo" ghi: **tự động** (`tools/qa/report.py` báo 
 | B22 | Thanh dọc (Unity): quả khế, mọi ô của ứng dụng, vạch và thùng rác ở cùng chỗ trên hai bản, ±1 px; ô của ứng dụng là cùng một hình vẽ (viền kính, mũi tên), cách nhau `icon + gap` px (58 px); thùng rác ngay sau ứng dụng, sau một vạch; khi trỏ chuột, quả khế và thùng rác sáng đúng hình ô của ứng dụng (B1, B3), cách mép màn hình như ô | tự động (so ảnh hai bản theo hàng) và mắt |
 | B23 | Ô sáng khi trỏ chuột nhìn thấy được trên chính màu của thanh: thanh tối thì ô sáng hơn thanh, thanh sáng thì ô tối hơn, ở cả chế độ sáng và tối (thanh tối trong chế độ sáng như Unity) | mắt, và tự động (B1–B4 tìm được ô) |
 | B24 | Nhóm Start và ứng dụng ở giữa thanh (kiểu Windows) nằm giữa màn hình: khoảng từ mép trái màn hình tới mép trái tấm đầu (Start) bằng khoảng từ mép phải tấm cuối tới mép phải màn hình, ±1 px, ở cả hai bản | tự động (P1: cùng chỗ trên hai bản) và mắt (cộng hai mép, so với bề ngang màn hình) |
+| B25 | Dock (macOS): icon cách đều `icon + gap` px; icon đầu cách mép trái của Dock bằng thùng rác cách mép phải; vạch trước thùng rác cách đều icon ứng dụng cuối và thùng rác; mọi icon ở cùng chỗ trên hai bản ±1 px | tự động (`tools/qa/shift.py`, so ảnh hai bản theo cột) và mắt (mép Dock) |
 
 ## M. Menu Start
 

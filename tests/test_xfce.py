@@ -1215,9 +1215,9 @@ def test_the_dock_fits_between_its_corners(monkeypatch):
     """The dock with no top bar (engine.xfce_layout: a panel in each corner): its icons as big as the look says, smaller
     on a screen too narrow for them and the corners, never under 24 px; unknown width, as the look says."""
     assert xfce.dock_fit(60, 1920, 13, 380, 16) == 60
-    assert xfce.dock_fit(60, 1600, 13, 380, 16) == 43  # (1600 - 760 - 34) // 13 - 19
+    assert xfce.dock_fit(60, 1600, 13, 380, 16) == 44  # (1600 - 760 - 53) // 13 - 16: an app every icon + gap px
     assert xfce.dock_fit(60, 2560, 13, 380, 16) == 60
-    assert xfce.dock_fit(60, 1366, 13, 380, 16) == 25
+    assert xfce.dock_fit(60, 1366, 13, 380, 16) == 26
     assert xfce.dock_fit(60, 1024, 13, 380, 16) == 24
     assert xfce.dock_fit(60, 1366, 9, 220, 16) == 60
     assert xfce.dock_fit(60, None, 13, 380, 16) == 60
@@ -1273,6 +1273,121 @@ def test_the_dock_has_its_trash_on_xfce(xf):
                                 "taskbar": {**engine.load_preset("mac-light")["modules"]["taskbar"], "apps_trash": False}},
                          "light")
     assert all(engine.XFCE_TRASH not in p["plugins"] for p in engine.xfce_layout(MODS, sel))
+
+
+def box_sides(css, selector):
+    """The left and right margin, border and padding of a selector in CSS, as GTK takes them: its rules in order, a
+    longhand or a shorthand (one to four values) after another wins."""
+    sides = {"margin": [0, 0], "border": [0, 0], "padding": [0, 0]}
+    for body in re.findall(r"(?m)^" + re.escape(selector) + r" \{\n(.*?)^\}", css, re.S):
+        for prop, value in re.findall(r"(?m)^\s*([a-z-]+):\s*([^;]+);", body):
+            words = [w for w in value.split() if re.fullmatch(r"-?\d+(px)?", w)]
+            nums = [int(w.removesuffix("px")) for w in words]
+            if prop in ("margin", "padding") and nums:
+                lr = {1: (0, 0), 2: (1, 1), 3: (1, 1), 4: (3, 1)}[len(nums)]
+                sides[prop] = [nums[lr[0]], nums[lr[1]]]
+            elif prop == "border" and nums:
+                sides["border"] = [nums[0], nums[0]]
+            elif prop == "border-width" and nums:
+                lr = {1: (0, 0), 2: (1, 1), 3: (1, 1), 4: (3, 1)}[len(nums)]
+                sides["border"] = [nums[lr[0]], nums[lr[1]]]
+            for side, i in (("left", 0), ("right", 1)):
+                for kind in ("margin", "padding"):
+                    if prop == f"{kind}-{side}":
+                        sides[kind][i] = nums[0]
+                if prop == f"border-{side}-width":
+                    sides["border"][i] = nums[0]
+    return sides
+
+
+def test_the_dock_is_laid_out_as_on_cinnamon():
+    """QA 20/12, round 2, the macOS look at 1280 x 800: on Xfce each app 80 px after the one before it, 76 on Cinnamon
+    (docklike puts its 84 px panel's size / 10 between two buttons), so the ninth was 32 px off; the line 21 px after the
+    last app, 18 on Cinnamon; the trash's icon lit up when pointed at. Cinnamon itself: the trash 26 px after the
+    line, 18 before it, and 24 px from the shelf's end, 16 at the start (the theme's 8 px round the trash's applet).
+    Now on both: the first icon gap / 2 + 8 px from the shelf's edge, an app every icon + gap, the line gap / 2 + 10 px
+    from the last app and from the trash, the trash gap / 2 + 8 px from the end. The CaramOS shelf: 49 px beside 48."""
+    for pid in ("mac-light", "mac-dark"):
+        p = engine.load_preset(pid)
+        for gap in (16, 24, 6):
+            sel = engine.resolve(MODS, {**p["modules"], "taskbar": {**p["modules"]["taskbar"], "apps_gap": gap}},
+                                 p["variant"])
+            cin = engine.compose(MODS, sel, p["variant"], build=False)[0]
+            assert ".panel-bottom .applet-box.panel-launchers-cinnamon-org-applet {\n  padding: 0;" in cin
+            icon = int(p["modules"]["taskbar"]["apps_icon"])
+            spacing = next(q["size"] for q in engine.xfce_layout(MODS, engine.legacy_sel(MODS, sel, p["variant"]))
+                           if engine.XFCE_ITEMS["tasks"] in q["plugins"]) // 10
+            css = engine.compose_xfce(MODS, sel, p["variant"])
+            dock = css[css.index("===== taskbar: dock"):]
+            b = box_sides(dock, "#docklike-plugin button")
+            d = box_sides(dock, "#docklike-plugin")
+            t = box_sides(dock, "#launcher-230 button")
+            assert sum(b["margin"]) + sum(b["border"]) + sum(b["padding"]) + icon + spacing == icon + gap, (pid, gap)
+            first = d["border"][0] + d["padding"][0] + b["margin"][0] + b["border"][0] + b["padding"][0]
+            assert first == gap // 2 + 8, (pid, gap, first)
+            # The trash: a square as wide as the panel is high (square), its padding xfce4-panel's own (0), its icon in
+            # the middle of its box less its borders. The shelf is the dock plugin's box, to the panel's end.
+            square = icon + 18 + int(p["modules"]["taskbar"].get("float", 6))
+            last = b["margin"][1] + b["border"][1] + b["padding"][1]  # from the last app's icon to its button's end
+            to_square = last + d["padding"][1] + d["border"][1] + d["margin"][1]
+            line = to_square + t["margin"][0]  # the line: the left of the trash's box
+            assert line == gap // 2 + 10 and d["margin"][1] == -square, (pid, gap, line, d)
+            box = square - t["margin"][0] - t["margin"][1]
+            trash = line + t["border"][0] + (box - t["border"][0] - t["border"][1] - icon) // 2  # its icon's start
+            assert (box - t["border"][0] - t["border"][1] - icon) % 2 == 0, (pid, gap)  # no half pixel
+            assert trash - line - 1 == gap // 2 + 10, (pid, gap, trash - line)
+            assert box - (trash - line) - icon == gap // 2 + 8, (pid, gap)  # the trash to the shelf's end
+            assert "#launcher-230 button:hover image" in dock  # no brighter trash when pointed at
+    for pid in ("caramos", "caramos-dark"):
+        p = engine.load_preset(pid)
+        sel = engine.resolve(MODS, p["modules"], p["variant"])
+        css = engine.compose_xfce(MODS, sel, p["variant"])
+        b = box_sides(css[css.index("===== taskbar: shelf"):], "#docklike-plugin button")
+        assert sum(b["margin"]) + sum(b["border"]) + sum(b["padding"]) + 32 + 56 // 10 == 32 + 16, (pid, b)
+
+
+def test_an_app_every_icon_and_gap_px_on_every_xfce_bar():
+    """"Khoảng cách giữa icon" on Xfce as on Cinnamon (-caramos-gap: a button icon + gap px wide, the buttons touching):
+    docklike puts its panel's size / 10 between two buttons, which the bar's CSS takes off each button, whatever the
+    panel's size. QA 20/12: the macOS Dock 80 px from one app to the next beside 76, the CaramOS shelf 49 beside 48; the
+    Windows bar on top 44 beside 40, with bigger icons 49 beside 48, its blocks apart 46 beside 40."""
+    cases = [("win-light", {}), ("win-light", {"position": "top"}), ("win-light", {"apps_icon": 32}),
+             ("win-light", {"apps_icon": 32, "position": "top"}), ("win-light", {"float": 6}),
+             ("win-light", {"joined": False}), ("caramos", {}), ("caramos", {"position": "top"}),
+             ("caramos", {"float": 0}), ("mac-light", {}), ("mac-light", {"position": "top"}),
+             ("mac-light", {"apps_icon": 48})]
+    for pid, change in cases:
+        for gap in (16, 8, 24):
+            p = engine.load_preset(pid)
+            modules = json.loads(json.dumps(p["modules"]))
+            modules["taskbar"].update(change, apps_gap=gap)
+            sel = engine.resolve(MODS, modules, p["variant"])
+            tasks = next(q for q in engine.xfce_layout(MODS, engine.legacy_sel(MODS, sel, p["variant"]))
+                         if engine.XFCE_ITEMS["tasks"] in q["plugins"])
+            engine.compose(MODS, sel, p["variant"], build=False)
+            b = box_sides(engine.compose_xfce(MODS, sel, p["variant"]), "#docklike-plugin button")
+            icon = int(sel["taskbar"]["apps_icon"])
+            pitch = sum(b["margin"]) + sum(b["border"]) + sum(b["padding"]) + icon + tasks["size"] // 10
+            assert pitch == icon + gap, (pid, change, gap, pitch, b)
+
+
+def test_a_fitted_dock_keeps_its_shelf(monkeypatch):
+    """The dock with no top bar on a screen too narrow for it: xfce.write_panels() makes its icons and its panel
+    smaller (xfce.fitted). The CSS takes the trash's square and docklike's room between two apps from the panel as it
+    is written: the shelf, drawn on under the trash, ends at the panel's end, not cut off past it."""
+    monkeypatch.setattr(xfce, "screen_width", lambda: 1366)
+    p = engine.load_preset("mac-light")
+    sel = engine.resolve(MODS, {**p["modules"], "topbar": {"use": "none"}}, "light")
+    legacy = engine.legacy_sel(MODS, sel, "light")
+    middle = next(q for q in engine.xfce_fitted(engine.xfce_layout(MODS, legacy), legacy, None)
+                  if engine.XFCE_TRASH in q["plugins"])
+    assert middle["size"] < 84
+    engine.compose(MODS, sel, "light", build=False)
+    css = engine.compose_xfce(MODS, sel, "light")
+    assert f"margin-right: -{middle['size']}px;" in css
+    assert f"margin-right: -84px;" not in css
+    monkeypatch.setattr(xfce, "screen_width", lambda: None)  # no screen known: the panel as the look says
+    assert "margin-right: -84px;" in engine.compose_xfce(MODS, sel, "light")
 
 
 def test_the_clock_comes_to_xfce_with_the_plugin(xf):

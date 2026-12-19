@@ -106,8 +106,10 @@
 /* The apps: a 40 px plate under the one in front, a patch when pointed at; docklike draws the marks (an orange bar
    under the focused app, a dot under the others that run: engine.xfce_look's "dock"). */
 #docklike-plugin button {
-  margin: 0;
-  padding: 0 @{ gap // 2 - 4 }@px;
+  /* an app every icon + gap px, as on Cinnamon: the 4 px sides, docklike's APPS_SPACING between two buttons, the rest
+     here */
+  margin: 0 @{ min(0, (gap - 8 - APPS_SPACING) - (gap - 8 - APPS_SPACING) // 2) }@px 0 @{ min(0, (gap - 8 - APPS_SPACING) // 2) }@px;
+  padding: 0 @{ max(0, (gap - 8 - APPS_SPACING) - (gap - 8 - APPS_SPACING) // 2) }@px 0 @{ max(0, (gap - 8 - APPS_SPACING) // 2) }@px;
   min-width: 0;
   min-height: 0;
   border: @{ 4 + (float if style == 'shelf' else 0) }@px solid transparent;
@@ -131,8 +133,10 @@
 /*@if style == 'shelf' and position != 'top'@*/
 /* "Kệ liền": the tile behind an app as on Cinnamon (blocks/style.css): its size, where it sits (TILE_TOP and
    TILE_BOTTOM: compose_xfce from blocks_env, the bar's "Cách mép màn hình" in them) and its corners, room for the
-   mark under it; an app every icon + gap px. */
+   mark under it; an app every icon + gap px: docklike puts APPS_SPACING between two buttons (5 px on the 56 px
+   panel), the margins take off what the tile and its sides leave over (QA 20/12: 49 px beside 48). */
 #docklike-plugin button {
+  margin: 0 @{ (gap - 8 - 2 * max(0, (gap - 12) // 2) - APPS_SPACING) - (gap - 8 - 2 * max(0, (gap - 12) // 2) - APPS_SPACING) // 2 }@px 0 @{ (gap - 8 - 2 * max(0, (gap - 12) // 2) - APPS_SPACING) // 2 }@px;
   padding: 0 4px;
   border-width: @TILE_TOP@px @{ max(0, (gap - 12) // 2) }@px @TILE_BOTTOM@px;
   border-radius: @{ min(APPS_R, TILE_H // 2) + max(0, (gap - 12) // 2) }@px / @{ min(APPS_R, TILE_H // 2) + TILE_TOP }@px @{ min(APPS_R, TILE_H // 2) + TILE_TOP }@px @{ min(APPS_R, TILE_H // 2) + TILE_BOTTOM }@px @{ min(APPS_R, TILE_H // 2) + TILE_BOTTOM }@px;

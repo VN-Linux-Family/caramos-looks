@@ -147,7 +147,10 @@ Một token là một giá trị người dùng nhìn thấy: chiều cao ô sá
 2. **Đưa cùng giá trị cho mọi đầu ra.** Mẫu Cinnamon, mẫu Xfce, ảnh SVG. `compose_xfce()` gọi `blocks_env()` của
    thanh tác vụ và đưa cho mẫu Xfce: `APPS_R` (bo của tấm), `START_WITH_APPS`, `TILE_H`, `TILE_W`, `TILE_TOP`,
    `TILE_BOTTOM` (tấm và chỗ của nó), `BAR_H`, `BAR_LINE` (đường kẻ đã trộn trên màu thanh), `TRAY_R`,
-   `TRAY_HOVER`, `APPS_HOVER`, các giá trị của `island_geometry()`, và `START_SIZE` (`start_size()`). Còn lại các ô sáng của
+   `TRAY_HOVER`, `APPS_HOVER`, `START_MID`, các giá trị của `island_geometry()`, và `START_SIZE` (`start_size()`).
+   Riêng Xfce: `APPS_SPACING`, khoảng docklike tự đặt giữa hai nút ứng dụng (bề dày panel chia 10), và `TRASH_W`,
+   bề ngang ô vuông của thùng rác. Cả hai đọc từ panel như `xfce.write_panels()` sẽ ghi: Dock không có thanh trên,
+   màn hình hẹp thì icon và panel nhỏ đi (`xfce.fitted`), `compose_xfce()` tính trước điều đó (`xfce_fitted`). Còn lại các ô sáng của
    khay: mẫu Xfce còn viết `4 + float` thay cho `TRAY_MARGIN`. Test so CSS của hai bản giữ chúng bằng nhau cho tới
    khi chuyển xong.
 3. **Mẫu chỉ được đổi giá trị để hợp với bộ công cụ của nó**, và ghi chú vì sao. Ví dụ: xfce4-panel cấp chỗ cho
@@ -183,8 +186,8 @@ Những chỗ Xfce chưa làm được như Cinnamon. Ngoài danh sách này, m�
 | X4 | Dấu ứng dụng đang mở | docklike tự vẽ dấu (cairo), CSS chỉ đổi màu và phía | Ô sáng là nền của nút, cắt bằng viền trong suốt (`background-clip: padding-box`). Unity: nền nút là chính ảnh của Cinnamon (mũi tên vẽ trong ảnh), docklike không vẽ dấu (`indicator: none` trong `module.json` của `unity`) |
 | X5 | Menu Start | Không có Cinnamenu trên Xfce | Bảng ứng dụng C của xfce4-caramos-plugin (`caramos-launcher`): lưới, danh sách, kiểu Windows 11; Whisker chỉ cho CaramOS cổ điển |
 | X6 | Chữ đậm trong plugin C | Plugin đặt phông ở tầng dự phòng (`css-fallback`, từ plugin 2.17.0) | Look đặt `font-weight` ở tầng theme; plugin cũ hơn 2.17.0 vẫn giữ chữ đậm của nó |
-| X7 | Khoảng cách giữa icon ứng dụng | Cinnamon tính bề ngang nút trong JavaScript (`-caramos-gap`). Docklike đặt khoảng giữa hai nút bằng bề dày panel chia 10 (`gtk_box_set_spacing`), CSS không đổi được | Xfce đổi padding của nút docklike. Thanh dọc Unity: margin âm của nút (`-3px` ở panel 64 px) bù khoảng đó, mỗi ô cách ô sau 58 px như Cinnamon |
-| X8 | Góp ý và hỗ trợ | Nút của launcher xfce4-panel không hẹp hơn một ô vuông bằng bề dày panel (plugin xin cỡ đó, `launcher_plugin_size_changed`), và xfce4-panel cho nút của panel padding 1 px ở tầng ứng dụng, nên padding của theme không có tác dụng. Margin của nút và lề của icon thì có: chúng làm nút rộng ra, không hẹp đi (đo 20/12) | Ô sáng vẽ bên trong một viền trong suốt (`background-clip: padding-box`). Kiểu CaramOS: viền 2 px trái, 4 px phải, ô sáng 40 px đúng chỗ của Cinnamon. Kiểu Windows: nút rộng 48 px, ô Góp ý của Cinnamon chiếm 36 px (34 và lề 2): 12 px thừa phải nằm ở đâu đó. Ô sáng 34 px ở giữa nút: cách đồng hồ 8 px thay vì 2 px, cả nhóm bên phải lệch trái 9 đến 15 px so với Cinnamon. Thanh trên 26 px: lề icon 8 px và margin phải 8 px dựng đúng ô 34 px của Cinnamon (đo 20/12, trước đó 22 px). Đảo tách rời (Hyprland): nút cần rộng hơn ô vuông, nên lề của icon (7 px) và margin của nút (4 px trái, 18 px phải) dựng đúng viên 40 px của Cinnamon ở 1222–1262 (`isles_help`) |
+| X7 | Khoảng cách giữa icon ứng dụng | Cinnamon tính bề ngang nút trong JavaScript (`-caramos-gap`). Docklike đặt khoảng giữa hai nút bằng bề dày panel chia 10 (`gtk_box_set_spacing`), CSS không đổi được | Xfce đổi padding và margin của nút docklike, trừ đi `APPS_SPACING` (`compose_xfce`) trên mọi thanh ngang (`bar`, `shelf`, `dock`): Dock của macOS (panel 84 px, 8 px), kệ CaramOS (56 px, 5 px), thanh Windows (48 px, 4 px; icon 32 px thì panel 56 px, 5 px), ở dưới hay ở trên. Đảo (`islands`) còn tính sẵn 4 px của panel 48 px. Thanh dọc Unity: margin âm của nút (`-3px` ở panel 64 px) bù khoảng đó, mỗi ô cách ô sau 58 px như Cinnamon |
+| X8 | Góp ý và hỗ trợ | Nút của launcher xfce4-panel không hẹp hơn một ô vuông bằng bề dày panel (plugin xin cỡ đó, `launcher_plugin_size_changed`), và xfce4-panel cho nút của panel padding 1 px ở tầng ứng dụng, nên padding của theme không có tác dụng. Margin của nút và lề của icon thì có: chúng làm nút rộng ra, không hẹp đi (đo 20/12) | Ô sáng vẽ bên trong một viền trong suốt (`background-clip: padding-box`). Kiểu CaramOS: viền 2 px trái, 4 px phải, ô sáng 40 px đúng chỗ của Cinnamon. Kiểu Windows: nút rộng 48 px, ô Góp ý của Cinnamon chiếm 36 px (34 và lề 2): 12 px thừa phải nằm ở đâu đó. Ô sáng 34 px ở giữa nút: cách đồng hồ 8 px thay vì 2 px, cả nhóm bên phải lệch trái 9 đến 15 px so với Cinnamon. Thanh trên 26 px: lề icon 8 px và margin phải 8 px dựng đúng ô 34 px của Cinnamon (đo 20/12, trước đó 22 px). Đảo tách rời (Hyprland): nút cần rộng hơn ô vuông, nên lề của icon (7 px) và margin của nút (4 px trái, 18 px phải) dựng đúng viên 40 px của Cinnamon ở 1222–1262 (`isles_help`). Thùng rác của Dock (cũng là launcher, 84 px ở Dock 84 px): hộp nút kéo sang trái tới vạch bằng margin âm, icon nằm giữa hộp trừ viền trái trong suốt 3 px; kệ là hộp của docklike kéo dài dưới thùng rác (`dock/xfce.css`, `TRASH_W`), một hộp như Cinnamon. Còn lại: Dock tắt "Ứng dụng trên thanh" chỉ còn thùng rác thì kệ là ô vuông đó, icon cách hai đầu 12 px, Cinnamon 16 px |
 | X9 | Nút Start (mọi thanh) | CSS của plugin `caramos-launcher` ở tầng ứng dụng vẽ ô tròn quanh icon, padding 4 px | `gtk.css` của module (tầng người dùng) tắt ô tròn đó, theme vẽ ô sáng lên hộp trong nút (`#caramos-launcher-button > box`): cạnh ứng dụng (Windows, `taskbar/blocks/gtk.css`), trên thanh trên (macOS, `topbar/menubar/gtk.css`: 34 × 22 px như Cinnamon, đo 20/12). Start đứng riêng ở đầu kệ (CaramOS: vòng 44 px) vẽ bằng `box-shadow` quanh ảnh |
 | X10 | Icon mạng, âm lượng của Control Center | Plugin vẽ icon 16 px cố định (`cc-indicator.c`, `cc_icon_new (…, 16, …)`); Cinnamon kiểu CaramOS dùng 18 px | Mỗi icon trong hộp 20 px như Cinnamon (lề 2 px), nên viên cùng bề ngang và cùng chỗ; icon nhỏ hơn 2 px. Sửa thật: plugin trong repo CaramOS |
 | X11 | Khoảng giữa các viên của Control Center | Plugin đặt khoảng 8 px của hộp (`gtk_box_new (…, 8)`); GTK 3 không cho CSS đổi khoảng này | Viên thứ hai trở đi `margin-left: -6px`, viên cuối `margin-right: 0`: 4 px như mọi viên khác |
@@ -198,6 +201,24 @@ Giới hạn của chính Cinnamon (làm thay ở bản Cinnamon):
 |---|---|---|---|
 | C1 | Ô vuông cao hết thanh của applet | `.applet-box` cao bằng thanh | Lề trên dưới (`TRAY_MARGIN`, lề của viên) và bo góc ở `blocks/style.css` |
 | C2 | Markup của chữ trên applet (ngày âm của viên ngày) | `set_markup` ngay sau `set_applet_label` đổi chữ thì mất màu và độ nhạt của `<span>` (thấy trên máy ảo 20/12: ngày âm đậm như ngày dương mỗi phút, mùng 1 và rằm không có màu cam) | Đặt cùng markup hai lần (`apply.CAL_APPLET`) |
+
+### Kiểu CaramOS cổ điển: không qua CSS của Looks
+
+`look/presets/caramos-classic.json` có `"restore": true`: chọn kiểu này là trả máy về giao diện CaramOS trước 1.6.0.
+Engine ghi `cinnamon.css` rỗng (`run()`, nhánh `restore`), Cinnamon vẽ thanh bằng chính theme Cinnamon-Delight của
+caramos-ota; Xfce dùng `xfce.caramos_look()` và CSS đảo của caramos-ota (`panel-islands.css`). Các module của Looks
+(`taskbar/blocks`, `islands`) không vẽ gì ở kiểu này, nên sửa ở Looks không đổi được nó.
+
+Vòng soát 2 (20/12) thấy kiểu này khác tài liệu và hai bản khác nhau:
+
+| Chỗ | Cinnamon (theme Cinnamon-Delight) | Xfce (caramos-ota) |
+|---|---|---|
+| Ô sáng của ứng dụng | `.grouped-window-list-item-box:hover`: tím nhạt `rgba(240, 231, 240, 0.64)` cả nút 48 × 40, tròn hẳn; trên đảo màu kem gần như không thấy (#f5f1e7 thành #f2ebed) | vòng tròn xám 44 × 40 |
+| Nút Start | không sáng khi trỏ chuột; đảo của nó sát mép trái màn hình (B6) | sáng vòng tròn 40 px, cách mép 4 px |
+| Đồng hồ | chữ cách mép ô sáng 4 px (B4 đòi 8) | 8 px |
+
+Sửa ở repo CaramOS (theme Cinnamon-Delight và CSS đảo Xfce trong caramos-ota), không ở Looks. Chưa sửa: theme này
+cũng là theme của mọi cửa sổ trong kiểu CaramOS, nên đổi nó cần chủ dự án đồng ý.
 
 Các plugin C (`xfce4-caramos-plugin`) chỉ tới máy người dùng khi gói mới được dựng và phát hành cùng CaramOS. Sửa
 trong plugin thì ghi rõ trong PR: đã dựng gói và cài lên máy ảo chưa.

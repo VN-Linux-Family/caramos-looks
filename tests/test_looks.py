@@ -2067,14 +2067,12 @@ def test_space_between_icons_on_the_bar_and_the_dock():
     they always had."""
     o = next(o for o in MODS["taskbar"]["blocks"]["options"] if o["key"] == "apps_gap")
     assert (o["default"], o["min"], o["max"], o["step"], o.get("advanced")) == (16, 4, 32, 2, True)
-    for preset, xfce_pad in (("win-light", "0 7px"), ("mac-light", "0 5px")):
+    for preset in ("win-light", "mac-light"):
         for gap in (16, 4, 32):
             sel = engine.resolve(MODS, active_look(preset, taskbar={"apps_gap": gap})["modules"], "light")
             css = engine.compose(MODS, sel, "light", build=False)[0]
             assert f"-caramos-gap: {gap}px;" in css
-            xfce = engine.compose_xfce(MODS, sel, "light")
-            if gap == 16:
-                assert f"#docklike-plugin button {{\n  margin: 0;\n  padding: {xfce_pad};" in xfce
+    # Xfce: tests/test_xfce.py, test_an_app_every_icon_and_gap_px_on_every_xfce_bar
     # The marks of the solid bar stay under the icon: in the middle of its icon + gap wide drawing.
     for gap in (16, 32, 4):
         sel = engine.resolve(MODS, active_look("win-light", taskbar={"apps_gap": gap})["modules"], "light")
@@ -8331,7 +8329,9 @@ def test_an_app_s_icon_is_in_the_middle_of_its_tile_on_both():
         assert f'y="3" width="{int(sel["taskbar"]["apps_icon"]) + 8}" height="{t - 6}"' in hover, pid
         assert 3 + (t - 6) / 2 == t / 2  # the tile's middle is the button's, where the icon is
         xfce = engine.compose_xfce(MODS, sel, variant)
-        dock = xfce[xfce.index("#docklike-plugin button {\n  padding: 0 4px;"):].split("}")[0]
+        dock = xfce[re.search(r"#docklike-plugin button \{\n(  margin: [^\n]*\n)?  padding: 0 4px;\n  border-width:",
+                              xfce).start():]
+        dock = dock.split("}")[0]
         top, bottom = (int(v) for v in re.search(r"border-width: (\d+)px \d+px (\d+)px;", dock).groups())
         # Xfce's tile in the middle of the bar too: as far from both its sides, the bar's line (Windows) the 1 px more
         assert top - bottom in (0, 1, -1), (pid, top, bottom)
