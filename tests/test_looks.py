@@ -980,7 +980,7 @@ def test_what_the_desktop_shows(tmp_path, monkeypatch):
     import apply
     orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
     for pid in PRESETS:
-        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        sel = engine.resolve(MODS, before_glass(pid, engine.load_preset(pid)["modules"]), "light")
         assert "desktop-items" not in engine.build_look(MODS, sel, "light", orig, None), pid
     sel = engine.resolve(MODS, active_look("win-light", wallpaper={"desktop_items": ["home", "trash"]})["modules"],
                          "light")
@@ -2002,11 +2002,29 @@ def test_light_or_dark_of_a_look_is_a_small_change(a, b, big):
     assert engine.big_change(chosen(a), chosen(b)) is big
 
 
+# Owner 19/12: CaramOS's own look went ChromeOS-like (a see-through pill shelf 4 px off the edges, the tray in groups,
+# a see-through menu of every app, the turning star fruit). The tests of the parts at their defaults keep checking
+# them on the CaramOS look without those choices; test_the_caramos_look_is_like_chromeos checks the look itself.
+GLASS = {"taskbar": ("bar_transparency", "tray_split", "float", "bar_radius"),
+         "start-menu": ("transparency", "flat", "view")}
+
+
+def before_glass(pid, modules):
+    """A copy of a preset's parts; CaramOS's own without its ChromeOS-like choices (GLASS)."""
+    modules = json.loads(json.dumps(modules))
+    if pid in ("caramos", "caramos-dark"):
+        for slot, keys in GLASS.items():
+            for k in keys:
+                modules.get(slot, {}).pop(k, None)
+        modules["start-button"]["icon"] = "khe-circle"
+    return modules
+
+
 def active_look(pid, **changes):
     """A look as active.json has it: every part resolved."""
     mods = engine.load_modules()
     p = engine.load_preset(pid)
-    modules = json.loads(json.dumps(p["modules"]))
+    modules = before_glass(pid, p["modules"])
     for slot, values in changes.items():
         modules.setdefault(slot, {}).update(values)
     return {"schema": 1, "preset": pid, "restore": False, "variant": p["variant"],
@@ -3811,7 +3829,7 @@ def test_the_new_notifications_card_is_the_extension_s(user_files, monkeypatch):
     assert opt["type"] == "switch" and opt["default"] is False
     orig = {"pins": [], "menu": {}, "gs": {}, "calendar": {}}
     for pid in PRESETS:
-        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        sel = engine.resolve(MODS, before_glass(pid, engine.load_preset(pid)["modules"]), "light")
         assert "notify-summary" not in engine.build_look(MODS, sel, "light", orig, None), pid
     modules = json.loads(json.dumps(engine.load_preset("win-light")["modules"]))
     modules.setdefault("status", {"use": "caramos"})["notify_summary"] = True
@@ -3857,7 +3875,7 @@ def test_the_title_bar_of_maximised_windows_goes_with_the_option(user_files, mon
     assert "appname-2" in engine.XFCE_FEATURES
     orig = {"pins": [], "menu": {}, "gs": {}, "calendar": {}}
     for pid in PRESETS:
-        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        sel = engine.resolve(MODS, before_glass(pid, engine.load_preset(pid)["modules"]), "light")
         assert "titleless" not in engine.build_look(MODS, sel, "light", orig, None), pid
 
     def sel_with(**topbar):
@@ -5194,7 +5212,7 @@ def test_the_chooser_offers_the_new_and_the_classic_look():
         assert (m["windows"]["use"], m["taskbar"]["use"], m["start-menu"]["use"], m["control-center"]["use"]) == \
             ("chromeos", "blocks", "launcher", "quick")
         assert engine.legacy_sel(MODS, engine.resolve(MODS, m, variant), variant)["taskbar"]["use"] == "shelf"
-        assert m["start-button"] == {"use": "khe", "icon": "khe-circle", "size": 36}
+        assert m["start-button"] == {"use": "khe", "icon": "khe-spin", "size": 36}  # turning (owner 19/12)
         assert m["clock"]["format"] == "date" and m["today"]["use"] == "none"  # with "Ngày âm lịch": "date-lunar"
         assert engine.resolve(MODS, m, variant)["clock"]["format"] == "date-lunar"
         assert p["pins"] == ["firefox.desktop", "nemo.desktop", "onlyoffice-desktopeditors.desktop", "zalo.desktop",
@@ -5254,7 +5272,8 @@ def test_desktop_labels_follow_caramos_own_wallpaper_in_the_dark(tmp_path, monke
 def taskbar_modules(preset, variant, slot_choices):
     """A preset's parts (its half for the variant) with some options of its taskbar changed. Options of a style before
     the blocks (an old look) go on that style, the one the preset was made of (resolve() turns it into blocks)."""
-    modules = json.loads(json.dumps(engine.load_preset(engine.preset_for(preset, variant) or preset)["modules"]))
+    pid = engine.preset_for(preset, variant) or preset
+    modules = before_glass(pid, engine.load_preset(pid)["modules"])
     blocks = {o["key"] for o in MODS["taskbar"]["blocks"]["options"]}
     if set(slot_choices) - blocks - {"use"}:
         old = engine.legacy_sel(MODS, engine.resolve(MODS, modules, variant), variant)["taskbar"]["use"]
@@ -6088,7 +6107,7 @@ def test_the_status_icons_a_look_changes(copies, tmp_path, monkeypatch):
     assert [o["key"] for o in m["options"]] == ["icons", "volume_percent", "battery_percent", "battery_charging",
                                                 "battery_low", "battery_low_at", "notify_count", "notify_summary", "notify_place"]
     for pid in (p for p in PRESETS if not p.startswith("hypr-")):  # the Hyprland look: pills on purpose
-        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        sel = engine.resolve(MODS, before_glass(pid, engine.load_preset(pid)["modules"]), "light")
         assert engine.status_choices(MODS, sel) == {}, pid
         assert "cc-status" not in engine.build_look(MODS, sel, "light", {"menu": {}, "pins": [], "calendar": {},
                                                                           "gs": {}}, None), pid
@@ -6318,7 +6337,7 @@ def test_the_right_side_can_be_pills(copies):
         assert opt["default"] == "one" and [c["value"] for c in opt["choices"]] == ["one", "groups", "each"], m
         assert opt["xfce"] == "status-2"
     for pid in (p for p in PRESETS if not p.startswith("hypr-")):  # the Hyprland look: pills on purpose
-        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        sel = engine.resolve(MODS, before_glass(pid, engine.load_preset(pid)["modules"]), "light")
         assert engine.right_split_css(MODS, sel, "light") == "", pid
 
     def sel_of(pid, slot, **o):
@@ -6352,11 +6371,11 @@ def test_new_notifications_can_show_as_words_or_a_bell(copies):
     assert opt["default"] == "system" and [c["value"] for c in opt["choices"]] == ["system", "number", "pill", "bell"]
     orig = {"menu": {}, "pins": [], "calendar": {}, "gs": {}}
     for pid in PRESETS:
-        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        sel = engine.resolve(MODS, before_glass(pid, engine.load_preset(pid)["modules"]), "light")
         assert engine.notify_choice(sel) is None and "notify" not in engine.build_look(MODS, sel, "light", orig, None)
 
     def look(count):
-        modules = json.loads(json.dumps(engine.load_preset("caramos")["modules"]))
+        modules = before_glass("caramos", engine.load_preset("caramos")["modules"])
         modules.setdefault("status", {"use": "caramos"})["notify_count"] = count
         sel = engine.resolve(MODS, modules, "light")
         return engine.build_look(MODS, sel, "light", orig, None)
@@ -7275,7 +7294,7 @@ def test_quick_picks_fill_the_whole_taskbar_and_name_it_only_when_exact():
                        "mac-dark": "dock", "win-light": "bar", "win-dark": "bar", "unity-light": "unity",
                        "unity-dark": "unity"}.items():
         p = engine.load_preset(pid)
-        tb = engine.resolve(MODS, p["modules"], p["variant"])["taskbar"]
+        tb = engine.resolve(MODS, before_glass(pid, p["modules"]), p["variant"])["taskbar"]
         assert engine.quick_match(MODS, tb, p["variant"]) == style, pid
     for style in engine.QUICK_PICKS:
         for v in ("light", "dark"):
@@ -8111,3 +8130,22 @@ def test_the_macos_top_bar_words_are_as_heavy_as_its_icons():
     assert ".caramos-cc-panel-time" in rule and ".caramos-cc-panel-battery" in rule and "font-weight: bold" in rule
     gap = css[css.index(".panel-top .caramos-cc-indicator {"):]
     assert "spacing: 16px;" in gap[:gap.index("}")]  # as far apart as the icons in the boxes beside them
+
+
+def test_the_caramos_look_is_like_chromeos():
+    """Owner 19/12 (a ChromeOS picture): CaramOS's own look see-through, its shelf a pill 4 px off the edges, the tray
+    in round groups, the menu every app in a see-through grid, the star fruit turning, the Super key too. "Bo góc" of
+    the whole bar is at most half its height: more cut strip.svg across itself, a second band along the bar."""
+    for pid in ("caramos", "caramos-dark"):
+        m = engine.load_preset(pid)["modules"]
+        assert {k: m["taskbar"][k] for k in GLASS["taskbar"]} == \
+            {"bar_transparency": 65, "tray_split": "groups", "float": 4, "bar_radius": 24}
+        assert {k: m["start-menu"][k] for k in GLASS["start-menu"]} == {"transparency": 30, "flat": True, "view": "grid"}
+        assert m["start-button"]["icon"] == "khe-spin"
+        sel = engine.resolve(MODS, m, engine.load_preset(pid)["variant"])
+        css = engine.compose(MODS, sel, engine.load_preset(pid)["variant"])[0]
+        assert "border-image: url(" in css and " 28 28 28 28;" in css  # float 4 + radius 24
+    wide = bar_css({"float": 4, "bar_radius": 32, "joined": True}, "light")[0]
+    assert " 28 28 28 28;" in wide  # 32 on a 48 px bar: 24, half of it
+    ext = (LOOK / "extension/caramos-look@caramos/extension.js").read_text(encoding="utf-8")
+    assert "menu.connect('open-state-changed', (m, open) => { if (open) spin(applet); })" in ext
