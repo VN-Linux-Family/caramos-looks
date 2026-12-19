@@ -1973,7 +1973,8 @@ def test_the_right_side_pills_come_to_xfce_with_status_2(xf):
     for split in ("each", "groups"):
         assert "#systray-3 button {\n  min-width: 36px;" in look(split)[1]
     got, css = look("one")
-    assert "cc-status" not in got and "caramos-cc-chunk" not in css and "#systray-3 button {\n  min-width" not in css
+    # In one piece: no pills; the tray's buttons only as wide as Cinnamon's patch (test_the_right_end_lights_as_on_cinnamon_on_xfce)
+    assert "cc-status" not in got and "caramos-cc-chunk" not in css and "#systray-3 button {\n  min-width: 36px" not in css
     xfce.write_status({"chunks": ("string", "groups")})
     assert xf.own[("xfce4-panel", "/plugins/plugin-5/chunks")] == "groups"
     xfce.write_status(None)
@@ -2215,16 +2216,44 @@ def test_the_windows_start_menu_is_the_caramos_launcher_in_the_middle_with_launc
     assert engine.xfce_description(MODS["start-menu"]["win11"]) is None
 
 
-def test_the_tray_items_are_evenly_apart_on_xfce():
-    """Owner 19/12 ("khoảng cách các icon thì lại lệch nhau"): on the macOS and Windows bars the tray's buttons, the
-    Control Center's icons and Feedback & Help about 16 px apart (measured on the VM), the first tray button away from
-    the old XEmbed icons before it; the tray words regular."""
-    for pid in ("mac-light", "win-light"):
-        css = engine.compose_xfce(MODS, engine.resolve(MODS, engine.load_preset(pid)["modules"], "light"), "light")
+def test_the_right_end_lights_as_on_cinnamon_on_xfce():
+    """Owner 19/12 ("khoảng cách các icon thì lại lệch nhau") and 20/12 (the Windows look on Xfce: the Control Center's
+    patch had room on its left only, Lotus lit none round it; "xfce PHẢI GIỐNG CINNAMON"): at the bar's right end every
+    item's patch is 8 px wider than what it shows on either side, as Cinnamon's (blocks/style.css), the Control
+    Center's icons 16 px apart as Cinnamon's spacing, the tray's StatusNotifier buttons as wide as Cinnamon's patch
+    (min-width: sn-button.c's own "padding: 0" is above this layer), every patch as tall as Cinnamon's under the bar's
+    1 px line; the tray words regular."""
+    for pid, variant in (("win-light", "light"), ("win-dark", "dark")):
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], variant)
+        css = engine.compose_xfce(MODS, sel, variant)
+        cin = engine.compose(MODS, sel, variant, build=False)[0]
+        assert ".panel-bottom .caramos-cc-indicator {\n  spacing: 16px;" in cin
+        assert "margin: 4px 1px;\n  padding: 0 8px;" in cin  # the tray zone's .applet-box (TRAY_MARGIN 4)
         even = css[css.index("khoảng cách các icon"):]
+        assert "#systray-3 button {\n  min-width: 32px;\n  padding: 0;" in even  # 16 px icons, 8 px either side
         assert "#systray-3 button:first-child {\n  margin-left: 8px;" in even
-        assert "#caramos-cc-indicator > box > * {\n  margin: 0 2px;" in even
+        # 4 + 4 px either side of each part: 8 px to the patch's edges, 8 (cc-indicator.c) + 4 + 4 between two icons
+        assert "#caramos-cc-indicator > box {\n  padding: 0 4px;" in even
+        assert "#caramos-cc-indicator > box > * {\n  margin: 0 4px;" in even
+        assert "padding: 0 0 0 8px" not in css and "padding-right: 0" not in css
+        assert "#clock-button label {\n  margin: 5px 0 4px;  /* as the tray's */\n  padding: 0 8px;" in css
+        assert "#systray-3 button {\n  color:" in css and "margin: 5px 1px 4px;" in css
         assert "font-weight: bold" not in css[css.index("#caramos-cc-indicator image,"):].split("}")[0]
+    # The top bar of the macOS and Unity looks: the same patches; Feedback & Help's launcher a square as tall as the bar,
+    # its patch in the middle of it, off the screen's edge.
+    for pid in ("mac-light", "unity-dark"):
+        variant = engine.load_preset(pid)["variant"]
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], variant)
+        css = engine.compose_xfce(MODS, sel, variant)
+        cin = engine.compose(MODS, sel, variant, build=False)[0]
+        assert ".panel-top .caramos-cc-indicator {\n  spacing: 16px;" in cin
+        assert ".panel-top .applet-box {\n  border-radius: 6px;\n  padding: 0 8px;" in cin
+        even = css[css.index("khoảng cách các icon"):]
+        for rule in ("#systray-3 button {\n  min-width: 32px;\n  padding: 0;", "#caramos-cc-indicator > box {\n  padding: 0 4px;",
+                     "#caramos-cc-indicator > box > * {\n  margin: 0 4px;", "#clock-button label {\n  padding: 0 8px;",
+                     "#launcher-6 button {\n  padding: 0;\n  margin-left: 1px;\n  margin-right: 3px;"):
+            assert rule in even, (pid, rule)
+        assert "padding: 0 0 0 8px" not in css
 
 
 def test_the_right_pills_draw_no_island_round_the_tray_on_xfce():

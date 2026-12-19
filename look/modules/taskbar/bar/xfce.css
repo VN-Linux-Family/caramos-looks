@@ -150,7 +150,9 @@
 #launcher-6 button,
 #systray-3 button {
   color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
-  margin: @{ 4 + float }@px 1px;
+  /* 4 px off the bar's edges, as Cinnamon's TRAY_MARGIN (blocks/style.css); xfce4-panel gives the plugins the bar's
+     1 px line too, which Cinnamon keeps out: 1 px more on that side, the patch as tall as Cinnamon's. */
+  margin: @{ 4 + float + (0 if STRIP or position == 'top' else 1) }@px 1px @{ 4 + float + (1 if not STRIP and position == 'top' else 0) }@px;
   min-width: 0;
   min-height: 0;
   border: none;
@@ -182,7 +184,7 @@
 
 #caramos-cc-indicator > box,
 #clock-button label {
-  margin: @{ 4 + float }@px 0;
+  margin: @{ 4 + float + (0 if STRIP or position == 'top' else 1) }@px 0 @{ 4 + float + (1 if not STRIP and position == 'top' else 0) }@px;  /* as the tray's */
   padding: 0 8px;
   border-radius: 6px;
 }
@@ -350,12 +352,18 @@
 /*@end@*/
 /*@end@*/
 
-/* Owner 19/12 ("khoảng cách các icon thì lại lệch nhau"): about 16 px between what shows of each icon and word, as
-   measured on the VM (Xfce 4.18, 1280x800): the tray's buttons (the first one away from the old XEmbed icons before
-   it, whose own spacing is fixed in the plugin), the Control Center's icons (its box's own 8 px spacing, cc-indicator.c,
-   and the room round a symbolic icon's drawing) up to the clock after it, Feedback & Help. */
+/* Every item at the right end lit as on Cinnamon (blocks/style.css; docs/design-system.md, mục 3): 8 px from what
+   it shows to either side of its patch, 2 px between two patches, so the same 18 px between any two items (owner
+   19/12, "khoảng cách các icon thì lại lệch nhau"; 20/12: the Control Center's patch had room on its left only, Lotus
+   lit no room round it, "xfce PHẢI GIỐNG CINNAMON").
+   - The tray's StatusNotifier buttons (Lotus, most apps): xfce4-panel's sn-button.c puts "padding: 0" on them at the
+     application's priority, over this layer's; their min-width gives them Cinnamon's patch, the icon in its middle.
+     The first one stays away from the old XEmbed icons before it, whose spacing is the plugin's own.
+   - The Control Center: its box's own 8 px between two parts (cc-indicator.c) and 4 px either side of each, 16 px
+     between two icons as Cinnamon's spacing with the right end in one piece, 8 px to the patch's edges. */
 #systray-3 button {
-  padding: 0 7px;
+  min-width: @{ TRAY_ICON + 16 }@px;
+  padding: 0;
   margin-left: 1px;
   margin-right: 1px;
 }
@@ -363,13 +371,10 @@
   margin-left: 8px;
 }
 #caramos-cc-indicator > box {
-  padding: 0 0 0 8px;
+  padding: 0 4px;
 }
 #caramos-cc-indicator > box > * {
-  margin: 0 2px;
-}
-#caramos-cc-indicator > box > :last-child {
-  margin-right: 0;
+  margin: 0 4px;
 }
 /* Feedback & Help: the launcher is square, as tall as the bar; its lit patch narrower, the icon in its middle (owner
    19/12: the patch ran on past the icon, the icon far from the corner). */
@@ -378,16 +383,13 @@
   margin-left: 8px;
   margin-right: 8px;
 }
-#clock-button label {
-  padding-right: 0;
-}
 /*@if HAS_TODAY@*/
 /* "Hôm nay" lit as the other buttons of the bar: a rounded patch as tall as theirs, not caramos-today's pill nor
    the whole bar's height (owner 19/12). */
 #caramos-today-270 button,
 #caramos-today-270 caramos-today-button {
-  margin-top: @{ 4 + float }@px;  /* as tall as the clock's and the tray's patches */
-  margin-bottom: @{ 4 + float }@px;
+  margin-top: @{ 4 + float + (0 if STRIP or position == 'top' else 1) }@px;  /* as tall as the clock's and the tray's patches */
+  margin-bottom: @{ 4 + float + (1 if not STRIP and position == 'top' else 0) }@px;
   margin-left: 4px;  /* off the screen's edge, as the help's patch is off the other */
   border-radius: 6px;
 }
