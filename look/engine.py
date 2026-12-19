@@ -884,6 +884,8 @@ def compose(mods, sel, variant, build=True, labels=None):
         # OWN_THEME: CaramOS's own Cinnamon theme, which draws "Đảo CaramOS"'s islands itself.
         env = {"VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])), "OWN_THEME": tset["theme"] in OWN_THEMES,
                "CENTER_CLOCK": "clock" in lay.get("center", ["clock"]),
+               # CLOCK_MID: some bar has the clock alone in its middle (the Control Center's own time then goes).
+               "CLOCK_MID": any(b.get("center") == ["clock"] for b in held.values()),
                "RIGHT_EMPTY": bool(lay) and not [i for i in lay.get("right", []) if i != "show-desktop"],
                **palette, **by_variant(m.get("vars", {}), variant), **derived(m, sel[slot])}
         env.pop("use", None)

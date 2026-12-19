@@ -1476,7 +1476,7 @@ def test_the_look_keeps_only_small_wallpapers():
     # The look as tools/build.py makes it: the tests' own __pycache__ (Python writes it when they import the look's
     # modules) is not in it. 2.2 MB: the taskbar in blocks (17/12) and its drawings came in beside the five styles it
     # replaces; their own drawings go once Xfce draws the blocks too.
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_200_000
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_260_000  # +60 KB for the Hyprland look (19/12)
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
@@ -4764,7 +4764,8 @@ def test_launcher_select_border_and_font(copies):
     menu = {o["key"]: o for o in MODS["start-menu"]["launcher"]["options"]}
     assert [c["value"] for c in menu["border"]["choices"]] == ["none", "hairline", "accent"]
     assert menu["border"]["default"] == "hairline" and menu["select"]["default"] == "fill"
-    assert all("Mono" not in c["value"] for c in menu["font"]["choices"])
+    # One fixed-width face, for the Hyprland look (owner 19/12)
+    assert [c["value"] for c in menu["font"]["choices"] if "Mono" in c["value"]] == ["Noto Sans Mono"]
     for v in ("light", "dark"):
         assert MODS["start-menu"]["launcher"]["vars"][v]["LNMARK"] not in ("#e8772e", "#f08a3c")
 
@@ -4801,7 +4802,8 @@ def test_launcher_options(copies):
     # "Mục đang chọn", "Viền bảng", "Phông chữ": CSS on Cinnamon; on Xfce the plugin's own properties from launcher-2
     # (its launcher.css is above the look's gtk.css).
     css_only = ("select", "border", "font")
-    assert all(o["xfce"] == "launcher-1" for o in menu["options"] if o["key"] not in css_only)
+    assert menu["options"][[o["key"] for o in menu["options"]].index("frame")]["xfce"] is False  # Cinnamon's only
+    assert all(o["xfce"] == "launcher-1" for o in menu["options"] if o["key"] not in css_only + ("frame",))
     assert all(o["xfce"] == "launcher-2" for o in menu["options"] if o["key"] in css_only)
     # Only the CaramOS look's launcher has them.
     assert engine.launcher_options(engine.resolve(MODS, engine.load_preset("win-light")["modules"], "light")) == {}
@@ -6085,7 +6087,7 @@ def test_the_status_icons_a_look_changes(copies, tmp_path, monkeypatch):
     assert engine.SLOTS[-1] == "status" and list(MODS["status"]) == ["caramos"]
     assert [o["key"] for o in m["options"]] == ["icons", "volume_percent", "battery_percent", "battery_charging",
                                                 "battery_low", "battery_low_at", "notify_count", "notify_summary", "notify_place"]
-    for pid in PRESETS:
+    for pid in (p for p in PRESETS if not p.startswith("hypr-")):  # the Hyprland look: pills on purpose
         sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
         assert engine.status_choices(MODS, sel) == {}, pid
         assert "cc-status" not in engine.build_look(MODS, sel, "light", {"menu": {}, "pins": [], "calendar": {},
@@ -6315,7 +6317,7 @@ def test_the_right_side_can_be_pills(copies):
         opt = next(o for o in MODS[slot][m]["options"] if o["key"] == "right_split")
         assert opt["default"] == "one" and [c["value"] for c in opt["choices"]] == ["one", "groups", "each"], m
         assert opt["xfce"] == "status-2"
-    for pid in PRESETS:
+    for pid in (p for p in PRESETS if not p.startswith("hypr-")):  # the Hyprland look: pills on purpose
         sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
         assert engine.right_split_css(MODS, sel, "light") == "", pid
 
@@ -8031,3 +8033,28 @@ def test_the_launcher_is_as_tall_as_its_home_view():
         assert want in fit, want
     opening = re.search(r"\n    open\(\) \{.*?\n    \}\n", js, re.S)[0]
     assert opening.index("this._fitHeight();") < opening.index("this._fold(true);")
+
+
+def test_the_hyprland_look():
+    """Owner 19/12: "Kiểu Hyprland" in Chọn nhanh, light and dark: three islands off the screen's edges (workspace dots
+    at the left, the clock alone in the middle, the tray in pills at the right), no Start button (Super opens the
+    menu), the launcher square with a lavender line in the middle of the screen, two columns of names without icons in
+    a fixed-width font. One time on screen: the Control Center's own goes when the clock is in the middle."""
+    for v in ("light", "dark"):
+        p = engine.load_preset(f"hypr-{v}")
+        assert p["variant"] == v and p["pins"] == []
+        t, sm = p["modules"]["taskbar"], p["modules"]["start-menu"]
+        assert (t["joined"], t["tasks"], t["workspaces"], t["tray_clock"], t["tray_split"]) == \
+            (False, False, "after-start", "center", "groups")
+        assert p["modules"]["start-button"]["button"] == "hidden"
+        assert (sm["use"], sm["view"], sm["columns"], sm["icon_size"], sm["place"], sm["frame"], sm["font"]) == \
+            ("launcher", "list", 2, "none", "center", "square", "Noto Sans Mono")
+    css = (ROOT / "look/modules/start-menu/launcher/style.css").read_text(encoding="utf-8")
+    square = css[css.index("/*@if frame == 'square'@*/"):]
+    assert "border: 2px solid @HYLINE@;" in square and "border-radius: 0;" in square
+    quick = (ROOT / "look/modules/control-center/quick/style.css").read_text(encoding="utf-8")
+    assert "/*@if CLOCK_MID@*/" in quick and ".caramos-cc-chunk.caramos-cc-chunk-time" in quick
+    block = (ROOT / "look/modules/taskbar/blocks/block.css").read_text(encoding="utf-8")
+    assert "margin-bottom: @{ INNER + OUTER }@px;" in block
+    bar = (ROOT / "look/modules/taskbar/blocks/style.css").read_text(encoding="utf-8")
+    assert "/*@if not joined and float and not VERT@*/" in bar
