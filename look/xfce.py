@@ -42,7 +42,10 @@ ISLANDS_IMPORT = re.compile(r'[ \t]*@import url\("file:///usr/share/caramos-ota/
 CSS_URL = re.compile(r'url\((["\']?)(?![a-zA-Z][a-zA-Z0-9+.-]*:)([^"\')]+)\1\)')
 CSS_IMPORT = re.compile(r'@import\s+(["\'])(?![a-zA-Z][a-zA-Z0-9+.-]*:)([^"\']+)\1')
 
-WM_RIGHT = "O|HMC"  # CaramOS Xfce's own (xfwm4.xml): the window menu at the left, the three buttons at the right
+# The three buttons at the right, as Cinnamon's (engine.wm_buttons: ":minimize,maximize,close"). CaramOS Xfce's own
+# layout (xfwm4.xml, "O|HMC") also has the window menu button at the left, which no Cinnamon look draws (round 3,
+# 20/12): the menu is still on a right click on the title bar and on Alt+Space, on both desktops.
+WM_RIGHT = "|HMC"
 WM_LEFT = "CHM|"     # close, minimise, maximise at the left, as macOS has them
 TERMINAL_MARK = "xfce-terminal-font.json"  # in apply.STATE: Terminal's "Dùng phông chữ hệ thống" before the look's
 # "Nút trên thanh tiêu đề" other than all three: the same layouts without the buttons left out (H minimise, M maximise)
