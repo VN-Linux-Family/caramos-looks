@@ -4165,6 +4165,13 @@ def test_date_lunar_clock_makes_the_calendar_copy(copies):
     assert apply.cal_copy(True) is True  # made again: the running copy changed
     assert apply.cal_copy(False) is True and not apply.CAL_USER.exists()
     assert apply.cal_copy(False) is False
+    # CaramOS's own calendar orange already (caramos-ota migration 20261220120000_lunar_mark_orange, owner 20/12):
+    # the copy is still made, mùng 1 and rằm orange.
+    sys_cal = apply.CAL_JS.parent / "calendar.js"
+    sys_cal.write_text(sys_cal.read_text().replace("' color: #d1493f;'", "' color: #e8930c;'"))
+    assert apply.cal_copy(True) is False and (apply.CAL_USER / "calendar.js").exists()
+    assert "' color: #e8930c;'" in (apply.CAL_USER / "calendar.js").read_text()
+    apply.cal_copy(False)
     apply.CAL_JS.write_text("// no CaramOS lunar calendar\n")
     assert apply.cal_copy(True) is False and not apply.CAL_USER.exists()
 def quick_method(js):
