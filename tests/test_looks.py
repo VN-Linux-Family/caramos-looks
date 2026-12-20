@@ -8595,3 +8595,24 @@ def test_the_hyprland_look_has_no_desktop_icons():
         assert preset["modules"]["wallpaper"].get("icons") is False, name
         sel = engine.resolve(MODS, preset["modules"], preset["variant"])
         assert engine.desktop_look(sel).get("desktop-icons") is False, name
+
+
+def test_the_launcher_s_cells_fit_inside_its_frame():
+    """Owner 20/12 (Hyprland, "Khung bảng: Vuông"): the line under the search box ran 13 px past the frame's right
+    side, and the scroll bar with it. The cells were sized for a 1 px frame and a 12 px scroll bar; the square frame
+    is 2 px and the theme's bar 21 px (Cinnamon VM: the scroll view asked 633 px in a 620 px panel). launcher.js
+    sizes them from the frame and the bar it is drawn with, once they are styled."""
+    js = (LOOK / "launcher.js").read_text(encoding="utf-8")
+    cells = js[js.index("    _cells(width"):js.index("\n    }\n", js.index("    _cells(width"))]
+    assert "frame" in cells and "bar" in cells and "BAR" not in cells
+    build = js[js.index("    _build(mon, barH)"):js.index("\n    }\n", js.index("    _build(mon, barH)"))]
+    # Styled first (on the stage), then measured, then the cells: the rows are built after _build.
+    assert build.index("Main.uiGroup.add_child(this.actor)") < build.index("this._cells(")
+    for want in ("get_theme_node()", "get_border_width(St.Side.LEFT)", "get_border_width(St.Side.RIGHT)",
+                 "this.scroll.vscroll.get_preferred_width(-1)"):
+        assert want in build, want
+    # The square frame has no line under the search box, as on Xfce (the plugin draws none): the rule beats the
+    # square frame's .caramos-ln-line, which came after it.
+    css = (LOOK / "modules/start-menu/launcher/style.css").read_text(encoding="utf-8")
+    square = css[css.index("/*@if frame == 'square'@*/"):]
+    assert ".caramos-ln-line.caramos-ln-top-line { background-color: transparent; }" in square

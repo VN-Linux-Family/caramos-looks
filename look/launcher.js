@@ -25,7 +25,6 @@ const HEIGHT = 656;
 const GAP = 8;                                  // from the screen edge and from the shelf
 const RECENT = 5;
 const PAD = 12;                                 // the grid's inset from the bubble's sides
-const BAR = 12;                                 // room for the scroll bar on the right
 const SIDE = 176;
 const MIN_HEIGHT = 320;                         // the home view's height never under this (owner 19/12: as tall as it is)                               // the groups' column ("Cột nhóm bên trái")
 const WARM_STEP = 24;                           // widgets styled per idle turn before the first opening
@@ -278,7 +277,6 @@ var Launcher = class Launcher {
         const scale = {small: 0.85, large: 1.2}[this.o.size] || 1;
         const height = Math.min(Math.round(HEIGHT * scale), mon.height - barH - 2 * GAP);
         const width = Math.min(Math.round(WIDTH * scale), mon.width - 2 * GAP);
-        this._cells(Math.round(WIDTH * scale));
         // "Chỗ mở": by the Start button (its left edge, kept 8 px inside the screen), or the middle of the screen less
         // the shelf.
         const area = mon.y + (this._atTop() ? barH : 0), free = mon.height - barH;
@@ -351,6 +349,13 @@ var Launcher = class Launcher {
 
         this.actor.hide();
         Main.uiGroup.add_child(this.actor);
+        // The cells once the panel is styled: its frame (1 px, 2 px "Vuông") and the theme's scroll bar (21 px with
+        // the CaramOS windows) take room from them. Guessed (1 px, 12 px), the grid asked 13 px more than the square
+        // frame holds and the line under the search box ran past its right side (owner 20/12, Hyprland).
+        const node = this.panel.get_theme_node();
+        const frame = node.get_border_width(St.Side.LEFT) + node.get_border_width(St.Side.RIGHT);
+        const [, bar] = this.scroll.vscroll.get_preferred_width(-1);
+        this._cells(Math.round(WIDTH * scale), frame, Math.ceil(bar));
     }
 
     // Columns, cells and icons for a bubble this wide ("Cỡ bảng", not cut down to a small screen: it scrolls), as
@@ -394,12 +399,12 @@ var Launcher = class Launcher {
             `background-position: ${left}px ${top}px;`;
     }
 
-    _cells(width) {
+    _cells(width, frame, bar) {
         const o = this.o;
         this.cols = o.columns;
         this.icon = o['icon-size'] !== null ? o['icon-size'] : this.list ? 24 : 48;
         const content = width - (o.groups === 'sidebar' ? SIDE : 0);
-        this.cellW = Math.floor((content - 2 * PAD - BAR) / this.cols);
+        this.cellW = Math.floor((content - frame - 2 * PAD - bar) / this.cols);
         // A tile: the icon, then two lines of name (112 px for 48 px icons); a line of a list: one line of name.
         this.cellH = this.list ? Math.max(this.icon, 20) + 12 : this.icon + 64;
         // A folder's plate is as big as an icon: its inset, gaps and corners scale with it, and its four icons fit.
