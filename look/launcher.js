@@ -19,6 +19,8 @@ const Main = imports.ui.main;
 const {menuGroups} = require('./menugroups');
 const {everyday, recentRow} = require('./recent');
 const caramosSearch = require('./caramosSearch');
+// Files of the home folder for the search, found while typing pauses (owner 20/12: "2026" found no picture).
+const homesearch = require('./homesearch');
 
 const WIDTH = 624;
 const HEIGHT = 656;
@@ -513,6 +515,7 @@ var Launcher = class Launcher {
         }
         this._rising = false;
         this._open = false;
+        if (this._files) this._files.stop();
         if (this.applet.actor) this.applet.actor.remove_style_pseudo_class('checked');
         const actor = this.actor;
         if (this._paintId) {
@@ -732,18 +735,30 @@ var Launcher = class Launcher {
         const more = caramosSearch.appCenterApps(q, this.pool.map(e => e.name));
         if (more.some(app => app.score >= caramosSearch.STRONG_SUGGESTION))
             found = found.filter(e => e.score >= caramosSearch.WEAK_APP);
-        if (!found.length && !more.length) {
+        // The files of the home folder, once typing pauses (homesearch.js): drawn again when they come.
+        if (!this._files) this._files = new homesearch.HomeSearch(() => {
+            if (this.isOpen && this.view === 'search') this._onSearch();
+        });
+        this._files.search(q);
+        const files = this._files.found;
+        if (!found.length && !more.length && !files.length) {
             this.body.add(new St.Label({style_class: 'caramos-ln-empty', text: tr('Không tìm thấy ứng dụng nào.',
                 'No apps found.')}), {x_fill: false, x_align: St.Align.MIDDLE});
             return;
         }
-        if (!more.length) {
+        if (!more.length && !files.length) {
             this._gridSoon(found.map(e => e.app));
-        } else {  // a short list: all at once, so the App Center's title stays under the apps
+        } else {  // a short list: all at once, so the titles stay under the apps
             if (found.length) this._grid(found.map(e => e.app));
-            this.body.add(new St.Label({style_class: 'caramos-ln-title', text: caramosSearch.appCenterTitle(more)}),
-                          {x_fill: true});
-            this._grid(more);
+            if (more.length) {
+                this.body.add(new St.Label({style_class: 'caramos-ln-title', text: caramosSearch.appCenterTitle(more)}),
+                              {x_fill: true});
+                this._grid(more);
+            }
+            if (files.length) {
+                this.body.add(new St.Label({style_class: 'caramos-ln-title', text: tr('Tệp', 'Files')}), {x_fill: true});
+                this._grid(files);
+            }
             this._fitLabels();
         }
         this._select(0);

@@ -931,6 +931,8 @@ def start_copy(start, launchpad, winstart=False, launcher=False):
         copy_in(HERE / "menugroups.js", d / "menugroups.js")
         # Their search: the classic Start Menu's (caramos-ota's start_menu_search), with the App Center's apps.
         copy_in(HERE / "caramosSearch.js", d / "caramosSearch.js")
+        # and the files of the home folder (owner 20/12)
+        copy_in(HERE / "homesearch.js", d / "homesearch.js")
     schema_file.write_text(json.dumps(schema, indent=4, ensure_ascii=False))
     return True
 
