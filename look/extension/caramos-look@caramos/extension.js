@@ -776,6 +776,55 @@ function tipDisable() {
     tipShow = null;
 }
 
+// No icons on the desktop (Nemo's desktop-layout false::false, the Hyprland look): Nemo keeps an empty see-through
+// desktop window. Muffin 6.6 gets no damage of it, so each paint sets a 200 ms timeout that invalidates it again
+// (meta-shaped-texture.c, texture_is_idle_and_not_mipmapped): the screen is painted 5 times a second, 60-70 % of a
+// CPU at rest without a graphics driver (VM 20/12). Its actor gets opacity 0 meanwhile: Clutter skips it, the screen
+// is the same and the right-click still reaches Nemo. Not hidden: hidden from login, the right-click shows no menu.
+const NEMO_DESKTOP = 'org.nemo.desktop';
+let blank = null;  // {settings, layoutId, createdId, idle}
+
+function blankActors() {
+    return global.get_window_actors().filter(a => {
+        const w = a.get_meta_window();
+        return w && w.get_window_type() === Meta.WindowType.DESKTOP && w.get_wm_class() === 'Nemo-desktop';
+    });
+}
+
+function blankCheck() {
+    if (!blank) return GLib.SOURCE_REMOVE;
+    blank.idle = 0;
+    const empty = blank.settings.get_string('desktop-layout') === 'false::false';
+    for (const actor of blankActors()) actor.opacity = empty ? 0 : 255;
+    return GLib.SOURCE_REMOVE;
+}
+
+function blankLater() {
+    // Nemo makes its new window after the setting changes; Muffin makes the actor after the window
+    if (blank && !blank.idle) blank.idle = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, blankCheck);
+}
+
+function blankEnable() {
+    const source = Gio.SettingsSchemaSource.get_default();
+    if (blank || !source || !source.lookup(NEMO_DESKTOP, true)) return;
+    const settings = new Gio.Settings({schema_id: NEMO_DESKTOP});
+    blank = {settings, idle: 0};
+    blank.layoutId = settings.connect('changed::desktop-layout', blankLater);
+    blank.createdId = global.display.connect('window-created', (d, w) => {
+        if (w.get_window_type() === Meta.WindowType.DESKTOP) blankLater();
+    });
+    blankCheck();
+}
+
+function blankDisable() {
+    if (!blank) return;
+    if (blank.idle) GLib.source_remove(blank.idle);
+    blank.settings.disconnect(blank.layoutId);
+    global.display.disconnect(blank.createdId);
+    blank = null;
+    for (const actor of blankActors()) actor.opacity = 255;
+}
+
 function enable() {
     GLib.mkdir_with_parents(DIR, 0o755);
     monitor = Gio.File.new_for_path(SOURCE).monitor_file(Gio.FileMonitorFlags.NONE, null);
@@ -805,9 +854,11 @@ function enable() {
     bareEnable();
     sweepEnable();
     tipEnable();
+    blankEnable();
 }
 
 function disable() {
+    blankDisable();
     trayUncap();
     sweepDisable();
     tipDisable();
