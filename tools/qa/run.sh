@@ -74,7 +74,7 @@ for preset in "$@"; do
       # Off the bar first, 1 s: GTK shows the next tooltip at once while one was shown in the last 500 ms. Then the shot
       # 0.3 s after pointing, before the tooltip shows (GTK waits 500 ms): on Xfce it covers the bar.
       point $((W / 2)) $((H / 3)) 1.0
-      python3 "$HERE/vshot.py" "$VIRSH_URI" "$QA_DOMAIN" $W $H "$D/h-$edge-$n.png" $x $y 0.3
+      python3 "$HERE/vshot.py" "$VIRSH_URI" "$QA_DOMAIN" $W $H "$D/h-$edge-$n.png" $x $y 0.3 "$D/rest.png" $band $axis
       m=$(python3 "$HERE/measure.py" patch "$D/rest.png" "$D/h-$edge-$n.png" $x $y $band $axis)
       echo "{\"edge\": \"$edge\", \"n\": $n, \"x\": $x, \"y\": $y, \"band\": [${band// /, }], \"m\": ${m:-null}}" >> "$D/m.jsonl"
     done
