@@ -2655,7 +2655,7 @@ def menu_glass(sel, pics):
     """The Start menu's glass (owner, 20/12: the wallpaper under the menu, blurred, never what is behind it): with the
     launcher, wallimg.glass() of each picture in pics, the pictures the desktop may show with the look. launcher.js and
     caramos-launcher find them by name; without one the menu is solid. -> the glass pictures."""
-    if sel["start-menu"]["use"] != "launcher":
+    if (sel.get("start-menu") or {}).get("use") != "launcher":
         return []
     import wallimg
     wallimg.CACHE = BUILD / "wall"  # with the look's other made files
@@ -4630,7 +4630,8 @@ def daily_photo():
     """engine.py daily-photo (caramos-daily-wallpaper, once it put the day's photo of "Việt Nam mỗi ngày" on the
     desktop): the look again, in the same variant, when it shows that photo and the new one needs other text on the
     top bar (white_on_see_through) or the desktop (wallpaper_tone) than the photo the look was applied with. Owner
-    (18/12): a bright photo kept yesterday's white text on a see-through top bar."""
+    (18/12): a bright photo kept yesterday's white text on a see-through top bar. Always the new photo's glass under
+    the Start menu (menu_glass; 20/12: without it the menu was solid all day)."""
     try:
         a = json.loads(ACTIVE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -4646,6 +4647,7 @@ def daily_photo():
     was = one_picture((a.get("set") or {}).get("wallpaper"))
     if was == photo:
         return
+    menu_glass(a.get("modules") or {}, [photo])  # the launcher lies on the glass of what the desktop shows
     if was is not None and was.exists() and wallpaper_top_tone(was) == wallpaper_top_tone(photo) \
             and wallpaper_tone(was) == wallpaper_tone(photo):
         return

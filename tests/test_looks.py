@@ -4855,8 +4855,9 @@ def test_the_launcher_lies_on_a_glass_of_the_wallpaper():
         assert abs(colour[1] - alpha) < 0.005, preset
     assert engine.load_preset("caramos")["modules"]["start-menu"]["transparency"] == 30
     js = (LOOK / "launcher.js").read_text(encoding="utf-8")
-    # The pictures it looks for, in wallimg.glass's order and with its names: the release set's blur/<name>,
-    # <name>-blur.jpg, then the copy CaramOS Looks made, not older than the picture.
+    # The pictures it looks for, with wallimg.glass's names: the copy CaramOS Looks made (blurred a little, owner 20/12
+    # "Mờ vừa"), not older than the picture; else the release set's blur/<name> or <name>-blur.jpg (Launchpad's,
+    # blurred 36 px), so a picture put on the desktop without the look still lies on glass.
     for want in ("style_class: 'caramos-ln-glass'", "found.push(GLib.build_filenamev([set, 'blur', "
                  "GLib.path_get_basename(path)]));", "'-blur.jpg'",
                  "GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, path, -1).slice(0, 16)",
@@ -4864,6 +4865,7 @@ def test_the_launcher_lies_on_a_glass_of_the_wallpaper():
                  "GLib.build_filenamev([GLib.get_home_dir(), '.config', 'caramos', 'look', 'build', 'wall'])",
                  "Math.max(mon.width / pic.width, mon.height / pic.height)"):
         assert want in js, want
+    assert js.index("`glass-${sum}.jpg`") < js.index("found.push(GLib.build_filenamev([set, 'blur', ")
     import wallimg
     assert engine.CONF / "build" / "wall" == pathlib.Path.home() / ".config/caramos/look/build/wall"  # engine.BUILD
     assert wallimg.glass_name("/a/b.jpg") == "glass-" + hashlib.sha256(b"/a/b.jpg").hexdigest()[:16] + ".jpg"
@@ -8017,6 +8019,36 @@ def test_the_window_waits_while_a_look_applies():
     fin = src[src.index("    def _finished(self"):src.index("    def _failed(self")]
     dl = src[src.index("    def _downloading(self"):src.index("    # ---", src.index("    def _downloading(self"))]
     assert "self._busy(status)" in run and "self._busy(None)" in fin and dl.count("self._busy(") == 2
+
+
+def test_a_new_daily_photo_gets_the_menu_s_glass(monkeypatch, tmp_path):
+    """Owner 20/12 ("Mờ vừa"): the launcher lies on the glass CaramOS Looks makes of the wallpaper (wallimg.glass).
+    caramos-daily-wallpaper puts each day's photo on the desktop without the look, so the menu was solid all day:
+    engine.py daily-photo makes the new photo's glass, even when its text needs no other colour."""
+    folder = tmp_path / "Việt Nam mỗi ngày"
+    folder.mkdir()
+    old, new = folder / "2026-12-19 Hà Giang.jpg", folder / "2026-12-20 Cao Bằng.jpg"
+    old.write_bytes(b"x")
+    new.write_bytes(b"x")
+    monkeypatch.setattr(engine, "DAILY_DIR", folder)
+    active = tmp_path / "active.json"
+    monkeypatch.setattr(engine, "ACTIVE", active)
+    look = {"preset": "caramos-dark", "variant": "dark",
+            "modules": {"wallpaper": {"file": "daily"}, "start-menu": {"use": "launcher"}}, "set": {"wallpaper": old.as_uri()}}
+    active.write_text(json.dumps(look))
+    ran, made = [], []
+    monkeypatch.setattr(engine, "run", lambda *a, **k: ran.append(a))
+    monkeypatch.setattr(engine, "wallpaper_top_tone", lambda p: "dark")
+    monkeypatch.setattr(engine, "wallpaper_tone", lambda p: "dark")
+    import wallimg
+    monkeypatch.setattr(wallimg, "glass", lambda p: made.append(pathlib.Path(p)) or p)
+    engine.daily_photo()
+    assert made == [new] and ran == []
+    look["modules"]["start-menu"]["use"] = "win11"  # no glass under another menu
+    active.write_text(json.dumps(look))
+    made.clear()
+    engine.daily_photo()
+    assert made == []
 
 
 def test_the_new_daily_photo_is_not_a_change_by_hand(monkeypatch, tmp_path):

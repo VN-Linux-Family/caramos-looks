@@ -204,17 +204,19 @@ không bao giờ nhìn thấy qua nền của menu. Cinnamon 6.6 và Xfce 4.18 k
 sao của App Center phía sau còn rõ, ở 97 % còn nhận ra (đo trên ảnh 20/12). Vẻ kính, nếu có, chỉ là hình nền.
 
 **Menu Start: kính hình nền (chủ dự án chọn 20/12).** Nền của bảng ứng dụng CaramOS (`start-menu/launcher`) là mảnh
-hình nền nằm ngay dưới bảng, đã làm mờ, màu của bảng phủ lên trên (như Mica của Windows 11). "Độ trong suốt" là phần
-hình nền hiện qua màu: 0 % thì đặc, 30 % (mặc định của kiểu CaramOS) thì màu 70 % trên kính. Ảnh mờ, theo thứ tự tìm:
+hình nền nằm ngay dưới bảng, làm mờ vừa, màu của bảng phủ lên trên. "Độ trong suốt" là phần hình nền hiện qua màu:
+0 % thì đặc, 30 % (mặc định của kiểu CaramOS) thì màu 70 % trên kính. Độ mờ: 8 px ở ảnh cao 720 (chủ dự án chọn
+"Mờ vừa", 20/12): núi, cây, mặt nước của hình nền vẫn nhận ra qua bảng. Mờ 36 px như Launchpad thì bảng trông như đặc
+(ảnh so sánh 20/12). Ảnh mờ, theo thứ tự tìm:
 
-1. bản `blur/<tên>` của bộ `caramos-wallpapers` (Launchpad dùng chung);
-2. `<tên>-blur.jpg` cạnh ảnh;
-3. bản Tùy biến làm khi áp kiểu (`engine.menu_glass`, `wallimg.glass`): `glass-<16 số hex đầu của SHA-256 đường dẫn
-   ảnh>.jpg` trong `~/.config/caramos/look/build/wall`, cao 720, mờ 36 px, màu ×1,15 như bản phát hành; chỉ dùng khi
-   không cũ hơn ảnh.
+1. bản Tùy biến làm (`engine.menu_glass`, `wallimg.glass`) khi áp kiểu, và khi "Việt Nam mỗi ngày" đổi ảnh
+   (`engine.daily_photo`): `glass-<16 số hex đầu của SHA-256 đường dẫn ảnh>.jpg` trong
+   `~/.config/caramos/look/build/wall`, cao 720, mờ 8 px, giữ màu của ảnh; chỉ dùng khi không cũ hơn ảnh;
+2. không có bản đó (ví dụ ảnh đặt bằng phần mềm khác sau khi áp kiểu): bản mờ 36 px của Launchpad, `blur/<tên>` của
+   bộ `caramos-wallpapers` hay `<tên>-blur.jpg` cạnh ảnh. Vẫn là kính, chỉ mờ hơn.
 
-Không có ảnh mờ (ví dụ ảnh đặt bằng phần mềm khác sau khi áp kiểu) thì bảng đặc. Kính đặt ảnh như "Phóng to": phủ
-kín màn hình, giữa màn hình, dịch theo chỗ của bảng.
+Không có ảnh mờ nào thì bảng đặc. Kính đặt ảnh như "Phóng to": phủ kín màn hình, giữa màn hình, dịch theo chỗ của
+bảng.
 
 | | Cinnamon | Xfce |
 |---|---|---|
