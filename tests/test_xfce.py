@@ -2987,3 +2987,25 @@ def test_the_show_desktop_strip_is_lit_and_as_wide_on_both_editions():
         assert f"background-color: {tray_hover};" in strip_hover, preset
         strip = css_rule(xf, "#caramos-show-desktop")
         assert "min-width: 7px;" in strip and "border-left: 1px solid transparent;" in strip, preset
+
+
+def test_the_macos_glass_control_center_is_drawn_on_xfce():
+    """Owner 20/12 (Xfce "Kiểu macOS" showed the plain card where Cinnamon shows glass blocks): the plugin lays the
+    popup out as Tahoe (2.20.0, cc-tahoe: .caramos-cc-tahoe on the popup, the badge, the modules, the round buttons
+    last) and the module's gtk.css draws the glass, in the colours of the Cinnamon copy (tools/build.py TAHOE)."""
+    import engine
+    mods = engine.load_modules()
+    for variant, colours in (("light", ("#1d1d1f", "#0088ff")), ("dark", ("#ffffff", "#0088ff"))):
+        preset = engine.load_preset("mac-" + variant)
+        sel = engine.resolve(mods, preset["modules"], variant)
+        assert sel["control-center"]["use"] == "tahoe"
+        _, gtk = engine.compose(mods, sel, variant, build=False)
+        for selector in (".caramos-cc-tahoe .caramos-cc-card", ".caramos-cc-tahoe .caramos-cc-tile-badge",
+                         ".caramos-cc-tahoe .caramos-cc-tile-toggle", ".caramos-cc-tahoe .caramos-cc-module",
+                         ".caramos-cc-tahoe .caramos-cc-round-button", ".caramos-cc-tahoe.caramos-cc-solid .caramos-cc-card"):
+            assert selector in gtk, (variant, selector)
+        card = gtk[gtk.index(".caramos-cc-tahoe .caramos-cc-card,"):]
+        card = card[:card.index("}")]
+        assert "background-color: transparent;" in card and "border: none;" in card
+        for c in colours:
+            assert c in gtk, (variant, c)
