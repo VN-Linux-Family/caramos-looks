@@ -316,6 +316,9 @@ Xfce so với Cinnamon:
     xám của plugin, bo 28. Sửa ở PR lịch macOS và Unity: mọi kiểu dùng khoảng cách của theme gốc (caramos-light),
     thẻ Xfce màu và bo như khung menu của kiểu (macOS #f5f5f5, tối #323232; Unity tím nhạt Cinnamon-Delight; bo 12).
     Đo: ba kiểu CaramOS, macOS, Unity trên Cinnamon rộng 260, cao 461–462, mọi hàng lệch tối đa 1 px; Xfce như vậy;
+  - Hiện màn hình nền kiểu Windows (vòng 2 tự động, 20/12): Cinnamon chỉ hiện vạch 1 px của applet, cao 23 px ở giữa
+    hộp 8 px, không sáng (B15); Xfce sáng và có vạch, nhưng rộng 11 px. Sửa ở PR Hiện màn hình nền: hai bản cùng một
+    dải 8 px, trỏ vào thì sáng màu ô sáng của khay, vạch `LINE` ở mép trái cao hết dải;
   - Control Center kiểu macOS (X15), bảng bật lên cách mép 4 px (X17);
   - ô tìm của bảng ứng dụng: viên màu và chữ lệch trái 6 px (X5);
   - chú thích (X18);

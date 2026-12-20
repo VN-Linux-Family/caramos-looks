@@ -2864,3 +2864,41 @@ def test_the_calendar_of_the_macos_and_unity_looks_is_alike_on_both_editions():
             assert "border-radius: 12px;" in card and "border: 1px solid" in card, preset
             back = rule(css, ".calendar-change-month-back {")
             assert 'url("file://' in back and "arrow-left.svg" in back, preset
+
+
+def css_rule(css, selector):
+    """The declarations of the first rule whose selector list ends with `selector` (Cinnamon's carry `.caramos-look `
+    in front), "" when there is none."""
+    import re
+    for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", css):
+        if any(s.strip().endswith(selector) for s in m.group(1).split(",")):
+            return m.group(2)
+    return ""
+
+
+def test_the_show_desktop_strip_is_lit_and_as_wide_on_both_editions():
+    """Acceptance B15 (QA round 2, 20/12): "Hiện màn hình nền" is a thin strip at the bar's end, lit when pointed at,
+    a thin line at its left. Xfce's was (an 11 px strip, lit, its line the strip's height); Cinnamon's corner bar
+    showed only its own 1 px line, 23 px tall in the middle of an 8 px box, nothing lit. Now Cinnamon's lights the
+    box in the tray's hover colour with the line at its left edge, as tall as the box, and Xfce's is 8 px as
+    Cinnamon's (7 and the 1 px line). Cinnamon's rules must beat caramos-help's stylesheet (`.panel-bottom .panelRight >
+    .applet-cornerbar-box`, padding 12px 4px 12px 3px, the line grey on hover): one class more, `.caramos-look`."""
+    for preset in ("win-light", "win-dark"):
+        p = engine.load_preset(preset)
+        sel = engine.resolve(MODS, before_glass(preset, p["modules"]), p["variant"])
+        cin, _gtk = engine.compose(MODS, sel, p["variant"], build=False)
+        xf = engine.compose_xfce(MODS, sel, p["variant"])
+        hover = css_rule(cin, ".panel-bottom .applet-box:hover")
+        tray_hover = [d.split(":", 1)[1].strip(" ;") for d in hover.split(";") if "background-color" in d][0]
+        # caramos-help's stylesheet (caramos-ota) has the same rules as .panel-bottom .panelRight > ...: these win
+        box = css_rule(cin, ".caramos-look .panel-bottom .panelRight > .applet-cornerbar-box")
+        assert "padding: 0 7px 0 0;" in box, preset  # the 1 px line at the box's left edge, the box's full height
+        lit = css_rule(cin, ".caramos-look .panel-bottom .panelRight > .applet-cornerbar-box:hover")
+        assert f"background-color: {tray_hover};" in lit, preset
+        line = css_rule(cin, ".caramos-look .panel-bottom .panelRight > .applet-cornerbar-box:hover > .applet-cornerbar")
+        strip_hover = css_rule(xf, "#caramos-show-desktop:hover")
+        line_colour = strip_hover.split("border-left-color:", 1)[1].split(";", 1)[0].strip()
+        assert f"background-color: {line_colour};" in line, preset
+        assert f"background-color: {tray_hover};" in strip_hover, preset
+        strip = css_rule(xf, "#caramos-show-desktop")
+        assert "min-width: 7px;" in strip and "border-left: 1px solid transparent;" in strip, preset
