@@ -409,6 +409,79 @@ RECIPES = {"fluent_icons": fluent_icons, "mactahoe_icons": mactahoe_icons, "mact
            "fluent_gtk": fluent_gtk, "chromeos_gtk": chromeos_gtk, "fonts": fonts}
 
 
+# ---------------------------------------------------------------- lighter GTK 3 CSS
+
+# Every GTK 3 program parses its theme's gtk.css when it starts and keeps every selector in memory, about 1.8 KB
+# each: on Cinnamon twenty-odd of them run all day (cinnamon, nemo-desktop, the csd-* daemons, the tray apps), on
+# Xfce fifteen (the panel, xfdesktop, xfwm4...). The forks carry rules for apps neither edition of CaramOS ships
+# (Budgie, Geary, Nautilus, gedit, Caja...), a quarter of their selectors: measured 20/12 with Gtk.CssProvider,
+# caramos-light 7.7 -> 5.9 MiB per program, MacTahoe 8.7 -> 6.7, Fluent 6.9 -> 5.4. A selector naming one of these
+# apps' own classes or ids (a prefix below) matches nothing in the apps CaramOS has, so dropping it changes no picture.
+# Keep a name here only while its app is in neither edition (gnome-terminal, GNOME Calendar, System Monitor, xed,
+# mate-panel and Thunar are, and stay).
+UNSHIPPED_APPS = ("budgie", "raven", "geary", "Geary", "conversation_viewer", "conversation-listbox", "nautilus",
+                  "org-gnome-Builder", "org-gnome-gedit", "gedit-", "org-gnome-Todo", "dconf-editor", "caja",
+                  "pluma", "brisk-menu", "ValaPanel", "unity-panel", "tilix", "polari", "contacts-", "photos-",
+                  "documents-", "tweak-")
+_CSS_NAME = re.compile(r"[.#]([A-Za-z0-9_-]+)")
+
+
+def _unshipped(selector):
+    return any(n.startswith(UNSHIPPED_APPS) for n in _CSS_NAME.findall(selector))
+
+
+def lean_css(text):
+    """text without the selectors of UNSHIPPED_APPS, in the same order; a rule left without selectors goes, a rule
+    without such a selector stays byte for byte. @import, @define-color and @keyframes stay as they are.
+    -> (text, selectors dropped)."""
+    out, i, n, dropped = [], 0, len(text), 0
+    while i < n:
+        c = text[i]
+        if c.isspace():
+            out.append(c)
+            i += 1
+        elif text.startswith("/*", i):
+            j = text.index("*/", i) + 2
+            out.append(text[i:j])
+            i = j
+        elif c == "@":  # @import ...; @define-color ...; or a block (@keyframes) with blocks inside
+            j = i
+            while text[j] not in ";{":
+                j += 1
+            if text[j] == "{":
+                depth = 0
+                while True:
+                    depth += {"{": 1, "}": -1}.get(text[j], 0)
+                    if depth == 0:
+                        break
+                    j += 1
+            out.append(text[i:j + 1])
+            i = j + 1
+        else:
+            j = text.index("{", i)
+            k = text.index("}", j)
+            parts = text[i:j].split(",")
+            live = [p for p in parts if not _unshipped(p)]
+            dropped += len(parts) - len(live)
+            if len(live) == len(parts):
+                out.append(text[i:k + 1])
+            elif live:
+                out.append(",".join(live).strip() + " " + text[j:k + 1])
+            i = k + 1
+    return "".join(out), dropped
+
+
+def lean_gtk(theme):
+    """lean_css on the theme's GTK 3 CSS files -> selectors dropped. GTK 4 is left as it is: no GTK 4 program stays
+    running in CaramOS."""
+    total = 0
+    for css in sorted((theme / "gtk-3.0").glob("*.css")):
+        text, dropped = lean_css(css.read_text(encoding="utf-8"))
+        css.write_text(text, encoding="utf-8")
+        total += dropped
+    return total
+
+
 # ---------------------------------------------------------------- check
 
 # Names a menu, an About box or System Info asks for the system's own logo: the CaramOS logo of each pack.
@@ -449,7 +522,8 @@ CHANGES = {
     "icons": "the logos of other systems are removed, the CaramOS logo is the system logo (start-here, "
              "distributor-logo), and the folder and theme names start with caramos-",
     "cursors": "the folder and theme names start with caramos-",
-    "themes": "the GNOME Shell, Unity and Plank parts are left out, and the folder and theme names start with caramos-",
+    "themes": "the GNOME Shell, Unity and Plank parts are left out, the GTK 3 rules of apps CaramOS does not ship "
+              "(Budgie, Geary, Nautilus, gedit, Caja...) are dropped, and the folder and theme names start with caramos-",
     "fonts": "only the font files of the styles CaramOS Looks uses are taken, unchanged, into a folder named caramos-*",
 }
 # What one recipe changed besides: said in the CREDITS of that pack's icon sets.
@@ -532,6 +606,9 @@ def main():
         if entry["kind"] == "icons":
             for d in made:
                 khe_as_system_logo(d)
+        if entry["kind"] == "themes":
+            for d in made:
+                print(d.name, "GTK 3 CSS:", lean_gtk(d), "selectors of apps CaramOS does not ship dropped")
         credits(made, entry, src)
         print(entry["id"], "->", ", ".join(names))
     shutil.rmtree(WORK)

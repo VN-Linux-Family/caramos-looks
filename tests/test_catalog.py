@@ -271,3 +271,28 @@ def test_the_settings_icons_gtk_finds(monkeypatch):
             assert previews.lookup(name, theme, 32).resolve().parts[-2:] == ("32", "preferences.svg"), theme
             for px in (33, 48, 128):
                 assert previews.lookup(name, theme, px).resolve().name == "preferences-system.svg", (theme, px)
+
+
+def test_lean_css_drops_only_the_selectors_of_apps_caramos_does_not_ship():
+    css = ("@define-color accent #2b6a44;\n"
+           "/* a comment, { braces } too */\n"
+           "button:hover, .nautilus-window button { color: red; }\n"
+           ".budgie-panel, #GearyMainWindow .titlebar {\n  background: none;\n}\n"
+           "@keyframes needs-attention { from { opacity: 0; } to { opacity: 1; } }\n"
+           "window.background.csd.org-gnome-Calendar headerbar,\n.nemo-window .sidebar { margin: 0; }\n")
+    lean, dropped = packs.lean_css(css)
+    assert dropped == 3
+    assert lean == ("@define-color accent #2b6a44;\n"
+                    "/* a comment, { braces } too */\n"
+                    "button:hover { color: red; }\n"
+                    "\n"
+                    "@keyframes needs-attention { from { opacity: 0; } to { opacity: 1; } }\n"
+                    "window.background.csd.org-gnome-Calendar headerbar,\n.nemo-window .sidebar { margin: 0; }\n")
+    assert packs.lean_css(lean) == (lean, 0)
+
+
+@built
+def test_the_built_gtk_themes_have_no_rules_of_apps_caramos_does_not_ship():
+    for css in sorted(PACKS.glob("themes/*/gtk-3.0/*.css")):
+        text = css.read_text(encoding="utf-8")
+        assert packs.lean_css(text) == (text, 0), css
