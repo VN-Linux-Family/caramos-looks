@@ -881,11 +881,13 @@ def test_new_wallpaper_options_change_no_preset(pid):
     p = engine.load_preset(pid)
     if p.get("restore"):
         return
+    # Hyprland picks "icons": false on purpose (owner 20/12); the others leave every wallpaper option at its default.
+    picked = {"icons"} if pid.startswith("hypr-") else set()
     orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
     for variant in VARIANTS:
         sel = engine.resolve(MODS, p["modules"], variant)
         old = json.loads(json.dumps(sel))
-        for key in ("fit", "icons", "blur", "dim", "dark_file", "slideshow"):
+        for key in {"fit", "icons", "blur", "dim", "dark_file", "slideshow"} - picked:
             del old["wallpaper"][key]
         assert engine.build_look(MODS, sel, variant, orig, p.get("pins")) == \
             engine.build_look(MODS, old, variant, orig, p.get("pins"))
@@ -8580,3 +8582,13 @@ def test_the_sweep_destroys_an_applet_only_after_cinnamons_flash():
     assert int(re.search(r"const SWEEP_DELAY = (\d+);", js).group(1)) >= 1000
     assert "connect('destroy'" in later and "getRunningInstancesForUuid(uuid).includes(applet)" in later
     assert "!actor.get_parent()" in later and "actor.destroy();" in later
+
+
+def test_the_hyprland_look_has_no_desktop_icons():
+    """Owner 20/12 (the shots of every look): "hyprland thì nên ẩn luôn ứng dụng ngoài desktop". Hyprland has no desktop
+    icons; both Hyprland looks turn them off (Cinnamon: Nemo's desktop-layout, Xfce: /desktop-icons/style 0)."""
+    for name in ("hypr-light", "hypr-dark"):
+        preset = json.loads((LOOK / "presets" / f"{name}.json").read_text())
+        assert preset["modules"]["wallpaper"].get("icons") is False, name
+        sel = engine.resolve(MODS, preset["modules"], preset["variant"])
+        assert engine.desktop_look(sel).get("desktop-icons") is False, name
