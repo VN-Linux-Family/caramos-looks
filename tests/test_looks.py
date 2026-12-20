@@ -5210,7 +5210,7 @@ def test_launchpad_and_windows_start_options(copies):
     """Launchpad: "Số cột", "Số hàng", "Bỏ nhóm" (Nâng cao); Start kiểu Windows 11: "Số hàng ứng dụng ghim", mục "Đề
     xuất" (6, 4, 2 tệp or none). Only those not at their default reach the look, each Start's own file for its JS
     (read at each opening), none for the menus as they were. On Xfce Launchpad's come with launchpad-1, the Windows 11
-    Start's not (Whisker stands in for it)."""
+    Start's two with launcher-5 (its own menu in the plugin); the 7 it cannot do are shown greyed, as on Cinnamon."""
     apply = copies
 
     def look(use, **changes):
@@ -5220,8 +5220,11 @@ def test_launchpad_and_windows_start_options(copies):
         return engine.build_look(MODS, sel, "light", orig, None)
     for use, key in (("launchpad", "launchpad-options"), ("win11", "winstart-options")):
         assert key not in look(use)
-        assert all(o["xfce"] == {"launchpad": "launchpad-1", "win11": False}[use]
-                   for o in MODS["start-menu"][use]["options"])  # Launchpad: caramos-launcher with launchpad-1
+    assert all(o["xfce"] == "launchpad-1" for o in MODS["start-menu"]["launchpad"]["options"])
+    win11 = MODS["start-menu"]["win11"]
+    assert all(o.get("xfce") == ("launcher-5" if o["key"] in ("pin_rows", "recommended") else None)
+               for o in win11["options"])
+    assert all(o["key"] in win11["cannot"] for o in win11["options"] if "xfce" not in o)
     assert look("launchpad", columns=9, rows=4, flat=True)["launchpad-options"] == {"columns": 9, "rows": 4,
                                                                                     "groups": "flat"}
     assert look("launchpad", columns=7, rows=6)["launchpad-options"] == {"rows": 6}

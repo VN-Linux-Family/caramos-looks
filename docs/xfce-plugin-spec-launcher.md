@@ -97,3 +97,34 @@ Thử trên bản Xfce mới nhất, ở 1366x768 và 1920x1080. Với mỗi b�
 - `select` (tô nền hay viền màu nhấn) và `border` viết bằng CSS trên các lớp ở mục 2.
 - Giao diện riêng ("CaramOS cổ điển") dùng Whisker. Bảng ứng dụng C không có trên thanh, nên không cần gỡ gì.
 - Chưa có `launcher-1`: các lựa chọn của khối 7 ẩn trên Xfce khi menu là bảng ứng dụng C, như `"xfce": false` hôm nay.
+
+## 6. Start kiểu Windows 11 (`launcher-5`, plugin 2.20.0)
+
+Owner 20/12: "Xfce PHẢI GIỐNG CINNAMON". Trước bản này, "Start kiểu Windows 11" trên Xfce chỉ là bảng ứng dụng xếp
+giữa màn hình, 6 cột (`engine.XFCE_WIN11_LAUNCHER`). Từ `launcher-5`, plugin có menu Windows 11 riêng
+(`src/launcher/ln-winstart.c`), vẽ như `look/winstart.js` trên Cinnamon.
+
+| Thuộc tính | Kiểu | Giá trị | Mặc định |
+|---|---|---|---|
+| `layout` | string | thêm `win11`: nút Start mở menu Windows 11 thay cho bảng | `panel` |
+| `pin-rows` | uint | 1–3: số hàng "Đã ghim", 6 ứng dụng một hàng | `3` |
+| `recommended` | uint | 0, 2, 4, 6: số tệp ở "Đề xuất"; 0 thì không có mục này | `6` |
+| `pins` | string | mã `.desktop` cách nhau dấu phẩy; mỗi mục có thể kèm mã thay thế sau dấu `\|`, plugin ghim mã đầu tiên có trên máy | danh sách ghim của `winstart.js` |
+
+**Giá trị lạ:** dùng mặc định. `pins` chỉ nhận chữ, số và `._-,|`.
+
+**Cách vẽ (như `winstart.js`):** thẻ rộng 640 px, giữa màn hình, cách thanh 12 px, cao `min(720, cao màn hình − thanh
+− 24)`; thấp hơn khi bớt hàng ghim hay bớt "Đề xuất". Ô tìm cao 34 px, cách đỉnh 32 px. "Đã ghim" với nút "Tất cả >"
+(mọi ứng dụng theo nhóm, nút "< Quay lại"), ô 96 x 86, tên ứng dụng xuống hai dòng. "Đề xuất" với nút "Thêm >": tệp
+mở gần đây, hai cột, kèm lúc mở. Chân menu cao 64 px: ảnh và tên người dùng (menu: đổi cài đặt tài khoản, khoá, đăng
+xuất), nút nguồn (menu: ngủ, tắt máy, khởi động lại). Gõ để tìm: ứng dụng, gợi ý của App Center, cài đặt, tệp. Esc lùi
+từng bước rồi đóng; mũi tên đi qua ô ghim (6 một hàng) và các dòng.
+
+**CSS:** cỡ ở `data/winstart.css` của plugin (trên gtk.css, mọi luật dưới `.caramos-ws-window`, không có màu). Màu ở
+`data/winstart-colors.css` (mức thấp nhất, cho máy không có CaramOS Looks). CaramOS Looks ghi màu của kiểu vào gtk.css
+(`look/modules/start-menu/win11/xfce.css`, cùng biến với `style.css`), đè được màu của plugin.
+
+**CaramOS Looks:** `engine.win11_xfce()` ghi `layout=win11`, `pins` (`engine.WIN11_PINS`, cùng thứ tự với `PINS` của
+`winstart.js`; test giữ hai danh sách khớp nhau), và `pin-rows`, `recommended` khi khác mặc định. Hai lựa chọn này gắn
+`"xfce": "launcher-5"`. Bảy lựa chọn kiểu này không làm được (`cannot`) hiện xám, kèm lý do, như trên Cinnamon. Plugin
+cũ hơn (chỉ có `launcher-3`): vẫn là bảng 6 cột giữa màn hình.

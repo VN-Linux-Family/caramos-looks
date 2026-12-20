@@ -2479,6 +2479,53 @@ def test_the_windows_start_menu_is_the_caramos_launcher_in_the_middle_with_launc
     assert engine.xfce_description(MODS["start-menu"]["win11"]) is None
 
 
+def test_the_windows_11_start_is_cinnamon_s_with_launcher_5(xf):
+    """Owner 20/12 ("xfce PHẢI GIỐNG CINNAMON"): with launcher-5 (xfce4-caramos-plugin 2.20.0) caramos-launcher draws
+    winstart.js's Windows 11 Start (layout=win11): the same pins, "Số hàng ứng dụng ghim" and "Đề xuất" as Cinnamon,
+    the options shown as there (the 7 it cannot do greyed with why, never hidden), the look's colours in its CSS."""
+    win11 = MODS["start-menu"]["win11"]
+
+    def look(**changes):
+        modules = json.loads(json.dumps(engine.load_preset("win-dark")["modules"]))
+        modules["start-menu"] = {**modules["start-menu"], **changes}
+        return engine.xfce_look(MODS, engine.resolve(MODS, modules, "dark"), "dark", {}, "")
+    engine.PLUGIN_FEATURES.write_text("launcher-1\nlauncher-2\nlaunchpad-1\nlauncher-3\nlauncher-4\n")
+    assert look()["launcher-options"] == engine.XFCE_WIN11_LAUNCHER  # an older plugin: the grid, as before
+    assert [o["key"] for o in win11["options"] if engine.xfce_off(o)] == ["pin_rows", "recommended"]
+    engine.PLUGIN_FEATURES.write_text("launcher-1\nlauncher-2\nlaunchpad-1\nlauncher-3\nlauncher-4\nlauncher-5\n")
+    assert "launcher-5" in engine.XFCE_FEATURES
+    assert not [o for o in win11["options"] if engine.xfce_off(o)]
+    shown = engine.module_options(win11)
+    assert [o["key"] for o in shown if o.get("cannot")] == win11["cannot"]
+    made = look()
+    assert made["launcher"] is True
+    assert made["launcher-options"] == {"layout": "win11", "pins": ",".join(engine.WIN11_PINS)}
+    assert look(pin_rows=2, recommended="0")["launcher-options"] == {
+        "layout": "win11", "pins": ",".join(engine.WIN11_PINS), "pin-rows": 2, "recommended": 0}
+    # The pins are winstart.js's, in its order, each with the apps Xfce has instead after a bar.
+    js = (LOOK / "winstart.js").read_text(encoding="utf-8")
+    pins = re.search(r"const PINS = \[(.*?)\];", js, re.S).group(1)
+    assert re.findall(r"'([^']+)'", pins) == [p.split("|")[0] for p in engine.WIN11_PINS]
+    assert all(re.fullmatch(r"[\w.-]+\.desktop(\|[\w.-]+\.desktop)*", p) for p in engine.WIN11_PINS)
+    # The look's colours, in the panel's CSS: Windows 11's dark menu.
+    sel = engine.resolve(MODS, engine.load_preset("win-dark")["modules"], "dark")
+    css = engine.compose_xfce(MODS, sel, "dark")
+    menu = MODS["windows"][sel["windows"]["use"]]["palette"]["dark"]["MENUBG"]
+    assert ".caramos-ws-window .caramos-ws {\n  background-color: " + menu in css
+    assert "@" not in css[css.index("===== start-menu: win11"):].split("=====")[1]
+    # Written on the Start plugin with launcher-5 only; another menu unsets them.
+    w = "/plugins/plugin-1"
+    xfce.write_launcher(made["launcher-options"] | {"pin-rows": 2, "recommended": 0}, xfce.LAUNCHER)
+    assert xf.own[("xfce4-panel", f"{w}/layout")] == "win11"
+    assert xf.own[("xfce4-panel", f"{w}/pin-rows")] == "2" and xf.own[("xfce4-panel", f"{w}/recommended")] == "0"
+    assert xf.own[("xfce4-panel", f"{w}/pins")] == ",".join(engine.WIN11_PINS)
+    xfce.write_launcher({}, xfce.LAUNCHER)
+    assert not [k for k in xf.own if k[1].startswith(f"{w}/") and k[1][len(w) + 1:] in xfce.LAUNCHER5_PROPS]
+    engine.PLUGIN_FEATURES.write_text("launcher-1\nlauncher-2\nlaunchpad-1\nlauncher-3\n")
+    xfce.write_launcher({"pins": "firefox.desktop"}, xfce.LAUNCHER)
+    assert ("xfce4-panel", f"{w}/pins") not in xf.own
+
+
 def test_the_right_end_lights_as_on_cinnamon_on_xfce():
     """Owner 19/12 ("khoảng cách các icon thì lại lệch nhau") and 20/12 (the Windows look on Xfce: the Control Center's
     patch had room on its left only, Lotus lit none round it; "xfce PHẢI GIỐNG CINNAMON"): at the bar's right end every
