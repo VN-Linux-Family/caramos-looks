@@ -218,7 +218,7 @@ def test_a_windows_look_on_xfce(xf, monkeypatch):
     assert xf.value("xsettings", "/Net/IconThemeName") == "caramos-fluent"
     assert xf.value("xsettings", "/Gtk/CursorThemeName") == "caramos-fluent-cursors"
     assert xf.value("xfwm4", "/general/theme") == "caramos-fluent-round-light"
-    assert xf.value("xfwm4", "/general/button_layout") == "O|HMC"
+    assert xf.value("xfwm4", "/general/button_layout") == "|HMC"  # no window menu button: Cinnamon has none
     assert xf.value("xfwm4", "/general/title_font") == "Be Vietnam Pro 9.5"
     assert xf.value("xfwm4", "/general/shadow_opacity") == "60"
     assert xf.value("xfce4-desktop", "/backdrop/screen0/monitorVirtual-1/workspace0/last-image").endswith(
@@ -549,12 +549,13 @@ def test_the_font_picked_on_xfce(xf, monkeypatch):
 
 
 def test_title_bar_buttons_and_the_monospace_font_on_xfce(xf, monkeypatch):
-    """"Nút trên thanh tiêu đề": xfwm4's button layout without the buttons left out, the window menu kept; "Phông
-    chữ đều": xsettings' monospace font at the account's size, put back when none is picked."""
+    """"Nút trên thanh tiêu đề": xfwm4's button layout without the buttons left out, and no window menu button
+    (Cinnamon has none); "Phông chữ đều": xsettings' monospace font at the account's size, put back when none is
+    picked."""
     monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
     look, orig = look_for("win-light")
-    for side, which, want in (("right", None, "O|HMC"), ("left", None, "CHM|"), ("right", "min_close", "O|HC"),
-                              ("left", "min_close", "CH|"), ("right", "close", "O|C"), ("left", "close", "C|")):
+    for side, which, want in (("right", None, "|HMC"), ("left", None, "CHM|"), ("right", "min_close", "|HC"),
+                              ("left", "min_close", "CH|"), ("right", "close", "|C"), ("left", "close", "C|")):
         xfce.apply({**look, "buttons": side, **({"title-buttons": which} if which else {})}, orig)
         assert xf.value("xfwm4", "/general/button_layout") == want
     xfce.apply(look, orig)
