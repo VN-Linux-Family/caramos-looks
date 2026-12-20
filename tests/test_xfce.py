@@ -2750,10 +2750,79 @@ def test_the_calendars_today_is_the_looks_accent_on_both_editions():
         variant = "dark" if preset.endswith("dark") else "light"
         css = engine.compose(MODS, sel, variant)[0]
         xfce = engine.compose(MODS, sel, variant)[1]  # the user's gtk.css: over the plugin's own CSS
-        accent = css.split(".calendar-today", 1)[1].split("background-color: ", 1)[1].split(";", 1)[0]
-        text = css.split(".calendar-today", 1)[1].split("}", 1)[0].split(" color: ", 1)[1].split(";", 1)[0]
+        today = css.split(".calendar-today,\n", 1)[1].split("}", 1)[0]
+        accent = today.split("background-color: ", 1)[1].split(";", 1)[0]
+        text = today.split(" color: ", 1)[1].split(";", 1)[0]
         assert accent.startswith("#") and text.startswith("#"), preset
         day = xfce.split(".caramos-cc-cal-today,\n.caramos-cc-cal-today:hover {", 1)[1].split("}", 1)[0]
         assert f"background-color: {accent};" in day, preset
         words = xfce.split(".caramos-cc-cal-today .caramos-cc-cal-day-lunar {", 1)[1].split("}", 1)[0]
         assert f"color: {text};" in words, preset
+
+
+def at(css, selector):
+    """Where the first rule whose selector list starts with `selector` begins (Cinnamon's rules under .caramos-look)."""
+    found = [i for i in (css.find("\n" + selector), css.find("\n.caramos-look " + selector)) if i >= 0]
+    assert found, selector
+    return min(found)
+
+
+def rule(css, selector):
+    """The declarations of that rule."""
+    return css[at(css, selector):].split("{", 1)[1].split("}", 1)[0]
+
+
+def test_the_calendar_is_laid_out_alike_on_both_editions():
+    """Lead's re-check (20/12, "xfce PHẢI GIỐNG CINNAMON"): Xfce's calendar was 296 px wide with 38 px days and a
+    12 px radius today, Cinnamon's 260 px with 28 px round days; Xfce's numbers were all semi-bold and its header black,
+    a line over "Cài đặt Ngày và Giờ"; Cinnamon-Delight (Unity) had square days. Measured alike after (260 px, today
+    28 x 37, every row at the same place from the card's top, the footer 19 px in): the rules that make it so."""
+    for preset in ("caramos", "caramos-dark", "unity-light", "unity-dark", "win-light", "win-dark", "mac-light",
+                   "hypr-dark"):
+        sel = engine.resolve(MODS, json.loads((LOOK / "presets" / f"{preset}.json").read_text())["modules"], "light")
+        variant = "dark" if preset.endswith("dark") else "light"
+        css, xfce = engine.compose(MODS, sel, variant)[:2]
+        day = rule(css, ".calendar-day-base {")
+        for want in ("min-width: 28px;", "margin: 2px;", "padding: 0;", "border-radius: 9999px;"):
+            assert want in day, (preset, want)
+        cell = rule(xfce, ".caramos-cc-cal-day {")
+        for want in ("min-width: 28px;", "min-height: 37px;", "margin: 2px;", "padding: 0;",
+                     "border-radius: 9999px;", "font-weight: normal;"):
+            assert want in cell, (preset, want)
+        card = rule(xfce, ".caramos-cc-calendar {")
+        assert "min-width: 0;" in card and "padding-left: 17px;" in card and "padding-right: 17px;" in card, preset
+        # The same colours: weekdays in the secondary colour, weekends in the text colour and bold, other months 32 %.
+        weekday = rule(css, ".calendar-day {")
+        weekend = rule(css, ".calendar-nonwork-day {")
+        sub = weekday.split("color: ", 1)[1].split(";", 1)[0]
+        ink = weekend.split("color: ", 1)[1].split(";", 1)[0]
+        assert "font-weight: normal;" in weekday and "font-weight: bold;" in weekend, preset
+        assert f"color: {sub};" in rule(xfce, ".caramos-cc-cal-day-number {"), preset
+        assert f"color: {ink};" in rule(xfce, ".caramos-cc-cal-weekend .caramos-cc-cal-day-number {"), preset
+        dim = "rgba(255, 255, 255, 0.32)" if variant == "dark" else "rgba(0, 0, 0, 0.32)"
+        assert f"color: {dim};" in rule(css, ".calendar-other-month-day {"), preset
+        assert f"color: {dim};" in rule(xfce, ".caramos-cc-cal-other-month .caramos-cc-cal-day-number {"), preset
+        # Today last, over the weekend's and the other months' colours, on both.
+        assert at(css, ".calendar-today,\n") > at(css, ".calendar-other-month-day {"), preset
+        assert at(xfce, ".caramos-cc-cal-today,\n") > at(xfce, ".caramos-cc-cal-other-month "), preset
+        # The rows: the days of the week 24 px under the month, the footer 51 px under the last week, no line over it,
+        # in every look on Cinnamon too (each look's menus drew the separator: 38 px of space, or a line).
+        assert "height: 0;" in rule(css, ".calendar-background .popup-separator-menu-item {"), preset
+        assert "padding: 10px 0;" in rule(css, ".calendar-background .popup-menu-item StLabel {"), preset
+        assert "padding: 0 0 12px 0;" in rule(xfce, ".caramos-cc-cal-heading {"), preset
+        assert "margin-top: -3px;" in rule(xfce, ".caramos-cc-cal-heading {"), preset
+        line = rule(xfce, ".caramos-cc-calendar .caramos-cc-expand-separator {")
+        assert "margin: 0;" in line and "opacity: 0;" in line, preset
+        foot = rule(xfce, ".caramos-cc-calendar .caramos-cc-cal-footer {")
+        assert "margin: -3px -11px 0 -11px;" in foot and "padding: 10px 13px;" in foot, preset
+        # Under the pointer as a line of Cinnamon's menus (engine.SOFT_HOVER: a soft glow, 10 px round), not the
+        # plugin's pill.
+        assert "border-radius: 10px;" in foot and "border-radius: 10px;" in engine.SOFT_HOVER, preset
+        glow = rule(xfce, ".caramos-cc-calendar .caramos-cc-cal-footer:hover {")
+        assert f"background-color: {engine.GLOW[variant]};" in glow, preset
+    # As round as the Control Center beside it (24 px in the CaramOS and Hyprland looks), as on Xfce, where the calendar
+    # is a page of the Control Center's card.
+    for preset in ("caramos", "hypr-dark"):
+        sel = engine.resolve(MODS, json.loads((LOOK / "presets" / f"{preset}.json").read_text())["modules"], "light")
+        css = engine.compose(MODS, sel, "light")[0]
+        assert "border-radius: 24px;" in rule(css, ".menu.calendar-background .popup-menu-content {"), preset

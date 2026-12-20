@@ -76,7 +76,7 @@ và PR gọi tên. Cột "Đo" ghi: **tự động** (`tools/qa/report.py` báo 
 | C2 | Ô bật tắt: cùng cao, cùng bo góc; ô đang bật tô màu nhấn, chữ trên đó đọc được | mắt |
 | C3 | Trang thứ hai (Wi-Fi, âm thanh, Bluetooth...): cùng bề ngang với trang đầu, có nút quay lại, cùng lề | mắt |
 | C4 | Thanh trượt: cùng độ dày, cùng nút kéo ở hai bản | mắt |
-| C5 | Lịch (bấm đồng hồ): ngày âm dưới ngày dương, mùng 1 và rằm màu cam; hôm nay tô màu nhấn | mắt |
+| C5 | Lịch (bấm đồng hồ): ngày âm dưới ngày dương, mùng 1 và rằm màu cam; hôm nay tô màu nhấn. Hai bản: cùng bề ngang, ô hôm nay cùng cỡ và chỗ, mọi hàng cùng chỗ tính từ mép trên của thẻ, cùng góc bo; "Cài đặt Ngày và Giờ" cùng chỗ, ô sáng khi trỏ cùng hình và màu (lệch tối đa 1 px, chụp cùng một ngôn ngữ) | đo (`tools/qa/calendar.py`) |
 | C6 | Thông báo: hiện ở góc kiểu chọn, bo góc và màu theo token | mắt |
 
 ## W. Cửa sổ, màn hình nền, trình quản lý tệp

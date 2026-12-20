@@ -144,6 +144,10 @@ Với mỗi kiểu, sáng và tối, ở hai bản:
    caramos-ota); phím gửi từ máy chủ (`virsh send-key`) chưa chắc tới được xcape. Để chụp menu thì bấm nút Start
    bằng chuột ảo.
 6. **Control Center (C1-C4), lịch (C5), thông báo (C6).** Mở, cắt khung và một ô; mở một trang thứ hai (Wi-Fi).
+   Lịch: chụp hai bản (bấm đồng hồ, đưa chuột ra xa), rồi `python3 tools/qa/calendar.py CIN.ppm XFCE.ppm X0 X1 ACCENT`
+   (X0..X1: cột màn hình có lịch; ACCENT: màu hôm nay). Thẻ, ô hôm nay, góc bo và các hàng phải lệch tối đa 1 px. Chụp
+   cùng một ngôn ngữ: máy ảo Xfce để giao diện tiếng Anh, ngày âm tiếng Anh dài hai dòng, đẩy cả tháng xuống 18 px;
+   chạy lại xfce4-panel với `LANGUAGE=vi` để chụp. Trỏ "Cài đặt Ngày và Giờ" trên hai bản: ô sáng cùng hộp và màu.
 7. **Cửa sổ (W1-W3), màn hình nền (D1-D3), Tệp (F1).** Mở Tệp, phóng to; xem tiêu đề, nút, thanh bên.
 8. **Chữ trong CaramOS Looks (T1).** Mở từng trang (`caramos-customize --page <phần>`): không có giá trị nào người
    dùng không biết là gì.
@@ -283,9 +287,12 @@ Cinnamon so với tài liệu:
   8, nút đầu 32 px, ô 46 px viền 1 px, thanh trượt 4 px.
 - Bảng ứng dụng CaramOS trong suốt 30 %: icon App Center và Tệp tin trên màn hình nền hiện qua menu (M7). Sửa ở #323:
   kính hình nền, chủ dự án chọn ngày 20/12.
-- Lịch kiểu Unity: hôm nay không tô màu nhấn (C5). Chưa sửa.
+- Lịch kiểu Unity: hôm nay không tô màu nhấn (C5). Sửa ở #327: hôm nay màu nhấn của kiểu ở hai bản.
 - Thanh trượt Control Center kiểu nhanh ở 100 %: góc vuông sáng quanh đầu tròn (cách `slider.js` của Cinnamon vẽ khi
-  bán kính tay nắm là 0). Ghi lại.
+  bán kính tay nắm là 0). Sửa ở #326: đầu tròn ở mọi mức, hai bản lệch tối đa 1 px.
+- Lịch kiểu CaramOS và Hyprland bo 12 px (khung menu), Control Center cạnh nó bo 24; dòng "Cài đặt Ngày và Giờ" cách
+  tuần cuối 89 px ở kiểu CaramOS (vạch ngăn là một dòng menu cao 38 px) nhưng 59 px ở kiểu Windows; kiểu Unity có ô
+  ngày vuông. Sửa trong PR lịch (20/12): bo như Control Center, chân lịch như nhau ở mọi kiểu, ô ngày tròn.
 - Control Center kiểu Windows sát mép màn hình; Windows 11 để bảng cách mép 12 px. Câu hỏi cho tài liệu, chưa đổi.
 
 Xfce so với Cinnamon:
@@ -300,9 +307,13 @@ Xfce so với Cinnamon:
 - Menu Start lộ thứ phía sau. Sửa ở #323 và https://github.com/VN-Linux-Family/CaramOS/pull/234 (plugin dựng trong máy
   ảo): ở năm điểm trong bảng, màu bằng Cinnamon, lệch tối đa 1 mỗi kênh.
 - Chưa sửa, ghi vào giới hạn hay để vòng sau:
-  - lịch kiểu Windows: thẻ rộng 295 px (Cinnamon 260), cột ngày cách 39 px (32), ngày của tháng khác mờ, có đường kẻ
-    trên chân lịch, hôm nay màu #3584e4 thay màu nhấn, ngày và âm lịch ở đầu lịch đậm hơn. Lịch Cinnamon là của
-    applet Control Center, lịch Xfce của plugin, Looks chưa có CSS lịch cho Xfce;
+  - lịch (mọi kiểu): thẻ rộng 296 px (Cinnamon 260), cột ngày cách 38 px (32), ô hôm nay 38 × 40 bo 12 (28 × 37 tròn),
+    số ngày đậm vừa, đầu lịch đen, có vạch trên chân lịch, ô sáng của chân lịch hình viên thuốc. Sửa ở
+    https://github.com/VN-Linux-Family/CaramOS/pull/236 (bề ngang của plugin lấy từ CSS) và PR lịch của Looks (20/12):
+    đo bằng `tools/qa/calendar.py`, mọi số đo lệch tối đa 1 px; hôm nay màu nhấn đã sửa ở #327;
+  - lịch kiểu macOS và Unity: khung lịch Cinnamon là khung menu của theme (macOS rộng 296 px, bo 12; Unity màu tím
+    nhạt của Cinnamon-Delight), Xfce là thẻ Control Center của plugin (260 px, bo 28, xám). Chưa sửa: cần chọn khung
+    chung cho lịch ở hai kiểu này;
   - Control Center kiểu macOS (X15), bảng bật lên cách mép 4 px (X17);
   - ô tìm của bảng ứng dụng: viên màu và chữ lệch trái 6 px (X5);
   - chú thích (X18);
