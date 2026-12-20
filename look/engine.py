@@ -4848,13 +4848,13 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
                 xfce_look(mods, shown, variant, orig,
                           compose_xfce(mods, shown, variant, labels, pins or xfce_own_pins(orig)), pins))
         if not restore and look.get("icons"):
-            apply.mac_app_tiles(look["icons"])
+            apply.drop_mac_app_tiles(look["icons"])
             apply.mac_solid_tray()
             apply.round_app_icons()
             look["icons"] = xfce_tray_icons(mods, shown, look["icons"])
     elif not restore:
         look = build_look(mods, shown, variant, orig, pins)
-        apply.mac_app_tiles(look.get("icons") or "")
+        apply.drop_mac_app_tiles(look.get("icons") or "")
         apply.mac_solid_tray()
         apply.round_app_icons()
         spin = look.pop("spin")  # the Start logo turns on hover: the extension reads SPIN
@@ -4951,8 +4951,8 @@ def refresh():
     try:
         lost = apply.refresh_copies()
         extension_files()
-        for theme in apply.MAC_SETS:  # CaramOS's apps added since, or an update before the tiles were made
-            apply.mac_app_tiles(theme)
+        for theme in apply.MAC_SETS:  # the grey tiles of 18-20/12 go (apply.drop_mac_app_tiles)
+            apply.drop_mac_app_tiles(theme)
         apply.mac_solid_tray()
         apply.round_app_icons()  # an app's icon updated since
         try:
