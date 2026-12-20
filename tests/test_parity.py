@@ -23,7 +23,6 @@ DOCS = ROOT / "docs"
 # then take its lines out here and in the docs. Never add a line to hide something new on Xfce: do it on Xfce.
 OPEN_GAPS = {
     # G2: Control Center styles
-    "styles control-center": "G2",
     "row X15": "G2",
     # G3: Góp ý và hỗ trợ
     "row X8": "G3",
