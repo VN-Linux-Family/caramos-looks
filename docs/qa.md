@@ -321,8 +321,8 @@ Xfce so với Cinnamon:
   - Hiện màn hình nền kiểu Windows (vòng 2 tự động, 20/12): Cinnamon chỉ hiện vạch 1 px của applet, cao 23 px ở giữa
     hộp 8 px, không sáng (B15); Xfce sáng và có vạch, nhưng rộng 11 px. Sửa ở PR Hiện màn hình nền: hai bản cùng một
     dải 8 px, trỏ vào thì sáng màu ô sáng của khay, vạch `LINE` ở mép trái cao hết dải;
-  - menu Start kiểu Hyprland trên Xfce bo tròn, không viền tím (vòng 2, 20/12): plugin chưa có thuộc tính khung,
-    ghi vào giới hạn X19. Icon màn hình nền: Xfce đặt lưới cao hơn 12 px và hàng thưa hơn Cinnamon (xfdesktop và
+  - menu Start kiểu Hyprland trên Xfce bo tròn, không viền tím (vòng 2, 20/12): sửa bằng `launcher-4` của plugin
+    2.20.0 (`frame`, `frame-colors`), giới hạn X19 chỉ còn cho plugin cũ. Icon màn hình nền: Xfce đặt lưới cao hơn 12 px và hàng thưa hơn Cinnamon (xfdesktop và
     nemo-desktop tự xếp; chưa có tiêu chí);
   - Control Center kiểu macOS (X15), bảng bật lên cách mép 4 px (X17);
   - ô tìm của bảng ứng dụng: viên màu và chữ lệch trái 6 px (X5);

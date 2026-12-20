@@ -1662,6 +1662,42 @@ def test_the_launcher_s_select_border_and_font_come_with_launcher_2(xf):
     assert ("xfce4-panel", f"{w}/select") not in xf.own and xf.own[("xfce4-panel", f"{w}/columns")] == "4"
 
 
+def test_the_hyprland_menu_is_square_on_xfce_with_launcher_4(xf):
+    """Owner 20/12: the Hyprland look's Start menu on Xfce as on Cinnamon ("Khung bảng: Vuông, viền tím"): with the
+    plugin's launcher-4, caramos-launcher gets frame = square and frame-colors (ground, line, search line, words,
+    faint words, search icon, pointed tile: the look's HY* colours of the variant). Without launcher-4 the option stays
+    Cinnamon's only and nothing is written."""
+    menu = MODS["start-menu"]["launcher"]
+    frame = next(o for o in menu["options"] if o["key"] == "frame")
+    engine.PLUGIN_FEATURES.write_text("clock-1\nlauncher-1\nlauncher-2\nlauncher-3\n")
+    assert engine.xfce_off(frame)
+    engine.PLUGIN_FEATURES.write_text("clock-1\nlauncher-1\nlauncher-2\nlauncher-3\nlauncher-4\n")
+    assert not engine.xfce_off(frame)
+
+    def opts(name, variant):
+        modules = engine.load_preset(name)["modules"]
+        return engine.xfce_look(MODS, engine.resolve(MODS, modules, variant), variant, {}, "").get(
+            "launcher-options", {})
+    hy = menu["vars"]
+    for name, variant in (("hypr-light", "light"), ("hypr-dark", "dark")):
+        o = opts(name, variant)
+        v = hy[variant]
+        assert o["frame"] == "square"
+        assert o["frame-colors"] == ",".join(v[k] for k in ("HYBG", "HYLINE", "HYSEARCH", "HYTEXT", "HYSUB", "HYICON",
+                                                              "HYHOVER"))
+    assert "frame" not in opts("win-light", "light") and "frame-colors" not in opts("win-light", "light")
+    w = "/plugins/plugin-1"
+    xfce.write_launcher({"frame": "square", "frame-colors": "#eff1f5,#7287fd,#8c7ae6,#4c4f69,#6c6f85,#d20f39,#e6e9ef"},
+                        xfce.LAUNCHER)
+    assert xf.own[("xfce4-panel", f"{w}/frame")] == "square"
+    xfce.write_launcher({}, xfce.LAUNCHER)
+    assert not [k for k in xf.own if k[1] in (f"{w}/frame", f"{w}/frame-colors")]
+    engine.PLUGIN_FEATURES.write_text("clock-1\nlauncher-1\nlauncher-2\nlauncher-3\n")
+    assert "frame" not in opts("hypr-light", "light")
+    xfce.write_launcher({"frame": "square"}, xfce.LAUNCHER)
+    assert ("xfce4-panel", f"{w}/frame") not in xf.own
+
+
 def test_the_today_options_come_to_xfce_with_the_plugin(xf):
     """"Hôm nay" on Xfce once xfce4-caramos-plugin has today-1 (2.11.0): the page shows, and caramos-today (its id
     engine.XFCE_TODAY) gets "lunar" and "weekday" only when they differ from its defaults; back to them, another look
