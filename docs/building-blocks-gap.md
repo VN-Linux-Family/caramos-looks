@@ -566,8 +566,9 @@ Hôm nay `quick`, `tahoe`, `win11` và `caramos` không có lựa chọn nào. T
 - Mã ô giống plugin Xfce (`cc-tiles`): `wired`, `wifi`, `vpn`, `bluetooth`, `dark`, `night-light`, `power-mode`, `accent`, `dnd`, `taskbar`. Thứ tự cố định như hôm nay; mảng chỉ để lọc, không đổi thứ tự.
 - Cinnamon: bản chép Control Center có thêm `_caramosTiles(...)`, cộng với bản vá `quick` hay `tahoe` nếu có. Ô tắt bị ẩn tại chỗ và giữ ẩn khi applet hiện lại (cắm dây mạng). Hàng không còn ô nào thì ẩn luôn. Ô `taskbar` là ô cuối của hàng: CaramOS Looks trong applet mới, Thanh tác vụ trong applet cũ. Bật đủ cả mười ô thì không chép, nên các look có sẵn không đổi.
 - Xfce: plugin có `cc-tiles` thì nhận `/plugins/plugin-5/tiles`, mảng chuỗi các ô đang bật. Mảng rỗng ghi bằng Xfconf qua D-Bus, vì xfconf-query không tạo được mảng rỗng. Bật đủ, hay plugin không có `cc-tiles`, thì bỏ thuộc tính. **Đã làm (16/12):** plugin 2.10.0 (CaramOS #209) có `cc-tiles`. Với plugin này, trang Control Center hiện trên Xfce
-  (`XFCE_SLOT_FEATURES`). Trang không có nhóm "Kiểu" (`XFCE_NO_STYLES`), vì các kiểu là applet Cinnamon được tô lại,
-  còn Control Center trên Xfce là của plugin. Trang chỉ có "Ô trong bảng". Dòng ở cột bên ghi "Như CaramOS" khi bật đủ,
+  (`XFCE_SLOT_FEATURES`). Từ 20/12 trang có nhóm "Kiểu" như Cinnamon (chủ dự án: Xfce phải giống Cinnamon): plugin
+  theo kiểu đang dùng qua `active.json`, `gtk.css` của từng kiểu vẽ nó; kính của tahoe còn thiếu (G2 trong
+  `docs/system-design.md` mục 5). Dòng ở cột bên ghi "Như CaramOS" khi bật đủ,
   không thì ghi "5/10 ô". Plugin cũng nhận chuỗi rỗng `""` là không có ô nào. Mảng rỗng CaramOS Looks ghi đã được thử trên
   máy ảo với plugin 2.10.0: không ô nào hiện, thanh âm lượng vẫn còn. Kết quả giữ nguyên sau khi khởi động lại panel,
   và sau khi xfconfd đọc lại tệp XML.

@@ -1794,8 +1794,10 @@ def test_the_control_center_tiles_come_to_xfce_with_the_plugin(xf, monkeypatch):
     assert engine.xfce_off(opt) and "control-center" in engine.xfce_slots_off()
     engine.PLUGIN_FEATURES.write_text("clock-1\ncc-tiles\n")
     assert not engine.xfce_off(opt) and "control-center" not in engine.xfce_slots_off()
-    # The page has the tiles alone: the styles are Cinnamon's restyled applets, the plugin's Control Center is its own.
-    assert "control-center" in engine.XFCE_NO_STYLES
+    # Owner 20/12 ("xfce PHẢI GIỐNG CINNAMON"): the page has the styles as on Cinnamon. The plugin follows the style in
+    # use (active.json, cc-look.c: the quick layout), each style's gtk.css draws it (tahoe's glass: G2, X15).
+    assert "control-center" not in engine.XFCE_NO_STYLES
+    assert all(m.get("gtk") for m in MODS["control-center"].values())
     assert all([o["key"] for o in m["options"] if not engine.xfce_off(o)] == ["tiles"]
                for m in MODS["control-center"].values())
 

@@ -2176,9 +2176,9 @@ XFCE_SLOTS_OFF = ("control-center", "today", "clock", "status")
 # above comes to Xfce once the plugin has it.
 PLUGIN_FEATURES = pathlib.Path("/usr/share/xfce4-caramos-plugin/features")
 XFCE_SLOT_FEATURES = {"clock": "clock-1", "status": "status-1", "control-center": "cc-tiles", "today": "today-1"}
-# Parts whose styles are Cinnamon's alone: on Xfce their page has no "Kiểu", only the options Xfce has. The Control
-# Center there is the plugin's own (its tiles: cc-tiles), not one of the restyled Cinnamon applets.
-XFCE_NO_STYLES = ("control-center",)
+# Parts whose page has no "Kiểu" on Xfce: none (owner 20/12, "xfce PHẢI GIỐNG CINNAMON"; tests/test_parity.py fails
+# on one). The Control Center's styles reach the plugin through active.json (cc-look.c) and each style's gtk.css.
+XFCE_NO_STYLES = ()
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
 XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2", "status-2", "today-2",
                  "launchpad-1", "launcher-3", "appname-2", "start-hidden-1", "launcher-4",
