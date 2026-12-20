@@ -2651,6 +2651,17 @@ def launchpad_xfce(sel, pic):
     return {k: v for k, v in out.items() if not (k == "pad-columns" and v == 7 or k == "pad-rows" and v == 5)}
 
 
+def menu_glass(sel, pics):
+    """The Start menu's glass (owner, 20/12: the wallpaper under the menu, blurred, never what is behind it): with the
+    launcher, wallimg.glass() of each picture in pics, the pictures the desktop may show with the look. launcher.js and
+    caramos-launcher find them by name; without one the menu is solid. -> the glass pictures."""
+    if sel["start-menu"]["use"] != "launcher":
+        return []
+    import wallimg
+    wallimg.CACHE = BUILD / "wall"  # with the look's other made files
+    return [g for g in (wallimg.glass(p) for p in dict.fromkeys(p for p in pics if p)) if g]
+
+
 def winstart_options(sel):
     """{winstart.js option: value} of the Windows 11 Start's options not at their default; {} for another menu."""
     sm = sel["start-menu"]
@@ -4822,6 +4833,13 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         if shown_pic != pic:  # the blurred or darkened copy, in place of the picture (or CaramOS's own half)
             look["bg"] = str(shown_pic)
             look.pop("own-bg", None)
+    if not restore:
+        # The Start menu's glass: of the picture on the desktop (its blurred or darkened copy), and of both halves of
+        # CaramOS's own wallpaper, which the Control Center swaps when the mode changes.
+        shown_pic = wallpaper_with_effects(shown, pic) if pic and "wallpaper" not in kept else pic
+        halves = [wallpaper_path(shown, orig, v) for v in ("light", "dark")] \
+            if shown["wallpaper"]["file"] == "caramos" and "wallpaper" not in kept else []
+        menu_glass(shown, [shown_pic, pic, *halves])
     new = {"schema": 1, "preset": preset_id, "restore": restore, "variant": variant, "modules": sel, "labels": labels,
            **({"pins": pins} if pins else {}), **({} if restore else {"set": look_parts(look)}),
            **({"missing": missing} if missing else {})}

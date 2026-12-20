@@ -3,6 +3,7 @@
 Nothing here touches the desktop: the engine runs with its build folder pointed at a temporary directory, and
 apply.py is only imported.
 """
+import hashlib
 import inspect
 import itertools
 import json
@@ -1478,8 +1479,9 @@ def test_the_look_keeps_only_small_wallpapers():
     # replaces; their own drawings go once Xfce draws the blocks too.
     # +60 KB for the Hyprland look (19/12); +10 KB for the rules the design system's QA rounds add (20/12: 181 bytes were
     # left, a fix's CSS and its comments are about 1 KB); +10 KB for round 3 (20/12: the marks under running apps on
-    # Xfce as Cinnamon's took 5 KB, 3.6 KB were left)
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_280_000
+    # Xfce as Cinnamon's took 5 KB, 3.6 KB were left); +10 KB for the launcher's glass of the wallpaper (20/12:
+    # launcher.js finds the blurred picture, wallimg.py makes it, 7.3 KB; main was at the line)
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_290_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
@@ -3184,16 +3186,15 @@ def _contrast(a, b):
 
 
 def test_see_through_surfaces_keep_text_readable():
-    """The CaramOS look's bar, launcher, quick settings and menus are see-through, as ChromeOS (owner, 15/12), with no
-    blur: blur would be drawn on the CPU at every frame without a graphics driver. Their text and grey text keep a
-    contrast of 4.5:1 over the brightest and the darkest thing behind them (a white window, a black wallpaper). The
-    popups stay at 0.94: at 0.86 the desktop's icons and the text of windows behind read
-    through the launcher (review, 15/12); only the bar is lighter."""
+    """The CaramOS look's bar, quick settings and menus are see-through, as ChromeOS (owner, 15/12), with no blur:
+    blur would be drawn on the CPU at every frame without a graphics driver. Their text and grey text keep a contrast
+    of 4.5:1 over the brightest and the darkest thing behind them (a white window, a black wallpaper). The popups stay
+    at 0.94: at 0.86 the desktop's icons and the text of windows behind read through (review, 15/12); only the bar is
+    lighter. The launcher lies on a glass of the blurred wallpaper instead (owner, 20/12): nothing behind it shows."""
     pal = MODS["windows"]["chromeos"]["palette"]
     for v in ("light", "dark"):
         text, sub = _rgba(pal[v]["TEXT"])[0], _rgba(pal[v]["SUBTEXT"])[0]
-        surfaces = {"launcher": MODS["start-menu"]["launcher"]["vars"][v]["LNBG"],
-                    "quick": MODS["control-center"]["quick"]["vars"][v]["QSURFACE"], "menus": pal[v]["MENUBG"]}
+        surfaces = {"quick": MODS["control-center"]["quick"]["vars"][v]["QSURFACE"], "menus": pal[v]["MENUBG"]}
         shelf = MODS["taskbar"]["shelf"]["vars"][v]
         see_through = next(o for o in MODS["taskbar"]["shelf"]["options"] if o["key"] == "transparency")["default"][v]
         shelf = {**shelf, "SHELF_ALPHA": 1 - see_through / 100}
@@ -4831,6 +4832,60 @@ def test_quick_settings_card_has_cinnamon_s_sizes_on_xfce(build_dir):
     assert "min-width" not in block(gtk, ".caramos-cc-card,\n.dark .caramos-cc-card {")  # the calendar's card too
 
 
+def test_the_launcher_lies_on_a_glass_of_the_wallpaper():
+    """Owner, 20/12: the launcher's background is the wallpaper under it, blurred (as Mica), never the windows or the
+    desktop's icons behind it. The glass is as big as the bubble, with its corners, and solid in the bubble's colour
+    until launcher.js gives it the picture; "Độ trong suốt" is how much of the picture shows through the bubble's
+    colour (0 %: solid). Square (Hyprland): square glass in Catppuccin's ground."""
+    for preset, square in (("caramos", False), ("caramos-dark", False), ("hypr-light", True), ("hypr-dark", True)):
+        p = engine.load_preset(preset)
+        sel = engine.resolve(MODS, p["modules"], p["variant"])
+        css, _ = engine.compose(MODS, sel, p["variant"], build=False)
+        part = css[css.index("/* ===== start-menu: launcher ===== */"):]
+        glass = re.findall(r"\.caramos-ln-glass \{([^}]*)\}", part)
+        bubble = re.findall(r"\.caramos-ln \{([^}]*)\}", part)
+        assert glass and bubble, preset
+        radius = lambda rule: re.findall(r"border-radius: ([^;]*);", rule)[-1]  # noqa: E731
+        assert radius(glass[-1]) == radius(bubble[-1]) == ("0" if square else "24px"), preset
+        hexes = MODS["start-menu"]["launcher"]["vars"][p["variant"]]
+        assert re.findall(r"background-color: ([^;]*);", glass[-1])[-1] == hexes["HYBG" if square else "LNBG_HEX"]
+        alpha = (100 - int(sel["start-menu"].get("transparency", 0))) / 100
+        colour = _rgba(re.findall(r"background-color: ([^;]*);", bubble[-1])[-1])
+        assert colour[0] == _rgba(hexes["HYBG" if square else "LNBG_HEX"])[0], preset
+        assert abs(colour[1] - alpha) < 0.005, preset
+    assert engine.load_preset("caramos")["modules"]["start-menu"]["transparency"] == 30
+    js = (LOOK / "launcher.js").read_text(encoding="utf-8")
+    # The pictures it looks for, in wallimg.glass's order and with its names: the release set's blur/<name>,
+    # <name>-blur.jpg, then the copy CaramOS Looks made, not older than the picture.
+    for want in ("style_class: 'caramos-ln-glass'", "found.push(GLib.build_filenamev([set, 'blur', "
+                 "GLib.path_get_basename(path)]));", "'-blur.jpg'",
+                 "GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, path, -1).slice(0, 16)",
+                 "`glass-${sum}.jpg`", "modified(made) >= modified(path)",
+                 "GLib.build_filenamev([GLib.get_home_dir(), '.config', 'caramos', 'look', 'build', 'wall'])",
+                 "Math.max(mon.width / pic.width, mon.height / pic.height)"):
+        assert want in js, want
+    import wallimg
+    assert engine.CONF / "build" / "wall" == pathlib.Path.home() / ".config/caramos/look/build/wall"  # engine.BUILD
+    assert wallimg.glass_name("/a/b.jpg") == "glass-" + hashlib.sha256(b"/a/b.jpg").hexdigest()[:16] + ".jpg"
+
+
+def test_putting_the_launcher_on_makes_the_glass_of_its_wallpaper(tmp_path, build_dir):
+    """engine.run makes the launcher's glass (engine.menu_glass) with the look's other files: of each picture the
+    desktop may show, in BUILD/wall, under the name launcher.js and caramos-launcher look for. Only for the launcher."""
+    from PIL import Image
+    pic = tmp_path / "pic.png"
+    Image.new("RGB", (640, 360), (40, 90, 160)).save(pic)
+    p = engine.load_preset("caramos")
+    sel = engine.resolve(MODS, p["modules"], p["variant"])
+    import wallimg
+    made = engine.menu_glass(sel, [pic, None, pic])
+    assert made == [build_dir / "wall" / wallimg.glass_name(pic)] and made[0].is_file()
+    with Image.open(made[0]) as im:
+        assert im.size == (1280, 720)
+    p = engine.load_preset("win-light")
+    assert engine.menu_glass(engine.resolve(MODS, p["modules"], p["variant"]), [tmp_path / "other.png"]) == []
+
+
 def test_launcher_switch_in_the_menu_copy(copies):
     """start-menu/launcher: the patched Cinnamenu copy carries launcher.js behind its own switch (caramos-launcher);
     the look turns it on, and a refresh after an update keeps it."""
@@ -4903,12 +4958,13 @@ def test_launcher_options(copies):
         return sel, engine.build_look(MODS, sel, "light", orig, None)
     sel, plain = look()
     assert "launcher-options" not in plain and engine.launcher_options(sel) == {}
-    assert ".caramos-ln {\n  background-color: rgba(247, 249, 247, 0.94);" in engine.compose(MODS, sel, "light")[0]
+    # Solid at 0 %: "Độ trong suốt" is how much of the blurred wallpaper under it shows (owner, 20/12).
+    assert ".caramos-ln {\n  background-color: rgba(247, 249, 247, 1);" in engine.compose(MODS, sel, "light")[0]
     sel, made = look(view="list", columns=1, icon_size="none", place="center", size="large", recent=False,
                      groups="sidebar", transparency=20)
     assert made["launcher-options"] == {"view": "list", "columns": 1, "icon-size": 0, "place": "center",
                                         "size": "large", "show-recent": False, "groups": "sidebar", "opacity": 80}
-    assert "background-color: rgba(247, 249, 247, 0.752);" in engine.compose(MODS, sel, "light")[0]
+    assert "background-color: rgba(247, 249, 247, 0.8);" in engine.compose(MODS, sel, "light")[0]
     assert look(icon_size="32")[1]["launcher-options"] == {"icon-size": 32}
     # A list has one column unless more are picked (default_by), and its columns always reach the look: launcher-1's
     # plugin takes 5 when none is written (launcher-3: 1 for a list, docs/xfce-plugin-spec-launcher.md).
@@ -5223,9 +5279,10 @@ def test_launcher_is_the_new_looks_bubble():
     assert ".caramos-ln-tile-box { padding-top: 10px; spacing: 0; }" in css
     assert ".caramos-ln-tile-box StIcon { margin-bottom: 8px; }" in css
     assert "border-radius: 24px" in css
-    assert "background-color: @{ rgba(LNBG_HEX, 0.94 * (100 - transparency) / 100) }@;" in css  # LNBG at 0 %
-    assert MODS["start-menu"]["launcher"]["vars"]["light"]["LNBG"] == "rgba(247, 249, 247, 0.94)"
-    assert MODS["start-menu"]["launcher"]["vars"]["dark"]["LNBG"] == "rgba(30, 35, 32, 0.94)"
+    # On the glass of the wallpaper (test_the_launcher_lies_on_a_glass_of_the_wallpaper): solid at 0 %.
+    assert "background-color: @{ rgba(LNBG_HEX, (100 - transparency) / 100) }@;" in css
+    assert MODS["start-menu"]["launcher"]["vars"]["light"]["LNBG_HEX"] == "#f7f9f7"
+    assert MODS["start-menu"]["launcher"]["vars"]["dark"]["LNBG_HEX"] == "#1e2320"
 
 
 def test_every_menu_keeps_the_classic_groups(copies):
