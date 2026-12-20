@@ -7,7 +7,7 @@ liệu khác:
 - `docs/acceptance.md`: tiêu chí đo được cho từng thành phần, từng trạng thái.
 - `docs/qa.md`: cách kiểm, bằng công cụ trong `tools/qa/`.
 
-Viết ngày 20/12/2026, đối chiếu với `main` ở ff355fc (sau PR #314, vòng soát 2).
+Viết ngày 20/12/2026, đối chiếu lại với `main` ở 3176e5f (sau PR #323, vòng soát 3).
 
 ## 1. Luật gốc
 
@@ -33,7 +33,7 @@ engine.resolve()                  điền giá trị mặc định của module,
         +-- compose_xfce()        Xfce
               legacy_sel(): thanh "blocks" đổi thành kiểu cũ gần nhất (bar, dock, islands, shelf, unity)
               module xfce.css (mẫu) của kiểu cũ đó + các mảnh XFCE_* trong engine.py
-              + right_split_xfce_css + xfce_strip_css
+              + right_split_xfce_css + xfce_strip_css + xfce_css_marks (dấu ứng dụng đang mở)
               -> lớp theme GTK 3 "caramos-look-a/b" (xfce.write_layer)
               xfce_layout(): panel và plugin trong xfconf; thuộc tính của xfce4-caramos-plugin
               module "gtk" -> ~/.config/gtk-3.0/gtk.css
@@ -120,7 +120,7 @@ CSS riêng của plugin đã biết:
 | Plugin | Đặt gì, ở tầng ứng dụng | Looks làm gì |
 |---|---|---|
 | systray (`sn-button.c`, xfce4-panel 4.18) | `#sn-button { padding: 0; border-width: 0 }` | `min-width` = icon + 16 |
-| `caramos-launcher` (`ln-plugin.c`) | ô tròn 999px, `padding: 4px`, `background-clip: content-box`, màu trỏ chuột riêng | Start cạnh ứng dụng: tầng người dùng bỏ padding và nền của nút (`taskbar/blocks/gtk.css`); tầng theme thắp hộp bên trong nút thành tấm như ứng dụng (`bar/xfce.css`). Start đứng riêng ở đầu kệ: vòng `box-shadow` 4 px quanh ảnh, màu `TRAY_HOVER`. Thanh trên (macOS): `topbar/menubar/gtk.css` và hộp trong nút. Thanh dọc (Unity): như cạnh ứng dụng, hộp trong nút sáng hình ô ứng dụng (`unity/xfce.css`) (`shelf/xfce.css`). Start trên thanh trên: chưa đổi (mục 5) |
+| `caramos-launcher` (`ln-plugin.c`) | ô tròn 999px, `padding: 4px`, `background-clip: content-box`, màu trỏ chuột riêng | Start cạnh ứng dụng: tầng người dùng bỏ padding và nền của nút (`taskbar/blocks/gtk.css`); tầng theme thắp hộp bên trong nút thành tấm như ứng dụng (`bar/xfce.css`). Start đứng riêng ở đầu kệ: vòng `box-shadow` 4 px quanh ảnh, màu `TRAY_HOVER` (`shelf/xfce.css`). Thanh trên (macOS): `topbar/menubar/gtk.css` và hộp trong nút (X9). Thanh dọc (Unity): như cạnh ứng dụng, hộp trong nút sáng hình ô ứng dụng (`unity/xfce.css`) |
 | xfce4-panel 4.18 (`panel-base-window.c`), panel không tự tô nền (`background-style` 0) | `.xfce4-panel.background { border-style: …; border-width: 1px; border-color: shade(<màu nền>, 0.7) }`: đường kẻ 1 px ở cạnh không sát mép màn hình, tối hơn nền 30 % kể cả ở chế độ tối | màu đường kẻ ở tầng người dùng: `#XfcePanelWindow { border-top-color: @caramos_bar_line }` (`taskbar/blocks/gtk.css`); panel tự tô nền (style 1, như panel ở giữa của kiểu Windows) thì không có đường kẻ |
 | `caramos-today` (`style.css` của plugin) | `padding: 0 12px 0 8px` | `today/today/gtk.css` ở tầng người dùng |
 
@@ -148,6 +148,8 @@ Một token là một giá trị người dùng nhìn thấy: chiều cao ô sá
    thanh tác vụ và đưa cho mẫu Xfce: `APPS_R` (bo của tấm), `START_WITH_APPS`, `TILE_H`, `TILE_W`, `TILE_TOP`,
    `TILE_BOTTOM` (tấm và chỗ của nó), `BAR_H`, `BAR_LINE` (đường kẻ đã trộn trên màu thanh), `TRAY_R`,
    `TRAY_HOVER`, `APPS_HOVER`, `START_MID`, các giá trị của `island_geometry()`, và `START_SIZE` (`start_size()`).
+   Dấu ứng dụng đang mở: `MARKS`, `MARK_ACTIVE`, `MARK_OPEN` (ảnh vẽ đúng dấu của Cinnamon), `MARK_ACTIVE_W`,
+   `MARK_OPEN_W`, `MARK_H` (`xfce_css_marks()`, X4).
    Riêng Xfce: `APPS_SPACING`, khoảng docklike tự đặt giữa hai nút ứng dụng (bề dày panel chia 10), và `TRASH_W`,
    bề ngang ô vuông của thùng rác. Cả hai đọc từ panel như `xfce.write_panels()` sẽ ghi: Dock không có thanh trên,
    màn hình hẹp thì icon và panel nhỏ đi (`xfce.fitted`), `compose_xfce()` tính trước điều đó (`xfce_fitted`). Còn lại các ô sáng của
@@ -184,7 +186,7 @@ Những chỗ Xfce chưa làm được như Cinnamon. Ngoài danh sách này, m�
 | X2 | Vùng giữa của thanh | xfce4-panel không có vùng giữa | Kiểu Windows: panel thứ hai trong suốt ở giữa, luôn nổi trên thanh (`keep_middle_above`). Dải liền "Ở giữa": giữa phần trống bên trái khay (`xfce_layout`) |
 | X3 | Dải nổi, góc bo của cả thanh | GTK 3 không có `border-image` như St của Cinnamon | Panel vẽ ảnh của dải trải hết bề ngang (`xfce_strips`), plugin ở cửa sổ riêng nhận phần ảnh của chúng (`XFCE_STRIP_UNDER`) |
 | X4 | Dấu ứng dụng đang mở | docklike tự vẽ dấu (cairo) ở mép panel, theo cỡ của nó; CSS chỉ đổi màu và phía | Thanh, kệ, Dock: Looks tắt dấu của docklike (`indicator: none`) và vẽ dấu của Cinnamon làm lớp nền thứ nhất của nút (`engine.xfce_css_marks()`): cùng hình, cỡ, màu, cùng chỗ (B26). Lớp nền thứ hai (`none`, `padding-box`) giữ ô sáng cắt bằng viền trong suốt như trước, vì màu nền theo `background-clip` của lớp cuối. Phải ghi `background-size`: không có nó GTK vẽ ảnh SVG lớn hơn nhiều. Unity: nền nút là chính ảnh của Cinnamon (mũi tên vẽ trong ảnh), docklike không vẽ dấu (`indicator: none` trong `module.json` của `unity`). Chưa đổi theo cách này: thanh ở trên cùng màn hình, kệ "3 đảo" và kiểu đảo (Chọn nhanh): ở đó docklike vẫn vẽ dấu của nó (chấm dưới ứng dụng chạy sau, Cinnamon vẽ viên 6 × 3 px). Không kiểu có sẵn nào dùng chúng |
-| X5 | Menu Start | Không có Cinnamenu trên Xfce | Bảng ứng dụng C của xfce4-caramos-plugin (`caramos-launcher`): lưới, danh sách, kiểu Windows 11; Whisker chỉ cho CaramOS cổ điển |
+| X5 | Menu Start | Không có Cinnamenu, không có menu Windows 11 của Cinnamon (`winstart.js`) trên Xfce | Bảng ứng dụng C của xfce4-caramos-plugin (`caramos-launcher`): lưới, danh sách, kiểu Windows 11; Whisker chỉ cho CaramOS cổ điển. Kiểu Windows 11 trên Xfce là bảng của launcher xếp như Windows (giữa màn hình, 6 cột, nút nguồn): không có "Đã ghim", "Đề xuất", màu `MENUBG` của Fluent và ô tìm của Windows. Ô tìm của bảng ứng dụng CaramOS trên Xfce là viên màu `#e7eee9`, chữ lệch trái 6 px; Cinnamon không có viên (`launcher.css` của plugin ở tầng trên gtk.css nên Looks không đè được, cần một thuộc tính mới của plugin) |
 | X6 | Chữ đậm trong plugin C | Plugin đặt phông ở tầng dự phòng (`css-fallback`, từ plugin 2.17.0) | Look đặt `font-weight` ở tầng theme; plugin cũ hơn 2.17.0 vẫn giữ chữ đậm của nó |
 | X7 | Khoảng cách giữa icon ứng dụng | Cinnamon tính bề ngang nút trong JavaScript (`-caramos-gap`). Docklike đặt khoảng giữa hai nút bằng bề dày panel chia 10 (`gtk_box_set_spacing`), CSS không đổi được | Xfce đổi padding và margin của nút docklike, trừ đi `APPS_SPACING` (`compose_xfce`) trên mọi thanh ngang (`bar`, `shelf`, `dock`): Dock của macOS (panel 84 px, 8 px), kệ CaramOS (56 px, 5 px), thanh Windows (48 px, 4 px; icon 32 px thì panel 56 px, 5 px), ở dưới hay ở trên. Đảo (`islands`) còn tính sẵn 4 px của panel 48 px. Thanh dọc Unity: margin âm của nút (`-3px` ở panel 64 px) bù khoảng đó, mỗi ô cách ô sau 58 px như Cinnamon |
 | X8 | Góp ý và hỗ trợ | Nút của launcher xfce4-panel không hẹp hơn một ô vuông bằng bề dày panel (plugin xin cỡ đó, `launcher_plugin_size_changed`), và xfce4-panel cho nút của panel padding 1 px ở tầng ứng dụng, nên padding của theme không có tác dụng. Margin của nút và lề của icon thì có: chúng làm nút rộng ra, không hẹp đi (đo 20/12) | Ô sáng vẽ bên trong một viền trong suốt (`background-clip: padding-box`). Kiểu CaramOS: viền 2 px trái, 4 px phải, ô sáng 40 px đúng chỗ của Cinnamon. Kiểu Windows: nút rộng 48 px, ô Góp ý của Cinnamon chiếm 36 px (34 và lề 2): 12 px thừa phải nằm ở đâu đó. Ô sáng 34 px ở giữa nút: cách đồng hồ 8 px thay vì 2 px, cả nhóm bên phải lệch trái 9 đến 15 px so với Cinnamon. Thanh trên 26 px: lề icon 8 px và margin phải 8 px dựng đúng ô 34 px của Cinnamon (đo 20/12, trước đó 22 px). Đảo tách rời (Hyprland): nút cần rộng hơn ô vuông, nên lề của icon (7 px) và margin của nút (4 px trái, 18 px phải) dựng đúng viên 40 px của Cinnamon ở 1222–1262 (`isles_help`). Thùng rác của Dock (cũng là launcher, 84 px ở Dock 84 px): hộp nút kéo sang trái tới vạch bằng margin âm, icon nằm giữa hộp trừ viền trái trong suốt 3 px; kệ là hộp của docklike kéo dài dưới thùng rác (`dock/xfce.css`, `TRASH_W`), một hộp như Cinnamon. Còn lại: Dock tắt "Ứng dụng trên thanh" chỉ còn thùng rác thì kệ là ô vuông đó, icon cách hai đầu 12 px, Cinnamon 16 px |
@@ -193,6 +195,10 @@ Những chỗ Xfce chưa làm được như Cinnamon. Ngoài danh sách này, m�
 | X11 | Khoảng giữa các viên của Control Center | Plugin đặt khoảng 8 px của hộp (`gtk_box_new (…, 8)`); GTK 3 không cho CSS đổi khoảng này | Viên thứ hai trở đi `margin-left: -6px`, viên cuối `margin-right: 0`: 4 px như mọi viên khác |
 | X12 | Menu và bảng bật lên trong suốt | Cinnamon 6.6 và Xfce 4.18 đều không làm mờ thứ phía sau | Menu Start: kính hình nền đã làm mờ ở cả hai bản (chủ dự án chọn 20/12); Whisker đặc. Bảng bật lên khác chờ chủ dự án (`docs/design-system.md`, mục 4) |
 | X13 | Thanh Xfce cao hơn 1 px | xfce4-panel vẽ đường kẻ trên một hàng ngoài chỗ của plugin; Cinnamon vẽ đường kẻ trong thanh | Đường kẻ cùng màu; các ô sáng cùng chỗ (lề trên ở Xfce thêm 1 px). Nhìn: đường kẻ của Xfce cao hơn 1 px |
+| X15 | Control Center kiểu macOS ("Kính kiểu macOS", `control-center/tahoe`) | Trên Cinnamon là bản applet sửa riêng (`cc_copy` "tahoe": các khối kính nổi trên màn hình nền). Plugin Control Center của Xfce chưa có bố cục đó và module không có CSS cho Xfce | Xfce dùng thẻ mặc định của plugin; chờ plugin |
+| X16 | Icon 16 px trong ô của Control Center | Plugin tạo icon ô ở 16 px (`cc_icon_new`) | `-gtk-icon-transform: scale(1.25)` trong `quick/gtk.css`: icon 20 px như Cinnamon, nét hơi mờ hơn |
+| X17 | Bảng bật lên cách mép màn hình | Plugin đặt bảng cách mép 4 px ở kiểu khác kiểu nhanh (`cc_look_popup_edge`); Cinnamon sát mép (0 px) | Chờ plugin; lệch 4 px |
+| X18 | Chú thích (tooltip) trên thanh | GTK 3 đặt chú thích sát trên nút, đè lên mép thanh; theme GTK vẽ viên xám bo tròn. Cinnamon: hộp tối bo nhỏ, cách thanh | Chưa sửa: ghi ở vòng soát 3 |
 | X14 | Nét chữ trên thanh | Thanh Xfce là GTK 3: chữ khử răng cưa theo điểm ảnh con (`/Xft/RGBA rgb`), viền chữ hơi có màu. Cinnamon vẽ chữ trên thanh bằng thang xám | Giữ: đổi `/Xft/RGBA` thì đổi cả mọi ứng dụng |
 
 Giới hạn của chính Cinnamon (làm thay ở bản Cinnamon):

@@ -5,7 +5,7 @@ góc bao nhiêu, màu nào. Ai sửa CSS của một module, hay thêm một ki�
 Cinnamon và ở Xfce.
 
 Đi cùng: `docs/system-design.md` (đường đi từ kiểu tới màn hình), `docs/acceptance.md` (tiêu chí đo được),
-`docs/qa.md` (cách kiểm). Đối chiếu với `main` ở ff355fc (sau PR #314, vòng soát 2), ngày 20/12/2026.
+`docs/qa.md` (cách kiểm). Đối chiếu lại với `main` ở 3176e5f (sau PR #323, vòng soát 3), ngày 20/12/2026.
 
 ## 0. Dựa trên gì
 
@@ -244,7 +244,7 @@ Mỗi dòng: thành phần, Cinnamon vẽ bằng gì, Xfce vẽ bằng gì, toke
 | Thanh dưới | panel Cinnamon + `blocks/style.css`, `block.css` | xfce4-panel, panel 1 (+ panel 2 cho phần giữa) | `bar.*` |
 | Thanh trên | panel trên + `topbar/menubar/style.css` | panel trên + `topbar/menubar/xfce.css` | `bar.*` thanh trên |
 | Nút Start | applet `caramos-khe`, Cinnamenu hay menu Windows 11 | `caramos-launcher` (plugin 2.20.0) | `apps.plate` cạnh ứng dụng (Windows); vòng 44 px khi đứng riêng (CaramOS); hình ô ứng dụng trên thanh dọc (Unity); quả khế cỡ `start_size()` |
-| Ứng dụng | `grouped-window-list` + ảnh SVG | `docklike`; Unity: cùng ảnh SVG làm nền nút | `apps.*` |
+| Ứng dụng | `grouped-window-list` + ảnh SVG | `docklike`, dấu ứng dụng đang mở là ảnh của `xfce_css_marks()`; Unity: cùng ảnh SVG làm nền nút | `apps.*` |
 | Hôm nay | applet `caramos-today` | plugin `caramos-today` (270) | `patch.*`, chữ mục 2 |
 | Icon khay (Lotus, ứng dụng) | `systray`, mỗi icon một `.applet-box` | `systray` (3), mỗi icon một nút | `patch.*`, `tray.icon` |
 | Icon khay kiểu cũ (XEmbed) | như trên | cửa sổ con, không nhận CSS | giới hạn, `docs/system-design.md` |
@@ -259,7 +259,7 @@ Mỗi dòng: thành phần, Cinnamon vẽ bằng gì, Xfce vẽ bằng gì, toke
 | Thông báo hiện lên | `notifications` của Cinnamon | xfce4-notifyd | góc theo kiểu |
 | Thanh tiêu đề cửa sổ | theme Muffin của theme cửa sổ | theme xfwm4 của theme cửa sổ | chữ mục 2 |
 | Chữ trên màn hình nền | Nemo desktop | xfdesktop | chữ trắng có bóng |
-| Trình quản lý tệp | Nemo + `files/<id>` | Thunar + `files/<id>` | theo theme cửa sổ |
+| Trình quản lý tệp | Nemo + `files/<id>` | Nemo cũng là trình mở thư mục mặc định (`xdg-mime query default inode/directory`: `nemo.desktop`; ghim "Tệp" của docklike là `nemo`), cùng `files/<id>/gtk.css`; Nemo không có thanh menu và bảng bên là "Địa điểm", như Cinnamon, ở mọi kiểu (`apply.NEMO_LOOK`, #321), kiểu CaramOS gốc trả lại; Thunar có sẵn trên Xfce chỉ nhận cách xem và cỡ icon (`xfce.FILES_THUNAR`) | theo theme cửa sổ |
 
 ## 6. Ứng dụng CaramOS Looks
 
