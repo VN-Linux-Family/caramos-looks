@@ -8616,3 +8616,12 @@ def test_the_launcher_s_cells_fit_inside_its_frame():
     css = (LOOK / "modules/start-menu/launcher/style.css").read_text(encoding="utf-8")
     square = css[css.index("/*@if frame == 'square'@*/"):]
     assert ".caramos-ln-line.caramos-ln-top-line { background-color: transparent; }" in square
+
+
+def test_the_caramos_looks_have_the_windows_look_s_fonts_and_pointer():
+    """Owner 20/12 ("phông chữ và con trỏ chuột trên bản win đẹp quá"): CaramOS, light and dark, set the fonts and
+    the mouse pointer as the Windows look does (window titles "Thường, nhỏ", the Fluent pointer)."""
+    for caramos, win in (("caramos", "win-light"), ("caramos-dark", "win-dark")):
+        mine, theirs = engine.load_preset(caramos)["modules"], engine.load_preset(win)["modules"]
+        assert mine["fonts"] == theirs["fonts"]
+        assert mine["cursor"] == theirs["cursor"] == {"use": "fluent"}
