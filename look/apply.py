@@ -263,6 +263,14 @@ MAC_NEMO = {("org.nemo.window-state", "start-with-status-bar"): "false",
             ("org.nemo.preferences", "show-edit-icon-toolbar"): "false"}
 
 
+# Nemo under every look (CaramOS's own look gives the account's own back, apply.GS): no menu bar (without the
+# warning, every open Nemo window pops up "the main menu is now hidden" when it goes) and the places in the side
+# pane. Xfce sets the same (xfce.apply): round 3 (20/12) found Nemo there with its menu bar and the folder tree.
+NEMO_LOOK = (("org.nemo.preferences", "disable-menu-warning", "true"),
+             ("org.nemo.window-state", "start-with-menu-bar", "false"),
+             ("org.nemo.window-state", "side-pane-view", "places"))
+
+
 def caramos(orig):
     return {
         "panels-enabled": ["1:0:bottom"],
@@ -2807,10 +2815,8 @@ def apply(look):
             subprocess.run(cmd, check=False)
         set_clock_gs({})
     else:
-        # Without it, every open Nemo window pops up "the main menu is now hidden" when the menu bar goes.
-        gset("org.nemo.preferences", "disable-menu-warning", "true")
-        gset("org.nemo.window-state", "start-with-menu-bar", "false")
-        gset("org.nemo.window-state", "side-pane-view", "places")
+        for schema, key, value in NEMO_LOOK:
+            gset(schema, key, value)
         gset("org.x.apps.portal", "color-scheme", look["scheme"])
         gset("org.gnome.desktop.interface", "color-scheme", look["scheme"])
         if look.get("keep-bg"):  # changed by hand (engine.by_hand)
