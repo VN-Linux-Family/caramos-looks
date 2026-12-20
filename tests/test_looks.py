@@ -8625,3 +8625,17 @@ def test_the_caramos_looks_have_the_windows_look_s_fonts_and_pointer():
         mine, theirs = engine.load_preset(caramos)["modules"], engine.load_preset(win)["modules"]
         assert mine["fonts"] == theirs["fonts"]
         assert mine["cursor"] == theirs["cursor"] == {"use": "fluent"}
+
+
+def test_the_star_fruit_turns_on_a_machine_without_a_graphics_driver():
+    """Owner 20/12 (a Cinnamon VM): pointing at the star fruit or clicking it did not turn it. Cinnamon turns its
+    animations off when the CPU draws the desktop (Main.animations_enabled false, main.js) and "Chuyển động: Tự động"
+    picks Tắt there too, so spin() returned at once. The turn is the Start button's own mark, 300 ms on a 22 px icon:
+    it asks for its animation (animationRequired) and stops only when the user picked "Tắt" in CaramOS Looks."""
+    ext = (LOOK / "extension/caramos-look@caramos/extension.js").read_text(encoding="utf-8")
+    spin = ext[ext.index("function spin(applet)"):ext.index("\n}\n", ext.index("function spin(applet)"))]
+    assert "Main.animations_enabled" not in spin and "motionOff()" in spin
+    assert spin.count("animationRequired: true") == 3  # the turn, the grow and the shrink
+    off = ext[ext.index("function motionOff()"):ext.index("\n}\n", ext.index("function motionOff()"))]
+    assert "'motion.json'" in ext and "choice === 'off'" in off
+

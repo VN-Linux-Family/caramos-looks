@@ -59,6 +59,8 @@ const ACTIVE = GLib.build_filenamev([DIR, 'active.json']);
 const CARAMOS_LOGO = '/usr/share/pixmaps/caramos-logo.png';  // engine.CARAMOS_LOGO
 const START = 'Cinnamenu@json';
 const SPIN_MS = 300;
+// "Chuyển động" in CaramOS Looks (motion.py): the user's choice, "off" for Tắt.
+const MOTION = GLib.build_filenamev([DIR, 'motion.json']);
 const SUMMARY = GLib.build_filenamev([DIR, 'notify-summary']);  // engine.NOTIFY_SUMMARY
 const NOTIFICATIONS = 'notifications@cinnamon.org';
 const SUMMARY_GAP = 8;  // px between the card and the bar, and the screen's edge
@@ -215,18 +217,32 @@ function spins(icon) {
     return g instanceof Gio.FileIcon && g.get_file().get_path() === CARAMOS_LOGO;
 }
 
+// The user picked "Tắt" for Chuyển động. Not Cinnamon's own switch (Main.animations_enabled): Cinnamon turns that off
+// whenever the CPU draws the desktop, and "Tự động" picks Tắt there too, so the star fruit never turned on such a
+// machine (owner 20/12, a VM). Its turn is the Start button's mark, 300 ms on a 22 px icon.
+function motionOff() {
+    try {
+        return JSON.parse(readText(MOTION) || '{}').choice === 'off';
+    } catch (e) {
+        return false;
+    }
+}
+
 function spin(applet) {
     const icon = applet._applet_icon;
-    if (!icon || icon._caramosSpin || !Main.animations_enabled || !spins(icon)) return;
+    if (!icon || icon._caramosSpin || motionOff() || !spins(icon)) return;
     icon._caramosSpin = true;
     icon.set_pivot_point(0.5, 0.5);
     const done = () => {
         icon.rotation_angle_z = 0;
         icon._caramosSpin = false;
     };
-    icon.ease({rotation_angle_z: 72, duration: SPIN_MS, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+    // animationRequired: Cinnamon's ease() makes every other animation 0 ms while its animations are off.
+    icon.ease({rotation_angle_z: 72, duration: SPIN_MS, mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+        animationRequired: true});
     icon.ease({scale_x: 1.08, scale_y: 1.08, duration: SPIN_MS / 2, mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-        onComplete: () => icon.ease({scale_x: 1, scale_y: 1, duration: SPIN_MS / 2,
+        animationRequired: true,
+        onComplete: () => icon.ease({scale_x: 1, scale_y: 1, duration: SPIN_MS / 2, animationRequired: true,
             mode: Clutter.AnimationMode.EASE_IN_QUAD, onComplete: done, onStopped: done})});
 }
 
