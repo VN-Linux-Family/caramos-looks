@@ -107,7 +107,16 @@ và PR gọi tên. Cột "Đo" ghi: **tự động** (`tools/qa/report.py` báo 
 | P1 | Mỗi ô sáng trên Cinnamon có ô sáng tương ứng trên Xfce: ô cùng chỗ trước (chung ít nhất 60 % bề ngang của ô ngắn hơn), rồi theo thứ tự (tính từ đầu thanh với phần đầu, từ cuối thanh với phần cuối, gần nhất ở giữa): cùng chỗ trên màn hình (mép trên và mép dưới, tính bằng toạ độ màn hình chứ không từ mép panel; chỗ bắt đầu dọc theo thanh khi nội dung như nhau), cùng cao, cùng khoảng tới mép thanh, cùng padding, cùng bo góc, cùng màu; cùng rộng khi nội dung như nhau (chữ tiếng Việt trên máy này, tiếng Anh trên máy kia thì chỉ so padding). Ô chỉ có ở một bản là dòng WARN: người kiểm xem đó là icon của một ứng dụng chỉ chạy trên một máy, hay một thứ bị thiếu | tự động |
 | P2 | Cùng thứ tự các thứ trên thanh; cùng icon (trừ ứng dụng đang chạy khác nhau trên hai máy) | mắt |
 | P3 | Một luật sửa ở bản này thì cùng lần kiểm ở bản kia | mắt |
-| P4 | Chỗ nào khác mà nằm trong "Giới hạn đã biết" (`docs/system-design.md`, mã X1, X2... của Xfce, C1, C2 của Cinnamon) thì báo cáo ghi mã giới hạn đó; chỗ khác ngoài danh sách là FAIL | mắt |
+| P4 | Mọi chỗ Xfce khác Cinnamon là FAIL, trừ chỗ nằm trong "Ngoại lệ đã duyệt" dưới đây (hiện không có). Chỗ đã ghi ở `docs/system-design.md` mục 5 (G1, G2..., X1, X2...) vẫn là FAIL: báo cáo ghi mã việc của nó. Không ẩn một lựa chọn hay ô chọn kiểu trên Xfce để hết khác (`tests/test_parity.py`) | mắt và tự động |
+| P5 | Trang CaramOS Looks trên Xfce có đủ mọi phần, mọi kiểu, mọi lựa chọn và mọi giá trị như trên Cinnamon; lời tóm tắt của kiểu chọn nhanh như nhau | tự động (`tests/test_parity.py`) và mắt |
+
+## Ngoại lệ đã duyệt
+
+Chỗ Xfce được phép khác Cinnamon. Chỉ chủ dự án thêm một dòng, kèm ngày và lý do; dòng nào ở đây cũng phải có trong
+`APPROVED` của `tests/test_parity.py`. Hiện không có ngoại lệ nào.
+
+| Chỗ | Chủ dự án duyệt (ngày, lý do) |
+|---|---|
 
 ## Báo cáo
 

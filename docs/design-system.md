@@ -251,7 +251,7 @@ Mỗi dòng: thành phần, Cinnamon vẽ bằng gì, Xfce vẽ bằng gì, toke
 | Ứng dụng | `grouped-window-list` + ảnh SVG | `docklike`, dấu ứng dụng đang mở là ảnh của `xfce_css_marks()`; Unity: cùng ảnh SVG làm nền nút | `apps.*` |
 | Hôm nay | applet `caramos-today` | plugin `caramos-today` (270) | `patch.*`, chữ mục 2 |
 | Icon khay (Lotus, ứng dụng) | `systray`, mỗi icon một `.applet-box` | `systray` (3), mỗi icon một nút | `patch.*`, `tray.icon` |
-| Icon khay kiểu cũ (XEmbed) | như trên | cửa sổ con, không nhận CSS | giới hạn, `docs/system-design.md` |
+| Icon khay kiểu cũ (XEmbed) | như trên | cửa sổ con, không nhận CSS | chỗ còn khác (X1, việc G7), `docs/system-design.md` mục 5 |
 | Nút Control Center | applet `caramos-control-center` | `caramos-control-center` (5), `#caramos-cc-indicator` | Windows: `patch.*`, icon 16 px trong hộp 18 px, hai hộp cách nhau 16 px (mép hai icon cách 18 px). CaramOS: viên giờ và viên mạng/âm lượng (mục 3, Viên ở góc phải) |
 | Đồng hồ | applet đồng hồ | `#clock-button` trong plugin 5 | `patch.*`, chữ 10 pt |
 | Thông báo | applet thông báo | plugin thông báo | `patch.*` |
