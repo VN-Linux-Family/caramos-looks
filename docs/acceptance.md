@@ -110,6 +110,23 @@ và PR gọi tên. Cột "Đo" ghi: **tự động** (`tools/qa/report.py` báo 
 | P4 | Mọi chỗ Xfce khác Cinnamon là FAIL, trừ chỗ nằm trong "Ngoại lệ đã duyệt" dưới đây (hiện không có). Chỗ đã ghi ở `docs/system-design.md` mục 5 (G1, G2..., X1, X2...) vẫn là FAIL: báo cáo ghi mã việc của nó. Không ẩn một lựa chọn hay ô chọn kiểu trên Xfce để hết khác (`tests/test_parity.py`) | mắt và tự động |
 | P5 | Trang CaramOS Looks trên Xfce có đủ mọi phần, mọi kiểu, mọi lựa chọn và mọi giá trị như trên Cinnamon; lời tóm tắt của kiểu chọn nhanh như nhau | tự động (`tests/test_parity.py`) và mắt |
 
+## H. Bộ nhớ và CPU (chờ chủ dự án duyệt)
+
+Ba con số dưới đây là đề xuất, chủ dự án chọn số. Đo bằng `tools/qa/perf.sh` và `tools/qa/perf.py` (`docs/qa.md`
+mục 3b), trên một máy ảo mỗi bản, cùng RAM, cùng độ phân giải cho mọi kiểu. RAM là MemTotal − MemAvailable, số mà
+Task Manager hiện. Không cộng PSS của các chương trình thay cho số này: thư viện dùng chung làm tổng PSS sai. Mỗi kiểu
+khởi động lại máy 3 lần, chờ 180 s sau khi đăng nhập, lấy trung vị. CaramOS cổ điển là thước đo: nó không mang theme,
+icon hay font nào của CaramOS Looks.
+
+| Mã | Tiêu chí | Đo |
+|---|---|---|
+| H1 | Sau khi khởi động lại, mỗi kiểu dùng không quá CaramOS cổ điển + 40 MiB RAM, trên cùng bản | tự động (`perf.py --ram`) |
+| H2 | Máy nghỉ (180 s sau khi đăng nhập, không mở cửa sổ nào) bận không quá 1 % CPU trong 60 s. Không chương trình nào bận từ 1 % một CPU trở lên (dòng "busy at rest") | tự động (`perf.py --cpu`) |
+| H3 | Thử lần lượt mọi kiểu trong một phiên rồi quay về kiểu đầu: máy dùng không quá kiểu đó sau khi khởi động lại + 40 MiB | tự động (`perf.sh` với `QA_SWITCH=1`, `perf.py --switch`) |
+
+Số đo khi viết các dòng này nằm trong PR thêm chúng. Không đo bằng System Monitor hay Task Manager: cửa sổ đó tự vẽ lại
+mỗi giây, máy Cinnamon bận 12–21 % chỉ vì nó.
+
 ## Ngoại lệ đã duyệt
 
 Chỗ Xfce được phép khác Cinnamon. Chỉ chủ dự án thêm một dòng, kèm ngày và lý do; dòng nào ở đây cũng phải có trong

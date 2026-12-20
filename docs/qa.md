@@ -167,6 +167,24 @@ Cắt ảnh: cùng một khung ở hai bản, phóng 3 lần (`report.py` làm s
 Không tính là lỗi: ngày kiểu "CN 20 thg 12" trong giao diện tiếng Anh của máy ảo Xfce. Máy đó để `LC_TIME` tiếng
 Việt, nên đó là cài đặt của máy, không phải của kiểu.
 
+## 3b. Bộ nhớ và CPU (H1–H3)
+
+Chạy khi thay đổi đụng tới thứ ở lại sau khi áp kiểu: theme GTK, theme cửa sổ, icon, font, hình nền, extension của
+Cinnamon, plugin Xfce, chương trình chạy nền. Mỗi bản một máy ảo, tự đăng nhập sau khi khởi động lại, không mở cửa
+sổ nào; máy chủ không chạy việc nặng khác (test, dựng gói) lúc đo.
+
+```bash
+export QA_RUN="/đường/dẫn/CaramOS/tools/vm-dev.sh run"   # chạy một script trong máy ảo, như mục 2
+QA_SWITCH=1 tools/qa/perf.sh /tmp/qa-perf cin caramos-classic caramos caramos-dark win-light win-dark \
+  mac-light mac-dark hypr-light hypr-dark unity-light unity-dark
+tools/qa/perf.py /tmp/qa-perf       # bảng, dòng FAIL, mã thoát 1 khi quá ngân sách
+```
+
+Mỗi lần đo mất khoảng 5 phút (khởi động, 180 s chờ, 60 s đo CPU): 11 kiểu x 3 lần là gần 3 giờ mỗi bản. Thay đổi chỉ
+đụng một kiểu thì đo `caramos-classic` và kiểu đó. Bảng ghi PSS của các chương trình chính của desktop (cinnamon, Xorg,
+nemo-desktop, xfce4-panel, xfwm4, xfdesktop) để biết chương trình nào làm tăng. Kiểu quá ngân sách thì so từng chương
+trình của hai file `perf/*.txt` (dòng `RAMJSON`, mục `procs`).
+
 ## 4. Xếp loại và báo cáo
 
 - **Chặn**: hỏng, không đọc được, hay lùi so với trước.
