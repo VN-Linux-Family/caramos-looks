@@ -56,10 +56,11 @@ function readOptions() {
     return o;
 }
 // The glass under the bubble (owner, 20/12): the wallpaper under it, blurred, and the bubble's colour over it; never
-// the windows or the desktop behind it. The blurred picture is Launchpad's (launchpad.js): the release set's
-// blur/<name> for CaramOS's wallpapers, <name>-blur.jpg next to any other; else the copy CaramOS Looks made when it
-// put the picture on the desktop (wallimg.glass: glass-<16 hex of the SHA-256 of its path>.jpg, newer than the
-// picture). None: the glass is the bubble's colour, solid (.caramos-ln-glass). -> {uri, width, height} or null.
+// the windows or the desktop behind it. The blurred picture is the copy CaramOS Looks made when it put the picture on
+// the desktop (wallimg.glass: glass-<16 hex of the SHA-256 of its path>.jpg, blurred a little, "Mờ vừa", not older
+// than the picture); else Launchpad's (launchpad.js, blurred 36 px), so a picture put on the desktop without the look
+// still lies on glass: the release set's blur/<name> for CaramOS's wallpapers, <name>-blur.jpg next to any other.
+// None: the glass is the bubble's colour, solid (.caramos-ln-glass). -> {uri, width, height} or null.
 const MADE = GLib.build_filenamev([GLib.get_home_dir(), '.config', 'caramos', 'look', 'build', 'wall']);
 const SIZES = new Map();                        // a picture's size by its path and time, read once
 
@@ -81,16 +82,16 @@ function glassPicture() {
         path = null;
     }
     if (!path) return null;
-    const found = [];
-    const set = GLib.path_get_dirname(GLib.path_get_dirname(path));
-    if (GLib.path_get_basename(set) === 'caramos-wallpapers')
-        found.push(GLib.build_filenamev([set, 'blur', GLib.path_get_basename(path)]));
-    found.push(path.replace(/\.[^./]+$/, '') + '-blur.jpg');
-    let pic = found.find(f => GLib.file_test(f, GLib.FileTest.EXISTS)) || null;
+    const sum = GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, path, -1).slice(0, 16);
+    const made = GLib.build_filenamev([MADE, `glass-${sum}.jpg`]);
+    let pic = GLib.file_test(made, GLib.FileTest.EXISTS) && modified(made) >= modified(path) ? made : null;
     if (!pic) {
-        const sum = GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, path, -1).slice(0, 16);
-        const made = GLib.build_filenamev([MADE, `glass-${sum}.jpg`]);
-        if (GLib.file_test(made, GLib.FileTest.EXISTS) && modified(made) >= modified(path)) pic = made;
+        const found = [];
+        const set = GLib.path_get_dirname(GLib.path_get_dirname(path));
+        if (GLib.path_get_basename(set) === 'caramos-wallpapers')
+            found.push(GLib.build_filenamev([set, 'blur', GLib.path_get_basename(path)]));
+        found.push(path.replace(/\.[^./]+$/, '') + '-blur.jpg');
+        pic = found.find(f => GLib.file_test(f, GLib.FileTest.EXISTS)) || null;
     }
     if (!pic) return null;
     const key = `${pic}|${modified(pic)}`;

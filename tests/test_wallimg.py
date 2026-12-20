@@ -133,28 +133,43 @@ def test_a_strip_is_its_drawing_stretched(cache):
     assert wallimg.strip("<svg", 1366, 20) is None
 
 
-def test_the_menu_s_glass_is_a_blurred_copy_found_or_made_once(tmp_path, cache):
-    """wallimg.glass, the launcher's glass (owner, 20/12): the release set's blur/<name> or <name>-blur.jpg when the
-    picture has one (Launchpad's); else one made in CACHE under glass_name(), 720 high and blurred as the release
-    copies, kept, and made again when the picture is newer."""
-    src = stripes(tmp_path / "a.png", (2560, 1440))
+def bars(path, size=(1280, 720), width=60):
+    """White and black columns 60 px wide: the menu's glass blurs their edges and keeps them."""
+    img = Image.new("RGB", size, (0, 0, 0))
+    for x in range(0, size[0], 2 * width):
+        img.paste((255, 255, 255), (x, 0, x + width, size[1]))
+    img.save(path)
+    return path
+
+
+def test_the_menu_s_glass_is_its_own_copy_blurred_a_little(tmp_path, cache):
+    """wallimg.glass, the launcher's glass. Owner 20/12, "Mờ vừa": the wallpaper's shapes show through the menu. It
+    lay on the release set's blur/ copies (Launchpad's, 36 px, colours 1.15), and the menu looked solid. Now always
+    its own copy in CACHE under glass_name(): 720 high, blurred 8 px, in the picture's own colours; kept, made again
+    when the picture is newer."""
+    src = bars(tmp_path / "a.png", (2560, 1440), 120)
     out = wallimg.glass(src)
     assert out == cache / wallimg.glass_name(src)
     with Image.open(out) as im:
         assert im.size == (1280, 720)
-        assert ImageStat.Stat(im.convert("L")).stddev[0] < 30  # the stripes blurred away
+        grey = im.convert("L")
+        assert ImageStat.Stat(grey).stddev[0] > 60  # the columns still show (blurred 36 px: a grey of about 19)
+        assert grey.getpixel((30, 360)) > 235 and grey.getpixel((90, 360)) < 20  # their middles as they were
+        assert 20 < grey.getpixel((63, 360)) < 235  # their edges blurred
+    flat = tmp_path / "flat.png"
+    Image.new("RGB", (640, 360), (200, 100, 50)).save(flat)
+    with Image.open(wallimg.glass(flat)) as im:
+        assert all(abs(a - b) <= 3 for a, b in zip(im.getpixel((320, 180)), (200, 100, 50)))  # its own colours
     os.utime(out, (2_000_000_000, 2_000_000_000))
     assert wallimg.glass(src) == out and out.stat().st_mtime == 2_000_000_000  # kept
     os.utime(out, (1, 1))
     assert wallimg.glass(src) == out and out.stat().st_mtime > 1  # older than the picture: made again
-    own = tmp_path / "a-blur.jpg"
-    own.write_bytes(b"x")
-    assert wallimg.glass(src) == own
+    (tmp_path / "a-blur.jpg").write_bytes(b"x")  # Launchpad's copies: not the menu's
+    assert wallimg.glass(src) == out
     walls = tmp_path / "caramos-wallpapers"
-    nui = walls / "thuy-mac" / "nui.jpg"
-    nui.parent.mkdir(parents=True)
-    nui.write_bytes(b"x")
+    (walls / "thuy-mac").mkdir(parents=True)
+    nui = bars(walls / "thuy-mac" / "nui.jpg")
     (walls / "blur").mkdir()
     (walls / "blur" / "nui.jpg").write_bytes(b"x")
-    assert wallimg.glass(nui) == walls / "blur" / "nui.jpg"
+    assert wallimg.glass(nui) == cache / wallimg.glass_name(nui)
     assert wallimg.glass(tmp_path / "none.png") is None
