@@ -1052,7 +1052,8 @@ CC_QUICK = [
     ("            `caramos-cc-simple-tile${active ? ' caramos-cc-tile-active' : ''}${loading ? ' caramos-cc-loading' : ''}${tile.enabled === false ? ' caramos-cc-disabled' : ''}`\n        );\n",
      "            `caramos-cc-simple-tile${active ? ' caramos-cc-tile-active' : ''}${loading ? ' caramos-cc-loading' : ''}${tile.enabled === false ? ' caramos-cc-disabled' : ''}`\n        );\n"
      "        tile.tile.set_style(active && this._customAccentClass ? `background-color: ${this._customAccentColor()};` : null);\n"),
-    # ... and the tiles already on when the menu was built, each time it opens.
+    # ... and the tiles already on when the menu was built, each time it opens. The sliders' round end too
+    # (quick/style.css has it for the Control Center's own colours): inline, the only style that beats the theme.
     ("    _applyAccentClass(actor) {\n",
      "    _caramosPaintTiles() {\n"
      "        if (!this.menu) return;\n"
@@ -1061,6 +1062,9 @@ CC_QUICK = [
      "            if (actor.has_style_class_name && (actor.has_style_class_name('caramos-cc-split-tile') ||\n"
      "                                               actor.has_style_class_name('caramos-cc-simple-tile'))) {\n"
      "                actor.set_style(color && actor.has_style_class_name('caramos-cc-tile-active') ? `background-color: ${color};` : null);\n"
+     "            }\n"
+     "            if (actor.has_style_class_name && actor.has_style_class_name('popup-slider-menu-item')) {\n"
+     "                actor.set_style(color ? `-slider-handle-radius: 14px; color: ${color}; -slider-active-background-color: ${color};` : null);\n"
      "            }\n"
      "            actor.get_children().forEach(walk);\n"
      "        };\n"

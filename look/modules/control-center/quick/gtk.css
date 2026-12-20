@@ -146,14 +146,18 @@
 .caramos-cc-card scale {
   padding: 0 14px 0 19px;
 }
+/* The fill as Cinnamon's (style.css): 28 + (width - 28) x value long, round ends. GTK sizes the highlight from the
+   trough's content (28 px shorter); its -14 px margins give the ends back. */
 .caramos-cc-card scale trough {
   min-height: 28px;
   border-radius: 14px;
+  padding: 0 14px;
   background-color: @QTRACK@;
 }
 .caramos-cc-card scale highlight {
   min-height: 28px;
-  border-radius: 14px 0 0 14px;
+  border-radius: 14px;
+  margin: 0 -14px;
   background-color: @QACCENT@;
 }
 .caramos-cc-card scale slider {

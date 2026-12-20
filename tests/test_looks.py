@@ -4832,6 +4832,38 @@ def test_quick_settings_card_has_cinnamon_s_sizes_on_xfce(build_dir):
     assert "min-width" not in block(gtk, ".caramos-cc-card,\n.dark .caramos-cc-card {")  # the calendar's card too
 
 
+def test_the_quick_sliders_end_round_at_100_percent():
+    """Lead's re-check (20/12, docs/qa.md, vòng soát 3): at 100 % the quick settings' bar showed a pale square round
+    its round end on Cinnamon. slider.js draws the fill square up to the end with a handle of radius 0, then paints
+    the corners in the track's colour. A handle as thick as the bar (28 px), in the fill's own colour, for each of
+    the Control Center's colours, inline for a colour of one's own. Xfce's fill runs as long, with round ends."""
+    import apply
+    sel = engine.resolve(MODS, active_look("caramos")["modules"], "light")
+    css, gtk = engine.compose(MODS, sel, "light")[:2]
+
+    def rule(text, head):
+        return text.split(head, 1)[1].split("}", 1)[0]
+
+    green = rule(css, ".caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green .caramos-cc-slider-item,")
+    green = green.split("-slider-active-background-color: ", 1)[1].split(";", 1)[0]
+    accents = {"orange": "#f59f22", "blue": "#3584e4", "teal": "#1a9aa0", "green": green, "purple": "#8c5dd8",
+               "pink": "#d9488b", "red": "#e0353b", "graphite": "#66707c"}  # the applet's ACCENTS; green: the look's
+    for key, colour in accents.items():
+        knob = rule(css, f".caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-{key} .caramos-cc-slider-item "
+                         ".popup-slider-menu-item {")
+        assert "-slider-handle-radius: 14px;" in knob and f"color: {colour};" in knob, key
+    assert "-slider-handle-radius: 0;" in rule(css, ".caramos-cc-popup.caramos-cc-quick .caramos-cc-slider-item,")
+    # A colour of one's own ("Màu khác…"): the applet's stylesheet ranks under the theme, so the copy sets it inline.
+    walk = next(new for _old, new in apply.CC_QUICK if "_caramosPaintTiles() {" in new)
+    assert "has_style_class_name('popup-slider-menu-item')" in walk
+    assert "`-slider-handle-radius: 14px; color: ${color}; -slider-active-background-color: ${color};`" in walk
+    # Xfce: the fill runs 28 + (width - 28) x value long, as Cinnamon's (both measured 20/12 at 0, 45 and 100 %).
+    trough = rule(gtk, ".caramos-cc-card scale trough {")
+    assert "padding: 0 14px;" in trough and "border-radius: 14px;" in trough
+    highlight = rule(gtk, ".caramos-cc-card scale highlight {")
+    assert "margin: 0 -14px;" in highlight and "border-radius: 14px;" in highlight
+
+
 def test_the_launcher_lies_on_a_glass_of_the_wallpaper():
     """Owner, 20/12: the launcher's background is the wallpaper under it, blurred (as Mica), never the windows or the
     desktop's icons behind it. The glass is as big as the bubble, with its corners, and solid in the bubble's colour
