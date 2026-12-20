@@ -4737,6 +4737,46 @@ def test_quick_settings_module_is_green_on_both_editions(build_dir):
     assert "#327a50" in dark and "#1e2320" in dark
     assert MODS["control-center"]["quick"]["accent"] == "green"
     assert look["cc-copy"] == "quick"
+def test_quick_settings_card_has_cinnamon_s_sizes_on_xfce(build_dir):
+    """control-center/quick on Xfce: Cinnamon's card, tiles, rows and sliders (round 3, 20/12: the Xfce card was
+    362 px wide with 48 px tiles 8 px apart and 24 px sliders; Cinnamon's, measured on the two VMs, is 434 px wide with
+    56 px tiles 12 px apart and 28 px sliders). The calendar's card keeps its own size: the card rule names the quick
+    settings' window."""
+    sel = engine.resolve(MODS, active_look("caramos")["modules"], "light")
+    gtk = engine.compose(MODS, sel, "light")[1]
+    cinnamon = (LOOK / "modules/control-center/quick/style.css").read_text(encoding="utf-8")
+
+    def block(css, head):
+        return css[css.index(head):].split("}", 1)[0]
+
+    def px(text, prop):
+        return int(text.split(f"{prop}: ", 1)[1].split("px", 1)[0])
+
+    tile = px(block(cinnamon, ".caramos-cc-popup.caramos-cc-quick .caramos-cc-grid-row .caramos-cc-split-tile,"),
+              "min-height")
+    assert tile == 56 and px(cinnamon, "-slider-height") == 28
+    card = block(gtk, ".caramos-cc-quick .caramos-cc-card,")
+    top, side, bottom, side2 = (int(v[:-2]) for v in card.split("padding: ", 1)[1].split(";", 1)[0].split())
+    assert px(card, "min-width") + 2 * side + 2 == 434 and side == side2 == 22 and (top, bottom) == (28, 30)
+    assert ".caramos-cc-card .caramos-cc-split-tile,\n.caramos-cc-card .caramos-cc-simple-tile {" in gtk
+    tiles = block(gtk, ".caramos-cc-card .caramos-cc-split-tile,\n.caramos-cc-card .caramos-cc-simple-tile,\n"
+                       ".caramos-cc-card .caramos-cc-split-main,")
+    assert px(tiles, "min-height") == tile
+    rows = block(gtk, ".caramos-cc-card .caramos-cc-split-tile,\n.caramos-cc-card .caramos-cc-simple-tile {")
+    assert px(rows, "margin-top") + px(rows, "margin-bottom") + 8 == 12  # the card's box: 8 px between its parts
+    assert px(rows, "border-radius") == tile // 2
+    assert "margin-right: -1px" in block(gtk, ".caramos-cc-card .caramos-cc-split-tile:first-child,")
+    assert "margin-left: -1px" in block(gtk, ".caramos-cc-card .caramos-cc-split-tile:last-child,")
+    assert px(block(gtk, ".caramos-cc-card scale trough {"), "min-height") == 28
+    assert px(block(gtk, ".caramos-cc-card scale highlight {"), "min-height") == 28
+    assert "transparent" in block(gtk, ".caramos-cc-card scale slider {")  # no handle, as Cinnamon's
+    # The icon and the arrow at Cinnamon's places, the bar as long: the row's padding goes, the bar's grows.
+    assert "padding: 0;" in block(gtk, ".caramos-cc-card .caramos-cc-slider-row {")
+    assert px(block(gtk, ".caramos-cc-card .caramos-cc-slider-value {"), "margin-right") == 4
+    assert block(gtk, ".caramos-cc-card scale {").split("padding: ", 1)[1].split(";", 1)[0] == "0 14px 0 19px"
+    assert "min-width" not in block(gtk, ".caramos-cc-card,\n.dark .caramos-cc-card {")  # the calendar's card too
+
+
 def test_launcher_switch_in_the_menu_copy(copies):
     """start-menu/launcher: the patched Cinnamenu copy carries launcher.js behind its own switch (caramos-launcher);
     the look turns it on, and a refresh after an update keeps it."""
