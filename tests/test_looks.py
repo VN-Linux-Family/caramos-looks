@@ -1480,8 +1480,9 @@ def test_the_look_keeps_only_small_wallpapers():
     # +60 KB for the Hyprland look (19/12); +10 KB for the rules the design system's QA rounds add (20/12: 181 bytes were
     # left, a fix's CSS and its comments are about 1 KB); +10 KB for round 3 (20/12: the marks under running apps on
     # Xfce as Cinnamon's took 5 KB, 3.6 KB were left); +10 KB for the launcher's glass of the wallpaper (20/12:
-    # launcher.js finds the blurred picture, wallimg.py makes it, 7.3 KB; main was at the line)
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_290_000
+    # launcher.js finds the blurred picture, wallimg.py makes it, 7.3 KB; main was at the line); +10 KB for the lead's
+    # re-check rounds (20/12: the sliders' round end and the calendar's today took 1.6 KB, 0.6 KB were left)
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_300_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
