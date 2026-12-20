@@ -311,9 +311,11 @@ Xfce so với Cinnamon:
     số ngày đậm vừa, đầu lịch đen, có vạch trên chân lịch, ô sáng của chân lịch hình viên thuốc. Sửa ở
     https://github.com/VN-Linux-Family/CaramOS/pull/236 (bề ngang của plugin lấy từ CSS) và PR lịch của Looks (20/12):
     đo bằng `tools/qa/calendar.py`, mọi số đo lệch tối đa 1 px; hôm nay màu nhấn đã sửa ở #327;
-  - lịch kiểu macOS và Unity: khung lịch Cinnamon là khung menu của theme (macOS rộng 296 px, bo 12; Unity màu tím
-    nhạt của Cinnamon-Delight), Xfce là thẻ Control Center của plugin (260 px, bo 28, xám). Chưa sửa: cần chọn khung
-    chung cho lịch ở hai kiểu này;
+  - lịch kiểu macOS và Unity (vòng 2, 20/12): Cinnamon rộng 296 px ở macOS (theme đệm tháng 1.75em), có vạch trên
+    chân lịch (viền của vạch ngăn), Unity 269 px với ô ngày 31 px (Cinnamon-Delight: 2.2em), mũi tên mảnh; Xfce là thẻ
+    xám của plugin, bo 28. Sửa ở PR lịch macOS và Unity: mọi kiểu dùng khoảng cách của theme gốc (caramos-light),
+    thẻ Xfce màu và bo như khung menu của kiểu (macOS #f5f5f5, tối #323232; Unity tím nhạt Cinnamon-Delight; bo 12).
+    Đo: ba kiểu CaramOS, macOS, Unity trên Cinnamon rộng 260, cao 461–462, mọi hàng lệch tối đa 1 px; Xfce như vậy;
   - Control Center kiểu macOS (X15), bảng bật lên cách mép 4 px (X17);
   - ô tìm của bảng ứng dụng: viên màu và chữ lệch trái 6 px (X5);
   - chú thích (X18);
