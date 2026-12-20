@@ -22,17 +22,6 @@ DOCS = ROOT / "docs"
 # Every place where Xfce still differs from Cinnamon: {place: work item of docs/system-design.md section 5}. Fix a gap,
 # then take its lines out here and in the docs. Never add a line to hide something new on Xfce: do it on Xfce.
 OPEN_GAPS = {
-    # G1: Start kiểu Windows 11
-    "option start-menu/win11 pin_rows": "G1",
-    "option start-menu/win11 recommended": "G1",
-    "option start-menu/win11 view": "G1",
-    "option start-menu/win11 columns": "G1",
-    "option start-menu/win11 icon_size": "G1",
-    "option start-menu/win11 size": "G1",
-    "option start-menu/win11 recent": "G1",
-    "option start-menu/win11 transparency": "G1",
-    "option start-menu/win11 flat": "G1",
-    "row X5": "G1",
     # G2: Control Center styles
     "styles control-center": "G2",
     "row X15": "G2",
@@ -81,6 +70,7 @@ OPEN_GAPS = {
     "row X2": "G7",
     "row X3": "G7",
     "row X4": "G7",
+    "row X5": "G7",  # Cinnamenu and the search pill of the CaramOS launcher (the Windows 11 Start: launcher-5)
     "row X6": "G7",
     "row X7": "G7",
     "row X9": "G7",

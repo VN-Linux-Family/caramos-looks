@@ -2181,7 +2181,8 @@ XFCE_SLOT_FEATURES = {"clock": "clock-1", "status": "status-1", "control-center"
 XFCE_NO_STYLES = ("control-center",)
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
 XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2", "status-2", "today-2",
-                 "launchpad-1", "launcher-3", "appname-2", "start-hidden-1", "launcher-4")
+                 "launchpad-1", "launcher-3", "appname-2", "start-hidden-1", "launcher-4",
+                 "launcher-5")
 
 
 def plugin_features():
@@ -3107,9 +3108,31 @@ XFCE_WIN11_LAUNCHER = {"place": "center", "view": "grid", "columns": 6, "groups"
                        "power-buttons": True}
 
 
+# The Windows 11 Start's pinned apps, winstart.js's PINS in its order (tests/test_xfce.py keeps them the same), each
+# with the apps Xfce has instead after a bar: caramos-launcher (launcher-5) pins the first one it has, as winstart.js
+# skips those Cinnamon does not have.
+WIN11_PINS = (
+    "firefox.desktop", "nemo.desktop|thunar.desktop", "caramos-app-center.desktop",
+    "cinnamon-settings.desktop|xfce-settings-manager.desktop", "xviewer.desktop|org.xfce.ristretto.desktop",
+    "io.github.celluloid_player.Celluloid.desktop|celluloid.desktop|parole.desktop",
+    "org.x.editor.desktop|org.xfce.mousepad.desktop", "org.gnome.Calculator.desktop|galculator.desktop",
+    "org.gnome.Calendar.desktop", "sticky.desktop",
+    "org.gnome.Screenshot.desktop|org.xfce.screenshooter.desktop|xfce4-screenshooter.desktop",
+    "org.gnome.Terminal.desktop|xfce4-terminal.desktop",
+    "caramos-windows-transfer.desktop", "caramos-update-center.desktop", "org.x.Warpinator.desktop",
+    "simple-scan.desktop", "xreader.desktop", "caramos-help.desktop",
+)
+
+
 def win11_xfce(sel):
-    """{caramos-launcher property: value} for "Start kiểu Windows 11" on Xfce with launcher-3; {} otherwise."""
-    if sel["start-menu"]["use"] != "win11" or "launcher-3" not in plugin_features():
+    """{caramos-launcher property: value} for "Start kiểu Windows 11" on Xfce: with launcher-5 the plugin's own Windows
+    11 Start (layout=win11), winstart.js's menu with its pins and its options not at their default (winstart_options);
+    with launcher-3 only, the launcher's grid (XFCE_WIN11_LAUNCHER); {} otherwise."""
+    if sel["start-menu"]["use"] != "win11":
+        return {}
+    if "launcher-5" in plugin_features():
+        return {"layout": "win11", "pins": ",".join(WIN11_PINS), **winstart_options(sel)}
+    if "launcher-3" not in plugin_features():
         return {}
     return dict(XFCE_WIN11_LAUNCHER)
 
