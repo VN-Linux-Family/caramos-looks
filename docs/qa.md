@@ -77,8 +77,10 @@ của ô, và viền khử răng cưa của chính ô sáng không tính là n�
   tối đi khoảng 10 trên 255 khi trỏ chuột.
 - Chú thích (tooltip) hiện ra sau 0,5 giây, và trên Xfce nó che một phần thanh. Vì thế `run.sh` chụp bằng
   `vshot.py`, 0,3 giây sau khi trỏ (`virsh screenshot` mất 0,8 giây, đủ để chú thích hiện), và đưa chuột ra khỏi
-  thanh trước mỗi lần trỏ (vừa có chú thích thì GTK hiện chú thích tiếp theo ngay). Một ô sáng rộng hàng trăm điểm
-  ảnh trong báo cáo thường vẫn là chú thích: mở ảnh `h-*.png` mà xem.
+  thanh trước mỗi lần trỏ (vừa có chú thích thì GTK hiện chú thích tiếp theo ngay). Máy chủ bận (20/12: phần mềm
+  diệt virus chiếm hết một nhân) vẫn làm ảnh chậm quá 0,5 giây, nên `vshot.py` so ảnh với `rest.png` ở 3 hàng (cột)
+  đầu của thanh phía giữa màn hình, nơi ô sáng không chạm tới: có chú thích đè lên thanh thì chụp lại, tối đa 4 lần,
+  giữ ảnh sạch nhất. Một ô sáng rộng hàng trăm điểm ảnh trong báo cáo vẫn có thể là chú thích: mở ảnh `h-*.png`.
 
 `report.py` in lỗi của từng bản trước (dòng `cinnamon:` và `xfce:`, tiêu chí B), rồi lỗi khác nhau giữa hai bản
 (P1). Đọc dòng `cinnamon:` trước: Cinnamon chỉ là mẫu khi chính nó đạt (P0). Cách nó xếp các ô sáng:
