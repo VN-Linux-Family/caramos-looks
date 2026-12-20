@@ -1477,8 +1477,9 @@ def test_the_look_keeps_only_small_wallpapers():
     # modules) is not in it. 2.2 MB: the taskbar in blocks (17/12) and its drawings came in beside the five styles it
     # replaces; their own drawings go once Xfce draws the blocks too.
     # +60 KB for the Hyprland look (19/12); +10 KB for the rules the design system's QA rounds add (20/12: 181 bytes were
-    # left, a fix's CSS and its comments are about 1 KB)
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_270_000
+    # left, a fix's CSS and its comments are about 1 KB); +10 KB for round 3 (20/12: the marks under running apps on
+    # Xfce as Cinnamon's took 5 KB, 3.6 KB were left)
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_280_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
@@ -5496,7 +5497,8 @@ def test_every_taskbar_colours_the_app_in_use():
     focus = drawn({"active_color": "#dde7f3"}, "win-light", "h-f")
     assert 'fill="#dde7f3"' in focus and 'width="16" height="3" rx="1.5" fill="#005fb8"' in focus
     _, xcss = bar_css({"active_color": "#dde7f3"}, "light", "win-light")
-    assert "background-color: #dde7f3;" in xcss[xcss.index("#docklike-plugin button.active_group {"):].split("}")[0]
+    active = "#docklike-plugin button.active_group {\n  background-color"  # not the marks' rule (B26)
+    assert "background-color: #dde7f3;" in xcss[xcss.index(active):].split("}")[0]
     assert 'fill="#3fae6a"' in drawn({"mark_color": "#3fae6a"}, "win-light", "pill-accent")  # Xfce's
     assert '<circle cx="20" cy="36.5" r="2.5" fill="#3fae6a"' in \
         drawn({"indicator": "dot", "mark_color": "#3fae6a"}, "win-light", "h-f")

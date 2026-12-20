@@ -1112,6 +1112,49 @@ def xfce_dock_marks(mods, sel, variant, panels):
     return out
 
 
+# The marks under running apps in Cinnamon's drawings (blocks/h-f.svg.in, h-r.svg.in): (width, height, shape) of the
+# app in use's and of the others'.
+XFCE_APP_MARKS = {
+    "pill": ((16, 3, '<rect width="16" height="3" rx="1.5" fill="{c}"/>'),
+             (6, 3, '<rect width="6" height="3" rx="1.5" fill="{c}"/>')),
+    "dot": ((5, 5, '<circle cx="2.5" cy="2.5" r="2.5" fill="{c}"/>'),) * 2,
+    "arrow": ((8, 4, '<path d="M0 4 L4 0 L8 4 Z" fill="{c}"/>'),) * 2,
+}
+
+
+def xfce_css_marks(mods, given, variant, panels):
+    """Cinnamon's marks under running apps for the bar's, the shelf's and the Dock's CSS on Xfce (acceptance B26):
+    {"MARK_ACTIVE", "MARK_OPEN": the app in use's drawing, the others'; "MARK_ACTIVE_W", "MARK_OPEN_W", "MARK_H"};
+    None for a taskbar not at the bottom, drawn as none of them, or without marks. docklike's own are off then
+    (xfce_look), the strip's too (xfce_strip_css): QA 20/12, both off Cinnamon's in size and place."""
+    tm = mods["taskbar"].get(given.get("taskbar", {}).get("use"), {})
+    o = given.get("taskbar", {})
+    if "blocks" not in tm or o.get("position", "bottom") != "bottom" or o.get("apps_indicator") not in XFCE_APP_MARKS:
+        return None
+    sel = legacy_sel(mods, given, variant)
+    if sel["taskbar"]["use"] not in ("bar", "shelf", "dock") or sel["taskbar"].get("style", "shelf") != "shelf":
+        return None  # the shelf's "3 đảo" too: CaramOS's islands, docklike's marks
+    palette = mods["windows"][given["windows"]["use"]]["palette"][variant]
+    vars_ = by_variant(tm.get("vars", {}), variant)
+    lay = {m_["slot"]: lay for _s, m_, _o, lay in bars(mods, given)}.get("taskbar", {})
+    env = {**palette, **vars_, **blocks_env(o, lay, palette, vars_, variant)}
+    import hashlib
+    import wallimg
+    out = {}
+    for key, (w, h, shape), colour in zip(("MARK_ACTIVE", "MARK_OPEN"), XFCE_APP_MARKS[o["apps_indicator"]],
+                                          (env["MARKC"], env["APPS_INK"] if o["apps_indicator"] == "dot" else
+                                           env["SUBTEXT"])):
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">' + shape.format(c=colour)
+               + "</svg>")
+        f = wallimg.CACHE / f"mark-{hashlib.sha256(svg.encode()).hexdigest()[:12]}.svg"
+        if not f.is_file():
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(svg, encoding="utf-8")
+        # the CSS gives the size: GTK draws an SVG without one far larger
+        out[key], out[key + "_W"], out["MARK_H"] = str(f), w, h
+    return out
+
+
 def xfce_strip_start(made, where, picture, repeat):
     """Whisker's button on a strip (made: xfce_strips()'s): Whisker has no box of its own round its button, so the
     button paints the strip under the whole plugin. Its margins become a see-through border the strip is painted
@@ -1147,9 +1190,10 @@ def xfce_strip_start(made, where, picture, repeat):
 """
 
 
-def xfce_strip_css(mods, sel, variant, panels):
+def xfce_strip_css(mods, sel, variant, panels, strip_marks=True):
     """The theme layer's CSS that paints the strip under the plugins in a window of their own (XFCE_STRIP_UNDER), ""
-    without a strip."""
+    without a strip. strip_marks: the marks under running apps inside the strip (xfce_dock_marks), when the taskbar's
+    CSS does not draw them as Cinnamon's (xfce_css_marks)."""
     external = xfce_external(sel)
     parts = []
     for n, made in xfce_strips(mods, sel, variant, panels).items():
@@ -1168,7 +1212,7 @@ def xfce_strip_css(mods, sel, variant, panels):
                 continue
             parts.append(XFCE_STRIP_UNDER.format(name=external[i], picture=picture, repeat=repeat,
                                                  where=where or "left"))
-    marks = xfce_dock_marks(mods, sel, variant, panels)
+    marks = xfce_dock_marks(mods, sel, variant, panels) if strip_marks else None
     for key, cls in (("open", "open_group"), ("active", "active_group")):
         if marks and key in marks:
             parts.append(f"#docklike-plugin button.{cls} {{\n  background-image: url(\"file://{marks[key][0]}\");\n"
@@ -1214,6 +1258,10 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
                         "BAR_LINE": bar if not bl else over_colour(benv["BLINE"], bar)}
     cinnamon_bar.update(island_geometry(mods, given, variant, panels) if benv else {})
     cinnamon_bar.setdefault("ISLES", False)
+    # MARKS: the marks under running apps drawn by the bar's, the shelf's or the Dock's CSS as on Cinnamon
+    marks = xfce_css_marks(mods, given, variant, panels)
+    cinnamon_bar.update(MARKS=bool(marks), **(marks or {"MARK_ACTIVE": "", "MARK_OPEN": "", "MARK_ACTIVE_W": 16,
+                                                        "MARK_OPEN_W": 6, "MARK_H": 3}))
     for slot in SLOTS:
         m = mods[slot][sel[slot]["use"]]
         if "css" not in m.get("xfce", {}):
@@ -1285,8 +1333,8 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         parts.append(XFCE_CC_PLUG_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
     if right_split_xfce_css(mods, sel, variant, cinnamon_bar):
         parts.append(right_split_xfce_css(mods, sel, variant, cinnamon_bar))
-    if xfce_strip_css(mods, sel, variant, panels):
-        parts.append(xfce_strip_css(mods, sel, variant, panels))
+    if xfce_strip_css(mods, sel, variant, panels, not marks):
+        parts.append(xfce_strip_css(mods, sel, variant, panels, not marks))
     return "\n".join(parts)
 
 
@@ -3879,9 +3927,11 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
                      "fit": next((p["fit"] for p in panels if p.get("fit")), None),
                      # A taskbar's own marks (the shelf: an orange bar under the focused app, a dot under the others).
                      **xfce_marks(tb, sel["taskbar"]),
-                     # on a strip off the screen's edge the look draws them (xfce_dock_marks)
+                     # the look draws them: as Cinnamon's (xfce_css_marks), else on a strip off the screen's edge
+                     # (xfce_dock_marks)
                      **({"indicator": "none", "inactive_indicator": "none"}
-                        if xfce_dock_marks(mods, sel, variant, panels) is not None else {})}}
+                        if xfce_css_marks(mods, given, variant, panels)
+                        or xfce_dock_marks(mods, sel, variant, panels) is not None else {})}}
 
 
 def xfce_marks(m, o):

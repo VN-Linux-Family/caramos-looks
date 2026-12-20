@@ -146,6 +146,11 @@ Với mỗi kiểu, sáng và tối, ở hai bản:
    dùng không biết là gì.
 9. **1920x1080.** Làm lại bước 2 và 3.1 ở 1920x1080 cho ít nhất kiểu CaramOS và kiểu Windows; trả máy về độ phân giải
    cũ.
+10. **Ứng dụng đang mở (B26).** Phần tự động chụp thanh khi không có cửa sổ nào, nên không thấy dấu dưới ứng dụng.
+    Chạy `tools/qa/vm/apps.sh open` ở hai bản (Soạn thảo văn bản, rồi Máy tính ở trước), đưa chuột ra giữa màn hình,
+    chụp. Cắt thanh dưới hai ứng dụng, phóng 4 lần: dấu cùng hình, cỡ, màu, chỗ. Trỏ vào Máy tính, chụp: dấu vẫn còn,
+    ô sáng như B1. `apps.sh close` sau khi chụp. Thêm ứng dụng mở thì docklike thêm nút: nhớ đóng hết trước khi chạy
+    phần tự động.
 
 Cắt ảnh: cùng một khung ở hai bản, phóng 3 lần (`report.py` làm sẵn cho thanh). Mỗi lỗi một ảnh cắt.
 
@@ -238,3 +243,16 @@ Xfce so với Cinnamon:
 Không phải lỗi: máy ảo Xfce dùng giao diện tiếng Anh nên chữ của Hôm nay và viên ngày khác máy Cinnamon ("Sunday,
 20 Dec", "Chủ nhật, 20/12"), nên ô sáng của chúng khác bề ngang. Ở kiểu CaramOS trên Cinnamon, chú thích (tooltip)
 che ô sáng vì máy chủ bận lúc chụp: chạy lại kiểu đó.
+
+### Vòng soát 3, 20/12 (`main` ở 3718818, sau #317)
+
+Phần tự động chụp thanh khi không có cửa sổ nào, nên ba vòng trước chưa từng thấy dấu dưới ứng dụng đang mở. Vòng
+này mở hai ứng dụng (bước 3.10).
+
+Xfce so với Cinnamon:
+
+- Dấu ứng dụng đang mở (B26) do docklike tự vẽ ở mép panel, theo cỡ của nó. Windows: ứng dụng đang dùng và ứng dụng
+  chạy sau cùng một vạch 8 × 3 px sát mép màn hình, thấp hơn Cinnamon 4 px (Cinnamon: viên 16 × 3 px màu nhấn và
+  viên 6 × 3 px xám). macOS: nửa chấm xám và nửa chấm xanh cắt ở đáy nút, Cinnamon là chấm đen 5 px. CaramOS: dấu
+  của dải hẹp hơn 2 px (14 và 4 px) và cao hơn 3 px. Sửa ở PR của vòng này: Looks vẽ đúng dấu của Cinnamon, cùng chỗ;
+  đo lại trên hai máy ảo: cùng hàng, cùng cỡ, cùng màu; lệch ngang 1 px ở CaramOS và macOS như mọi icon ở đó.
