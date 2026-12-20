@@ -4688,7 +4688,8 @@ def test_one_word_for_a_thing_everywhere():
     """Owner (17/12), UX review: "Icon" in the sidebar, "biểu tượng" in the options; "Tệp" for the file manager's page;
     four ways to say "as it is" ("Như trong cài đặt", "Như CaramOS", "Như kiểu này", "Như kiểu thanh"); "khóa" and
     "khoá". One word a thing (the rule in customize.py, over SLOT_INFO): "Biểu tượng", "Quản lý tệp", "khoá", "xoá";
-    a value that keeps the system's settings says "Như trong cài đặt", one that keeps the style's own "Như kiểu này"."""
+    a value that keeps the system's settings says "Mặc định của máy" (owner 20/12: "Như trong cài đặt" was not
+    understood), one that keeps the style's own "Như kiểu này"."""
     import customize
     assert customize.SLOT_INFO["icons"][0] == "Biểu tượng" and customize.SLOT_INFO["files"][0] == "Quản lý tệp"
     vi = list(json.loads((LOOK / "en.json").read_text(encoding="utf-8")))
@@ -4698,8 +4699,11 @@ def test_one_word_for_a_thing_everywhere():
         for o in json.loads(text).get("options", []):
             for c in o.get("choices", []):
                 said = c["label"]["vi"]
+                assert "Như trong cài đặt" not in said and "As in the" not in c["label"]["en"], (f, o["key"])
+                if said.startswith("Mặc định của m") and said != "Mặc định của menu":
+                    assert said == "Mặc định của máy" and c["label"]["en"] == "System default", (f, o["key"])
                 if said.startswith("Như "):
-                    assert said.startswith("Như trong cài đặt") or said in (
+                    assert said in (
                         "Như kiểu này", "Như CaramOS", "Như Windows", "Như macOS", "Như ảnh trên",
                         "Như đồng hồ trên thanh", "Như thường"), (f, o["key"], said)
     for text in vi:
@@ -8511,8 +8515,23 @@ def test_as_in_the_settings_says_which_font(tmp_path, monkeypatch):
     now["title"] = "Be Vietnam Pro Medium 10"  # "Như CaramOS": the one the window style set
     assert engine.own_value("title-family") == "Be Vietnam Pro Medium"
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
-    # the drop-down keeps its short words; the row's line under its name and the part's line in the list say the font
-    assert "subtitle=in_use_words(o, value) or about" in src and "return own_in_use(o, value) or" in src
+    # Owner 20/12: "Như trong cài đặt" and "Đang dùng Be Vietnam Pro" under it said nothing. The drop-down itself says
+    # what the account has: "Be Vietnam Pro (mặc định của máy)"; the part's line in the list says the font too.
+    import customize
+    monkeypatch.setattr(customize.engine, "current_fonts", lambda: dict(now))
+    now.update(font="Be Vietnam Pro 10", mono="DejaVu Sans Mono 11")
+    apply.FONT_MARK.unlink(missing_ok=True)
+    opts = {o["key"]: o for o in mod["options"]}
+    words = {k: [customize.choice_words(o, c) for c in o["choices"]] for k, o in opts.items()}
+    assert words["font"][0] == "Be Vietnam Pro (mặc định của máy)"
+    assert words["font_size"][0] == "Cỡ 10 (mặc định của máy)"
+    assert words["mono_font"][0] == "DejaVu Sans Mono (mặc định của máy)"
+    assert words["title"][0] == "Như CaramOS (Be Vietnam Pro Medium)"
+    assert words["font"][1:] == [c["label"]["vi"] for c in opts["font"]["choices"][1:]]  # the others as they are
+    assert "labels = [choice_words(o, c) for c in o[\"choices\"]]" in src and "return own_in_use(o, value) or" in src
+    assert "in_use_words" not in src and "subtitle=about, **plain," in src
+    # whole in the drop-down (Adw.ComboRow's own cut them at about 20 letters), the chosen one marked in its list
+    assert "row.set_factory(whole_words_factory())" in src and "row.set_list_factory(choice_list_factory())" in src
 
 
 def test_every_patch_on_a_bar_has_the_bars_shape():

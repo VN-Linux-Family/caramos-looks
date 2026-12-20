@@ -3049,12 +3049,12 @@ FILES_OPTIONS = ("view", "icon_size", "sidebar", "path")
 
 
 def files_look(sel):
-    """"Tệp": {option: pick} of those picked (not "system", Như trong cài đặt); apply.set_files, xfce.set_files."""
+    """"Tệp": {option: pick} of those picked (not "system", Mặc định của máy); apply.set_files, xfce.set_files."""
     f = sel["files"]
     return {k: f[k] for k in FILES_OPTIONS if f.get(k, "system") != "system"}
 
 
-# "Menu CaramOS" (Cinnamenu on Cinnamon, Whisker on Xfce): its options picked, "system" (Như trong cài đặt) and "flat"
+# "Menu CaramOS" (Cinnamenu on Cinnamon, Whisker on Xfce): its options picked, "system" (Mặc định của máy) and "flat"
 # off leave the account's own menu settings (apply.set_menu_options, xfce.set_menu_options).
 CM_OPTIONS = ("view", "icon_size", "size", "recent", "flat")
 CM_VALUES = {"view": ("grid", "list"), "icon_size": ("small", "normal", "large"), "size": ("small", "normal", "large"),
@@ -3297,7 +3297,7 @@ def wm_buttons(w):
 
 
 def cursor_size(sel):
-    """The pointer size the look sets, or None: "Như trong cài đặt Chuột" leaves the size the account has (Chuột in
+    """The pointer size the look sets, or None: "Mặc định của máy" leaves the size the account has (Chuột in
     Cài đặt writes the same key), so a look never undoes a bigger pointer someone needs."""
     size = sel["cursor"].get("size", "mouse")
     return int(size) if str(size).isdigit() else None
@@ -4390,7 +4390,7 @@ def current_fonts():
 
 
 def own_value(kind):
-    """What "Như trong cài đặt" keeps, said by name (owner 19/12): kind "font-family", "font-size", "mono-family" or
+    """What "Mặc định của máy" keeps, said by name (owner 19/12): kind "font-family", "font-size", "mono-family" or
     "title-family" (the window titles' font, "Như CaramOS") of
     the account's own font, the one a look's pick replaced while one is on (apply.follow_font's mark), else the
     settings' now. "" when it cannot tell."""

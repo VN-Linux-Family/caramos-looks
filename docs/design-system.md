@@ -272,6 +272,7 @@ Mỗi dòng: thành phần, Cinnamon vẽ bằng gì, Xfce vẽ bằng gì, toke
 Theo `DESIGN.md` của CaramOS: libadwaita, Be Vietnam Pro 10 pt, lề 24 px, danh sách bo 12 px, không nền chuyển màu,
 không thẻ trang trí. Thêm:
 
-- Không hiện một giá trị người dùng không biết là gì. Một lựa chọn "như trong cài đặt" phải ghi giá trị thật, ví dụ
-  "Như trong cài đặt (Be Vietnam Pro 10)".
+- Không hiện một giá trị người dùng không biết là gì. Lựa chọn giữ cài đặt sẵn có của máy tên là "Mặc định của máy"
+  (chủ dự án 20/12: "Như trong cài đặt" không ai hiểu). Khi biết giá trị thật thì ghi ngay trong ô chọn, trước chữ đó:
+  "Be Vietnam Pro (mặc định của máy)", "Cỡ 10 (mặc định của máy)".
 - Ô xem trước của một kiểu là ảnh chụp thật của kiểu đó, cùng độ phân giải ở hai bản.

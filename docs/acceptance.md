@@ -95,7 +95,7 @@ và PR gọi tên. Cột "Đo" ghi: **tự động** (`tools/qa/report.py` báo 
 
 | Mã | Tiêu chí | Đo |
 |---|---|---|
-| T1 | Không hiện một giá trị người dùng không biết là gì. "Như trong cài đặt" phải kèm giá trị thật: "Như trong cài đặt (Be Vietnam Pro 10)" | mắt |
+| T1 | Không hiện một giá trị người dùng không biết là gì. Lựa chọn giữ cài đặt của máy tên "Mặc định của máy", và ghi giá trị thật ngay trong ô chọn khi biết: "Be Vietnam Pro (mặc định của máy)". Không còn chữ "Như trong cài đặt" | mắt |
 | T2 | Lời tiếng Việt trước, kiểu nói thường; bản tiếng Anh đủ (`tests/test_words.py`) | tự động |
 | T3 | Không có chữ bị cắt hay đè lên nhau ở 1280x800 | mắt |
 
