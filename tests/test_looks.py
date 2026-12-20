@@ -8639,3 +8639,18 @@ def test_the_star_fruit_turns_on_a_machine_without_a_graphics_driver():
     off = ext[ext.index("function motionOff()"):ext.index("\n}\n", ext.index("function motionOff()"))]
     assert "'motion.json'" in ext and "choice === 'off'" in off
 
+
+def test_a_closed_fold_inside_an_open_one_shows_a_closed_arrow():
+    """Owner 20/12: "Cả thanh", "Nâng cao" and the other folds only opened, a second click did not seem to close them.
+    It did; but libadwaita turns the arrows of every row under an open fold up and green
+    (row.expander:checked image.expander-row-arrow), so the closed "Nâng cao" inside "Cả thanh" kept the open arrow.
+    The app's CSS turns a closed fold's arrow under an open one down and grey, as libadwaita draws a closed one."""
+    import customize
+    css = customize.CSS.decode()
+    for want in ("row.expander:checked row.expander:not(:checked) image.expander-row-arrow:dir(ltr) {\n"
+                 "  -gtk-icon-transform: rotate(0.5turn); opacity: 0.55; }",
+                 "row.expander:checked row.expander:not(:checked) image.expander-row-arrow:dir(rtl) {\n"
+                 "  -gtk-icon-transform: rotate(-0.5turn); opacity: 0.55; }",
+                 "row.expander:checked row.expander:not(:checked) image.expander-row-arrow:not(:disabled) "
+                 "{ color: inherit; }"):
+        assert want in css, want
