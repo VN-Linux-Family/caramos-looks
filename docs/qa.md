@@ -329,3 +329,22 @@ Xfce so với Cinnamon:
   - ô tìm của bảng ứng dụng: viên màu và chữ lệch trái 6 px (X5);
   - chú thích (X18);
   - đường kẻ trên thanh Windows ở y 751, Cinnamon 752: trong ±1 px (X13).
+
+### Phân loại FAIL của lần chạy 20/12 tối (11 kiểu, hai bản, 1280 x 800)
+
+Ảnh cắt khay của bốn kiểu, Cinnamon trên, Xfce dưới, xếp chồng để so. Từng FAIL:
+
+- CaramOS (14) và CaramOS tối (17): nhiễu đo. Khay Cinnamon có thêm hai icon (Hàng đợi in, ứng dụng chụp màn hình),
+  khay Xfce chỉ có Lotus, vì hai máy ảo chạy ứng dụng khác nhau. Các viên dời chỗ, nên B3, B4, B7 và P1 so viên này với
+  viên khác. Viên ngày "12/11" trên Xfce, "12/11 âm" trên Cinnamon cũng không phải lỗi: máy ảo Xfce dùng tiếng Anh, và
+  plugin chỉ thêm "âm" khi giao diện là tiếng Việt (`cc-look.c`, `cc_lunar_is_vietnamese`), như applet của Cinnamon.
+  Muốn đo được thì hai máy ảo phải chạy cùng ứng dụng có icon khay.
+- CaramOS cổ điển (8): phần lớn là khay khác nhau, như trên. Còn một chỗ khác thật: đồng hồ của Xfce đệm 8 px hai bên,
+  Cinnamon đệm 4 và 5 px, và chữ ngày cách icon màn hình xa hơn (G9).
+- Windows sáng và tối (5): các ô sau Góp ý và hỗ trợ lệch 6 đến 12 px (X8, G3).
+- macOS tối (2): hai viên cuối của thanh trên lệch 4 px. Đây là ô Góp ý trên thanh trên (X8, G3).
+- Unity sáng (6) và tối (7): thanh trên đệm 10 px, Cinnamon 8 px (đã thấy ở vòng 3), và ô sáng của ứng dụng thứ tám
+  trên thanh dọc khác màu (#504536 và #463429). Cả hai là chỗ khác thật (G9).
+- Hyprland sáng (2): icon âm lượng có sóng âm nhạt dần bên phải, nên `measure.py` đo nội dung hẹp hơn, như viên âm
+  lượng của CaramOS ở vòng 3. Nhiễu đo.
+
