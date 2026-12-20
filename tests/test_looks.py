@@ -8553,3 +8553,22 @@ def test_an_app_s_icon_is_in_the_middle_of_its_tile_on_both():
         top, bottom = (int(v) for v in re.search(r"border-width: (\d+)px \d+px (\d+)px;", dock).groups())
         # Xfce's tile in the middle of the bar too: as far from both its sides, the bar's line (Windows) the 1 px more
         assert top - bottom in (0, 1, -1), (pid, top, bottom)
+
+
+def test_the_sweep_destroys_an_applet_only_after_cinnamons_flash():
+    """VM 20/12, a look switch (Windows -> CaramOS): the Control Center was reloaded (Cinnamon flashes an applet 300 ms
+    after it adds one, reading its actor then: applet.js on_applet_added_to_panel_internal; finishExtensionLoad adds a
+    reloaded applet that way) and moved on the bar before the flash. The sweep (#200) destroyed the old actor at once,
+    the flash read a disposed StBoxLayout ("has been already disposed", "st_widget_get_theme_node called on the widget
+    ... not in the stage") and Cinnamon died into its fallback mode. Reproduced in the VM: reload then move the Control
+    Center in one turn; with the sweep off nothing. The actor now goes a second later, at low priority (after every
+    default-priority source of that turn, the flash among them), and only if it is still off every bar and alive."""
+    js = (LOOK / "extension" / engine.EXT_UUID / "extension.js").read_text(encoding="utf-8")
+    sweep = js.split("function sweepApplet(", 1)[1].split("\nfunction ", 1)[0]
+    assert ".destroy()" not in sweep.split("menu.destroy();", 1)[1], "the actor is destroyed later, not in the sweep"
+    assert "sweepActorLater(uuid, applet);" in sweep
+    later = js.split("function sweepActorLater(", 1)[1].split("\nfunction ", 1)[0]
+    assert "GLib.timeout_add(GLib.PRIORITY_LOW, SWEEP_DELAY," in later
+    assert int(re.search(r"const SWEEP_DELAY = (\d+);", js).group(1)) >= 1000
+    assert "connect('destroy'" in later and "getRunningInstancesForUuid(uuid).includes(applet)" in later
+    assert "!actor.get_parent()" in later and "actor.destroy();" in later
