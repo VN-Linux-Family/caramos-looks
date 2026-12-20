@@ -987,6 +987,28 @@ def test_a_finder_look_hides_nemo_s_bars_and_caramos_gives_them_back(xf, monkeyp
     assert {gs[k] for k in nemo} == {"true"}
 
 
+def test_every_look_gives_nemo_cinnamon_s_bars_and_caramos_gives_them_back(xf, monkeypatch):
+    """Nemo as under a look on Cinnamon (apply.NEMO_LOOK): no menu bar, the places in the side pane (round 3, 20/12:
+    Xfce had the menu bar and the folder tree). CaramOS's own look gives the account's own back, also to an account
+    whose first look came before these settings were kept."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    gs = {"org.nemo.preferences disable-menu-warning": "false", "org.nemo.window-state start-with-menu-bar": "true",
+          "org.nemo.window-state side-pane-view": "'tree'"}
+    own = dict(gs)
+    monkeypatch.setattr(xfce, "gget", lambda s, k: gs.get(f"{s} {k}"))
+    monkeypatch.setattr(xfce, "gset", lambda s, k, v: gs.__setitem__(f"{s} {k}", v))
+    xfce.ORIG.parent.mkdir(parents=True, exist_ok=True)
+    xfce.ORIG.write_text(json.dumps({"wallpapers": {}, "pins": None, "nemo": {}, "lotus-icons": None}))
+    orig = xfce.save_orig()
+    assert orig["nemo-look"] == own
+    for preset in ("win-light", "caramos", "mac-dark"):
+        look, _ = look_for(preset)
+        xfce.apply(look, orig)
+        assert {k: gs[k] for k in own} == {f"{s} {k}": v for s, k, v in apply.NEMO_LOOK}
+    xfce.apply(xfce.caramos_look(engine.own_set(False), False), orig)
+    assert {k: gs[k] for k in own} == own
+
+
 def test_nemo_keys_are_apply_s():
     assert set(xfce.NEMO_KEYS) == set(apply.MAC_NEMO)
 

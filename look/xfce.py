@@ -425,11 +425,14 @@ def save_orig():
             orig = json.loads(ORIG.read_text(encoding="utf-8"))
         except ValueError:
             pass
-    if "wallpapers" in orig and "pins" in orig and "nemo" in orig and "lotus-icons" in orig:
+    if "wallpapers" in orig and "pins" in orig and "nemo" in orig and "lotus-icons" in orig and "nemo-look" in orig:
         return orig
     orig.setdefault("lotus-icons", lotus_now())  # no look set it before this key came: still the account's own
     orig.setdefault("wallpapers", wallpapers())
     orig.setdefault("nemo", {f"{s} {k}": gget(s, k) for s, k in NEMO_KEYS})
+    # Nemo's menu bar and side pane (apply.NEMO_LOOK): no look on Xfce changed them before this key came.
+    import apply as cinnamon
+    orig.setdefault("nemo-look", {f"{s} {k}": gget(s, k) for s, k, _v in cinnamon.NEMO_LOOK})
     orig.setdefault("pins", (read_rc(DOCKLIKE) or read_rc(DOCKLIKE_DEFAULTS)).get("pinned"))
     ORIG.parent.mkdir(parents=True, exist_ok=True)
     ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -856,6 +859,13 @@ def apply(look, orig):
     nemo = look.get("nemo") or {}
     for s, k in NEMO_KEYS:
         value = nemo.get(f"{s} {k}", (orig.get("nemo") or {}).get(f"{s} {k}"))
+        if value is not None:
+            gset(s, k, value)
+    # Nemo as Cinnamon has it under every look: no menu bar, the places in the side pane; the account's own again
+    # under CaramOS's own look (no css).
+    import apply as cinnamon
+    for s, k, v in cinnamon.NEMO_LOOK:
+        value = (orig.get("nemo-look") or {}).get(f"{s} {k}") if look.get("css") is None else v
         if value is not None:
             gset(s, k, value)
     if look.get("css") is None:
