@@ -3009,3 +3009,27 @@ def test_the_macos_glass_control_center_is_drawn_on_xfce():
         assert "background-color: transparent;" in card and "border: none;" in card
         for c in colours:
             assert c in gtk, (variant, c)
+
+
+def test_the_star_fruit_turns_on_xfce_with_start_spin_1(xf):
+    """"Khế động" on Xfce once xfce4-caramos-plugin has start-spin-1 (owner 20/12: it never turned there):
+    caramos-launcher's button-spin, the plugin turns the star fruit as the Cinnamon extension does. Whisker cannot:
+    nothing written for it; another logo: unset."""
+    def look(pid, icon):
+        modules = json.loads(json.dumps(engine.load_preset(pid)["modules"]))
+        modules["start-button"]["icon"] = icon
+        return engine.xfce_look(MODS, engine.resolve(MODS, modules, "light"), "light", {}, "")
+    assert "start-spin" not in look("caramos", "khe-spin")
+    engine.PLUGIN_FEATURES.write_text("launcher-1\nlaunchpad-1\nstart-spin-1\n")
+    assert look("caramos", "khe-spin")["start-spin"] is True
+    assert "start-spin" not in look("caramos", "khe-color")
+    assert look("caramos", "caramos")["start-spin"] is True  # the launcher's own logo is CaramOS's star fruit
+    at = "/plugins/plugin-1"
+    xfce.write_start_spin(True, xfce.LAUNCHER)
+    assert str(xf.own[("xfce4-panel", f"{at}/button-spin")]).lower() == "true"
+    xfce.write_start_spin(True, "whiskermenu")
+    assert ("xfce4-panel", f"{at}/button-spin") not in xf.own
+    xfce.write_start_spin(True, xfce.LAUNCHER)
+    xfce.write_start_spin(None, xfce.LAUNCHER)
+    assert ("xfce4-panel", f"{at}/button-spin") not in xf.own
+    assert "start-spin-1" in engine.XFCE_FEATURES

@@ -2182,7 +2182,7 @@ XFCE_NO_STYLES = ()
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
 XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2", "status-2", "today-2",
                  "launchpad-1", "launcher-3", "appname-2", "start-hidden-1", "launcher-4",
-                 "launcher-5")
+                 "launcher-5", "start-spin-1")
 
 
 def plugin_features():
@@ -3941,6 +3941,10 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
                if launcher_options(sel) or launcher2_options(mods, sel, variant) or launchpad_xfce(sel, None)
                or xfce_menu_launcher(sel) else {}),
             **({"start-label": start_label(sel)} if start_label(sel) and "launcher-2" in plugin_features() else {}),
+            # "Khế động": caramos-launcher turns its star fruit as the Cinnamon extension does (start-spin-1); with
+            # "Như CaramOS" its own logo is CaramOS's star fruit, which turns on Cinnamon too
+            **({"start-spin": True} if (sb["icon"] == "caramos" or start_logo(mods, sel, variant)[1])
+               and "start-spin-1" in plugin_features() else {}),
             # "Nút Start: Ẩn": caramos-launcher without its button (start-hidden-1); Whisker keeps its own
             **({"start-hidden": True} if sel["start-button"].get("button") == "hidden"
                and "start-hidden-1" in plugin_features() else {}),
