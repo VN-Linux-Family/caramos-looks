@@ -247,7 +247,7 @@ Không phải lỗi: máy ảo Xfce dùng giao diện tiếng Anh nên chữ c�
 20 Dec", "Chủ nhật, 20/12"), nên ô sáng của chúng khác bề ngang. Ở kiểu CaramOS trên Cinnamon, chú thích (tooltip)
 che ô sáng vì máy chủ bận lúc chụp: chạy lại kiểu đó.
 
-### Vòng soát 3, 20/12 (`main` ở 3718818, sau #317)
+### Vòng soát 3, 20/12 (`main` ở 3718818 sau #317, rồi 3176e5f sau #323)
 
 Phần tự động chụp thanh khi không có cửa sổ nào, nên ba vòng trước chưa từng thấy dấu dưới ứng dụng đang mở. Vòng
 này mở hai ứng dụng (bước 3.10).
@@ -259,3 +259,51 @@ Xfce so với Cinnamon:
   viên 6 × 3 px xám). macOS: nửa chấm xám và nửa chấm xanh cắt ở đáy nút, Cinnamon là chấm đen 5 px. CaramOS: dấu
   của dải hẹp hơn 2 px (14 và 4 px) và cao hơn 3 px. Sửa ở PR của vòng này: Looks vẽ đúng dấu của Cinnamon, cùng chỗ;
   đo lại trên hai máy ảo: cùng hàng, cùng cỡ, cùng màu; lệch ngang 1 px ở CaramOS và macOS như mọi icon ở đó.
+
+Đọc lại bốn tài liệu với mã sau #318: thêm `xfce_css_marks()` và các token của dấu (`MARKS`, `MARK_*`), dòng
+`caramos-launcher` trong bảng CSS riêng của plugin, Nemo là trình mở thư mục trên Xfce; đổi chỗ đối chiếu sang
+`main` mới nhất.
+
+Chạy lại phần tự động: 11 kiểu, hai bản, 1280 x 800; CaramOS và Windows sáng thêm ở 1920 x 1080. Trên thanh, kiểu
+CaramOS đạt. Còn lại là những thứ đã biết, không phải lỗi mới:
+
+- Windows: các ô sau Góp ý và hỗ trợ lệch 9 đến 15 px (X8).
+- CaramOS: viên mạng và âm lượng báo B4, padding đo được 12 hay 13 px bên trái, 15 hay 16 px bên phải. Hộp của viên
+  đều; sóng âm của icon âm lượng nhạt dần bên phải nên `measure.py` thấy nội dung hẹp hơn.
+- "Sáng trên Cinnamon, không có trên Xfce" (WARN): icon khay hai máy ảo không giống nhau (Bluetooth, bàn phím).
+- Unity: thanh trên lệch 2 px ở padding.
+- Chú thích (tooltip) đè lên ô sáng lúc chụp ở CaramOS tối và CaramOS 1920 x 1080: trên Xfce chú thích là viên xám bo
+  tròn sát mép thanh, đo thành ô sáng cao 44 px (X18). Chụp lại thì ô sáng đúng.
+
+Phần kiểm bằng mắt mở thêm Control Center, lịch, menu Start, cửa sổ và Tệp tin trên hai bản, CaramOS và Windows.
+
+Cinnamon so với tài liệu:
+
+- Control Center kiểu Windows màu cam, không có hình của Windows 11. Sửa ở #322: màu nhấn của Fluent (#005fb8), thẻ bo
+  8, nút đầu 32 px, ô 46 px viền 1 px, thanh trượt 4 px.
+- Bảng ứng dụng CaramOS trong suốt 30 %: icon App Center và Tệp tin trên màn hình nền hiện qua menu (M7). Sửa ở #323:
+  kính hình nền, chủ dự án chọn ngày 20/12.
+- Lịch kiểu Unity: hôm nay không tô màu nhấn (C5). Chưa sửa.
+- Thanh trượt Control Center kiểu nhanh ở 100 %: góc vuông sáng quanh đầu tròn (cách `slider.js` của Cinnamon vẽ khi
+  bán kính tay nắm là 0). Ghi lại.
+- Control Center kiểu Windows sát mép màn hình; Windows 11 để bảng cách mép 12 px. Câu hỏi cho tài liệu, chưa đổi.
+
+Xfce so với Cinnamon:
+
+- Thanh tiêu đề cửa sổ có nút "⋯" mà Cinnamon không có. Sửa ở #319.
+- Control Center kiểu nhanh: thẻ, ô và thanh trượt nhỏ hơn Cinnamon (ô 48 px thay 56, thanh trượt mảnh). Sửa ở #320:
+  mọi phần lệch tối đa 1 px.
+- Control Center kiểu Windows: thẻ của plugin, không có hình Windows 11. Sửa ở #322: thẻ 382 px, nút đầu 35 x 32 px,
+  ô 163 x 48 px, viền và màu như Cinnamon.
+- Tệp tin (Nemo) trên Xfce có thanh menu, bảng bên là cây thư mục. Sửa ở #321: kiểu nào cũng bỏ thanh menu và để bảng
+  bên là "Địa điểm" như Cinnamon; kiểu CaramOS gốc (trả mọi thứ về mặc định) trả lại.
+- Menu Start lộ thứ phía sau. Sửa ở #323 và https://github.com/VN-Linux-Family/CaramOS/pull/234 (plugin dựng trong máy
+  ảo): ở năm điểm trong bảng, màu bằng Cinnamon, lệch tối đa 1 mỗi kênh.
+- Chưa sửa, ghi vào giới hạn hay để vòng sau:
+  - lịch kiểu Windows: thẻ rộng 295 px (Cinnamon 260), cột ngày cách 39 px (32), ngày của tháng khác mờ, có đường kẻ
+    trên chân lịch, hôm nay màu #3584e4 thay màu nhấn, ngày và âm lịch ở đầu lịch đậm hơn. Lịch Cinnamon là của
+    applet Control Center, lịch Xfce của plugin, Looks chưa có CSS lịch cho Xfce;
+  - Control Center kiểu macOS (X15), bảng bật lên cách mép 4 px (X17);
+  - ô tìm của bảng ứng dụng: viên màu và chữ lệch trái 6 px (X5);
+  - chú thích (X18);
+  - đường kẻ trên thanh Windows ở y 751, Cinnamon 752: trong ±1 px (X13).
