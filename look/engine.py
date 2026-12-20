@@ -3330,7 +3330,8 @@ def build_look(mods, sel, variant, orig, pins):
         look["menu-options"] = cinnamenu_options(sel)
     cc = mods["control-center"][sel["control-center"]["use"]]
     hooks = cc.get("hooks", [])
-    look["cc-copy"] = "tahoe" if "cc-tahoe" in hooks else "quick" if "cc-quick" in hooks else None
+    look["cc-copy"] = "tahoe" if "cc-tahoe" in hooks else "quick" if "cc-quick" in hooks else \
+        "win11" if "cc-win11" in hooks else None
     hidden = cc_hidden_tiles(cc, sel["control-center"])
     if hidden:  # "Ô trong bảng": the tiles switched off, which the Control Center's copy leaves out
         look["cc-tiles"] = hidden
