@@ -1484,8 +1484,9 @@ def test_the_look_keeps_only_small_wallpapers():
     # Xfce as Cinnamon's took 5 KB, 3.6 KB were left); +10 KB for the launcher's glass of the wallpaper (20/12:
     # launcher.js finds the blurred picture, wallimg.py makes it, 7.3 KB; main was at the line); +10 KB for the lead's
     # re-check rounds (20/12: the sliders' round end and the calendar's today took 1.6 KB, 0.6 KB were left); +10 KB for
-    # the lead's round 2 (20/12: the calendars of macOS and Unity left 0 KB)
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_310_000
+    # the lead's round 2 (20/12: the calendars of macOS and Unity left 0 KB); +15 KB for the Start menus' search of
+    # the home folder's files (20/12: homesearch.js, 9 KB, and its use in the three menus)
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_325_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
@@ -8654,3 +8655,45 @@ def test_a_closed_fold_inside_an_open_one_shows_a_closed_arrow():
                  "row.expander:checked row.expander:not(:checked) image.expander-row-arrow:not(:disabled) "
                  "{ color: inherit; }"):
         assert want in css, want
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_the_start_menus_find_the_files_of_the_home_folder():
+    """Owner 20/12: a picture named "2026…" in the home folder, and "2026" in the Windows 11 Start ("Tìm ứng dụng, cài
+    đặt và tệp") found nothing: it looked only at the recent files. Every Start menu CaramOS Looks draws (Windows 11,
+    the launcher, Launchpad) now finds the files of the home folder too, as the classic Start Menu (Cinnamenu, its
+    home-folder search) does, without holding a key: the walk starts once typing pauses, reads the folders with Gio's
+    async calls at low priority, stops at the next key or when the menu closes, stays out of hidden folders and other
+    file systems, and is capped; the apps show at once."""
+    js = (LOOK / "homesearch.js").read_text(encoding="utf-8")
+    for want in ("enumerate_children_async(ATTRS, Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, GLib.PRIORITY_LOW, cancel,",
+                 "en.next_files_async(BATCH, GLib.PRIORITY_LOW, cancel,", "this._cancel.cancel();",
+                 "GLib.timeout_add(GLib.PRIORITY_DEFAULT, DELAY,", "info.get_attribute_uint32('unix::device') === device",
+                 "name.startsWith('.')", "folders >= MAX_FOLDERS", "Gio.AppInfo.launch_default_for_uri(uri, null);"):
+        assert want in js, want
+    for blocking in ("enumerate_children(", "next_file(", "query_info(", "file_get_contents", ".exists()"):
+        assert blocking not in js, blocking  # only their _async forms
+    for name in ("winstart.js", "launcher.js", "launchpad.js"):
+        menu = (LOOK / name).read_text(encoding="utf-8")
+        assert "require('./homesearch')" in menu and "this._files.search(q);" in menu and \
+            "this._files.stop();" in menu, name
+    ws = (LOOK / "winstart.js").read_text(encoding="utf-8")
+    assert "recentFiles(60).filter(" not in ws  # the recent files read once per opening, not at each key
+    assert 'copy_in(HERE / "homesearch.js", d / "homesearch.js")' in (LOOK / "apply.py").read_text(encoding="utf-8")
+    check = """
+const h = require(process.argv[1]);
+const f = (name, modified) => ({folded: name, modified, uri: 'file:///home/a/' + name});
+const found = [f('anh 2026 tet.jpg', 5), f('2026-12-20.png', 1), f('bao cao 2025.odt', 9)].filter(x => h.matches(['2026'], x.folded));
+console.log(JSON.stringify({
+    order: h.order(found, '2026').map(x => x.folded),
+    words: h.matches(['bao', '2025'], 'bao cao 2025.odt') && !h.matches(['bao', '2026'], 'bao cao 2025.odt'),
+    none: h.matches([], 'x'),
+    merged: h.merge([f('2026-12-20.png', 1)], found, 6).map(x => x.folded),
+    limits: [h.DELAY, h.MIN_LENGTH, h.MAX_DEPTH, h.MAX_FOLDERS, h.SHOW]}));"""
+    r = subprocess.run(["node", "-e", check, str(LOOK / "homesearch.js")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    assert out["order"] == ["2026-12-20.png", "anh 2026 tet.jpg"]  # the name starting with it first, then the newest
+    assert out["words"] is True and out["none"] is False
+    assert out["merged"] == ["2026-12-20.png", "anh 2026 tet.jpg"]  # each file once, the recent first
+    assert out["limits"] == [250, 2, 6, 4000, 6]
