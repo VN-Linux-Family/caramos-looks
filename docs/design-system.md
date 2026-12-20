@@ -55,11 +55,13 @@ Một họ phông cho mọi kiểu: **Be Vietnam Pro** (đủ dấu tiếng Vi�
 | Hôm nay, dòng ngày | theo giao diện | 9 pt | 400 | `today/today/style.css` | `today/today/xfce.css` |
 | Hôm nay, dòng âm lịch | theo giao diện | 8,5 pt, màu phụ | 400 | như trên | như trên |
 | Viên ngày (kiểu CaramOS), phần âm lịch | theo giao diện | 10 pt; màu chữ của thanh nhạt 62 %; mùng 1 và rằm #e8930c | 400 | bản sao lịch `apply.CAL_APPLET`: Pango `alpha="62%"`, đặt markup hai lần (giới hạn C2, `docs/system-design.md`) | plugin: `cc_look_date_pill_markup` (alpha 62 %); đồng hồ ở giữa thanh: `.caramos-cc-clock-lunar` `opacity: 0.62` trong `xfce.css` của kiểu cũ |
-| Tiêu đề cửa sổ | Windows: Be Vietnam Pro 9.5; macOS: Be Vietnam Pro SemiBold 10; còn lại: theo theme cửa sổ | | | `org.cinnamon.desktop.wm.preferences titlebar-font` | xfwm4 `/general/title_font` |
+| Tiêu đề cửa sổ | Windows và CaramOS: Be Vietnam Pro 9.5 ("Thường, nhỏ", chủ dự án 20/12: chữ của kiểu Windows đẹp); macOS: Be Vietnam Pro SemiBold 10; còn lại: theo theme cửa sổ | | | `org.cinnamon.desktop.wm.preferences titlebar-font` | xfwm4 `/general/title_font` |
 | Tên ứng dụng trên thanh trên (macOS, Unity) | theo giao diện | 10 pt | đậm (700) khi `bold`, như thanh menu của macOS | `topbar/menubar/style.css` | `topbar/menubar/xfce.css` |
 
 Luật:
 
+- Con trỏ chuột: kiểu CaramOS (sáng và tối) dùng bộ con trỏ của kiểu Windows (`cursor/fluent`), như chủ dự án chọn
+  20/12.
 - Không trộn nét trên cùng một thanh: mọi chữ trên thanh nét 400. Riêng tên ứng dụng trên thanh trên được đậm, như
   macOS.
 - Menu và Control Center: nét 400; tiêu đề một trang được 600 (Fluent: Body Strong). Không đậm hẳn.

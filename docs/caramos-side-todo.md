@@ -9,8 +9,10 @@ nobody gets the new look unless they pick it in CaramOS Looks.
 
 1. **Ship the packs.** *Done on #131's branch: `tools/sync-customize.sh` builds them into `/usr/share/themes`,
    marked `packaged` (`download.PACKAGED`), so CaramOS Looks never downloads them again.* The new look needs `themes/caramos-light` and `themes/caramos-dark` (the ChromeOS-theme fork's
-   pack, `tools/packs.py` recipe `chromeos_gtk`). caramos-ota must carry them, as it carries the other default packs,
-   so the look applies offline on a fresh install.
+   pack, `tools/packs.py` recipe `chromeos_gtk`) and, since 20/12 (the owner chose the Windows look's pointer for it),
+   `icons/caramos-fluent-cursors` (recipe `fluent_icons`). caramos-ota must carry them, as it carries the other default
+   packs, so the look applies offline on a fresh install. **Left:** `tools/sync-customize.sh` on #131's branch must
+   ship `caramos-fluent-cursors` too.
 2. **Sync CaramOS Looks into caramos-ota** (PR #131 holds the synced copy). The ids changed:
    - `caramos` is now the new look and `caramos-classic` the old one. `caramos-restore-look` (Xfce) and its tests call
      `engine.py preset caramos`. To restore the old look they must call `preset caramos-classic`, or `engine.py restore`.
