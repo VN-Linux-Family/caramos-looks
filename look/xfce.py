@@ -838,6 +838,7 @@ def apply(look, orig):
     write_clock_last(look.get("clock-last"))
     write_launcher(look.get("launcher-options"), start)
     write_start_hidden(look.get("start-hidden"), start)
+    write_start_spin(look.get("start-spin"), start)
     if write_start_label(look.get("start-label"), start) and live() and panel_running():
         stop_panel()
         start_panel()
@@ -1070,6 +1071,16 @@ def write_start_hidden(hidden, start):
     Otherwise unset (the button shown)."""
     key = f"{WHISKER}/button-hidden"
     if hidden and start == LAUNCHER:
+        put(PANEL, key, "bool", True)
+    elif key in set(props(PANEL, WHISKER)):
+        reset(PANEL, key)
+
+
+def write_start_spin(spin, start):
+    """"Khế động" (engine's start-spin, with start-spin-1): caramos-launcher's button-spin, the plugin turns the star
+    fruit on the pointer, a press and the launcher opening, as the Cinnamon extension. Whisker cannot: unset."""
+    key = f"{WHISKER}/button-spin"
+    if spin and start == LAUNCHER:
         put(PANEL, key, "bool", True)
     elif key in set(props(PANEL, WHISKER)):
         reset(PANEL, key)

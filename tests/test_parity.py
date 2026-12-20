@@ -91,7 +91,6 @@ OPEN_GAPS = {
     "summary mac-dark": "G8",
     "summary hypr-light": "G8",
     "summary hypr-dark": "G8",
-    "spin start-button/khe icon=khe-spin": "G8",
     "grey topbar/menubar corners": "G8",
     "applies start-menu/cinnamenu recent": "G8",
     "applies start-menu/cinnamenu flat": "G8",
@@ -133,7 +132,7 @@ def xfce_differences():
             for c in o.get("choices", []):
                 if engine.xfce_off(c, PLUGIN_HAS):
                     out.add(f"choice {mid} {o['key']}={c['value']}")
-                if c.get("spin"):
+                if c.get("spin") and "start-spin-1" not in PLUGIN_HAS:
                     out.add(f"spin {mid} {o['key']}={c['value']}")
     out |= {f"styles {slot}" for slot in engine.XFCE_NO_STYLES}
     out |= {f"slot {slot}" for slot in engine.XFCE_SLOTS_OFF if engine.XFCE_SLOT_FEATURES.get(slot) not in PLUGIN_HAS}
