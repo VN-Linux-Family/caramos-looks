@@ -5021,7 +5021,7 @@ def test_launcher_options(copies):
     # "Mục đang chọn", "Viền bảng", "Phông chữ": CSS on Cinnamon; on Xfce the plugin's own properties from launcher-2
     # (its launcher.css is above the look's gtk.css).
     css_only = ("select", "border", "font")
-    assert menu["options"][[o["key"] for o in menu["options"]].index("frame")]["xfce"] is False  # Cinnamon's only
+    assert menu["options"][[o["key"] for o in menu["options"]].index("frame")]["xfce"] == "launcher-4"  # 2.20.0 (20/12)
     assert all(o["xfce"] == "launcher-1" for o in menu["options"] if o["key"] not in css_only + ("frame",))
     assert all(o["xfce"] == "launcher-2" for o in menu["options"] if o["key"] in css_only)
     # Only the CaramOS look's launcher has them.

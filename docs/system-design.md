@@ -200,7 +200,7 @@ Những chỗ Xfce chưa làm được như Cinnamon. Ngoài danh sách này, m�
 | X17 | Bảng bật lên cách mép màn hình | Plugin đặt bảng cách mép 4 px ở kiểu khác kiểu nhanh (`cc_look_popup_edge`); Cinnamon sát mép (0 px) | Chờ plugin; lệch 4 px |
 | X18 | Chú thích (tooltip) trên thanh | GTK 3 đặt chú thích sát trên nút, đè lên mép thanh; theme GTK vẽ viên xám bo tròn. Cinnamon: hộp tối bo nhỏ, cách thanh | Chưa sửa: ghi ở vòng soát 3 |
 | X14 | Nét chữ trên thanh | Thanh Xfce là GTK 3: chữ khử răng cưa theo điểm ảnh con (`/Xft/RGBA rgb`), viền chữ hơi có màu. Cinnamon vẽ chữ trên thanh bằng thang xám | Giữ: đổi `/Xft/RGBA` thì đổi cả mọi ứng dụng |
-| X19 | Menu Start kiểu Hyprland ("Khung bảng: Vuông, viền tím", `frame`, `"xfce": false`) | Bảng của `caramos-launcher` chưa có thuộc tính khung: CSS của plugin (`launcher.css`) ở tầng trên gtk.css | Xfce: bảng bo tròn, không viền tím, ô tìm là viên xám; Cinnamon: bảng vuông, viền 2 px `HYLINE`, ô tìm vuông viền `HYSEARCH`. Chữ đơn cách (`font`) và mục chọn có viền (`select`) thì giống. Cần thuộc tính `frame` mới của plugin (vòng soát 2, 20/12) |
+| X19 | Menu Start kiểu Hyprland ("Khung bảng: Vuông, viền tím", `frame`) | Plugin trước 2.20.0 (không có `launcher-4`): bảng của `caramos-launcher` không có thuộc tính khung, CSS của plugin (`launcher.css`) ở tầng trên gtk.css | Từ `launcher-4` (20/12): `frame = square` và `frame-colors` (7 màu `HY*` của kiểu, `engine.LAUNCHER_FRAME_COLOURS`) vẽ bảng vuông viền 2 px như Cinnamon. Plugin cũ: bảng bo tròn, lựa chọn mờ |
 
 Giới hạn của chính Cinnamon (làm thay ở bản Cinnamon):
 
