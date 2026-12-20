@@ -137,6 +137,14 @@ CSS = b"""
 .swatch .pick-mark { padding: 1px; }
 .part-row .dim-label { font-size: 0.9em; }
 .machine-row { margin-top: 12px; }
+/* A closed fold inside an open one (the taskbar page: "Advanced" in "Whole bar", in each block): libadwaita turns
+   the arrows of every row under an open fold up and green (row.expander:checked image.expander-row-arrow), so a
+   closed one looked open and did not seem to close again (owner 20/12). Its arrow down and grey, as a closed fold's. */
+row.expander:checked row.expander:not(:checked) image.expander-row-arrow:dir(ltr) {
+  -gtk-icon-transform: rotate(0.5turn); opacity: 0.55; }
+row.expander:checked row.expander:not(:checked) image.expander-row-arrow:dir(rtl) {
+  -gtk-icon-transform: rotate(-0.5turn); opacity: 0.55; }
+row.expander:checked row.expander:not(:checked) image.expander-row-arrow:not(:disabled) { color: inherit; }
 """
 
 
