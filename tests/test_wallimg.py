@@ -131,3 +131,30 @@ def test_a_strip_is_its_drawing_stretched(cache):
     # Without a display: the pictures of the same drawing, the whole one as made last
     assert wallimg.strip(STRIP, None, 20) == made
     assert wallimg.strip("<svg", 1366, 20) is None
+
+
+def test_the_menu_s_glass_is_a_blurred_copy_found_or_made_once(tmp_path, cache):
+    """wallimg.glass, the launcher's glass (owner, 20/12): the release set's blur/<name> or <name>-blur.jpg when the
+    picture has one (Launchpad's); else one made in CACHE under glass_name(), 720 high and blurred as the release
+    copies, kept, and made again when the picture is newer."""
+    src = stripes(tmp_path / "a.png", (2560, 1440))
+    out = wallimg.glass(src)
+    assert out == cache / wallimg.glass_name(src)
+    with Image.open(out) as im:
+        assert im.size == (1280, 720)
+        assert ImageStat.Stat(im.convert("L")).stddev[0] < 30  # the stripes blurred away
+    os.utime(out, (2_000_000_000, 2_000_000_000))
+    assert wallimg.glass(src) == out and out.stat().st_mtime == 2_000_000_000  # kept
+    os.utime(out, (1, 1))
+    assert wallimg.glass(src) == out and out.stat().st_mtime > 1  # older than the picture: made again
+    own = tmp_path / "a-blur.jpg"
+    own.write_bytes(b"x")
+    assert wallimg.glass(src) == own
+    walls = tmp_path / "caramos-wallpapers"
+    nui = walls / "thuy-mac" / "nui.jpg"
+    nui.parent.mkdir(parents=True)
+    nui.write_bytes(b"x")
+    (walls / "blur").mkdir()
+    (walls / "blur" / "nui.jpg").write_bytes(b"x")
+    assert wallimg.glass(nui) == walls / "blur" / "nui.jpg"
+    assert wallimg.glass(tmp_path / "none.png") is None

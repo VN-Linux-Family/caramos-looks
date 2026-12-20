@@ -199,17 +199,41 @@ sáng Start và thùng rác bằng đen 6 % trên thanh tối, không nhìn th�
 Độ trong suốt của thanh: `transparency` của kiểu (Windows 6 %). Chữ và icon trên thanh trong suốt phải đọc được trên
 hình nền sáng và tối (tiêu chí B11).
 
-**Menu và bảng bật lên: chưa quyết.** Cinnamon 6.6 và Xfce 4.18 không làm mờ được thứ phía sau. Nền trong suốt thì
-icon màn hình nền và cửa sổ phía sau hiện thành hình nhận ra được. Đo trên ảnh 20/12: ở 94 % (mặc định của menu
-kiểu launcher) ngôi sao của App Center phía sau còn rõ, ở 97 % còn nhận ra, từ 98 % thì không thấy. Kiểu CaramOS
-đang để menu trong suốt 30 % (nền 66 % trên Cinnamon, 69 % trên Xfce) theo ý chủ dự án ngày 19/12 (menu trong suốt
-như ChromeOS). Chờ chủ dự án chọn một trong hai:
+**Quy tắc: không thứ gì đang sống phía sau một menu được hiện qua menu.** Cửa sổ, icon và chữ trên màn hình nền
+không bao giờ nhìn thấy qua nền của menu. Cinnamon 6.6 và Xfce 4.18 không làm mờ được thứ phía sau; ở nền 94 % ngôi
+sao của App Center phía sau còn rõ, ở 97 % còn nhận ra (đo trên ảnh 20/12). Vẻ kính, nếu có, chỉ là hình nền.
 
-- nền đặc 98 % ở cả hai bản, bỏ lựa chọn "Độ trong suốt" của menu;
-- giữ vẻ kính bằng cách vẽ mảnh hình nền nằm dưới menu, đã làm mờ (như Mica của Windows 11; engine đã làm mảnh như
-  vậy cho thanh Xfce, `wallimg.region`). Icon và cửa sổ phía sau không hiện nữa.
+**Menu Start: kính hình nền (chủ dự án chọn 20/12).** Nền của bảng ứng dụng CaramOS (`start-menu/launcher`) là mảnh
+hình nền nằm ngay dưới bảng, đã làm mờ, màu của bảng phủ lên trên (như Mica của Windows 11). "Độ trong suốt" là phần
+hình nền hiện qua màu: 0 % thì đặc, 30 % (mặc định của kiểu CaramOS) thì màu 70 % trên kính. Ảnh mờ, theo thứ tự tìm:
 
-Trước khi có quyết định, M7 (`docs/acceptance.md`) ghi lỗi này vào báo cáo của kiểu CaramOS.
+1. bản `blur/<tên>` của bộ `caramos-wallpapers` (Launchpad dùng chung);
+2. `<tên>-blur.jpg` cạnh ảnh;
+3. bản Tùy biến làm khi áp kiểu (`engine.menu_glass`, `wallimg.glass`): `glass-<16 số hex đầu của SHA-256 đường dẫn
+   ảnh>.jpg` trong `~/.config/caramos/look/build/wall`, cao 720, mờ 36 px, màu ×1,15 như bản phát hành; chỉ dùng khi
+   không cũ hơn ảnh.
+
+Không có ảnh mờ (ví dụ ảnh đặt bằng phần mềm khác sau khi áp kiểu) thì bảng đặc. Kính đặt ảnh như "Phóng to": phủ
+kín màn hình, giữa màn hình, dịch theo chỗ của bảng.
+
+| | Cinnamon | Xfce |
+|---|---|---|
+| Kính | `launcher.js`: `glassPicture()`, lớp `.caramos-ln-glass` dưới bong bóng, `_glassStyle()` | `caramos-launcher` của xfce4-caramos-plugin: `ln_pad_glass_path()`, `ln_window_glass_css()` (nền nhiều lớp của thẻ) |
+| Màu trên kính | `.caramos-ln`: `rgba(LNBG_HEX, (100 - transparency) / 100)`; Hyprland: `HYBG` | `opacity` = 100 − "Độ trong suốt"; tông `#f7f9f7`, tối `#1e2320` |
+| Menu Start của kiểu khác | Windows, CaramOS cổ điển: đặc (`MENUBG`); Launchpad (macOS, Unity): hình nền mờ phủ cả màn hình | Windows: `caramos-launcher`, `opacity` 100 nên đặc; Launchpad: như Cinnamon; cổ điển: Whisker |
+| Whisker (plugin chưa có launcher) | | đặc (`LNBG_HEX`): CSS không biết Whisker mở ở đâu nên không đặt được kính |
+
+Giới hạn: kính coi hình nền đặt kiểu "Phóng to". Đặt kiểu khác ("Vừa khít", "Ở giữa", "Kéo giãn", "Lát") thì mảnh
+mờ không khớp chỗ với hình nền, nhưng vẫn chỉ là hình nền.
+
+**Bảng bật lên khác: còn mở.** Những nền sau còn trong suốt trên thứ phía sau, chờ chủ dự án quyết có làm kính như
+menu Start không:
+
+- Control Center kiểu nhanh (`QSURFACE`, 94 %);
+- menu và bảng bật lên của kiểu CaramOS (`MENUBG` của `windows/chromeos`, 94 %): menu chuột phải, lịch, menu applet;
+- Control Center kiểu Windows (`CCBG`, 99 %).
+
+Trước khi có quyết định, M7 (`docs/acceptance.md`) ghi những bảng này vào báo cáo của kiểu CaramOS.
 
 ## 5. Thành phần
 
@@ -229,7 +253,7 @@ Mỗi dòng: thành phần, Cinnamon vẽ bằng gì, Xfce vẽ bằng gì, toke
 | Thông báo | applet thông báo | plugin thông báo | `patch.*` |
 | Góp ý và hỗ trợ | applet launcher, icon dấu hỏi | `launcher` (6) | `patch.*` |
 | Hiện màn hình nền | applet dải mảnh sát mép phải | `caramos-show-desktop` (15), `bar/xfce.css` | dải mảnh, vạch bên trái, sáng khi trỏ |
-| Menu Start | Cinnamenu (`start-menu/launcher`, `win11`, `launchpad`, `cinnamenu`) | bảng của `caramos-launcher` (thuộc tính `LAUNCHER_PROPS` trong `xfce.py`); Whisker cho cổ điển | khung: Windows bo 8, CaramOS bo 24, macOS bo 16 |
+| Menu Start | Cinnamenu (`start-menu/launcher`, `win11`, `launchpad`, `cinnamenu`) | bảng của `caramos-launcher` (thuộc tính `LAUNCHER_PROPS` trong `xfce.py`); Whisker cho cổ điển | khung: Windows bo 8, CaramOS bo 24, macOS bo 16; nền: kính hình nền (mục 4) hay đặc |
 | Control Center, trang thứ hai | applet + `control-center/<id>/style.css` | plugin 5 + `gtk.css` của module | Windows: khung bo 8, ô bo 6, cao 46 |
 | Lịch | trong Control Center (bấm đồng hồ) | như trên | ngày âm, mùng 1 và rằm màu cam |
 | Thông báo hiện lên | `notifications` của Cinnamon | xfce4-notifyd | góc theo kiểu |

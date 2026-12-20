@@ -136,7 +136,10 @@ Với mỗi kiểu, sáng và tối, ở hai bản:
 4. **Tương phản (B11).** Thanh trong suốt: đổi sang một hình nền sáng và một hình nền tối, cắt góc phải, đo màu chữ
    và màu nền ngay sau nó, tính tỉ lệ tương phản.
 5. **Menu Start (M1-M7).** Ảnh `menu.png` của hai bản đặt cạnh nhau; trỏ vào một ứng dụng trong menu, cắt ô sáng.
-   Xem phía sau menu có hình gì hiện ra không (M7): mở menu khi có icon trên màn hình nền và một cửa sổ phía sau.
+   Xem phía sau menu có hình gì hiện ra không (M7): mở menu khi có icon trên màn hình nền và một cửa sổ phía sau
+   (Tệp tin ở giữa màn hình). Kiểu CaramOS: lấy ảnh mờ về (`glass-*.jpg` trong `~/.config/caramos/look/build/wall`,
+   hay `blur/<tên>`), phóng như "Phóng to", trộn màu bảng theo "Độ trong suốt" rồi so với vài điểm trong bảng trên
+   ảnh chụp: lệch quá 2 mỗi kênh là kính sai chỗ hay sai độ.
    Phím Super (M5) phải thử bằng bàn phím thật. Trên Xfce, phím Super đi qua xcape (`caramos-super-key` của
    caramos-ota); phím gửi từ máy chủ (`virsh send-key`) chưa chắc tới được xcape. Để chụp menu thì bấm nút Start
    bằng chuột ảo.

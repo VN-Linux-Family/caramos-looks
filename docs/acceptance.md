@@ -66,7 +66,7 @@ và PR gọi tên. Cột "Đo" ghi: **tự động** (`tools/qa/report.py` báo 
 | M4 | Ô tìm kiếm: chữ gợi ý bằng ngôn ngữ của phiên; gõ tiếng Việt có dấu được | mắt |
 | M5 | Mở bằng bấm nút Start và bằng phím Super; khế xoay ở kiểu có khế động | mắt |
 | M6 | Mục đang trỏ: một ô sáng bo góc theo token, cùng màu hover của kiểu | mắt |
-| M7 | Không thấy hình gì phía sau menu (icon màn hình nền, cửa sổ, chữ). Kiểu CaramOS hiện chưa đạt và đang chờ chủ dự án chọn cách sửa (`design-system.md`, mục 4): báo cáo ghi dòng này cho kiểu đó | mắt |
+| M7 | Không thấy hình gì đang sống phía sau menu Start (icon màn hình nền, cửa sổ, chữ). Bảng ứng dụng CaramOS: trong bảng là hình nền đã làm mờ đúng chỗ (màu đo được bằng màu bảng phủ lên ảnh mờ theo "Độ trong suốt", ±2 mỗi kênh); 0 % thì đặc. Menu của kiểu khác: đặc. Bảng bật lên khác còn trong suốt (`design-system.md`, mục 4): báo cáo ghi chúng cho kiểu CaramOS | mắt, `qa.md` bước 5 |
 
 ## C. Control Center và lịch
 
