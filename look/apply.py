@@ -333,7 +333,7 @@ def with_font(name, family=None, size=None, base=None):
 def follow_font(pick, now, write, mark_file=None):
     """The interface font for the look's pick ("Phông chữ", "Cỡ chữ"; {"family", "size"} or None). A pick changes the
     font the account had before the first one (FONT_MARK keeps it): a family picked alone keeps that size. No pick
-    ("Như trong cài đặt") puts it back, unless the font was changed by hand since (Cài đặt > Phông chữ), when it is
+    ("Mặc định của máy") puts it back, unless the font was changed by hand since (Cài đặt > Phông chữ), when it is
     the account's own and stays. now: the font name now (None when unset); write(name), None to unset it."""
     mark_file = mark_file or FONT_MARK
     try:
@@ -545,7 +545,7 @@ def set_desktop(look):
 
 
 # "Tệp" (Cách xem, Cỡ biểu tượng, Thanh bên, Đường dẫn): Nemo's setting for each pick, on both desktops; "system"
-# (Như trong cài đặt) leaves the account's own. Nemo's zoom levels by view: list rows are smaller than icons.
+# (Mặc định của máy) leaves the account's own. Nemo's zoom levels by view: list rows are smaller than icons.
 FILES_NEMO = (
     ("view", "org.nemo.preferences", "default-folder-viewer",
      {"icon": "icon-view", "list": "list-view", "compact": "compact-view"}),
