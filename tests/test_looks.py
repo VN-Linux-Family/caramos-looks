@@ -8717,3 +8717,18 @@ console.log(JSON.stringify({
     assert out["words"] is True and out["none"] is False
     assert out["merged"] == ["2026-12-20.png", "anh 2026 tet.jpg"]  # each file once, the recent first
     assert out["limits"] == [250, 2, 6, 4000, 6]
+
+
+def test_the_empty_desktop_window_is_not_painted_for_ever():
+    """No icons on the desktop (the Hyprland look: desktop-layout false::false): Nemo's empty see-through desktop window
+    kept Muffin painting the screen 5 times a second, 60-70 % of a CPU on llvmpipe (VM 20/12). The extension makes its
+    actor fully transparent while the layout is false::false (not hidden: no right-click menu then), opaque again
+    otherwise and when it is turned off."""
+    js = (LOOK / "extension" / engine.EXT_UUID / "extension.js").read_text(encoding="utf-8")
+    assert "blank.settings.get_string('desktop-layout') === 'false::false'" in js
+    assert "w.get_window_type() === Meta.WindowType.DESKTOP && w.get_wm_class() === 'Nemo-desktop'" in js
+    enable = js[js.index("function enable()"):js.index("function disable()")]
+    disable = js[js.index("function disable()"):]
+    assert "blankEnable();" in enable and "blankDisable();" in disable
+    assert "for (const actor of blankActors()) actor.opacity = empty ? 0 : 255;" in js
+    assert "for (const actor of blankActors()) actor.opacity = 255;" in js and ".hide()" not in js[js.index("function blankActors"):]
