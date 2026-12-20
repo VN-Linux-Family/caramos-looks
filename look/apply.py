@@ -1356,11 +1356,24 @@ def cc_status(path):
     return json.loads(t[start:t.index(");\n", start)])
 
 
+# The Windows look's Control Center (control-center/win11): its style.css keys on the blue accent's class, which the
+# Control Center gives "theo chủ đề" only to a window theme with a colour word in its name. The look's theme
+# (caramos-fluent-*) has none: round 3 (20/12) found the Windows look's Control Center orange and in none of the
+# look's shapes on Cinnamon (Xfce's plugin had it blue). The copy names the look's theme blue, as Windows 11's.
+CC_WIN11_MARK = "    // CaramOS Looks: the Windows look's window theme is blue.\n"
+CC_WIN11 = [
+    ("    if ((active && active.style.name === 'CaramOS') || /^cinnamon-delight/i.test(gtk)) return 'orange';\n",
+     CC_WIN11_MARK + "    if (/^caramos-fluent-/i.test(gtk)) return 'blue';\n"
+     "    if ((active && active.style.name === 'CaramOS') || /^cinnamon-delight/i.test(gtk)) return 'orange';\n"),
+]
+
+
 def cc_kind(path):
-    """The kind of Control Center copy at `path` ("tahoe", "quick", or None for a copy that only leaves tiles out),
-    from what its patch wrote."""
+    """The kind of Control Center copy at `path` ("tahoe", "quick", "win11", or None for a copy that only leaves tiles
+    out), from what its patch wrote."""
     t = (path / "applet.js").read_text()
-    return "quick" if "this._caramosQuick();" in t else "tahoe" if "this._caramosTahoe();" in t else None
+    return "quick" if "this._caramosQuick();" in t else "tahoe" if "this._caramosTahoe();" in t else \
+        "win11" if CC_WIN11_MARK in t else None
 
 
 def cc_tiles(path):
@@ -1387,7 +1400,8 @@ def cc_copy(kind, hidden=(), status=None):
     copy_in(CC_SYS, CC_USER)
     f = CC_USER / "applet.js"
     t = f.read_text()
-    patches = CC_KEEP_CLASSES + (CC_QUICK if kind == "quick" else CC_APPLET if kind == "tahoe" else [])
+    patches = CC_KEEP_CLASSES + (CC_QUICK if kind == "quick" else CC_APPLET if kind == "tahoe" else
+                                 CC_WIN11 if kind == "win11" else [])
     if hidden:
         call = CC_TILES_MARK + json.dumps(list(hidden)) + ");\n"
         patches = patches + [("        this._container = container;\n", "        this._container = container;\n" + call),

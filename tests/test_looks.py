@@ -4221,7 +4221,7 @@ def test_quick_patch_applies_to_caramos_cc(copies):
     status pill shows the time before its icons; the popup has the tiles first, the sliders after them and today's
     date with the lunar date at the end (lunar.js: the lunar block of CaramOS's calendar, as "Hôm nay" has it)."""
     apply = copies
-    for cc, kind in (("quick", "quick"), ("tahoe", "tahoe"), ("caramos", None), ("win11", None)):
+    for cc, kind in (("quick", "quick"), ("tahoe", "tahoe"), ("caramos", None), ("win11", "win11")):
         sel = engine.resolve(MODS, active_look("win-light", **{"control-center": {"use": cc}})["modules"], "light")
         look = engine.build_look(MODS, sel, "light", {"menu": {}, "pins": [], "calendar": {}, "gs": {}}, None)
         assert look["cc-copy"] == kind, cc
@@ -4244,6 +4244,60 @@ def test_quick_patch_applies_to_caramos_cc(copies):
     apply.cc_copy(True)  # what an older caller passes: the macOS one
     assert "_caramosTahoe();" in (apply.CC_USER / "applet.js").read_text()
     assert apply.cc_copy(None) is True and not apply.CC_USER.exists()
+
+
+def test_the_windows_look_s_control_center_is_blue_on_cinnamon(copies):
+    """control-center/win11 keys its style on the blue accent's class. The Control Center gives "theo chủ đề" the colour
+    word of the window theme's name, and the Windows look's (caramos-fluent-*) has none: orange, and none of the look
+    (round 3, 20/12). Its copy names that theme blue; the other themes keep the Control Center's own rule."""
+    apply = copies
+    assert MODS["control-center"]["win11"]["accent"] == "blue"
+    assert apply.cc_copy("win11") is True
+    js = (apply.CC_USER / "applet.js").read_text()
+    assert apply.CC_WIN11_MARK + "    if (/^caramos-fluent-/i.test(gtk)) return 'blue';\n" in js
+    assert "_caramosQuick" not in js and "_caramosTahoe" not in js
+    assert apply.cc_kind(apply.CC_USER) == "win11"
+    assert apply.refresh_copies() == [] and apply.cc_kind(apply.CC_USER) == "win11"
+    css = (LOOK / "modules/control-center/win11/style.css").read_text(encoding="utf-8")
+    assert ".menu.caramos-cc-popup.caramos-cc-accent-blue" in css  # what the blue accent turns on
+    assert apply.cc_copy(None) is True and not apply.CC_USER.exists()
+
+
+def test_the_windows_control_center_has_cinnamon_s_shapes_on_xfce(build_dir):
+    """control-center/win11 on Xfce: the flyout of style.css (round 3, 20/12: Xfce drew the program's own card, 24 px
+    round with round tiles, under the Windows look). Its frame is every card's, the calendar's too; its spacing hangs
+    on the header, which only the Control Center's card has, so the calendar keeps its width."""
+    assert MODS["control-center"]["win11"]["gtk"] == "gtk.css"
+    sel = engine.resolve(MODS, active_look("win-light")["modules"], "light")
+    gtk = engine.compose(MODS, sel, "light")[1]
+    cinnamon = (LOOK / "modules/control-center/win11/style.css").read_text(encoding="utf-8")
+
+    def block(css, head):
+        return css[css.index(head):].split("}", 1)[0]
+
+    def px(text, prop):
+        return int(text.split(f"{prop}: ", 1)[1].split("px", 1)[0])
+
+    flyout = block(cinnamon, ".menu.caramos-cc-popup.caramos-cc-accent-blue,")
+    tile = block(cinnamon, ".caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-split-tile,")
+    card = block(gtk, ".caramos-cc-card,\n.dark .caramos-cc-card {")
+    assert px(card, "border-radius") == px(flyout, "border-radius") == 8
+    assert "padding" not in card and "min-width" not in card and "background-clip: border-box" in card
+    head = block(gtk, ".caramos-cc-card > .caramos-cc-header {")
+    assert px(head, "min-width") + 2 * 10 + 2 * 12 + 2 == 382  # the program's card: 12 px padding at each side
+    assert ".caramos-cc-card > .caramos-cc-header ~ * {" in gtk and ".caramos-cc-header ~ *:last-child {" in gtk
+    tiles = block(gtk, ".caramos-cc-card .caramos-cc-split-tile,\n.caramos-cc-card .caramos-cc-simple-tile {")
+    assert px(tiles, "border-radius") == px(tile, "border-radius") == 6
+    assert px(tiles, "min-height") == px(tile, "min-height") == 46
+    assert px(block(gtk, ".caramos-cc-card scale trough {"), "min-height") == px(cinnamon, "-slider-height") == 4
+    assert px(block(gtk, ".caramos-cc-card scale slider {"), "min-width") == 2 * px(cinnamon, "-slider-handle-radius")
+    # On: the look's accent, as on Cinnamon (the program's own blue is lighter).
+    st = engine.compose(MODS, sel, "light")[0]
+    on = block(gtk, ".caramos-cc-card .caramos-cc-tile-active.caramos-cc-split-tile,")
+    st_on = block(st, ".caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row "
+                      ".caramos-cc-split-tile.caramos-cc-tile-active,")
+    fill = on.split("background-color: ", 1)[1].split(";", 1)[0]
+    assert fill == st_on.split("background-color: ", 1)[1].split(";", 1)[0] and not fill.startswith("@")
 
 
 def test_the_control_center_tiles_a_look_leaves_out(copies):
@@ -4279,7 +4333,7 @@ def test_the_control_center_tiles_a_look_leaves_out(copies):
     assert "    _caramosTiles(hidden) {" in js and "_caramosQuick" not in js and "_caramosTahoe" not in js
     assert apply.cc_kind(apply.CC_USER) is None and apply.cc_tiles(apply.CC_USER) == ["vpn", "dnd"]
     assert apply.refresh_copies() == [] and apply.cc_tiles(apply.CC_USER) == ["vpn", "dnd"]
-    for kind in ("quick", "tahoe"):
+    for kind in ("quick", "tahoe", "win11"):
         apply.cc_copy(kind, ["night-light"])
         js = (apply.CC_USER / "applet.js").read_text()
         assert apply.cc_kind(apply.CC_USER) == kind and apply.cc_tiles(apply.CC_USER) == ["night-light"], kind
