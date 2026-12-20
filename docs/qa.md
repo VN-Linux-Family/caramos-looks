@@ -114,7 +114,8 @@ Mỗi dòng: chỗ trên ảnh Cinnamon, độ lệch dọc theo thanh (dương 
 khác còn lại. Sai khác trên 10 là hai bản vẽ khác hình ở đó (icon khác, chú thích): độ lệch khi ấy không có nghĩa.
 B25 đòi mọi icon lệch không quá 1 px.
 
-- Dòng FAIL: khác sai số.
+- Dòng FAIL: khác sai số. Một chỗ đã ghi ở `docs/system-design.md` mục 5 vẫn là FAIL: ghi mã việc của nó (G1...),
+  đừng bỏ qua (`docs/acceptance.md`, P4).
 - Dòng WARN: ô sáng chỉ có ở một bản. Nhìn ảnh lúc nghỉ của hai bản: nếu đó là icon của một ứng dụng chỉ chạy trên
   một máy (ví dụ icon cập nhật), ghi vào báo cáo là khác môi trường. Nếu là một thứ của kiểu bị thiếu, đó là lỗi.
 - `sheet.png`: mỗi hàng một cặp ô sáng phóng 3 lần, Cinnamon bên trái, Xfce bên phải.

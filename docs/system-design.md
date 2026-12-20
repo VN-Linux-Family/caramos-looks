@@ -11,8 +11,18 @@ Viết ngày 20/12/2026, đối chiếu lại với `main` ở 3176e5f (sau PR #
 
 ## 1. Luật gốc
 
-**Cinnamon là mẫu. Xfce phải giống Cinnamon.** Mọi chỗ Xfce khác Cinnamon là lỗi, trừ khi chỗ đó nằm trong mục
-"Giới hạn đã biết" ở cuối tài liệu này, kèm lý do và cách làm thay.
+**Cinnamon là mẫu. Xfce phải giống Cinnamon** (chủ dự án, 20/12: "xfce PHẢI GIỐNG CINNAMON"). Mọi chỗ Xfce khác
+Cinnamon là lỗi. Không có "giới hạn được chấp nhận": chỉ chủ dự án duyệt một ngoại lệ, ghi ở `docs/acceptance.md`
+(mục "Ngoại lệ đã duyệt", hiện không có). Mục 5 ở cuối tài liệu này là danh sách chỗ còn khác, mỗi chỗ là một việc
+phải làm, không phải chỗ được phép khác.
+
+Không ẩn một lựa chọn trên Xfce (`"xfce": false`), không ẩn ô chọn kiểu, không viết lời riêng cho Xfce để che chỗ
+thiếu. Xfce chưa làm được thì làm cho Xfce (plugin trong repo CaramOS, gắn từ khoá tính năng như `launcher-4`).
+`tests/test_parity.py` giữ danh sách chỗ còn khác (`OPEN_GAPS`) khớp với mã và với mục 5: thêm một chỗ ẩn mới thì
+test đỏ; sửa xong một chỗ thì xoá dòng của nó.
+
+Trước khi lấy Cinnamon làm mẫu, soát chính Cinnamon với `docs/design-system.md` (chủ dự án: "cinnamon cũng chưa chắc
+đúng").
 
 Khi chính Cinnamon sai một luật của `docs/acceptance.md` (ví dụ ô sáng không cách đều hai bên), sửa ở cả hai bản trong
 cùng một PR. Không sửa một bản rồi để bản kia chờ.
@@ -176,9 +186,29 @@ một nguồn, token nào chưa.
 5. Thêm test cho CSS dựng ra của cả hai bản.
 6. Chạy `docs/qa.md` trên hai máy ảo, gắn ảnh cắt vào PR.
 
-## 5. Giới hạn đã biết
+## 5. Chỗ Xfce còn khác Cinnamon: việc phải làm
 
-Những chỗ Xfce chưa làm được như Cinnamon. Ngoài danh sách này, mọi chỗ khác nhau là lỗi.
+Mỗi chỗ dưới đây là một lỗi chưa sửa, không phải chỗ được phép khác (mục 1). Báo cáo QA ghi nó là FAIL, kèm mã việc
+(G1, G2...). `tests/test_parity.py` giữ danh sách `OPEN_GAPS` khớp với mã (lựa chọn tắt trên Xfce, ô chọn kiểu ẩn,
+lời riêng cho Xfce) và với các dòng X ở bảng sau: sửa xong một chỗ thì xoá dòng của nó ở cả hai nơi.
+
+Thứ tự: chỗ chủ dự án thấy rõ nhất trước (G1, G2, rồi G6, G3, G4, G5, G7, G8, G9). Mỗi việc một PR; việc cần plugin
+mới thì PR plugin ở repo CaramOS, rồi PR Looks gắn lựa chọn vào từ khoá tính năng của plugin.
+
+| Mã | Chỗ khác (soát 20/12) | Việc phải làm |
+|---|---|---|
+| G1 | Start kiểu Windows 11: Cinnamon có menu Windows 11 thật (ô tìm, "Đã ghim" với "Tất cả >", "Đề xuất" với "Thêm >", chân menu có ảnh và tên người dùng, nút nguồn). Xfce chỉ có bảng của `caramos-launcher` xếp gần giống (`engine.XFCE_WIN11_LAUNCHER`: lưới 6 cột giữa màn hình, gần đây, nút nguồn), dòng X5. Chín lựa chọn của kiểu này tắt trên Xfce: `pin_rows`, `recommended`, `view`, `columns`, `icon_size`, `size`, `recent`, `transparency`, `flat` | Plugin: bố cục Windows 11 cho `caramos-launcher`, từ khoá tính năng mới (`launcher-5`), cùng nguồn ghim với Cinnamon. Looks: chín lựa chọn đổi `"xfce": false` thành `"launcher-5"`, `win11_xfce()` đặt bố cục đó |
+| G2 | Control Center: trên Xfce không có ô chọn kiểu (`engine.XFCE_NO_STYLES`); Cinnamon có bốn kiểu (CaramOS, nhanh, "Kính kiểu macOS", Windows 11). "Kính kiểu macOS" trên Xfce chỉ đổi màu thẻ, không có khối kính nổi (X15) | Plugin: thuộc tính kiểu của Control Center và bố cục, CSS của từng kiểu (khối kính của tahoe), từ khoá tính năng mới. Looks: hiện ô chọn kiểu trên Xfce khi plugin có từ khoá đó |
+| G3 | Góp ý và hỗ trợ (X8): nút launcher của xfce4-panel không hẹp hơn bề dày panel; kiểu Windows: ô sáng cách đồng hồ 8 px thay 2 px, cả nhóm bên phải lệch trái 9–15 px | Nút Góp ý của plugin (hay thuộc tính bề ngang), vẽ đúng ô của Cinnamon ở mọi kiểu |
+| G4 | Màn hình khoá: đồng hồ (`lock_clock`), đồng hồ đứng yên (`lock_still`), lời nhắn (`lock_message`) tắt trên Xfce. Nền màn hình khoá và đăng nhập của Xfce vẫn là nền CaramOS chung: chủ dự án đã chọn, không đổi | Màn hình khoá của Xfce (light-locker, LightDM) hiện đồng hồ và lời nhắn như Cinnamon; Looks gỡ `"xfce": false` |
+| G5 | Góc nóng (`hot_corner`, `hot_corner_place` của bốn kiểu cửa sổ) tắt trên Xfce | Góc nóng trên Xfce (xfwm4 không có: một tiến trình nhỏ theo dõi con trỏ, hay plugin); Looks gỡ `"xfce": false` |
+| G6 | Thanh khối: tắt trên Xfce `bar_glass`, `start_glass`, `apps_glass`, `tray_glass`, `bar_border_color`, `start_border`, `start_border_color`, `apps_border_color`, `tray_border`, `tray_border_color`, `start_transparency`, `start_radius`, `start_icon`, `tray_place`, `tray_transparency`, `tray_radius`, `today_place`, lựa chọn `workspaces_style=big`; `start_place` của `bar`, `dock`, `islands`, `shelf`; `glass` của `dock`, `unity` | Từng lựa chọn: CSS của Xfce (lớp theme, `gtk.css` của module) hay thuộc tính plugin; gỡ `"xfce": false` khi Xfce vẽ như Cinnamon (ảnh cắt hai bản) |
+| G7 | Các dòng X còn lại của bảng dưới (X1–X4, X6, X7, X9–X14, X16–X19), và ô tìm của bảng ứng dụng CaramOS là viên màu, chữ lệch trái 6 px (trong X5) | Chụp cắt cùng khung ở hai bản cho từng dòng: còn khác thì sửa; không còn khác thì xoá dòng |
+| G8 | Lời và lựa chọn riêng của Xfce: tóm tắt riêng của tám kiểu chọn nhanh (`summary_xfce`, nói Xfce thiếu gì), khế động không xoay trên Xfce (`spin`), "Bo góc" của thanh trên xám trên Xfce (`xfce_grey`), "Gần đây" và "Phẳng" của menu Cinnamenu ẩn khi Xfce dùng Whisker (`xfce_applies`) | Làm phần Xfce còn thiếu (G1, G2, G6), rồi bỏ `summary_xfce`; khế xoay trong plugin; hai đảo của thanh trên theo "Bo góc" |
+| G9 | Viên ngày kiểu CaramOS trên Xfce "12/11", Cinnamon "12/11 âm" (xét xem chỉ do giao diện tiếng Anh của máy ảo hay khác thật); lần chạy QA 20/12 còn FAIL (CaramOS 14, CaramOS tối 17, Unity 6–7, Windows 5); lưới icon màn hình nền của Xfce cao hơn 12 px, hàng thưa hơn | Xét từng FAIL: thật thì sửa, nhiễu đo thì ghi lý do vào `docs/qa.md` |
+
+Bảng dưới: cách Xfce làm thay hôm nay ở những chỗ còn khác. Mỗi dòng thuộc một việc ở bảng trên (`OPEN_GAPS`); chưa
+dòng nào là ngoại lệ đã duyệt.
 
 | Mã | Chỗ | Vì sao | Làm thay |
 |---|---|---|---|
@@ -202,7 +232,7 @@ Những chỗ Xfce chưa làm được như Cinnamon. Ngoài danh sách này, m�
 | X14 | Nét chữ trên thanh | Thanh Xfce là GTK 3: chữ khử răng cưa theo điểm ảnh con (`/Xft/RGBA rgb`), viền chữ hơi có màu. Cinnamon vẽ chữ trên thanh bằng thang xám | Giữ: đổi `/Xft/RGBA` thì đổi cả mọi ứng dụng |
 | X19 | Menu Start kiểu Hyprland ("Khung bảng: Vuông, viền tím", `frame`) | Plugin trước 2.20.0 (không có `launcher-4`): bảng của `caramos-launcher` không có thuộc tính khung, CSS của plugin (`launcher.css`) ở tầng trên gtk.css | Từ `launcher-4` (20/12): `frame = square` và `frame-colors` (7 màu `HY*` của kiểu, `engine.LAUNCHER_FRAME_COLOURS`) vẽ bảng vuông viền 2 px như Cinnamon. Plugin cũ: bảng bo tròn, lựa chọn mờ |
 
-Giới hạn của chính Cinnamon (làm thay ở bản Cinnamon):
+Chỗ chính Cinnamon làm thay (không phải chỗ khác Xfce):
 
 | Mã | Chỗ | Vì sao | Làm thay |
 |---|---|---|---|
