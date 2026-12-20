@@ -54,6 +54,7 @@ và PR gọi tên. Cột "Đo" ghi: **tự động** (`tools/qa/report.py` báo 
 | B23 | Ô sáng khi trỏ chuột nhìn thấy được trên chính màu của thanh: thanh tối thì ô sáng hơn thanh, thanh sáng thì ô tối hơn, ở cả chế độ sáng và tối (thanh tối trong chế độ sáng như Unity) | mắt, và tự động (B1–B4 tìm được ô) |
 | B24 | Nhóm Start và ứng dụng ở giữa thanh (kiểu Windows) nằm giữa màn hình: khoảng từ mép trái màn hình tới mép trái tấm đầu (Start) bằng khoảng từ mép phải tấm cuối tới mép phải màn hình, ±1 px, ở cả hai bản | tự động (P1: cùng chỗ trên hai bản) và mắt (cộng hai mép, so với bề ngang màn hình) |
 | B25 | Dock (macOS): icon cách đều `icon + gap` px; icon đầu cách mép trái của Dock bằng thùng rác cách mép phải; vạch trước thùng rác cách đều icon ứng dụng cuối và thùng rác; mọi icon ở cùng chỗ trên hai bản ±1 px | tự động (`tools/qa/shift.py`, so ảnh hai bản theo cột) và mắt (mép Dock) |
+| B26 | Dấu ứng dụng đang mở, với hai ứng dụng mở (một ở sau, một đang dùng): trên hai bản cùng hình, cùng cỡ, cùng màu, cùng chỗ ±1 px; dấu của ứng dụng đang dùng khác dấu của ứng dụng chạy sau đúng như Cinnamon vẽ (kiểu thanh và kệ: viên 16 × 3 px màu dấu, viên 6 × 3 px màu chữ phụ). Trỏ vào ứng dụng: dấu vẫn ở đó | tự động (`tests/test_xfce.py`: hình, cỡ, màu, chỗ trong CSS) và mắt (`tools/qa/vm/apps.sh open`, cắt dưới hai ứng dụng, phóng 4 lần) |
 
 ## M. Menu Start
 

@@ -85,6 +85,22 @@
   border-radius: @{ min(APPS_R, TILE_H // 2) + max(0, (gap - 12) // 2) }@px / @{ min(APPS_R, TILE_H // 2) + TILE_TOP }@px @{ min(APPS_R, TILE_H // 2) + TILE_TOP }@px @{ min(APPS_R, TILE_H // 2) + TILE_BOTTOM }@px @{ min(APPS_R, TILE_H // 2) + TILE_BOTTOM }@px;
 }
 /*@end@*/
+/*@if MARKS and position != 'top'@*/
+/* The marks under running apps as Cinnamon's, right under the tile (engine.xfce_css_marks, acceptance B26). */
+#docklike-plugin button.open_group,
+#docklike-plugin button.active_group {
+  background-image: url("file://@MARK_OPEN@"), none;
+  background-size: @MARK_OPEN_W@px @MARK_H@px, auto;
+  background-origin: border-box, padding-box;
+  background-clip: border-box, padding-box;
+  background-position: center @{ TILE_TOP + TILE_H + 3 - MARK_H }@px, center;
+  background-repeat: no-repeat;
+}
+#docklike-plugin button.active_group {
+  background-image: url("file://@MARK_ACTIVE@"), none;
+  background-size: @MARK_ACTIVE_W@px @MARK_H@px, auto;
+}
+/*@end@*/
 /*@if START_WITH_APPS and position != 'top' and not STRIP@*/
 /* The Start button beside the apps lit as an app's tile, as on Cinnamon (blocks/style.css). The plugin's own CSS
    draws a round patch on the button, over the theme: ~/.config/gtk-3.0/gtk.css takes it off (taskbar/blocks/gtk.css),

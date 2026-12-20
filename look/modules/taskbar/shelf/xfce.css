@@ -142,6 +142,22 @@
   border-radius: @{ min(APPS_R, TILE_H // 2) + max(0, (gap - 12) // 2) }@px / @{ min(APPS_R, TILE_H // 2) + TILE_TOP }@px @{ min(APPS_R, TILE_H // 2) + TILE_TOP }@px @{ min(APPS_R, TILE_H // 2) + TILE_BOTTOM }@px @{ min(APPS_R, TILE_H // 2) + TILE_BOTTOM }@px;
 }
 /*@end@*/
+/*@if MARKS and style == 'shelf' and position != 'top'@*/
+/* The marks under running apps as Cinnamon's, right under the tile (engine.xfce_css_marks, acceptance B26). */
+#docklike-plugin button.open_group,
+#docklike-plugin button.active_group {
+  background-image: url("file://@MARK_OPEN@"), none;
+  background-size: @MARK_OPEN_W@px @MARK_H@px, auto;
+  background-origin: border-box, padding-box;
+  background-clip: border-box, padding-box;
+  background-position: center @{ TILE_TOP + TILE_H + 3 - MARK_H }@px, center;
+  background-repeat: no-repeat;
+}
+#docklike-plugin button.active_group {
+  background-image: url("file://@MARK_ACTIVE@"), none;
+  background-size: @MARK_ACTIVE_W@px @MARK_H@px, auto;
+}
+/*@end@*/
 
 /* The right side on the one bar: tray icons and Feedback & Help light a 32 px round patch; the date and the status
    are pills. "3 đảo" keeps the island pieces of panel-islands.css there (its right island ends round). */

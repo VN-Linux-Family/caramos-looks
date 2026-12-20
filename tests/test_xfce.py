@@ -448,7 +448,8 @@ def test_a_windows_bar_on_xfce_is_one_panel_written_with_one_restart(xf, monkeyp
     assert (xf.value("xfce4-panel", "/plugins/plugin-100"), xf.value("xfce4-panel", "/plugins/plugin-100/expand")) == (
         "separator", "true")
     rc = xfce.read_rc(xfce.DOCKLIKE)
-    assert (rc["iconSize"], rc["indicatorStyle"], rc["showPreviews"]) == ("24", "2", "false")
+    # no marks of docklike's own: the bar's CSS draws Cinnamon's (acceptance B26)
+    assert (rc["iconSize"], rc["indicatorStyle"], rc["showPreviews"]) == ("24", "5", "false")
     xf.restarts.clear()
     xfce.apply(look, orig)  # the same look again: the running panel takes it
     assert xf.restarts == []
@@ -1064,8 +1065,9 @@ def test_windows_move_out_from_under_a_new_top_or_left_bar(xf, monkeypatch):
 
 def test_shelf_on_xfce_is_one_bar_or_three_islands():
     """The shelf on Xfce: "Kệ liền" is one panel along the bottom, the theme layer paints it; "3 đảo" is CaramOS's
-    three panels with the islands imported (the shelf's CSS gives them the new colours). docklike marks the focused
-    app with a short orange bar and the others with a dot."""
+    three panels with the islands imported (the shelf's CSS gives them the new colours). The marks under running
+    apps: Cinnamon's on "Kệ liền", drawn by the shelf's CSS; on the islands docklike's, a short orange bar under the
+    focused app and a dot under the others."""
     p = engine.load_preset("win-light")
     for style in ("shelf", "islands"):
         for v in ("light", "dark"):
@@ -1088,8 +1090,10 @@ def test_shelf_on_xfce_is_one_bar_or_three_islands():
                 assert all(q["fill"][3] == 0 for q in panels)
                 assert look["islands"] == v and "@define-color caramos_island " in css
             assert 15 not in [i for q in panels for i in q["plugins"]]  # no Show desktop
+            # "Kệ liền": Cinnamon's marks, drawn by the shelf's CSS (acceptance B26); the islands: docklike's
             assert (look["dock"]["indicator"], look["dock"]["inactive_indicator"], look["dock"]["color"]) == (
-                "pill", "dot", "#f9a825")
+                ("none", "none") if style == "shelf" else ("pill", "dot")) + ("#f9a825",)
+            assert ("#docklike-plugin button.open_group,\n" in css) is (style == "shelf")
     rc = xfce.docklike_values({"icon": 32, "indicator": "pill", "inactive_indicator": "dot", "color": "#f9a825"})
     assert (rc["indicatorStyle"], rc["inactiveIndicatorStyle"], rc["indicatorColor"]) == ("2", "1", "rgb(249,168,37)")
 
@@ -1388,6 +1392,84 @@ def test_a_fitted_dock_keeps_its_shelf(monkeypatch):
     assert f"margin-right: -84px;" not in css
     monkeypatch.setattr(xfce, "screen_width", lambda: None)  # no screen known: the panel as the look says
     assert "margin-right: -84px;" in engine.compose_xfce(MODS, sel, "light")
+
+
+def cinnamon_mark(sel, variant, picture):
+    """The mark under a running app in Cinnamon's drawing of an app (taskbar/blocks/<picture>.svg.in): its element,
+    the last one (after the tile and the plate)."""
+    m = MODS["taskbar"]["blocks"]
+    lay = [lay for _s, b, _o, lay in engine.bars(MODS, sel) if b["slot"] == "taskbar"][0]
+    palette = MODS["windows"][sel["windows"]["use"]]["palette"][variant]
+    vars_ = engine.by_variant(m["vars"], variant)
+    env = {**palette, **vars_, "VARIANT": variant, **sel["taskbar"],
+           **engine.blocks_env(sel["taskbar"], lay, palette, vars_, variant)}
+    return engine.render((m["dir"] / f"{picture}.svg.in").read_text(encoding="utf-8"), env, picture)
+
+
+def mark_shape(svg):
+    """A mark's shape, size and colour, wherever it is drawn: (width, height, corner, radius, colour) of its rect or
+    circle, the box of its path."""
+    a = dict(re.findall(r'(\w+)="([^"]*)"', re.findall(r"<(?:rect|circle|path)[^>]*>", svg)[-1]))
+    if "d" in a:
+        nums = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", a["d"])]
+        return "path", max(nums[0::2]) - min(nums[0::2]), max(nums[1::2]) - min(nums[1::2]), a["fill"]
+    return tuple(a.get(k) for k in ("width", "height", "rx", "r", "fill"))
+
+
+def xfce_marks_of(css):
+    """The marks under running apps the Xfce CSS draws: (where, the open app's drawing, the app in use's)."""
+    both = css.split("#docklike-plugin button.open_group,\n#docklike-plugin button.active_group {\n")[1].split("}")[0]
+    active = css.split('\n#docklike-plugin button.active_group {\n  background-image: url("file://')[-1].split('"')[0]
+    where = both.split("background-position: ")[1].split(";")[0]
+    return where, pathlib.Path(both.split('url("file://')[1].split('"')[0]).read_text(), pathlib.Path(active).read_text()
+
+
+def test_the_marks_under_running_apps_are_cinnamon_s():
+    """Acceptance B26: the marks under running apps on Xfce are Cinnamon's (taskbar/blocks/h-r.svg, h-f.svg): the same
+    shape, size and colour, as far from the screen's bottom. QA 20/12 with two apps open, docklike drawing its own:
+    the Windows bar's 8 x 3 px for the app in use as for the others, 4 px lower than Cinnamon's 16 x 3 and 6 x 3; a
+    grey and a blue half dot under the Dock's apps beside Cinnamon's black dots; the CaramOS shelf's (the strip's
+    own) 14 and 4 px wide, 3 px higher. The places: measured on Cinnamon, from the Xfce panel's top (the button's)."""
+    where = {"win-light": "41px", "win-dark": "41px", "caramos": "44px", "caramos-dark": "44px",
+             "mac-light": "bottom", "mac-dark": "bottom"}
+    for pid, y in where.items():
+        p = engine.load_preset(pid)
+        for variant in ("light", "dark"):
+            sel = engine.resolve(MODS, p["modules"], variant)
+            css = engine.compose_xfce(MODS, sel, variant)
+            at, opened, active = xfce_marks_of(css)
+            assert at == f"center {y}, center", (pid, variant)
+            sizes = re.findall(r"background-size: (\d+)px (\d+)px, auto;", css)
+            assert sizes == [re.findall(r'<svg [^>]*width="(\d+)" height="(\d+)"', d)[0] for d in (opened, active)]
+            assert mark_shape(opened) == mark_shape(cinnamon_mark(sel, variant, "h-r")), (pid, variant)
+            assert mark_shape(active) == mark_shape(cinnamon_mark(sel, variant, "h-f")), (pid, variant)
+            look = engine.xfce_look(MODS, sel, variant, {}, css)
+            assert look["dock"]["indicator"] == look["dock"]["inactive_indicator"] == "none", (pid, variant)
+            assert "background-size: 14px 3px;" not in css  # not the strip's own as well (xfce_dock_marks)
+
+    def bar(pid="win-light", **opts):
+        p = engine.load_preset(pid)
+        sel = engine.resolve(MODS, {**p["modules"], "taskbar": {**p["modules"]["taskbar"], **opts}}, "light")
+        return sel, engine.compose_xfce(MODS, sel, "light")
+
+    for mark in ("dot", "arrow"):  # "Dấu ứng dụng đang mở"
+        sel, css = bar(apps_indicator=mark)
+        at, opened, active = xfce_marks_of(css)
+        assert at == ("center 39px, center" if mark == "dot" else "center 40px, center"), mark  # ends where the pill's
+        assert mark_shape(opened) == mark_shape(cinnamon_mark(sel, "light", "h-r")), mark
+        assert mark_shape(active) == mark_shape(cinnamon_mark(sel, "light", "h-f")), mark
+    sel, css = bar(apps_indicator="none")
+    assert "button.open_group,\n" not in css and engine.xfce_look(MODS, sel, "light", {}, css)["dock"]["indicator"] == "none"
+    sel, css = bar(apps_mark_color="#3fae6a")
+    assert 'fill="#3fae6a"' in xfce_marks_of(css)[2] and mark_shape(xfce_marks_of(css)[2]) == mark_shape(
+        cinnamon_mark(sel, "light", "h-f"))
+    # The CaramOS shelf on the screen's edge: its marks 4 px higher with the 4 px under it gone
+    assert xfce_marks_of(bar("caramos", float=0)[1])[0] == "center 40px, center"
+    # Floating: Xfce's panel is the bar and float px above and below it, the marks that much further down
+    sel, css = bar(float=8, bar_radius=12)
+    assert xfce_marks_of(css)[0] == "center 49px, center"
+    assert "background-size: 14px 3px;" not in css
+    assert engine.xfce_look(MODS, sel, "light", {}, css)["dock"]["indicator"] == "none"
 
 
 def test_the_clock_comes_to_xfce_with_the_plugin(xf):
@@ -2265,7 +2347,8 @@ def test_a_floating_bar_is_a_picture_xfce4_panel_paints(xf, monkeypatch):
     assert [p["plugins"] for p in floating["panels"] if p.get("struts") is False] == [[1, 2]]
     assert "#docklike-plugin button.active_group {\n  background-image: url(" in css  # its marks, inside the strip
     assert floating["dock"]["indicator"] == floating["dock"]["inactive_indicator"] == "none"
-    assert plain["dock"]["indicator"] != "none"
+    assert plain["dock"]["indicator"] == "none"  # the bar's CSS draws the marks, as on Cinnamon (B26)
+    assert "background-size: 14px 3px;" not in css  # and not the strip's own
     assert "#XfcePanelWindowWrapper {" not in css.split("taskbar: bar")[1].split("/* =====")[0]
     assert look("taskbar", bar_glass="soft")["strips"]  # "Nhấn góc" alone: the strip at the screen's edges
     engine.PLUGIN_FEATURES.write_text("today-1\n")  # "Hôm nay" first, at the bar's start; Whisker in the middle panel
@@ -2275,7 +2358,8 @@ def test_a_floating_bar_is_a_picture_xfce4_panel_paints(xf, monkeypatch):
 
     monkeypatch.setattr(xfce, "compositing", lambda: False)  # no see-through edges: the bar as without the options
     flat = look("taskbar", float=8, bar_radius=12)
-    assert not flat["strips"] and "#docklike-2 > *" not in flat["css"] and flat["dock"]["indicator"] != "none"
+    assert not flat["strips"] and "#docklike-2 > *" not in flat["css"] and flat["dock"]["indicator"] == "none"
+    assert "#docklike-plugin button.open_group,\n" in flat["css"]
     monkeypatch.setattr(xfce, "compositing", lambda: True)
 
     xfce.write_panels(floating["panels"], floating["dock"])

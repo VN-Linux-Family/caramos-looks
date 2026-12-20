@@ -53,6 +53,22 @@
 #docklike-plugin button.active_group:hover {
   background-color: @{ 'transparent' if active_color == 'auto' else rgba(active_color, 0.7) }@;
 }
+/*@if MARKS@*/
+/* The marks under running apps as Cinnamon's, at the bottom of the button, where Cinnamon's app ends (engine.xfce_css_marks, acceptance B26). */
+#docklike-plugin button.open_group,
+#docklike-plugin button.active_group {
+  background-image: url("file://@MARK_OPEN@"), none;
+  background-size: @MARK_OPEN_W@px @MARK_H@px, auto;
+  background-origin: border-box, padding-box;
+  background-clip: border-box, padding-box;
+  background-position: center bottom, center;
+  background-repeat: no-repeat;
+}
+#docklike-plugin button.active_group {
+  background-image: url("file://@MARK_ACTIVE@"), none;
+  background-size: @MARK_ACTIVE_W@px @MARK_H@px, auto;
+}
+/*@end@*/
 /*@if HAS_HELP@*/
 
 /* With no top bar the tray, the Control Center with its clock and Feedback & Help come down to a corner of the dock's
