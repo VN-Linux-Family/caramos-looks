@@ -825,6 +825,35 @@ function blankDisable() {
     for (const actor of blankActors()) actor.opacity = 255;
 }
 
+// The same loop on a tray icon that never changes (flameshot's, VM 21/12): at some places on the bar the stage's
+// projection draws it 15.9999 px wide, Muffin takes that as scaled and wants mipmaps. Tray icons, like every
+// override-redirect window (menus, tooltips), are only drawn at their own size: their textures make none.
+let noMipId = 0;
+
+function noMip(actor, on = false) {
+    const texture = actor && actor.get_texture && actor.get_texture();
+    if (texture) texture.set_create_mipmaps(on);
+}
+
+function noMipWindow(w) {
+    if (!w.is_override_redirect()) return;
+    if (w.get_compositor_private()) noMip(w.get_compositor_private());
+    else GLib.idle_add(GLib.PRIORITY_DEFAULT, () => { noMip(w.get_compositor_private()); return GLib.SOURCE_REMOVE; });
+}
+
+function noMipEnable() {
+    if (noMipId) return;
+    noMipId = global.display.connect('window-created', (d, w) => noMipWindow(w));
+    global.get_window_actors().forEach(a => noMipWindow(a.get_meta_window()));
+}
+
+function noMipDisable() {
+    if (!noMipId) return;
+    global.display.disconnect(noMipId);
+    noMipId = 0;
+    global.get_window_actors().forEach(a => { if (a.get_meta_window().is_override_redirect()) noMip(a, true); });
+}
+
 function enable() {
     GLib.mkdir_with_parents(DIR, 0o755);
     monitor = Gio.File.new_for_path(SOURCE).monitor_file(Gio.FileMonitorFlags.NONE, null);
@@ -855,9 +884,11 @@ function enable() {
     sweepEnable();
     tipEnable();
     blankEnable();
+    noMipEnable();
 }
 
 function disable() {
+    noMipDisable();
     blankDisable();
     trayUncap();
     sweepDisable();
