@@ -2737,3 +2737,23 @@ def test_the_unity_launcher_is_drawn_as_on_cinnamon():
         assert "-gtk-icon-transform: scale(1);" in css  # the khế 48 px, as the apps
         dock = engine.xfce_marks(MODS["taskbar"]["unity"], {})
         assert dock == {"indicator": "none", "inactive_indicator": "none"}  # the arrows are in the drawings
+
+
+def test_the_calendars_today_is_the_looks_accent_on_both_editions():
+    """Lead's re-check (20/12, docs/acceptance.md C5 "hôm nay tô màu nhấn"): today in the calendar was a faint grey
+    square on Cinnamon in Unity (Cinnamon-Delight has no filled today) and the Control Center's own accent on Xfce
+    (#f59f22 in Unity, #3584e4 in Windows), each look's theme on Cinnamon. Both editions: the look's accent, the
+    look's text on it; the Control Center's "Màu nhấn" colours the rest of its card."""
+    for preset in ("caramos", "caramos-dark", "unity-light", "unity-dark", "win-light", "win-dark", "mac-light",
+                   "hypr-dark"):
+        sel = engine.resolve(MODS, json.loads((LOOK / "presets" / f"{preset}.json").read_text())["modules"], "light")
+        variant = "dark" if preset.endswith("dark") else "light"
+        css = engine.compose(MODS, sel, variant)[0]
+        xfce = engine.compose(MODS, sel, variant)[1]  # the user's gtk.css: over the plugin's own CSS
+        accent = css.split(".calendar-today", 1)[1].split("background-color: ", 1)[1].split(";", 1)[0]
+        text = css.split(".calendar-today", 1)[1].split("}", 1)[0].split(" color: ", 1)[1].split(";", 1)[0]
+        assert accent.startswith("#") and text.startswith("#"), preset
+        day = xfce.split(".caramos-cc-cal-today,\n.caramos-cc-cal-today:hover {", 1)[1].split("}", 1)[0]
+        assert f"background-color: {accent};" in day, preset
+        words = xfce.split(".caramos-cc-cal-today .caramos-cc-cal-day-lunar {", 1)[1].split("}", 1)[0]
+        assert f"color: {text};" in words, preset

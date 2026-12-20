@@ -1,0 +1,10 @@
+/* Xfce's calendar (in the Control Center's card): today with the look's accent, as on Cinnamon (style.css). In the
+   user's gtk.css: the plugin's own CSS ranks over a theme's. The Control Center's "Màu nhấn" colours the rest. */
+.caramos-cc-cal-today,
+.caramos-cc-cal-today:hover {
+  background-color: @ACCENT@;
+}
+.caramos-cc-cal-today .caramos-cc-cal-day-number,
+.caramos-cc-cal-today .caramos-cc-cal-day-lunar {
+  color: @ONACCENT@;
+}

@@ -1,0 +1,10 @@
+/* The calendar's today (docs/acceptance.md, C5): filled with the look's accent, as on Xfce (xfce.css). Each look's
+   Cinnamon theme drew its own: Cinnamon-Delight (Unity) a faint grey square. */
+.calendar-today,
+.calendar-today:hover,
+.calendar-today:focus,
+.calendar-today:active,
+.calendar-today:selected {
+  background-color: @ACCENT@;
+  color: @ONACCENT@;
+}
