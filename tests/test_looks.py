@@ -8732,3 +8732,17 @@ def test_the_empty_desktop_window_is_not_painted_for_ever():
     assert "blankEnable();" in enable and "blankDisable();" in disable
     assert "for (const actor of blankActors()) actor.opacity = empty ? 0 : 255;" in js
     assert "for (const actor of blankActors()) actor.opacity = 255;" in js and ".hide()" not in js[js.index("function blankActors"):]
+
+
+def test_tray_icons_make_no_mipmaps():
+    """A tray icon that never changes (flameshot's) kept Muffin repainting it 5 times a second where the stage drew it
+    15.9999 px wide (VM 21/12): the textures of override-redirect windows (tray icons, menus, tooltips) make no
+    mipmaps, for the windows there when the extension starts and every new one; turned off, they make them again."""
+    js = (LOOK / "extension" / engine.EXT_UUID / "extension.js").read_text(encoding="utf-8")
+    assert "if (texture) texture.set_create_mipmaps(on);" in js
+    assert "noMipId = global.display.connect('window-created', (d, w) => noMipWindow(w));" in js
+    assert "if (!w.is_override_redirect()) return;" in js
+    enable = js[js.index("function enable()"):js.index("function disable()")]
+    disable = js[js.index("function disable()"):]
+    assert "noMipEnable();" in enable and "noMipDisable();" in disable
+    assert "if (a.get_meta_window().is_override_redirect()) noMip(a, true);" in js
