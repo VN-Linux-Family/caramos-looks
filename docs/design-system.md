@@ -233,7 +233,9 @@ menu Start không:
 
 - Control Center kiểu nhanh (`QSURFACE`, 94 %);
 - menu và bảng bật lên của kiểu CaramOS (`MENUBG` của `windows/chromeos`, 94 %): menu chuột phải, lịch, menu applet;
-- Control Center kiểu Windows (`CCBG`, 99 %).
+- Control Center kiểu Windows (`CCBG`, 99 %);
+- menu và bảng bật lên của kiểu Unity (Cinnamon-Delight, 93 %, tối 94 %): menu chuột phải, lịch, Control Center;
+  trên Xfce thẻ Control Center của kiểu này (`control-center/caramos/gtk.css`) lấy đúng màu đó.
 
 Trước khi có quyết định, M7 (`docs/acceptance.md`) ghi những bảng này vào báo cáo của kiểu CaramOS.
 
@@ -257,7 +259,7 @@ Mỗi dòng: thành phần, Cinnamon vẽ bằng gì, Xfce vẽ bằng gì, toke
 | Hiện màn hình nền | applet dải mảnh sát mép phải | `caramos-show-desktop` (15), `bar/xfce.css` | dải mảnh, vạch bên trái, sáng khi trỏ |
 | Menu Start | Cinnamenu (`start-menu/launcher`, `win11`, `launchpad`, `cinnamenu`) | bảng của `caramos-launcher` (thuộc tính `LAUNCHER_PROPS` trong `xfce.py`); Whisker cho cổ điển | khung: Windows bo 8, CaramOS bo 24, macOS bo 16; nền: kính hình nền (mục 4) hay đặc |
 | Control Center, trang thứ hai | applet + `control-center/<id>/style.css` | plugin 5 + `gtk.css` của module | Windows: khung bo 8, ô bo 6, cao 46 |
-| Lịch (bấm đồng hồ) | applet lịch (bản sao `apply.CAL_APPLET`) + `clock/clock/style.css`; bo góc: `control-center/<id>/style.css` | trang lịch trong thẻ Control Center (plugin 5, bề ngang từ `style.css` của plugin) + `clock/clock/gtk.css` | rộng 260 px; ô ngày 28 × 37 tròn, cách 2 px (cột 32, hàng 41); thứ trong tuần 24 px dưới hàng tháng, tuần đầu 35 px dưới thứ; ngày thường màu phụ, cuối tuần màu chữ đậm, tháng khác 32 %; hôm nay màu nhấn; ngày âm, mùng 1 và rằm màu cam; "Cài đặt Ngày và Giờ" không vạch, 51 px dưới tuần cuối, cao 38, chữ cách mép 19, khi trỏ như dòng menu (`SOFT_HOVER`: 10 px, `GLOW`); bo góc như khung Control Center của kiểu (CaramOS, Hyprland 24; Windows 8) |
+| Lịch (bấm đồng hồ) | applet lịch (bản sao `apply.CAL_APPLET`) + `clock/clock/style.css`; bo góc: `control-center/<id>/style.css` | trang lịch trong thẻ Control Center (plugin 5, bề ngang từ `style.css` của plugin) + `clock/clock/gtk.css` | rộng 260 px; ô ngày 28 × 37 tròn, cách 2 px (cột 32, hàng 41); thứ trong tuần 24 px dưới hàng tháng, tuần đầu 35 px dưới thứ; ngày thường màu phụ, cuối tuần màu chữ đậm, tháng khác 32 %; hôm nay màu nhấn; ngày âm, mùng 1 và rằm màu cam; "Cài đặt Ngày và Giờ" không vạch, 51 px dưới tuần cuối, cao 38, chữ cách mép 19, khi trỏ như dòng menu (`SOFT_HOVER`: 10 px, `GLOW`); bo góc như khung Control Center của kiểu (CaramOS, Hyprland 24; Windows 8), ở macOS và Unity như khung menu của kiểu (12; Xfce: thẻ Control Center màu và bo như khung đó, `control-center/tahoe`, `control-center/caramos`); mọi kiểu dùng khoảng cách của theme gốc caramos-light (`.calendar` 6 × 12, hộp tháng cách 6, ô ngày 28 × 28, thứ trong tuần 1em, nhãn tháng 2 px, đầu lịch cách 6) |
 | Thông báo hiện lên | `notifications` của Cinnamon | xfce4-notifyd | góc theo kiểu |
 | Thanh tiêu đề cửa sổ | theme Muffin của theme cửa sổ | theme xfwm4 của theme cửa sổ | chữ mục 2 |
 | Chữ trên màn hình nền | Nemo desktop | xfdesktop | chữ trắng có bóng |

@@ -2826,3 +2826,41 @@ def test_the_calendar_is_laid_out_alike_on_both_editions():
         sel = engine.resolve(MODS, json.loads((LOOK / "presets" / f"{preset}.json").read_text())["modules"], "light")
         css = engine.compose(MODS, sel, "light")[0]
         assert "border-radius: 24px;" in rule(css, ".menu.calendar-background .popup-menu-content {"), preset
+
+
+def test_the_calendar_of_the_macos_and_unity_looks_is_alike_on_both_editions():
+    """Lead's re-check, round 2 (20/12): in the macOS look Cinnamon's calendar was 296 px wide (the theme's .calendar
+    padding 1.75em and its menu's 6 px) with a line over "Cài đặt Ngày và Giờ" (the theme draws it as the separator's
+    border), in the Unity look 269 px (Cinnamon-Delight's .calendar-main-box margin .8em) with thin arrows. On Xfce the
+    calendar is a page of the Control Center's card, the plugin's grey card 28 px round in both looks. The same months
+    now: the reference theme's spacing in every look (caramos-light: main box 0 6px, calendar 6px 12px), the separator
+    with no border, and on Xfce the card as the look's menu on Cinnamon (macOS: #f5f5f5, 12 px round, a 1 px edge;
+    Unity: Cinnamon-Delight's lilac menu, 12 px round)."""
+    for preset in ("caramos", "win-light", "mac-light", "mac-dark", "unity-light", "unity-dark"):
+        sel = engine.resolve(MODS, json.loads((LOOK / "presets" / f"{preset}.json").read_text())["modules"], "light")
+        variant = "dark" if preset.endswith("dark") else "light"
+        css, xfce = engine.compose(MODS, sel, variant)[:2]
+        assert "margin: 0 6px;" in rule(css, ".calendar-main-box {"), preset
+        assert "padding: 6px 12px;" in rule(css, ".calendar {"), preset
+        assert "border: none;" in rule(css, ".calendar-background .popup-separator-menu-item {"), preset
+        day = rule(css, ".calendar-day-base {")
+        assert "width: 28px;" in day and "height: 28px;" in day, preset  # Cinnamon-Delight: 2.2em
+        heading = rule(css, ".calendar-day-heading {")
+        assert "font-size: 1em;" in heading and "margin" not in heading, preset  # Cinnamon-Delight: 1.05em; the gap:
+        # .calendar-day-base's margin (2 px) since #328, every theme's 1em off; a 1em here put the days 11 px lower.
+        assert "padding: 2px;" in rule(css, ".calendar-month-label {"), preset  # Cinnamon-Delight: 8px 0
+        assert "margin: 6px 0;" in rule(css, ".calendar-today-home-button-enabled {"), preset
+        if preset.startswith("mac"):
+            # The theme's frame is the menu's border-image, its edge on the content's: 1 px in, as the other looks.
+            content = rule(css, ".menu.calendar-background .popup-menu-content {")
+            assert "padding-left: 1px;" in content and "padding-right: 1px;" in content, preset
+            card = rule(xfce, ".dark .caramos-cc-card {")
+            assert "border-radius: 12px;" in card, preset
+            assert ("#f5f5f5" if variant == "light" else "background-color:") in card, preset
+        if preset.startswith("unity"):
+            content = rule(css, ".menu.calendar-background .popup-menu-content {")
+            assert "padding-top: 7px;" in content and "padding-bottom: 6px;" in content, preset
+            card = rule(xfce, ".dark .caramos-cc-card {")
+            assert "border-radius: 12px;" in card and "border: 1px solid" in card, preset
+            back = rule(css, ".calendar-change-month-back {")
+            assert 'url("file://' in back and "arrow-left.svg" in back, preset
