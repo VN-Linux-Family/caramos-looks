@@ -740,6 +740,38 @@ NEMO_KEYS = (("org.nemo.window-state", "start-with-status-bar"), ("org.nemo.pref
              ("org.nemo.preferences", "show-edit-icon-toolbar"))
 
 
+# An icon pack inherits hicolor before Tela-circle (tools/packs.py INHERITS). Xfce's own packages (xfce4-pulseaudio-plugin,
+# xfce4-power-manager, xfce4-notifyd) put microphone, volume, battery and notification symbols in hicolor, Cinnamon's
+# packages do not: under a pack without its own, Cinnamon showed Tela's and Xfce theirs (the macOS look's Control
+# Center, 21/12). The account's hicolor (looked through before the system's) gets Tela's for those names.
+SYSTEM_HICOLOR = pathlib.Path("/usr/share/icons/hicolor")
+TELA = pathlib.Path("/usr/share/icons/Tela-circle-light")
+USER_HICOLOR = HOME / ".local/share/icons/hicolor"
+
+
+def status_icons_like_cinnamon(icons):
+    """Under a CaramOS pack (caramos-*): a link in the account's hicolor to Tela's symbol for each status symbol both
+    the system's hicolor and Tela draw, in the same folder; under any other set, those links go."""
+    want = {}
+    if (icons or "").startswith("caramos-"):
+        for f in SYSTEM_HICOLOR.glob("*/status/*-symbolic.*"):
+            name = f.name.rsplit(".", 1)[0]
+            tela = TELA / "symbolic" / "status" / f"{name}.svg"
+            if tela.is_file():
+                want[USER_HICOLOR / f.parent.relative_to(SYSTEM_HICOLOR) / f"{name}.svg"] = tela
+    for link in USER_HICOLOR.glob("*/status/*-symbolic.svg"):
+        if link.is_symlink() and link not in want and str(os.readlink(link)).startswith(str(TELA) + "/"):
+            link.unlink()
+    for link, tela in want.items():
+        if link.is_symlink() and os.readlink(link) == str(tela):
+            continue
+        if link.exists() and not link.is_symlink():
+            continue  # a file of the account's own
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.unlink(missing_ok=True)
+        link.symlink_to(tela)
+
+
 def apply(look, orig):
     """Write a look made by engine.xfce_look() (or caramos_look()) into the running Xfce session."""
     current = get("xsettings", "/Net/ThemeName")
@@ -756,6 +788,7 @@ def apply(look, orig):
             put("xsettings", prop, "string", look[key])
         else:
             reset("xsettings", prop)
+    status_icons_like_cinnamon(look.get("icons"))
     if look.get("cursor-size"):
         put("xsettings", "/Gtk/CursorThemeSize", "int", look["cursor-size"])
     # A theme without frames of its own gets CaramOS's of the same half: not those of the look before (macOS buttons

@@ -118,6 +118,9 @@ def xf(tmp_path, monkeypatch):
     monkeypatch.setattr(xfce, "DOCKLIKE", tmp_path / "panel" / "docklike-2.rc")
     monkeypatch.setattr(engine, "XFCE_TRASH_FILE", tmp_path / "applications" / "caramos-trash-xfce.desktop")
     monkeypatch.setattr(xfce, "DOCKLIKE_DEFAULTS", tmp_path / "xdg" / "docklike.rc")
+    monkeypatch.setattr(xfce, "SYSTEM_HICOLOR", tmp_path / "usr-icons" / "hicolor")
+    monkeypatch.setattr(xfce, "TELA", tmp_path / "usr-icons" / "Tela-circle-light")
+    monkeypatch.setattr(xfce, "USER_HICOLOR", tmp_path / "icons" / "hicolor")
     (tmp_path / "xdg").mkdir()
     (tmp_path / "xdg" / "docklike.rc").write_text(DOCKLIKE_RC)
     plugins = tmp_path / "plugins"
@@ -3165,3 +3168,37 @@ def test_the_top_bars_left_patches_stand_2_px_apart_on_cinnamon():
         sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
         css = engine.compose(MODS, sel, "light", build=False)[0]
         assert re.search(r"\.panel-top #panelLeft \{\s*spacing: 0;", css), pid  # the theme's is on the id
+
+
+def test_the_status_icons_xfces_packages_put_in_hicolor_give_way_to_caramos_own_under_a_pack(xf):
+    """An icon pack inherits hicolor before Tela-circle (tools/packs.py INHERITS). Cinnamon's hicolor has no microphone,
+    battery or volume symbols, so a pack without its own shows Tela's; xfce4-pulseaudio-plugin, xfce4-power-manager
+    and xfce4-notifyd put theirs in hicolor, and Xfce showed those instead (the macOS look's Control Center, 21/12).
+    Under a CaramOS pack the account's hicolor has Tela's for those names, as Cinnamon shows; gone under any other set."""
+    sys_h, tela, user = xfce.SYSTEM_HICOLOR, xfce.TELA, xfce.USER_HICOLOR
+    for rel in ("scalable/status/microphone-sensitivity-high-symbolic.svg", "16x16/status/battery-good-symbolic.png",
+                "scalable/status/blueman-symbolic.svg"):  # Tela has no blueman: hicolor's stays
+        (sys_h / rel).parent.mkdir(parents=True, exist_ok=True)
+        (sys_h / rel).write_text("xfce")
+    for name in ("microphone-sensitivity-high-symbolic", "battery-good-symbolic", "audio-volume-high-symbolic"):
+        (tela / "symbolic" / "status").mkdir(parents=True, exist_ok=True)
+        (tela / "symbolic" / "status" / f"{name}.svg").write_text("tela")
+    (user / "scalable" / "status").mkdir(parents=True)
+    bolt = user / "scalable" / "status" / "caramos-cc-bolt-symbolic.svg"  # the account's own: never touched
+    bolt.write_text("bolt")
+    own = user / "scalable" / "status" / "audio-volume-muted-symbolic.svg"  # one the account drew itself
+    (sys_h / "scalable" / "status" / own.name).write_text("xfce")
+    (tela / "symbolic" / "status" / own.name).write_text("tela")
+    own.write_text("mine")
+    xfce.status_icons_like_cinnamon("caramos-mactahoe-light")
+    assert own.read_text() == "mine" and not own.is_symlink()
+    mic = user / "scalable" / "status" / "microphone-sensitivity-high-symbolic.svg"
+    bat = user / "16x16" / "status" / "battery-good-symbolic.svg"
+    assert mic.read_text() == "tela" and bat.read_text() == "tela"
+    assert not (user / "scalable" / "status" / "audio-volume-high-symbolic.svg").exists()  # not shadowed: Tela's
+    assert not (user / "scalable" / "status" / "blueman-symbolic.svg").exists()
+    xfce.status_icons_like_cinnamon("caramos-mactahoe-light")  # again: the same
+    assert mic.read_text() == "tela"
+    xfce.status_icons_like_cinnamon("Tela-circle-light")  # CaramOS's own set: Tela comes first anyway
+    assert not mic.exists() and not mic.is_symlink() and not bat.is_symlink()
+    assert bolt.read_text() == "bolt"
