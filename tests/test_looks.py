@@ -8748,3 +8748,14 @@ def test_tray_icons_make_no_mipmaps():
     disable = js[js.index("function disable()"):]
     assert "noMipEnable();" in enable and "noMipDisable();" in disable
     assert "if (a.get_meta_window().is_override_redirect()) noMip(a, true);" in js
+
+
+def test_the_app_name_says_desktop_with_no_window_as_on_xfce():
+    """docs/xfce-plugin-spec-appname.md: "Màn hình nền" on the desktop or with no window at all, on both editions. Cinnamon
+    shows no window as focused after logging in or applying a look, where xfwm4 makes the desktop the active window:
+    the top bar of the macOS and Unity looks said "Màn hình nền" on Xfce and nothing on Cinnamon (21/12)."""
+    applet = (ROOT / "applets" / "caramos-appname@caramos" / "applet.js").read_text(encoding="utf-8")
+    update = applet[applet.index("    _update() {"):]
+    update = update[:update.index("\n    }\n")]
+    first = update.index("tr('Màn hình nền', 'Desktop')")
+    assert first < update.index("if (w"), update  # the name before any window is looked at: none says "Màn hình nền"
