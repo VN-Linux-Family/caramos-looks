@@ -2184,6 +2184,8 @@ class Window(Adw.ApplicationWindow):
                     self._ask_keep()
                 elif not self.dirty:
                     self._applied_toast()
+                if XFCE:  # the lock screen is the login screen there: its part needs an admin (greeter.py)
+                    GLib.idle_add(self._greeter_after_apply)
             if self.dirty and code == 0:
                 self._schedule_auto()
             self._sync_buttons()
@@ -2193,6 +2195,55 @@ class Window(Adw.ApplicationWindow):
         # Xfce: a look that moves the bars restarts xfce4-panel (design 7.12): say so before it happens.
         status = tr("Đang áp dụng… Thanh tác vụ sẽ chớp một lần.") if XFCE and big else tr("Đang áp dụng…")
         self._run_engine(["apply"], json.dumps(data, ensure_ascii=False), status, done)
+
+    def _screen_size(self):
+        """(width, height) of the screen this window is on: the message is drawn for it (greeter.layout)."""
+        display = self.get_display()
+        surface = self.get_surface()
+        mon = display.get_monitor_at_surface(surface) if surface else None
+        if mon is None:
+            mons = display.get_monitors()
+            mon = mons.get_item(0) if mons.get_n_items() else None
+        if mon is None:
+            return None
+        g = mon.get_geometry()
+        return g.width * mon.get_scale_factor(), g.height * mon.get_scale_factor()
+
+    def _greeter_after_apply(self):
+        """Xfce: Đồng hồ's lock screen options are slick-greeter's, for every account (owner, 21/12). Asked once per
+        change: the admin password, then engine.py system greeter through pkexec. Nothing asked when the login screen
+        has them already, nor again for the same picks after Hủy."""
+        import greeter
+        size = self._screen_size()
+        want = engine.lock_screen_greeter(self._sel())
+        if size is None or self.applying or self.keep_timer or not greeter.differs(want, size):  # Giữ asks it then
+            return False
+        ask = (want, tuple(size))
+        if ask == getattr(self, "greeter_declined", None):
+            return False
+
+        def done(code, err):
+            if code == 0:
+                self.greeter_declined = None
+                title = tr("Đã đổi màn khoá. Lời nhắn hiện cả ở màn đăng nhập.") if want["message"] else \
+                    tr("Đã đổi màn khoá.")
+                self.toasts.add_toast(Adw.Toast(title=title, timeout=6))
+            elif code in PKEXEC_CANCELLED:
+                self.greeter_declined = ask
+                toast = Adw.Toast(title=tr("Màn khoá chưa đổi: cần mật khẩu quản trị"), button_label=tr("Thử lại"),
+                                  timeout=8)
+                toast.connect("button-clicked", lambda _t: self._greeter_retry())
+                self.toasts.add_toast(toast)
+            else:
+                self._failed(tr("Không đổi được màn khoá"), err)
+
+        self._run_engine([], greeter.request(want, size), tr("Đang đổi màn khoá…"), done,
+                         command=system_command("greeter"))
+        return False
+
+    def _greeter_retry(self):
+        self.greeter_declined = None
+        self._greeter_after_apply()
 
     def _applied_toast(self):
         """Owner (17/12), UX review: "Đã áp dụng" went in a second with nothing to press. It stays a few seconds with
@@ -2691,6 +2742,8 @@ class Window(Adw.ApplicationWindow):
                 self._reload_state()
                 if toast:
                     self.toasts.add_toast(Adw.Toast(title=toast))
+                if XFCE and then is None:
+                    GLib.idle_add(self._greeter_after_apply)
             elif code != engine.NOTHING_TO_UNDO:
                 self._failed(tr("Không quay lại được"), _err)
             if then:
@@ -2724,6 +2777,8 @@ class Window(Adw.ApplicationWindow):
         self._stop_asking()
         engine.PENDING.unlink(missing_ok=True)
         self.toasts.add_toast(Adw.Toast(title=tr("Đã giữ giao diện này")))
+        if XFCE:
+            GLib.idle_add(self._greeter_after_apply)
         self._schedule_auto()  # what was changed while asked
 
     def _go_back(self):

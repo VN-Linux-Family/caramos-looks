@@ -150,7 +150,6 @@
         "en": "Clock on the lock screen"
       },
       "default": "system",
-      "xfce": false,
       "choices": [
         {
           "value": "system",
@@ -208,8 +207,7 @@
       },
       "default": "",
       "max": 80,
-      "empty": true,
-      "xfce": false
+      "empty": true
     }
   ]
 }
