@@ -961,13 +961,22 @@ Mục 2 làm xong (16/12), ở `look/autodark.py`:
 - Tự đổi bằng ô Tối của Control Center thì giữ tới mốc kế tiếp.
 - Chọn Sáng hay Tối, hoặc dùng CaramOS cổ điển, thì xoá timer, file unit và file trạng thái.
 
-Mục 3 làm xong (16/12), chỉ có trên Cinnamon (`"xfce": false`). Ở phần Cửa sổ có thêm hai lựa chọn:
+Mục 3 làm xong (16/12) trên Cinnamon; trên Xfce từ 21/12 (G5, khi plugin có `hot-corner-1`). Ở phần Cửa sổ có thêm
+hai lựa chọn:
 
 - "Góc nóng": Như trong cài đặt, Tắt, Xem mọi cửa sổ, Xem mọi không gian làm việc, Hiện màn hình nền.
 - "Ở góc": góc nào trong bốn góc. Lựa chọn này chỉ dùng được khi Góc nóng có việc.
 
 Lựa chọn được ghi vào `org.cinnamon hotcorner-layout` (`engine.hot_corner_look`, `apply.set_hot_corners`): góc đã chọn
 chạy việc đó khi đưa chuột vào, ba góc còn lại tắt. Bỏ lựa chọn thì thiết lập riêng của tài khoản quay lại.
+
+Xfce (xfwm4 không có góc nóng): chương trình `caramos-hot-corner` của xfce4-caramos-plugin (`hot-corner-1`, từ 2.20.0)
+theo dõi con trỏ và chạy việc khi con trỏ vào đúng điểm ảnh ở góc, một lần cho tới khi con trỏ ra khỏi góc, như
+Cinnamon. "Hiện màn hình nền" ẩn mọi cửa sổ hay hiện lại (`_NET_SHOWING_DESKTOP`). "Xem mọi cửa sổ" và "Xem mọi không
+gian làm việc" mở xfdashboard ở trang cửa sổ, có các không gian làm việc bên cạnh; xfdashboard chỉ chạy khi góc mở nó.
+Looks ghi góc và việc vào `~/.local/share/caramos/look/hot-corner` rồi chạy chương trình (`engine.hot_corner_xfce`,
+`xfce.write_hot_corner`); lần đăng nhập sau `engine.session` chạy lại (`xfce.session_start`). "Mặc định của máy" và
+"Tắt" dừng chương trình: Xfce không có góc nóng riêng để trả lại.
 
 ### 15.4 "Không thanh tiêu đề" (`titlebar` = `off`)
 

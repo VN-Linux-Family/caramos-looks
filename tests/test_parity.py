@@ -26,15 +26,6 @@ OPEN_GAPS = {
     "row X15": "G2",
     # G4: lock screen
     "option clock/clock lock_still": "G4",
-    # G5: hot corners
-    "option windows/caramos hot_corner": "G5",
-    "option windows/caramos hot_corner_place": "G5",
-    "option windows/chromeos hot_corner": "G5",
-    "option windows/chromeos hot_corner_place": "G5",
-    "option windows/fluent hot_corner": "G5",
-    "option windows/fluent hot_corner_place": "G5",
-    "option windows/mactahoe hot_corner": "G5",
-    "option windows/mactahoe hot_corner_place": "G5",
     # G6: the taskbar's options
     "option taskbar/blocks bar_border_color": "G6",
     "option taskbar/blocks bar_glass": "G6",
