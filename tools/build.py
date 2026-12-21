@@ -142,13 +142,14 @@ def build_cc_tahoe():
 
 
 def build_previews():
-    """The cards of "Bạn quen dùng máy nào?" (look/firstrun.py): a screenshot of each look, light and dark, at twice
-    the card's size on a smaller screen (256 x 160; 336 x 210 on Full HD)."""
+    """The cards of "Bạn quen dùng máy nào?" (look/firstrun.py): a screenshot of each look at 1920 x 1080, light and
+    dark, with its Start menu open (macOS: its Control Center), at about twice the card's size on a smaller screen
+    (224 x 126; 336 x 189 on Full HD)."""
     for sub in ("", "xfce"):  # xfce/: the Xfce edition's
         (LOOK / "previews" / sub).mkdir(exist_ok=True)
         for f in sorted((ASSETS / "previews" / sub).glob("*.jpg")):
             im = Image.open(f).convert("RGB")
-            im.thumbnail((512, 320), Image.LANCZOS)
+            im = im.resize((512, 288), Image.LANCZOS)
             im.save(LOOK / "previews" / sub / f.name, quality=84)
 
 
