@@ -630,7 +630,7 @@ def set_desktop(look):
     cinnamon.follow_setting("xfce-desktop-icon-size", str(size[1]) if size else None,
                             lambda: get("xfce4-desktop", "/desktop-icons/icon-size"), icon_size)
 
-    # "Đổi ảnh trong cùng thư mục": xfdesktop goes through the folder of each screen's picture (last-image), every
+    # "Tự đổi sang ảnh khác trong cùng thư mục": xfdesktop goes through the folder of each screen's picture (last-image), every
     # backdrop-cycle-timer minutes (backdrop-cycle-period 1). One mark for each of the three: a timer changed by hand
     # stays, and the slideshow still goes off.
     every = look.get("slideshow")

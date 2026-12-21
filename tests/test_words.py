@@ -49,7 +49,7 @@ def test_english_words(monkeypatch):
     assert words.tr("Áp dụng") == "Apply"
     assert words.tr("Đã lưu {name}").format(name="a.caramos-look") == "Saved a.caramos-look"
     assert words.tr("a word en.json lacks") == "a word en.json lacks"
-    assert words.pick({"vi": "Dải liền", "en": "Solid bar"}) == "Solid bar"
+    assert words.pick({"vi": "Thanh liền", "en": "Solid bar"}) == "Solid bar"
     assert words.pick("CaramOS") == "CaramOS"
     assert words.megabytes(12_345_678) == "12.3"
 
@@ -57,7 +57,7 @@ def test_english_words(monkeypatch):
 def test_vietnamese_words(monkeypatch):
     monkeypatch.setattr(words, "LANG", "vi")
     assert words.tr("Áp dụng") == "Áp dụng"
-    assert words.pick({"vi": "Dải liền", "en": "Solid bar"}) == "Dải liền"
+    assert words.pick({"vi": "Thanh liền", "en": "Solid bar"}) == "Thanh liền"
     assert words.megabytes(12_345_678) == "12,3"
 
 

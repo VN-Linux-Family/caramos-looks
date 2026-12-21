@@ -644,7 +644,7 @@ def test_where_notifications_appear_on_xfce(xf, monkeypatch):
 
 
 def test_slideshow_on_xfce(xf, monkeypatch):
-    """"Đổi ảnh trong cùng thư mục": xfdesktop's backdrop-cycle-* on every screen and workspace (every N minutes),
+    """"Tự đổi sang ảnh khác trong cùng thư mục": xfdesktop's backdrop-cycle-* on every screen and workspace (every N minutes),
     each as it was once nothing is picked."""
     monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
     look, orig = look_for("win-light")
@@ -1090,9 +1090,9 @@ def test_windows_move_out_from_under_a_new_top_or_left_bar(xf, monkeypatch):
 
 
 def test_shelf_on_xfce_is_one_bar_or_three_islands():
-    """The shelf on Xfce: "Kệ liền" is one panel along the bottom, the theme layer paints it; "3 đảo" is CaramOS's
+    """The shelf on Xfce: "Một thanh liền" is one panel along the bottom, the theme layer paints it; "Ba cụm" is CaramOS's
     three panels with the islands imported (the shelf's CSS gives them the new colours). The marks under running
-    apps: Cinnamon's on "Kệ liền", drawn by the shelf's CSS; on the islands docklike's, a short orange bar under the
+    apps: Cinnamon's on "Một thanh liền", drawn by the shelf's CSS; on the islands docklike's, a short orange bar under the
     focused app and a dot under the others."""
     p = engine.load_preset("win-light")
     for style in ("shelf", "islands"):
@@ -1116,7 +1116,7 @@ def test_shelf_on_xfce_is_one_bar_or_three_islands():
                 assert all(q["fill"][3] == 0 for q in panels)
                 assert look["islands"] == v and "@define-color caramos_island " in css
             assert 15 not in [i for q in panels for i in q["plugins"]]  # no Show desktop
-            # "Kệ liền": Cinnamon's marks, drawn by the shelf's CSS (acceptance B26); the islands: docklike's
+            # "Một thanh liền": Cinnamon's marks, drawn by the shelf's CSS (acceptance B26); the islands: docklike's
             assert (look["dock"]["indicator"], look["dock"]["inactive_indicator"], look["dock"]["color"]) == (
                 ("none", "none") if style == "shelf" else ("pill", "dot")) + ("#f9a825",)
             assert ("#docklike-plugin button.open_group,\n" in css) is (style == "shelf")
@@ -1133,13 +1133,13 @@ def test_no_box_behind_the_control_center_on_a_bar_the_layer_paints():
         p = engine.load_preset(preset)
         mods = before_glass(preset, p["modules"])
         if style:
-            mods["taskbar"] = {"use": "shelf", "style": style}  # a look from before the blocks: the shelf's "3 đảo"
+            mods["taskbar"] = {"use": "shelf", "style": style}  # a look from before the blocks: the shelf's "Ba cụm"
         variant = p.get("variant", "light")
         sel = engine.resolve(MODS, mods, variant)
         css = engine.compose_xfce(MODS, sel, variant)
         assert ("Control Center: the colour of its panel" in css) is fill, (preset, style)
         if engine.legacy_sel(MODS, sel, variant)["taskbar"]["use"] == "shelf" and not style:
-            # The shapes on "Kệ liền" are its round pills only ("3 đảo": the islands of panel-islands.css).
+            # The shapes on "Một thanh liền" are its round pills only ("Ba cụm": the islands of panel-islands.css).
             pills = css[css.index("#caramos-cc-indicator > box,"):]
             assert "border-radius: 16px;" in pills.split("}")[0]
 
@@ -1167,7 +1167,7 @@ def test_the_python_control_center_takes_the_shelfs_colour():
         p = engine.load_preset(preset)
         mods = before_glass(preset, p["modules"])
         if style:
-            mods["taskbar"] = {"use": "shelf", "style": style}  # a look from before the blocks: the shelf's "3 đảo"
+            mods["taskbar"] = {"use": "shelf", "style": style}  # a look from before the blocks: the shelf's "Ba cụm"
         variant = p.get("variant", "light")
         sel = engine.resolve(MODS, mods, variant)
         css = engine.compose_xfce(MODS, sel, variant)
@@ -1250,7 +1250,7 @@ def test_a_new_gtk_css_starts_the_panel_again_when_the_look_did_not(monkeypatch,
 def test_a_choice_can_be_cinnamon_only():
     """A choice marked "xfce": false: customize.py does not show it on Xfce (engine.xfce_option) and the engine takes
     the option's default there when a look picked it (engine.xfce_options), as for a whole option so marked. Made for
-    the Thanh trên's "Một dải nổi", which Xfce cannot draw; any module may mark a choice so."""
+    the Thanh trên's "Một thanh nổi", which Xfce cannot draw; any module may mark a choice so."""
     opt = {"key": "style", "type": "choice", "default": "strip",
            "choices": [{"value": "strip"}, {"value": "islands"}, {"value": "floating", "xfce": False}]}
     m = {"options": [opt, {"key": "float", "type": "int", "default": 4, "min": 0, "max": 12}]}
@@ -2250,7 +2250,7 @@ def test_the_start_button_words_show_on_the_shelf_and_the_islands(xf):
 
 
 def test_the_right_side_pills_come_to_xfce_with_status_2(xf):
-    """"Viên ở góc phải" on Xfce once xfce4-caramos-plugin has status-2: the Control Center's "chunks", and the CSS of
+    """"Nền bo tròn ở góc phải" on Xfce once xfce4-caramos-plugin has status-2: the Control Center's "chunks", and the CSS of
     its pills and of the tray's and Feedback & Help's; nothing without status-2."""
     def look(split):
         modules = json.loads(json.dumps(engine.load_preset("win-light")["modules"]))
@@ -2407,7 +2407,7 @@ def test_the_screen_width_is_asked_of_xrandr(monkeypatch):
 
 
 def test_a_floating_bar_is_a_picture_xfce4_panel_paints(xf, monkeypatch):
-    """"Cách mép màn hình", "Nhấn góc" and "Một dải nổi" on Xfce: Cinnamon draws the bar's strip with its drawing cut in
+    """"Cách mép màn hình", "Nhấn góc" and "Một thanh nổi" on Xfce: Cinnamon draws the bar's strip with its drawing cut in
     nine, which xfce4-panel does not draw. xfce4-panel paints a picture under the panel instead (background-style 2):
     the same drawing stretched to the screen's width. The plugins in a window of their own (the tray, the dock, Whisker)
     get the panel's picture from their own left edge: the look's gtk.css takes it away, and its theme layer paints the
@@ -2600,7 +2600,7 @@ def test_the_right_end_lights_as_on_cinnamon_on_xfce():
 
 
 def test_the_right_pills_draw_no_island_round_the_tray_on_xfce():
-    """Owner 19/12 (Hyprland on Xfce): with "Viên ở góc phải" in pills, panel-islands.css's island piece of the tray
+    """Owner 19/12 (Hyprland on Xfce): with "Nền bo tròn ở góc phải" in pills, panel-islands.css's island piece of the tray
     ended square where the pills began; the tray paints nothing round its pills."""
     engine.PLUGIN_FEATURES.write_text("status-2\n")
     css = engine.compose_xfce(MODS, engine.resolve(MODS, engine.load_preset("hypr-dark")["modules"], "dark"), "dark")

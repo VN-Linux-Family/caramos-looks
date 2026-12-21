@@ -1238,7 +1238,7 @@ def test_desktop_icon_size(tmp_path, monkeypatch):
 
 
 def test_slideshow(tmp_path, monkeypatch):
-    """"Đổi ảnh trong cùng thư mục": Cinnamon's slideshow over the folder of the picture set, every N minutes; the
+    """"Tự đổi sang ảnh khác trong cùng thư mục": Cinnamon's slideshow over the folder of the picture set, every N minutes; the
     pictures themselves (no blurred copy); back as it was once off. A picture it moved on to is not "changed by hand"."""
     import apply
     sel = engine.resolve(MODS, active_look("win-light", wallpaper={"slideshow": "60", "blur": "soft"})["modules"],
@@ -2534,7 +2534,7 @@ def test_a_wallpaper_of_one_colour(tmp_path, monkeypatch):
     assert all(engine.solid_colour(v) for v in engine.SOLIDS)
 
 def test_picture_options_grey_out_with_a_colour(tmp_path, monkeypatch):
-    """Owner (17/12): "làm hết, làm kỹ". With "Màu trơn" "Làm mờ ảnh", "Làm tối ảnh", "Đổi ảnh trong cùng thư mục" and
+    """Owner (17/12): "làm hết, làm kỹ". With "Màu trơn" "Làm mờ ảnh", "Làm tối ảnh", "Tự đổi sang ảnh khác trong cùng thư mục" and
     "Cách đặt ảnh" did nothing (or what was not asked for: a centred 64 px picture, the next of the made colours):
     greyed out, "Không dùng khi chọn Ảnh: Màu trơn", and left out of the look, also when set before. A picture in
     dark mode ("Ảnh khi dùng chế độ tối") takes them: then they stay, for that mode."""
@@ -4066,7 +4066,7 @@ def test_shelf_has_no_show_desktop():
     assert not any(o["key"] == "show_desktop" for o in m["options"])
     style = next(o for o in m["options"] if o["key"] == "style")
     assert style["default"] == "shelf" and [c["value"] for c in style["choices"]] == ["shelf", "islands"]
-    assert [c["label"]["vi"] for c in style["choices"]] == ["Kệ liền", "3 đảo"]
+    assert [c["label"]["vi"] for c in style["choices"]] == ["Một thanh liền", "Ba cụm"]
     icon = next(o for o in m["options"] if o["key"] == "icon")
     assert (icon["default"], icon["min"], icon["max"]) == (32, 24, 32)
     for style in ("shelf", "islands"):
@@ -4088,7 +4088,7 @@ def test_shelf_has_no_show_desktop():
 
 
 def test_shelf_islands_on_cinnamon_draw_their_own_islands():
-    """"3 đảo" on Cinnamon: the new colours, so the islands are the shelf's own CSS, not Cinnamon-Delight's."""
+    """"Ba cụm" on Cinnamon: the new colours, so the islands are the shelf's own CSS, not Cinnamon-Delight's."""
     css = engine.compose(MODS, shelf_sel(style="islands"), "light", build=False)[0]
     assert ".panel-bottom .grouped-window-list-box {" in css and ".panel-bottom .panelRight {" in css
     assert "rgba(238, 243, 239, 0.82)" in css
@@ -4097,7 +4097,7 @@ def test_shelf_islands_on_cinnamon_draw_their_own_islands():
 
 
 def test_shelf_islands_on_xfce_keep_the_round_right_island():
-    """"3 đảo" on Xfce: the right island is panel-islands.css's pieces (Feedback & Help ends it round); the shelf's
+    """"Ba cụm" on Xfce: the right island is panel-islands.css's pieces (Feedback & Help ends it round); the shelf's
     round patches and pills for the one bar would square it off and leave Feedback & Help outside it."""
     islands = engine.compose_xfce(MODS, shelf_sel(style="islands"), "light")
     shelf = engine.compose_xfce(MODS, shelf_sel(), "light")
@@ -4130,7 +4130,7 @@ def test_khe_circle_is_orange_on_a_round_plate():
 
 def test_a_changed_drawing_gets_a_new_name(build_dir):
     """Cinnamon keeps a picture it has shown by its file name, even after the file changed: the shelf kept its marks
-    for "Kệ liền" after "3 đảo" (same for a bar's corners, its light and dark accent mark). A module's drawings go to
+    for "Một thanh liền" after "Ba cụm" (same for a bar's corners, its light and dark accent mark). A module's drawings go to
     a folder named after what they hold, so new drawings get a new name; the old folder goes; Xfce uses the same."""
     def assets(sel, v="light"):
         css = engine.compose(MODS, sel, v)[0]
@@ -4747,7 +4747,7 @@ def test_the_sidebar_says_when_a_part_is_not_the_looks():
     win = engine.load_preset("win-light")
     page = _window_logic("win-light", win["modules"])
     sel = page._sel()
-    assert page._part_line("taskbar", sel) == "Dưới · Một dải liền" and not page._part_line("clock", sel).endswith(" (đã chỉnh)")
+    assert page._part_line("taskbar", sel) == "Dưới · Một thanh liền" and not page._part_line("clock", sel).endswith(" (đã chỉnh)")
     page.state["modules"]["taskbar"] = {"use": "bar", "icon": 40}
     page.state["modules"]["today"] = {"use": "none"}
     sel = page._sel()
@@ -5162,7 +5162,7 @@ def test_the_maximised_windows_buttons_may_be_macos_dots():
 
 def test_options_that_apply_only_with_some_values():
     """"applies" (module.json, gap doc 15.1 #5): an option that changes nothing with the part as it is, such as "Bo góc"
-    of the top bar in "Một dải liền", names the option and values it needs; CaramOS Looks greys it out and says so.
+    of the top bar in "Một thanh liền", names the option and values it needs; CaramOS Looks greys it out and says so.
     Each names an option of its part and values that option has."""
     for slot, mid in all_modules():
         opts = {o["key"]: o for o in MODS[slot][mid].get("options", [])}
@@ -5198,7 +5198,7 @@ def test_options_that_apply_only_with_some_values():
     customize.XFCE, was = True, customize.XFCE
     try:
         row = customize.Window._applying(Adw.ActionRow(title="Bo góc"), menubar["corners"], opts, {"style": "islands"})
-        assert not row.get_sensitive() and row.get_subtitle() == "Trên Xfce, hai đảo luôn bo tròn hai đầu"
+        assert not row.get_sensitive() and row.get_subtitle() == "Trên Xfce, hai cụm luôn bo tròn hai đầu"
     finally:
         customize.XFCE = was
     row = customize.Window._applying(Adw.ActionRow(title="Bo góc"), menubar["corners"], opts, {"style": "strip"})
@@ -5425,7 +5425,7 @@ def test_old_records_of_caramos_own_look_are_the_classic_one():
 
 def test_the_new_look_turns_dark_with_its_pair():
     """caramos (light) and caramos-dark are one look: the dark half takes caramos-dark's parts with the user's edits
-    on top (here the islands apart, "3 đảo" before the blocks), and back."""
+    on top (here the islands apart, "Ba cụm" before the blocks), and back."""
     light = engine.load_preset("caramos")
     assert light["variant"] == "light" and engine.load_preset("caramos-dark")["variant"] == "dark"
     assert engine.preset_for("caramos", "dark") == "caramos-dark" and engine.preset_for("caramos", "light") == "caramos"
@@ -5821,7 +5821,7 @@ def test_every_bar_takes_its_shape():
         assert 'height="64"' in strip and 'rx="12"' in strip and 'stroke="#2b6a44"' in strip  # the shelf's accent green
         assert 'stroke="none"' in drawn({"float": 8}, "caramos", name)
     css, _ = bar_css({"style": "islands", "radius": 12, "float": 8}, "light")
-    assert "strip.svg" not in css and "12px 12px 0 0" not in css  # "Kệ liền" only
+    assert "strip.svg" not in css and "12px 12px 0 0" not in css  # "Một thanh liền" only
     assert not any("xfce" in o for o in MODS["taskbar"]["shelf"]["options"] if o["key"] in ("radius", "float"))
     _, xcss = bar_css({"radius": 12}, "light")  # no strip without float
     assert "#docklike-2 > *" not in xcss
@@ -5874,14 +5874,14 @@ def test_the_clock_has_12_hours_and_seconds(tmp_path, monkeypatch):
     # Round 3 (gap doc 15.2): the date in figures, after the weekday or after the time (as Windows 11).
     assert look("mac-light", format="%a %d/%m  %H:%M")["clock"] == "%a %d/%m  %H:%M"
     assert look("mac-light", format="%H:%M  %d/%m/%Y", hours="12")["clock"] == "%-I:%M %p  %d/%m/%Y"
-    # "Tự gõ" (gap doc 15.2 #8): "Cách hiện tự gõ" as it is, with "Kiểu giờ"; one GLib cannot read is the default,
+    # "Tự đặt" (gap doc 15.2 #8): "Cách hiện tự đặt" as it is, with "Kiểu giờ"; one GLib cannot read is the default,
     # never a blank clock.
     assert look("mac-light", format="custom", custom="%A %H:%M")["clock"] == "%A %H:%M"
     assert look("mac-light", format="custom", custom="%H:%M %d.%m", hours="12")["clock"] == "%-I:%M %p %d.%m"
     opt = next(o for o in MODS["clock"]["clock"]["options"] if o["key"] == "custom")
     for bad in ("%Q", "%H:%", "", "  ", "a\tb", "%H" * 21):
         assert look("mac-light", format="custom", custom=bad)["clock"] == opt["default"], bad
-    assert look("mac-light", custom="%A")["clock"] == "%a %e thg %m  %H:%M"  # only with "Tự gõ"
+    assert look("mac-light", custom="%A")["clock"] == "%a %e thg %m  %H:%M"  # only with "Tự đặt"
     plain = look("caramos-classic")
     assert not any(k in plain for k in apply.CLOCK_GS)
     own = look("caramos-classic", hours="12", seconds=True)
@@ -6008,8 +6008,8 @@ def test_the_top_bar_icons_take_their_size():
 
 
 def test_the_top_bar_strip_floats_and_rounds():
-    """Owner (18/12, real machine): "cách mép màn hình và bo góc đang bị ẩn đi" with "Một dải liền". They work with it
-    now: "Cách mép màn hình" above 0 floats the strip off the screen's edges, as "Một dải nổi"; "Bo góc" rounds its
+    """Owner (18/12, real machine): "cách mép màn hình và bo góc đang bị ẩn đi" with "Một thanh liền". They work with it
+    now: "Cách mép màn hình" above 0 floats the strip off the screen's edges, as "Một thanh nổi"; "Bo góc" rounds its
     ends. 0 and 0, the strip's defaults, keep it as it was, across the top. The islands and the floating strip keep
     their own (4 px, 10 px)."""
     opts = {o["key"]: o for o in MODS["topbar"]["menubar"]["options"]}
@@ -6033,7 +6033,7 @@ def test_the_top_bar_strip_floats_and_rounds():
     assert height == "2:26" and "border: 0px solid transparent;" in css and "strip.svg\") 8 8 8 8;" in css
     assert spec is not None and spec[2] == 0
     # The strip's picture all see-through at 100, as the strip itself (owner 18/12: no film, no line); 85 % opaque
-    # only for "Một dải nổi", as before.
+    # only for "Một thanh nổi", as before.
     svg = engine.render((MODS["topbar"]["menubar"]["dir"] / "strip.svg.in").read_text(encoding="utf-8"),
                         {**{k: v for k, v in top(gap=6)[0].items() if k != "use"}, "VARIANT": "light", "LINE": "#ddd"},
                         "strip")
@@ -6569,7 +6569,7 @@ def test_the_start_button_can_have_words():
 
 
 def test_the_right_side_can_be_pills(copies):
-    """"Viên ở góc phải" (right_split, gap doc 3.2) on bar, shelf, islands and menubar: "one" as every preset has it
+    """"Nền bo tròn ở góc phải" (right_split, gap doc 3.2) on bar, shelf, islands and menubar: "one" as every preset has it
     (nothing changes); "groups" and "each" make every applet at the right a pill with no island round them, and the
     Control Center's copy splits its button into chunks (the time, the status icons, the battery; or every icon)."""
     apply = copies
@@ -7502,7 +7502,7 @@ def test_a_bar_in_blocks_is_as_high_as_before():
 def test_the_review_of_17_12_options_that_do_nothing_grey_out_and_styles_keep_what_was_set():
     """Owner's review (17/12): options that change nothing as the part is now stay live (the frame's colour without a
     frame, the desktop's items without its icons, the Start button's logo when it is hidden, the low battery's level
-    without a warning, the clock's own format unless "Tự gõ"); picking another style reset what was set; a change
+    without a warning, the clock's own format unless "Tự đặt"); picking another style reset what was set; a change
     made while "Giữ giao diện này?" counts down kept the look without anyone pressing Giữ; a failure said "xem nhật
     ký" with no log to find."""
     for mid, m in MODS["windows"].items():
@@ -7653,15 +7653,15 @@ def test_the_strip_is_a_block_and_nothing_greys_out_for_it():
         whole, = [e for e in widgets(Adw.ExpanderRow) if e.get_title() == "Cả thanh"]
         strip, = [e for e in widgets(Adw.ExpanderRow) if e.get_title() == "Nền thanh"]
         in_whole = {r.get_title() for r in widgets(Adw.PreferencesRow) if r.get_ancestor(Adw.ExpanderRow) is whole}
-        assert not in_whole & {"Màu thanh", "Trong suốt của thanh", "Bo góc thanh", "Một dải liền sau các khối"}
+        assert not in_whole & {"Màu thanh", "Trong suốt của thanh", "Bo góc thanh", "Một thanh liền phía sau các khối"}
         rows = [r for r in widgets(Adw.PreferencesRow) if r.get_ancestor(Adw.ExpanderRow) is strip and r is not strip]
         switch, = [r for r in rows if isinstance(r, Adw.SwitchRow)]
-        assert switch.get_title() == "Một dải liền sau các khối" and switch.get_active() == on
+        assert switch.get_title() == "Một thanh liền phía sau các khối" and switch.get_active() == on
         others = [r for r in rows if r is not switch and r.get_parent() is not None]
         assert others and all(r.get_sensitive() for r in others)
-        assert strip.get_subtitle() == ("Một dải liền sau các khối" if on else "Không có")
+        assert strip.get_subtitle() == ("Một thanh liền phía sau các khối" if on else "Không có")
         switch.set_active(not on)
-        assert strip.get_subtitle() == ("Không có" if on else "Một dải liền sau các khối")
+        assert strip.get_subtitle() == ("Không có" if on else "Một thanh liền phía sau các khối")
 
 
 def test_a_block_sharing_a_place_is_greyed_with_why():
@@ -7703,7 +7703,7 @@ def test_the_sidebar_says_where_the_taskbar_is_not_a_style():
     shim = Page()
     shim.mods, shim.state = MODS, {"variant": "dark", "modules": {}}
     tb = engine.resolve(MODS, engine.load_preset("win-dark")["modules"], "dark")["taskbar"]
-    assert shim._summary("taskbar", tb) == "Dưới · Một dải liền"
+    assert shim._summary("taskbar", tb) == "Dưới · Một thanh liền"
     assert shim._summary("taskbar", {**tb, "joined": False}) == "Dưới"
 
 
