@@ -42,7 +42,10 @@
 }
 
 /* The glass: the layers of the Cinnamon copy's pictures (look/cc-tahoe/glass.py), top first: the glow at the bottom,
-   the white tint, in dark the grey under it; a hover adds 0.08 to the tint, as there. */
+   the white tint, in dark the grey under it; a hover adds 0.08 to the tint, as there. The edge as glass.py's, in inset
+   shadows (GTK draws the last one on top): its "lens" 3.75 px in, light at the top and shaded at the bottom, the rim
+   dim on the sides, then the rim's bright top and bottom (measured 21/12 against Cinnamon, within 4 px of colour on
+   the top and sides, 9 on the bottom). */
 /* Toggles: glass capsules, 64 px high, a 34 px round badge inside. The capsule is the tile's box (.caramos-cc-tile-badge:
    the badge, then the button of a simple tile or the main part of a split one); the parts inside draw no plate. */
 .caramos-cc-tahoe .caramos-cc-tile-badge,
@@ -54,7 +57,7 @@
   background-color: transparent;
   background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, @{ '0.08' if VARIANT == 'dark' else '0.18' }@)),
                     linear-gradient(to bottom, rgba(255, 255, 255, @{ '0.15' if VARIANT == 'dark' else '0.62' }@), rgba(255, 255, 255, @{ '0.07' if VARIANT == 'dark' else '0.44' }@))@{ ', linear-gradient(rgba(18, 20, 19, 0.34), rgba(18, 20, 19, 0.34))' if VARIANT == 'dark' else '' }@;
-  box-shadow: inset 0 1.5px @{ 'rgba(255, 255, 255, 0.75)' if VARIANT == 'dark' else '#ffffff' }@, inset 0 -1.5px @{ 'rgba(255, 255, 255, 0.45)' if VARIANT == 'dark' else 'rgba(255, 255, 255, 0.85)' }@, 0 2px 6px @{ 'rgba(0, 0, 0, 0.28)' if VARIANT == 'dark' else 'rgba(0, 0, 0, 0.10)' }@;
+  box-shadow: @{ 'inset 0 3.75px rgba(255, 255, 255, 0.16), inset 0 -3.75px rgba(0, 0, 0, 0.12), inset 2px 0 rgba(255, 255, 255, 0.075), inset -2px 0 rgba(255, 255, 255, 0.075), inset 0 1.5px rgba(255, 255, 255, 0.68), inset 0 -1.5px rgba(255, 255, 255, 0.45), 0 2px 6px rgba(0, 0, 0, 0.28)' if VARIANT == 'dark' else 'inset 0 3.75px rgba(255, 255, 255, 0.45), inset 0 -3.75px rgba(0, 0, 0, 0.07), inset 2px 0 rgba(255, 255, 255, 0.19), inset -2px 0 rgba(255, 255, 255, 0.19), inset 0 1.5px #ffffff, inset 0 -1.5px rgba(255, 255, 255, 0.85), 0 2px 6px rgba(0, 0, 0, 0.10)' }@;
   color: @{ '#ffffff' if VARIANT == 'dark' else '#1d1d1f' }@;
 }
 .caramos-cc-tahoe .caramos-cc-tile-badge:hover {
@@ -134,7 +137,7 @@
   background-color: transparent;
   background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, @{ '0.08' if VARIANT == 'dark' else '0.18' }@)),
                     linear-gradient(to bottom, rgba(255, 255, 255, @{ '0.15' if VARIANT == 'dark' else '0.62' }@), rgba(255, 255, 255, @{ '0.07' if VARIANT == 'dark' else '0.44' }@))@{ ', linear-gradient(rgba(18, 20, 19, 0.34), rgba(18, 20, 19, 0.34))' if VARIANT == 'dark' else '' }@;
-  box-shadow: inset 0 1.5px @{ 'rgba(255, 255, 255, 0.75)' if VARIANT == 'dark' else '#ffffff' }@, inset 0 -1.5px @{ 'rgba(255, 255, 255, 0.45)' if VARIANT == 'dark' else 'rgba(255, 255, 255, 0.85)' }@, 0 2px 6px @{ 'rgba(0, 0, 0, 0.28)' if VARIANT == 'dark' else 'rgba(0, 0, 0, 0.10)' }@;
+  box-shadow: @{ 'inset 0 3.75px rgba(255, 255, 255, 0.16), inset 0 -3.75px rgba(0, 0, 0, 0.12), inset 2px 0 rgba(255, 255, 255, 0.075), inset -2px 0 rgba(255, 255, 255, 0.075), inset 0 1.5px rgba(255, 255, 255, 0.68), inset 0 -1.5px rgba(255, 255, 255, 0.45), 0 2px 6px rgba(0, 0, 0, 0.28)' if VARIANT == 'dark' else 'inset 0 3.75px rgba(255, 255, 255, 0.45), inset 0 -3.75px rgba(0, 0, 0, 0.07), inset 2px 0 rgba(255, 255, 255, 0.19), inset -2px 0 rgba(255, 255, 255, 0.19), inset 0 1.5px #ffffff, inset 0 -1.5px rgba(255, 255, 255, 0.85), 0 2px 6px rgba(0, 0, 0, 0.10)' }@;
 }
 .caramos-cc-tahoe .caramos-cc-module-title {
   font-weight: 600;
@@ -199,7 +202,7 @@
   background-color: transparent;
   background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, @{ '0.08' if VARIANT == 'dark' else '0.18' }@)),
                     linear-gradient(to bottom, rgba(255, 255, 255, @{ '0.15' if VARIANT == 'dark' else '0.62' }@), rgba(255, 255, 255, @{ '0.07' if VARIANT == 'dark' else '0.44' }@))@{ ', linear-gradient(rgba(18, 20, 19, 0.34), rgba(18, 20, 19, 0.34))' if VARIANT == 'dark' else '' }@;
-  box-shadow: inset 0 1.5px @{ 'rgba(255, 255, 255, 0.75)' if VARIANT == 'dark' else '#ffffff' }@, inset 0 -1.5px @{ 'rgba(255, 255, 255, 0.45)' if VARIANT == 'dark' else 'rgba(255, 255, 255, 0.85)' }@, 0 2px 6px @{ 'rgba(0, 0, 0, 0.28)' if VARIANT == 'dark' else 'rgba(0, 0, 0, 0.10)' }@;
+  box-shadow: @{ 'inset 0 3.75px rgba(255, 255, 255, 0.16), inset 0 -3.75px rgba(0, 0, 0, 0.12), inset 2px 0 rgba(255, 255, 255, 0.075), inset -2px 0 rgba(255, 255, 255, 0.075), inset 0 1.5px rgba(255, 255, 255, 0.68), inset 0 -1.5px rgba(255, 255, 255, 0.45), 0 2px 6px rgba(0, 0, 0, 0.28)' if VARIANT == 'dark' else 'inset 0 3.75px rgba(255, 255, 255, 0.45), inset 0 -3.75px rgba(0, 0, 0, 0.07), inset 2px 0 rgba(255, 255, 255, 0.19), inset -2px 0 rgba(255, 255, 255, 0.19), inset 0 1.5px #ffffff, inset 0 -1.5px rgba(255, 255, 255, 0.85), 0 2px 6px rgba(0, 0, 0, 0.10)' }@;
 }
 .caramos-cc-tahoe .caramos-cc-round-button:hover {
   background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, @{ '0.08' if VARIANT == 'dark' else '0.18' }@)),
