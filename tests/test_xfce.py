@@ -173,6 +173,25 @@ def test_a_look_goes_to_the_layer_not_in_use(xf):
     assert "\nComment=" in index and "\nComment[vi]=" in index
 
 
+def test_the_layer_gives_the_panel_tooltips_the_colours_of_cinnamons(xf):
+    """Owner 21/12 (X18): the CaramOS plugin draws the Xfce panel's tooltips as Cinnamon's #Tooltip, in the colours the
+    layer names after the base theme's Cinnamon style sheet."""
+    cin = xf.system / "caramos-fluent-round-light" / "cinnamon"
+    cin.mkdir()
+    (cin / "cinnamon.css").write_text("#panel { color: red; }\n#Tooltip {\n  border-radius: 2px;\n"
+                                      "  background-color: rgba(54, 54, 54, 0.9);\n  color: white;\n}\n"
+                                      "#Tooltip .x { color: blue; }\n")
+    name = xfce.write_layer("caramos-fluent-round-light", "", None)
+    css = (xf.themes / name / "gtk-3.0" / "gtk.css").read_text()
+    assert "@define-color caramos_tooltip_bg rgba(54, 54, 54, 0.9);" in css
+    assert "@define-color caramos_tooltip_fg white;" in css
+    assert "#caramos-panel-tooltip { border-radius: 2px; }" in css
+    assert "caramos_tooltip" not in (xf.themes / name / "gtk-4.0" / "gtk.css").read_text()
+    # No Cinnamon style sheet (or no #Tooltip in it): the plugin keeps its own colours.
+    name = xfce.write_layer("Cinnamon-Delight", "", name)
+    assert "caramos_tooltip" not in (xf.themes / name / "gtk-3.0" / "gtk.css").read_text()
+
+
 def test_the_layer_over_caramos_theme_leaves_the_islands_out_unless_asked(xf):
     name = xfce.write_layer("Cinnamon-Delight", "", None)
     css = (xf.themes / name / "gtk-3.0" / "gtk.css").read_text()
