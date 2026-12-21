@@ -8446,6 +8446,34 @@ def test_the_desktop_labels_are_white_as_on_macos():
         assert "border-radius: 6px;" in xfce[:xfce.index("XfdesktopIconView.view:active")]
 
 
+def test_flameshots_tray_icon_is_solid_in_caramos_sets(tmp_path, monkeypatch):
+    """Owner 21/12: Flameshot's tray icon was faint on the CaramOS look: Tela-circle draws it #505050 with one flame at
+    30 %, where the tray's other icons are near black. The account's copy of each Tela-circle set gets it with both
+    flames whole, in the tray's colour of the set. Once: nothing made the second time."""
+    import apply
+    system = tmp_path / "usr-icons"
+    drawn = ('<svg xmlns="http://www.w3.org/2000/svg"><style id="current-color-scheme">'
+             '.ColorScheme-Text { color:#505050; } .ColorScheme-Highlight { color:#4285f4; }</style>'
+             '<path style="fill:currentColor;opacity:0.3" class="ColorScheme-Text" d="M1"/>'
+             '<path style="fill:currentColor" class="ColorScheme-Text" d="M2"/></svg>')
+    for t, size in (("Tela-circle-light", "22"), ("Tela-circle-light", "24@2x"), ("Tela-circle-dark", "22")):
+        (system / t / size / "panel").mkdir(parents=True, exist_ok=True)
+        text = drawn if t.endswith("light") else drawn.replace("#505050", "#dfdfdf")
+        (system / t / size / "panel" / "flameshot-tray.svg").write_text(text)
+    user = tmp_path / "icons"
+    monkeypatch.setattr(apply, "USER_ICONS", user)
+    monkeypatch.setattr(apply, "SYSTEM_ICONS", system)
+    monkeypatch.setattr(apply, "LIVE", False)
+    assert apply.solid_flameshot_tray() == 3
+    light = (user / "Tela-circle-light/22/panel/flameshot-tray.svg").read_text()
+    assert "opacity" not in light and "#505050" not in light and "color:#212121" in light and 'd="M1"' in light
+    assert (user / "Tela-circle-light/24@2x/panel/flameshot-tray.svg").is_file()
+    dark = (user / "Tela-circle-dark/22/panel/flameshot-tray.svg").read_text()
+    assert "opacity" not in dark and "color:#f5f5f5" in dark
+    assert not (user / "Tela-circle").exists()
+    assert apply.solid_flameshot_tray() == 0
+
+
 def test_caramos_apps_are_round_in_the_round_icon_set(tmp_path, monkeypatch):
     """Owner 19/12: "bộ icon của mình làm luôn bộ tròn": in CaramOS's own icon set (Tela-circle, every icon a circle)
     CaramOS's apps lose their squircle tile corners: the same picture cut to the circle inside its tile, in the
