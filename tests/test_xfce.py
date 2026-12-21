@@ -1547,7 +1547,7 @@ def test_the_app_name_comes_to_xfce_with_the_plugin(xf):
     start = panel["plugins"].index(engine.XFCE_ITEMS["start"])
     assert panel["plugins"][start + 1] == engine.XFCE_APPNAME
     assert [engine.XFCE_APPNAME, "caramos-appname", {"bold": ["bool", False]}] in panel["own"]
-    assert "#caramos-appname label {\n  margin: 0 6px;\n  color: #1d1d1f;\n  font-weight: normal;" \
+    assert "#caramos-appname label {\n  margin: 0;\n  color: #1d1d1f;\n  font-weight: normal;" \
         in engine.compose_xfce(MODS, sel, "light")
     sel, panel = top(appname=False)
     assert engine.XFCE_APPNAME not in panel["plugins"] and "#caramos-appname" not in engine.compose_xfce(MODS, sel, "light")
@@ -3069,3 +3069,32 @@ def test_no_icon_on_the_bars_lights_up_when_pointed_at_on_xfce():
         for state in ("hover", "active", "checked"):
             for scope in (".xfce4-panel", "#XfcePanelWindowWrapper"):
                 assert any(f"{scope} button:{state}" in s for s in off), (pid, scope, state)
+
+
+def test_the_app_name_is_a_patch_as_on_cinnamon_on_xfce(xf):
+    """Cinnamon's app name is an applet like the others (.panel-top .applet-box): 8 px either side of the name, 9 px off
+    the screen's edge when it starts the bar (.panelLeft's 8 and the patch's 1; Unity), 1 px after Start's patch
+    (macOS), lit when pointed at. On Xfce its label had 6 px either side and nothing lit (21/12: Unity's name 11 px
+    nearer the edge). xfce4-caramos-plugin gives the name's box :hover (an_patch_follow_pointer); the box is the patch."""
+    engine.PLUGIN_FEATURES.write_text("clock-1\nappname-1\nappname-2\n")
+    for pid, left in (("mac-light", 1), ("mac-dark", 1), ("unity-light", 9), ("unity-dark", 9)):
+        for variant in ("light", "dark"):
+            sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], variant)
+            css = engine.compose_xfce(MODS, sel, variant)
+            box = re.search(r"\n#caramos-appname \{([^}]*)\}", css)
+            assert box, pid
+            assert "padding: 0 8px;" in box.group(1) and "border-radius: 6px;" in box.group(1), (pid, box.group(1))
+            assert re.search(rf"margin: \d+px 1px \d+px {left}px;", box.group(1)), (pid, box.group(1))
+            assert re.search(r"\n#caramos-appname:hover \{\s*background-color: rgba\([^)]*, 0\.1\);", css), pid
+            label = re.search(r"\n#caramos-appname label \{([^}]*)\}", css).group(1)
+            assert "margin: 0;" in label, (pid, label)
+
+
+def test_the_top_bars_left_patches_stand_2_px_apart_on_cinnamon():
+    """docs/design-system.md patch.gap: 2 px between two patches (1 px each side). The theme gives Cinnamon's
+    .panelLeft 4 px between its applets: on the macOS top bar Start's patch and the app name's stood 6 px apart, 2 on
+    Xfce (21/12). The top bar's left zone has no spacing."""
+    for pid in ("mac-light", "unity-light"):
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        css = engine.compose(MODS, sel, "light", build=False)[0]
+        assert re.search(r"\.panel-top #panelLeft \{\s*spacing: 0;", css), pid  # the theme's is on the id
