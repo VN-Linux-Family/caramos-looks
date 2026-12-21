@@ -943,11 +943,13 @@ def test_scroll_bars(tmp_path, monkeypatch):
 
 def test_hot_corner(tmp_path, monkeypatch):
     """Cửa sổ, "Góc nóng" (gap doc 15.3 #3), Cinnamon only: org.cinnamon hotcorner-layout while picked, the corner
-    picked on hover and the others off; the account's own back once the pick goes. Not on Xfce, which has none."""
+    picked on hover and the others off; the account's own back once the pick goes. Xfce has none of its own: the
+    plugin's caramos-hot-corner with hot-corner-1 (test_xfce.py), never org.cinnamon's."""
     import apply
     for mid, m in MODS["windows"].items():
         opts = {o["key"]: o for o in m["options"]}
-        assert opts["hot_corner"]["default"] == "system" and opts["hot_corner"]["xfce"] is False, mid
+        assert opts["hot_corner"]["default"] == "system" and opts["hot_corner"]["xfce"] == "hot-corner-1", mid
+        assert opts["hot_corner_place"]["xfce"] == "hot-corner-1", mid
         assert opts["hot_corner_place"]["applies"] == {"hot_corner": ["scale", "expo", "desktop"]}, mid
     orig = {"menu": {}, "pins": [], "calendar": {}, "shadows": {}, "gs": {}, "wallpapers": {}}
 
@@ -1492,8 +1494,9 @@ def test_the_look_keeps_only_small_wallpapers():
     # screen's picture as Cinnamon places it, and the root side that checks what it is given); +2 KB for the Control
     # Center's light and dark on Xfce (21/12: the panel starts again when gtk.css changes and the look did not start it)
     # +5 KB on 21/12: the chooser as a page for CaramOS's first-login welcome.
+    # +6 KB for Feedback & Help as the plugin's button on Xfce (21/12, X8: its icon size, CaramOS's own panels, CSS)
     # +50 kB on 21/12: the chooser's pictures of five looks, light and dark, on both editions
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_430_000
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_436_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():

@@ -366,3 +366,22 @@ Xfce so với Cinnamon:
 - Hyprland sáng (2): icon âm lượng có sóng âm nhạt dần bên phải, nên `measure.py` đo nội dung hẹp hơn, như viên âm
   lượng của CaramOS ở vòng 3. Nhiễu đo.
 
+
+### Góp ý và hỗ trợ là nút của plugin, 21/12 (G3, X8)
+
+Plugin có `feedback-1` (xfce4-caramos-plugin 2.20.0). Chạy phần tự động trên 11 kiểu, hai bản, 1280 x 800. Đo ô sáng
+khi trỏ chuột vào Góp ý, và icon (mép mực) lúc nghỉ:
+
+| Kiểu | Ô sáng Cinnamon | Ô sáng Xfce | Icon Cinnamon | Icon Xfce |
+|---|---|---|---|---|
+| CaramOS, CaramOS tối | 1228–1268 | 1228–1268 | 18 px, 1239 | 18 px, 1239 |
+| Windows sáng, tối | 1237–1271 | 1237–1271 | 16 px, 1246 | 16 px, 1246 |
+| macOS sáng, tối | 1238–1272 | 1238–1272 | 16 px, 1247 | 16 px, 1247 |
+| Unity sáng, tối | 1238–1272 | 1238–1272 | 16 px, 1247 | 16 px, 1247 |
+| Hyprland sáng | 1222–1262 | 1222–1262 | 18 px, 1233 | 18 px, 1233 |
+| CaramOS cổ điển | 1246–1271 | 1234–1259 | 16 px, 1251 | 16 px, 1239 |
+
+Ô sáng của CaramOS cổ điển cùng cỡ (26 x 40) và cùng cách đầu đảo 7 px; cả cụm lệch trái 12 px vì dải Hiện màn hình
+nền 12 px của Xfce (G9). Trước đây nút launcher lệch 26 px. Kiểu Windows: viên giờ ngay trước Góp ý hẹp hơn 5 px là
+do giờ khác nhau lúc chụp (chữ số rộng khác nhau), không phải lỗi. Hyprland: icon cùng màu chữ đảo của Xfce, Cinnamon
+đen hơn (G9).
