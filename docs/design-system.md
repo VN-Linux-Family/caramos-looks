@@ -275,4 +275,21 @@ không thẻ trang trí. Thêm:
 - Không hiện một giá trị người dùng không biết là gì. Lựa chọn giữ cài đặt sẵn có của máy tên là "Mặc định của máy"
   (chủ dự án 20/12: "Như trong cài đặt" không ai hiểu). Khi biết giá trị thật thì ghi ngay trong ô chọn, trước chữ đó:
   "Be Vietnam Pro (mặc định của máy)", "Cỡ 10 (mặc định của máy)".
-- Ô xem trước của một kiểu là ảnh chụp thật của kiểu đó, cùng độ phân giải ở hai bản.
+- Ô xem trước của một kiểu là ảnh chụp thật của kiểu đó, cùng độ phân giải ở hai bản. Trang chọn giao diện ở lần
+  đăng nhập đầu (`firstrun.py`): ảnh chụp ở 1920 × 1080, mở menu Start (macOS: mở Control Center), đủ sáng và tối;
+  các thẻ xếp lưới 3 cột; thẻ đang chọn vẽ như ô ảnh của trang Kiểu (`.thumb-frame`), không tô nền (chủ dự án 21/12).
+- Câu chữ: tiếng Việt viết trước, tiếng Anh viết riêng (xem mục 7).
+
+## 7. Câu chữ: tiếng Việt viết trước, tiếng Anh viết riêng
+
+Chủ dự án 21/12: hai ngôn ngữ chạy song song, không dịch từ tiếng Anh sang tiếng Việt.
+
+- Viết câu tiếng Việt trước, như người Việt vẫn nói với nhau. Không nghĩ bằng tiếng Anh rồi dịch ra.
+- Câu tiếng Anh (`look/en.json`) viết riêng cho người đọc tiếng Anh, theo ý, không dịch từng chữ của câu tiếng Việt.
+- Đọc to câu tiếng Việt trước khi gửi: nghe như dịch thì viết lại.
+- Câu đã bị gạch và câu thay (21/12):
+  - "Bạn quen dùng máy nào?" → "Chọn giao diện quen thuộc"
+  - "Chọn một kiểu, máy đổi ngay." → "Bấm vào một giao diện để dùng ngay."
+  - "Lúc nào cũng đổi lại được trong CaramOS Looks." → "Bạn có thể tùy chỉnh lại sau trong CaramOS Looks."
+- Chữ người dùng thấy không dùng từ dịch thẳng từ tiếng Anh: "kệ" (shelf), "đảo" (island), "máy đổi" (the computer
+  changes). Gọi là "giao diện", "thanh tác vụ", "thanh nổi". Tài liệu và mã cho người làm thì vẫn dùng các từ đó.

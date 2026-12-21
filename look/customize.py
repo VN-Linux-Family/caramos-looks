@@ -968,9 +968,10 @@ class Window(Adw.ApplicationWindow):
         self._on_page(self.sidebar, row)
 
     def _presets_page(self, page):
-        g = Adw.PreferencesGroup(title=tr("Bạn quen dùng máy nào?"),
-                                 description=tr("Bấm một kiểu để chọn sẵn mọi phần cho giống máy đó. Sau đó đổi phần nào "
-                                                "cũng được, ví dụ giữ kiểu Windows mà vẫn bật Thanh trên."))
+        g = Adw.PreferencesGroup(title=tr("Chọn giao diện quen thuộc"),
+                                 description=tr("Bấm vào một giao diện để chọn sẵn mọi phần cho giống. Sau đó bạn vẫn chỉnh "
+                                                "riêng từng phần được, ví dụ dùng giao diện Windows nhưng bật "
+                                                "thêm Thanh trên."))
         first = None
         base = {}
         for pid, p in self.presets.items():
@@ -2858,7 +2859,7 @@ class App(Adw.Application):
         self.first_run = False
         self.page = None
         self.add_main_option("first-run", 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
-                             tr("Hỏi \"Bạn quen dùng máy nào?\" ở lần đăng nhập đầu (chỉ khi còn dấu first-run)"), None)
+                             tr("Hỏi \"Chọn giao diện quen thuộc\" ở lần đăng nhập đầu (chỉ khi còn dấu first-run)"), None)
         self.add_main_option("page", 0, GLib.OptionFlags.NONE, GLib.OptionArg.STRING,
                              tr("Mở thẳng một trang: {pages}").format(pages=", ".join(PAGES + ["machine"])), tr("TÊN"))
         # The page goes through an action: when CaramOS Looks is open already, the running one turns to it.

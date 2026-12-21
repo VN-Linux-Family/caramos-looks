@@ -1495,7 +1495,8 @@ def test_the_look_keeps_only_small_wallpapers():
     # Center's light and dark on Xfce (21/12: the panel starts again when gtk.css changes and the look did not start it)
     # +5 KB on 21/12: the chooser as a page for CaramOS's first-login welcome.
     # +6 KB for Feedback & Help as the plugin's button on Xfce (21/12, X8: its icon size, CaramOS's own panels, CSS)
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_378_000
+    # +50 kB on 21/12: the chooser's pictures of five looks, light and dark, on both editions
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_436_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
@@ -2281,7 +2282,7 @@ def test_the_status_says_applying_once_the_download_is_done():
 
 def test_the_chooser_says_changing_once_the_download_is_done():
     """The first-login chooser the same way: "Đang tải … 9,8 / 9,8 MB" stayed under the cards while the look was put
-    on the screen afterwards; it goes back to "Đang đổi sang kiểu macOS…"."""
+    on the screen afterwards; it goes back to "Đang chuyển sang giao diện macOS…"."""
     import ast
     import types
     src = (LOOK / "firstrun.py").read_text(encoding="utf-8")
@@ -2289,11 +2290,12 @@ def test_the_chooser_says_changing_once_the_download_is_done():
     ns = {"tr": lambda s: s, "megabytes": lambda n: f"{n / 1e6:.1f}"}
     exec(compile(ast.Module(body=[fn], type_ignores=[]), "firstrun.py", "exec"), ns)
     shown = []
-    win = types.SimpleNamespace(busy_status="Đang đổi sang kiểu macOS…",
+    win = types.SimpleNamespace(busy_status="Đang chuyển sang giao diện macOS…",
                                 status=types.SimpleNamespace(set_label=shown.append))
     ns["_downloading"](win, 2_900_000, 9_800_000)
     ns["_downloading"](win, 9_800_000, 9_800_000)
-    assert shown == ["Đang tải bộ biểu tượng và theme của kiểu này… 2.9 / 9.8 MB", "Đang đổi sang kiểu macOS…"]
+    assert shown == ["Đang tải bộ biểu tượng và theme cho giao diện này… 2.9 / 9.8 MB",
+                     "Đang chuyển sang giao diện macOS…"]
     assert "self.status.set_label(self.busy_status)" in src[src.index("    def _run(self):"):src.index("    def work")]
 
 
@@ -3268,7 +3270,8 @@ def test_caramos_light_and_dark_come_from_its_cinnamon_style(tmp_path, monkeypat
 def test_every_look_of_the_chooser_has_its_presets_and_pictures(build_dir):
     src = (ROOT / "look/firstrun.py").read_text(encoding="utf-8")
     families = re.findall(r'^    \("([a-z-]+)", (?:tr\()?"[^"]+"\)?, tr\("[^"]+"\)\),$', src, re.M)
-    assert families == ["caramos", "caramos-classic", "win", "mac"]  # design 7.5, and CaramOS cổ điển since 1.6.0
+    # design 7.5, CaramOS cổ điển since 1.6.0, Hyprland since 21/12 (owner: "5 kiểu, thêm Hyprland")
+    assert families == ["caramos", "caramos-classic", "win", "mac", "hypr"]
     assert engine.load_preset(engine.CLASSIC)["restore"] is True
     for family in families:
         for half in ("light", "dark"):
@@ -3289,7 +3292,7 @@ def test_the_chooser_picks_caramos_for_a_new_account(tmp_path, monkeypatch):
     assert keep, "first_pick"
     active = tmp_path / "active.json"
     ns = {"engine": engine, "json": json, "CLASSIC": engine.CLASSIC,
-          "LOOKS": [("caramos", "", ""), (engine.CLASSIC, "", ""), ("win", "", ""), ("mac", "", "")]}
+          "LOOKS": [("caramos", "", ""), (engine.CLASSIC, "", ""), ("win", "", ""), ("mac", "", ""), ("hypr", "", "")]}
     exec(compile(ast.Module(body=keep, type_ignores=[]), "firstrun.py", "exec"), ns)
     monkeypatch.setattr(engine, "ACTIVE", active)
     # A new account gets the new look dark, as ChromeOS (owner, 15/12); the others keep the half they have.
@@ -3316,8 +3319,9 @@ def test_the_chooser_picks_caramos_for_a_new_account(tmp_path, monkeypatch):
 
 
 def test_the_chooser_grows_on_a_full_hd_screen():
-    """The four looks in a row: 1120 x 620 with 224 x 140 pictures; on Full HD or larger 1440 x 780 with 304 x 190
-    ones, by the smallest screen (the window opens on any of them). The pictures are made at 512 x 320."""
+    """The five looks in a grid of three columns (owner 21/12: "xếp cho nó thành những cái hình kiểu grid"): 1120 x 680
+    with 224 x 126 pictures; on Full HD or larger 1440 x 900 with 336 x 189 ones, by the smallest screen (the window
+    opens on any of them). The pictures are screenshots of 1920 x 1080 made at 512 x 288."""
     import ast
     src = (LOOK / "firstrun.py").read_text(encoding="utf-8")
     tree = ast.parse(src)
@@ -3325,7 +3329,7 @@ def test_the_chooser_grows_on_a_full_hd_screen():
             or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "SIZES" for t in n.targets))]
     ns = {}
     exec(compile(ast.Module(body=keep, type_ignores=[]), "firstrun.py", "exec"), ns)
-    small, big = (1120, 620, 224, 140), (1440, 780, 304, 190)
+    small, big = (1120, 680, 224, 126), (1440, 900, 336, 189)
     assert ns["chooser_size"]([]) == small
     assert ns["chooser_size"]([(1366, 768)]) == small
     assert ns["chooser_size"]([(1280, 1024)]) == small
@@ -3334,9 +3338,22 @@ def test_the_chooser_grows_on_a_full_hd_screen():
     assert ns["chooser_size"]([(1920, 1080), (1366, 768)]) == small
     assert "width_request=pic_width, height_request=pic_height," in src
     assert "default_width=width, default_height=height)" in src
+    assert "COLUMNS = 3" in src
     from PIL import Image
     for f in [*(LOOK / "previews").glob("*.jpg"), *(LOOK / "previews/xfce").glob("*.jpg")]:
-        assert Image.open(f).size == (512, 320), f.name
+        assert Image.open(f).size == (512, 288), f.name
+
+
+def test_the_picked_card_is_drawn_as_the_looks_page():
+    """Owner 21/12 ("Như trang Kiểu trong Looks"): the picked look has the frame of CaramOS Looks's picture tiles, a
+    2 px line in the accent colour and no tint, and a check mark on its picture."""
+    src = (LOOK / "firstrun.py").read_text(encoding="utf-8")
+    css = src.split('CSS = b"""', 1)[1].split('"""', 1)[0]
+    assert ".thumb-frame { border-radius: 10px; padding: 3px; border: 2px solid transparent; }" in css
+    assert ".thumb-frame.picked { border-color: @accent_bg_color; }" in css
+    assert "alpha(@accent_bg_color" not in css  # no tinted card
+    looks = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert ".thumb-frame.picked { border-color: @accent_bg_color; }" in looks
 
 
 # ---------------------------------------------------------------- self-repair of the bars (design 7.16)
@@ -3577,7 +3594,8 @@ def test_picture_tiles_work_from_the_keyboard_and_show_a_mark():
     assert "Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)" in src
     assert "self.page_box.child_focus(Gtk.DirectionType.TAB_FORWARD)" in src
     first = (LOOK / "firstrun.py").read_text(encoding="utf-8")
-    assert 'Gtk.Button(css_classes=["first-card"])' in first and "card.mark.set_visible(f == family)" in first
+    assert 'Gtk.Button(css_classes=["first-card"], valign=Gtk.Align.START)' in first
+    assert "card.mark.set_visible(f == family)" in first
 
 
 def test_picking_back_the_part_in_use_leaves_nothing_to_apply():
