@@ -1486,8 +1486,10 @@ def test_the_look_keeps_only_small_wallpapers():
     # re-check rounds (20/12: the sliders' round end and the calendar's today took 1.6 KB, 0.6 KB were left); +10 KB for
     # the lead's round 2 (20/12: the calendars of macOS and Unity left 0 KB); +15 KB for the Start menus' search of
     # the home folder's files (20/12: homesearch.js, 9 KB, and its use in the three menus); +10 KB for the glass of
-    # the macOS Control Center on Xfce (20/12: control-center/tahoe/gtk.css, 10 KB, its colours inline for each variant)
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_335_000
+    # the macOS Control Center on Xfce (20/12: control-center/tahoe/gtk.css, 10 KB, its colours inline for each variant);
+    # +5 KB for the parity fixes of 21/12 (the Control Center button lit while open, no brighter icons on Xfce's bars:
+    # 0.5 KB over the line)
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_340_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():

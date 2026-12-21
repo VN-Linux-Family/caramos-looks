@@ -3054,3 +3054,18 @@ def test_the_control_center_button_stays_lit_while_its_popup_is_open_on_xfce():
                 assert any("background-color: transparent;" in body and "background-image: none;" in body
                            for _, body in whole), (pid, variant)
     assert seen >= 4
+
+
+def test_no_icon_on_the_bars_lights_up_when_pointed_at_on_xfce():
+    """Cinnamon draws an applet's icon as it is when pointed at; the GTK theme under the look's layer makes a button's
+    icon brighter then (button:hover { -gtk-icon-effect: highlight }): on Xfce the Unity launcher's apps and the
+    other bars' buttons lit up (21/12, the calculator's white went from 222 to 247). Every look turns it off for the
+    panel's own buttons and for the plugins in a window of their own (docklike)."""
+    for pid in sorted(p.stem for p in (ROOT / "look/presets").glob("*.json")):
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        css = engine.compose_xfce(MODS, sel, "light")
+        rules = re.findall(r"((?:[^{}\n]*,\n)*[^{}\n]*) \{([^}]*)\}", css)
+        off = [sel_ for sel_, body in rules if "-gtk-icon-effect: none;" in body]
+        for state in ("hover", "active", "checked"):
+            for scope in (".xfce4-panel", "#XfcePanelWindowWrapper"):
+                assert any(f"{scope} button:{state}" in s for s in off), (pid, scope, state)
