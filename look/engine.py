@@ -2234,7 +2234,7 @@ XFCE_NO_STYLES = ()
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
 XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2", "status-2", "today-2",
                  "launchpad-1", "launcher-3", "appname-2", "start-hidden-1", "launcher-4",
-                 "launcher-5", "start-spin-1", "feedback-1")
+                 "launcher-5", "start-spin-1", "feedback-1", "hot-corner-1")
 
 
 def plugin_features():
@@ -3243,6 +3243,16 @@ HOT_CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
 HOT_CORNER_OWN = ("expo", "scale", "scale", "desktop")  # Cinnamon's defaults
 
 
+def hot_corner_xfce(sel):
+    """Xfce's "Góc nóng": [place, action] for xfce4-caramos-plugin's caramos-hot-corner (hot-corner-1) when the corner
+    does something; None for "Mặc định của máy" and "Tắt" (xfwm4 has no corner of its own) or without the plugin's."""
+    w = sel["windows"]
+    action = w.get("hot_corner", "system")
+    if action in ("system", "none") or "hot-corner-1" not in plugin_features():
+        return None
+    return [w.get("hot_corner_place", "top-left"), action]
+
+
 def hot_corner_look(sel):
     """{"hot-corners": the layout as gsettings prints it} when "Góc nóng" is picked; the account's own stays otherwise
     (apply.follow_setting)."""
@@ -4025,6 +4035,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             **({"start-hidden": True} if sel["start-button"].get("button") == "hidden"
                and "start-hidden-1" in plugin_features() else {}),
             **cc_tiles_xfce(mods, sel),
+            "hot-corner": hot_corner_xfce(sel),
             **({"today-options": today_options(sel)} if sel["today"]["use"] == "today" and today_options(sel) else {}),
             **status_xfce(mods, sel),
             "opacity": XFCE_OPACITY.get(sel["start-menu"]["use"]),
@@ -4516,6 +4527,7 @@ def session():
     if desktop() == "xfce":  # the apps' panel in the middle above the bar's (owner 19/12), once xfce4-panel is up
         import xfce
         xfce.panel_above_soon()
+        xfce.session_start()  # "Góc nóng": caramos-hot-corner, xfwm4 has none
 
 
 def repair_notice():

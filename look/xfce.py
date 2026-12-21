@@ -872,6 +872,7 @@ def apply(look, orig):
     write_launcher(look.get("launcher-options"), start)
     write_start_hidden(look.get("start-hidden"), start)
     write_start_spin(look.get("start-spin"), start)
+    write_hot_corner(look.get("hot-corner"))
     if write_start_label(look.get("start-label"), start) and live() and panel_running():
         stop_panel()
         start_panel()
@@ -928,7 +929,7 @@ def caramos_look(own, dark):
     to CaramOS's defaults, the wallpaper from before the first look."""
     return {"theme": own["theme"], "icons": own["icons"], "cursor": own["cursor"], "buttons": None,
             "title": None, "shadow": None, "dark": dark, "css": None, "bg": None, "logo": None, "view": None, "opacity": None, "whisker": None,
-            "nemo": {}, "panels": None, "dock": None, "help": None}
+            "nemo": {}, "panels": None, "dock": None, "help": None, "hot-corner": None}
 
 
 # ---------------------------------------------------------------- panels
@@ -1110,6 +1111,49 @@ def write_start_hidden(hidden, start):
         put(PANEL, key, "bool", True)
     elif key in set(props(PANEL, WHISKER)):
         reset(PANEL, key)
+
+
+HOT_CORNER = "caramos-hot-corner"  # xfce4-caramos-plugin's (hot-corner-1)
+
+
+def hot_corner_set():
+    """Where the corner the look picked is kept for the next login (session_start)."""
+    import apply as cinnamon
+    return cinnamon.STATE / "hot-corner"
+
+
+def start_detached(argv):
+    subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+
+
+def write_hot_corner(corner):
+    """"Góc nóng" (Cửa sổ): corner [place, action] (engine.hot_corner_xfce) runs caramos-hot-corner for it now (a new
+    one stops the one before) and at each login after (session_start); None stops the one running and keeps none.
+    Nothing without the program (a plugin older than hot-corner-1)."""
+    program = shutil.which(HOT_CORNER)
+    kept = hot_corner_set()
+    if program is None:
+        return
+    if corner:
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_text(" ".join(corner) + "\n", encoding="utf-8")
+        if live():
+            start_detached([program, "--place", corner[0], "--action", corner[1]])
+    elif kept.exists():
+        kept.unlink()
+        subprocess.run([program, "--stop"], capture_output=True, timeout=10, check=False)
+
+
+def session_start():
+    """At login (engine.session): the corner kept by write_hot_corner, if any."""
+    program = shutil.which(HOT_CORNER)
+    try:
+        place, action = hot_corner_set().read_text(encoding="utf-8").split()
+    except (OSError, ValueError):
+        return
+    if program:
+        start_detached([program, "--place", place, "--action", action])
 
 
 def write_start_spin(spin, start):

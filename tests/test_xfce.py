@@ -3367,3 +3367,45 @@ def test_caramos_own_look_puts_feedback_and_help_as_the_plugin_or_back_as_the_sy
     assert xf.restarts == ["stop", "start"]
     assert xf.value("xfce4-panel", f"/plugins/plugin-{help_id}") == "launcher"
     assert xf.value("xfce4-panel", f"/plugins/plugin-{help_id}/icon-size") is None
+
+
+def test_the_hot_corner_on_xfce_is_the_plugins_caramos_hot_corner(xf, monkeypatch):
+    """"Góc nóng" (Cửa sổ) on Xfce once xfce4-caramos-plugin has hot-corner-1 (owner 21/12: "Đủ cả, thêm xfdashboard"):
+    xfwm4 has none, caramos-hot-corner watches the pointer. The corner picked and what it does go to it; "Mặc định của
+    máy" and "Tắt" run nothing (Xfce has no corner of its own). It runs again at the next login (xfce.session_start)."""
+    def look(**changes):
+        modules = json.loads(json.dumps(engine.load_preset("caramos")["modules"]))
+        modules["windows"].update(changes)
+        return engine.xfce_look(MODS, engine.resolve(MODS, modules, "light"), "light", {}, "")
+    w = engine.load_preset("caramos")["modules"]["windows"]["use"]
+    options = {o["key"]: o for o in MODS["windows"][w]["options"]}
+    assert engine.xfce_off(options["hot_corner"]) and engine.xfce_off(options["hot_corner_place"])
+    assert look(hot_corner="scale").get("hot-corner") is None
+    engine.PLUGIN_FEATURES.write_text("hot-corner-1\n")
+    assert not engine.xfce_off(options["hot_corner"]) and not engine.xfce_off(options["hot_corner_place"])
+    assert "hot-corner-1" in engine.XFCE_FEATURES
+    assert look(hot_corner="scale", hot_corner_place="bottom-right")["hot-corner"] == ["bottom-right", "scale"]
+    assert look(hot_corner="desktop")["hot-corner"] == ["top-left", "desktop"]
+    assert look(hot_corner="system")["hot-corner"] is None
+    assert look(hot_corner="none")["hot-corner"] is None
+    assert xfce.caramos_look(engine.own_set(False), False)["hot-corner"] is None
+
+    runs = []
+    monkeypatch.setattr(xfce.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(xfce, "start_detached", lambda argv: runs.append(argv))
+    monkeypatch.setattr(xfce.subprocess, "run", lambda argv, **kw: runs.append(argv))
+    xfce.write_hot_corner(["bottom-right", "scale"])
+    assert runs == [["/usr/bin/caramos-hot-corner", "--place", "bottom-right", "--action", "scale"]]
+    runs.clear()
+    xfce.session_start()  # the next login: the same corner again
+    assert runs == [["/usr/bin/caramos-hot-corner", "--place", "bottom-right", "--action", "scale"]]
+    runs.clear()
+    xfce.write_hot_corner(None)
+    assert runs == [["/usr/bin/caramos-hot-corner", "--stop"]]
+    runs.clear()
+    xfce.write_hot_corner(None)  # nothing ran: nothing to stop
+    xfce.session_start()
+    assert runs == []
+    monkeypatch.setattr(xfce.shutil, "which", lambda name: None)  # a plugin without it
+    xfce.write_hot_corner(["top-left", "desktop"])
+    assert runs == []
