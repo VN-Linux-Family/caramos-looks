@@ -8802,3 +8802,18 @@ def test_the_chooser_page_is_reusable():
     for method in ("def finish(self, done)", "def forget(self)"):
         assert method in page
     assert "untouched" in page and "busy" in page
+
+
+def test_the_chooser_opens_on_dark_pictures():
+    """Owner 21/12 ("Mặc định là bây giờ là để dark mode", then "Mọi trường hợp bật sẵn Tối"): the chooser opens with
+    Tối pressed and the dark pictures, also on an account an update invited with a light look on screen. What it shows
+    is self.view; the look on screen stays until a card or Sáng/Tối is pressed, and a card goes on in the half shown."""
+    src = (LOOK / "firstrun.py").read_text(encoding="utf-8")
+    init = src[src.index("class ChooserPage"):src.index("    @property\n    def untouched")]
+    assert 'self.view = "dark"' in init
+    assert '(self.dark if self.view == "dark" else self.light).set_active(True)' in init
+    assert "self._choose(family=f, half=self.view)" in init
+    show = src[src.index("    def _show(self):"):src.index("    def _on_half(")]
+    assert 'PREVIEWS / f"{f}-{self.view}.jpg"' in show
+    on_half = src[src.index("    def _on_half("):src.index("    def _choose(")]
+    assert "self.view = " in on_half

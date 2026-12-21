@@ -126,6 +126,7 @@ class ChooserPage(Gtk.Box):
         half = on_screen_half(is_dark())
         self.on_screen = (on, half)
         self.want = (pick, picked_half or half)
+        self.view = "dark"  # owner 21/12: the chooser always opens on Tối and its pictures; the screen waits for a pick
         self.busy = False
         self.closing = False
         self.on_change = on_change or (lambda: None)
@@ -165,14 +166,14 @@ class ChooserPage(Gtk.Box):
             card.frame.append(Gtk.Label(label=line, css_classes=["dim-label", "caption"], wrap=True,
                                         max_width_chars=1, justify=Gtk.Justification.CENTER, margin_bottom=4))
             card.set_child(card.frame)
-            card.connect("clicked", lambda _b, f=family: self._choose(family=f))
+            card.connect("clicked", lambda _b, f=family: self._choose(family=f, half=self.view))
             row.append(card)
             self.cards[family] = card
         self.append(grid)
         halves = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.CENTER, margin_top=12)
         self.light = Gtk.ToggleButton(label=tr("Sáng"), width_request=96)
         self.dark = Gtk.ToggleButton(label=tr("Tối"), width_request=96, group=self.light)
-        (self.dark if self.want[1] == "dark" else self.light).set_active(True)
+        (self.dark if self.view == "dark" else self.light).set_active(True)
         self.light.connect("toggled", self._on_half)
         halves.append(self.light)
         halves.append(self.dark)
@@ -204,18 +205,19 @@ class ChooserPage(Gtk.Box):
         return GLib.SOURCE_REMOVE
 
     def _show(self):
-        family, half = self.want
+        family = self.want[0]
         for f, card in self.cards.items():
             (card.frame.add_css_class if f == family else card.frame.remove_css_class)("picked")
             card.mark.set_visible(f == family)
             card.update_property([Gtk.AccessibleProperty.LABEL],
                                  [card.label + tr(" (đang chọn)") if f == family else card.label])
-            pic = PREVIEWS / f"{f}-{half}.jpg"
+            pic = PREVIEWS / f"{f}-{self.view}.jpg"
             card.picture.set_filename(str(pic) if pic.is_file() else None)
         self.on_change()
 
     def _on_half(self, button):
-        self._choose(half="light" if button.get_active() else "dark")
+        self.view = "light" if button.get_active() else "dark"
+        self._choose(half=self.view)
 
     def _choose(self, family=None, half=None):
         if self.closing:
@@ -307,7 +309,8 @@ class ChooserPage(Gtk.Box):
                 self.status.set_label(tr("Chưa chuyển được sang giao diện này. Bạn có thể chọn lại sau trong "
                                          "CaramOS Looks."))
             self.want = self.on_screen  # the cards show what is on screen again
-            (self.dark if self.want[1] == "dark" else self.light).set_active(True)
+            self.view = self.want[1]
+            (self.dark if self.view == "dark" else self.light).set_active(True)
         self._show()
         self._run()
         return False
