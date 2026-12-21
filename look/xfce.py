@@ -864,7 +864,7 @@ def apply(look, orig):
     if look.get("panels"):
         write_panels(look["panels"], look.get("dock"), start)
     else:
-        caramos_panels(orig.get("pins"), start)
+        caramos_panels(orig.get("pins"), start, look.get("help"))
     write_clock(look.get("clock"))
     write_status_time(look.get("status-time"))
     write_clock_bold(look.get("clock-bold"))
@@ -928,7 +928,7 @@ def caramos_look(own, dark):
     to CaramOS's defaults, the wallpaper from before the first look."""
     return {"theme": own["theme"], "icons": own["icons"], "cursor": own["cursor"], "buttons": None,
             "title": None, "shadow": None, "dark": dark, "css": None, "bg": None, "logo": None, "view": None, "opacity": None, "whisker": None,
-            "nemo": {}, "panels": None, "dock": None}
+            "nemo": {}, "panels": None, "dock": None, "help": None}
 
 
 # ---------------------------------------------------------------- panels
@@ -967,6 +967,9 @@ def live_keys():
     return out
 
 
+# Feedback & Help: CaramOS's panels have xfce4-panel's launcher at this id; a look may make it xfce4-caramos-plugin's
+# caramos-feedback (engine.XFCE_ITEMS, feedback-1).
+HELP, HELP_KIND = 6, "launcher"
 OWN = range(100, 300)  # plugins a look writes itself: separators from 100, engine.XFCE_TASKLIST and its pins from 200
 
 
@@ -1564,16 +1567,22 @@ def put_start(start):
             put(PANEL, f"/plugins/plugin-{i}", "string", start)
 
 
-def caramos_panels(pins=None, start=None):
+def caramos_panels(pins=None, start=None, help=None):
     """CaramOS's own panels: every panel setting back to CaramOS's defaults (as caramos-restore-look does), but the
     menu's favourites stay and the dock gets back its pins from before the first look (pins: docklike's "pinned").
-    Only when a look changed them, or the panels are not CaramOS's. -> whether the panel restarted."""
+    Feedback & Help: help, [kind, settings] (engine.caramos_own_help: xfce4-caramos-plugin's caramos-feedback), or the
+    system's own (None): a look before may have left the plugin there, at its own size. Only when a look changed them,
+    or the panels are not CaramOS's. -> whether the panel restarted."""
     favourites = get(PANEL, f"{WHISKER}/favorites")
     rc = docklike_values(None)
     if pins:
         rc["pinned"] = pins
     seps = own_plugins()
-    if not PANELS_MARK.exists() and not seps and panels_now() == CARAMOS_PANELS and rc == read_rc(DOCKLIKE):
+    at = f"/plugins/plugin-{HELP}"
+    help_now = get(PANEL, at) == help[0] and all(get(PANEL, f"{at}/{k}") == str(v[1]) for k, v in help[1].items()) \
+        if help else get(PANEL, at) == HELP_KIND and get(PANEL, f"{at}/icon-size") is None
+    if not PANELS_MARK.exists() and not seps and help_now and panels_now() == CARAMOS_PANELS and \
+            rc == read_rc(DOCKLIKE):
         return False
     stop_panel()
     try:
@@ -1584,6 +1593,11 @@ def caramos_panels(pins=None, start=None):
             put(PANEL, "/panels/dark-mode", "bool", dark == "true")
         for i in seps:
             reset(PANEL, f"/plugins/plugin-{i}", recursive=True)
+        reset(PANEL, at, recursive=True)
+        if help:
+            put(PANEL, at, "string", help[0])
+            for key, (typ, value) in help[1].items():
+                put(PANEL, f"{at}/{key}", typ, value)
         if isinstance(favourites, list):
             put(PANEL, f"{WHISKER}/favorites", "string", favourites)
         write_rc(DOCKLIKE, rc)

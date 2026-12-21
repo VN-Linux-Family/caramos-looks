@@ -257,7 +257,7 @@ Mỗi dòng: thành phần, Cinnamon vẽ bằng gì, Xfce vẽ bằng gì, toke
 | Nút Control Center | applet `caramos-control-center` | `caramos-control-center` (5), `#caramos-cc-indicator` | Windows: `patch.*`, icon 16 px trong hộp 18 px, hai hộp cách nhau 16 px (mép hai icon cách 18 px). CaramOS: viên giờ và viên mạng/âm lượng (mục 3, Viên ở góc phải) |
 | Đồng hồ | applet đồng hồ | `#clock-button` trong plugin 5 | `patch.*`, chữ 10 pt |
 | Thông báo | applet thông báo | plugin thông báo | `patch.*` |
-| Góp ý và hỗ trợ | applet launcher, icon dấu hỏi | `launcher` (6) | `patch.*` |
+| Góp ý và hỗ trợ | applet `caramos-help@caramos`, icon dấu hỏi, menu | `caramos-feedback` (6, plugin có `feedback-1`; plugin cũ: `launcher`), menu như applet; CSS của Looks viết cho `#launcher-6` đổi thành `#caramos-feedback-6` (`engine.compose_xfce`); CaramOS cổ điển: `panel-islands.css` của caramos-ota | `patch.*`; icon cỡ symbolic của vùng giữ nó trên Cinnamon (`engine.help_icon`): 18 px ở kệ CaramOS và Hyprland, 16 px ở thanh Windows, thanh trên, CaramOS cổ điển |
 | Hiện màn hình nền | applet `cornerbar@cinnamon.org` sát mép phải + `blocks/style.css` (`.applet-cornerbar-box`) | `caramos-show-desktop` (15), `bar/xfce.css` | dải 8 px cao hết thanh; trỏ vào thì sáng màu `TRAY_HOVER`, vạch 1 px `LINE` ở mép trái cao hết dải |
 | Menu Start | Cinnamenu (`start-menu/launcher`, `win11`, `launchpad`, `cinnamenu`) | bảng của `caramos-launcher` (thuộc tính `LAUNCHER_PROPS` trong `xfce.py`); Whisker cho cổ điển | khung: Windows bo 8, CaramOS bo 24, macOS bo 16; nền: kính hình nền (mục 4) hay đặc |
 | Control Center, trang thứ hai | applet + `control-center/<id>/style.css` | plugin 5 + `gtk.css` của module | Windows: khung bo 8, ô bo 6, cao 46 |

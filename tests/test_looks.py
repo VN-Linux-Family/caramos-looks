@@ -1492,7 +1492,8 @@ def test_the_look_keeps_only_small_wallpapers():
     # screen's picture as Cinnamon places it, and the root side that checks what it is given); +2 KB for the Control
     # Center's light and dark on Xfce (21/12: the panel starts again when gtk.css changes and the look did not start it)
     # +5 KB on 21/12: the chooser as a page for CaramOS's first-login welcome.
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_372_000
+    # +6 KB for Feedback & Help as the plugin's button on Xfce (21/12, X8: its icon size, CaramOS's own panels, CSS)
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_378_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():

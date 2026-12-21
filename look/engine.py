@@ -1007,6 +1007,9 @@ XFCE_STRIP_UNDER = """#{name} > * {{
   background-position: {where} top;
 }}
 """
+# Feedback & Help with feedback-1: xfce4-caramos-plugin's caramos-feedback at the launcher's id (xfce_layout), named as
+# xfce4-panel names a plugin: compose_xfce gives it every rule written for "#launcher-6".
+XFCE_HELP = "#caramos-feedback-6"
 # The button of a plugin that may sit at an end of a bar, which the strip's inset moves in (xfce_strip_css).
 XFCE_STRIP_ENDS = {1: "#whiskermenu-1 button,\n#caramos-launcher-1 button", 6: "#launcher-6 button",
                    15: "#caramos-show-desktop", 5: "#caramos-cc-indicator > box",
@@ -1288,6 +1291,9 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # TRASH_W: the width of "Thùng rác" (a launcher: xfce4-panel makes it a square as wide as its panel is high),
         # that the dock's shelf is drawn on under (dock/xfce.css).
         has["TRASH_W"] = next((p["size"] for p in panels if XFCE_TRASH in p["plugins"]), 0)
+        # HELP_PLUGIN: Feedback & Help is xfce4-caramos-plugin's (feedback-1): its icon is drawn at its size, not
+        # scaled down from the panel's as the launcher's.
+        has["HELP_PLUGIN"] = "feedback-1" in plugin_features()
         has.update(cinnamon_bar)
         # The window list of "Hiện tên cửa sổ" and its pins: GTK 3 matches the panel's plugins by their names only
         # (launcher-201), never by their kind. QUICK: the pins' selectors, each with a comma after it: every number a pin
@@ -1340,7 +1346,10 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         parts.append(right_split_xfce_css(mods, sel, variant, cinnamon_bar))
     if xfce_strip_css(mods, sel, variant, panels, not marks):
         parts.append(xfce_strip_css(mods, sel, variant, panels, not marks))
-    return "\n".join(parts)
+    css = "\n".join(parts)
+    if "feedback-1" in plugin_features():  # Feedback & Help is the plugin's button, not the launcher's (xfce_layout)
+        css = css.replace("#launcher-6", XFCE_HELP)
+    return css
 
 
 # The names under the desktop's icons (xfdesktop), as DESKTOP_LABELS for Nemo's desktop on Cinnamon. xfdesktop 4.18
@@ -1648,6 +1657,30 @@ def panel_size(m, o, lay):
     if o.get("clock_place") == "center" and lay["center"] == ["clock"] and len(z) == 6:
         z[0], z[3] = z[1], z[4]  # the apps came to the left (bars()): their icon size with them
     return h, z
+
+
+def caramos_own_help(mods=None):
+    """Feedback & Help on CaramOS's own panels (CaramOS cổ điển: xfce.caramos_panels puts the system's back, never its
+    plugins): [kind, settings] as xfce_layout gives it on that look, xfce4-caramos-plugin's caramos-feedback with
+    feedback-1; None without it, the system's launcher."""
+    if "feedback-1" not in plugin_features():
+        return None
+    mods = mods or load_modules()
+    sel = resolve(mods, load_preset(CLASSIC)["modules"], "light")
+    return next(([kind, settings] for p in xfce_layout(mods, sel) for i, kind, settings in p.get("own", [])
+                 if i == XFCE_ITEMS["help"]), None)
+
+
+def help_icon(m, o, lay, tray=None):
+    """The size of Feedback & Help's icon on its bar, as Cinnamon draws it: the symbolic icon size of the zone that
+    holds it (caramos-help is an IconApplet): tray, the tray's of a taskbar in blocks (xfce_trays: the look before
+    legacy_sel), else panel_size's. xfce4-caramos-plugin's caramos-feedback draws it at that size (its "icon-size"):
+    the launcher drew the panel's icon, which the bars' CSS scaled down to Cinnamon's."""
+    if tray:
+        return int(tray)
+    _h, zones = panel_size(m, o, lay)
+    where = next((z for z in ("left", "center", "right") if "help" in lay.get(z, ())), "right")
+    return int(zones[3 + ("left", "center", "right").index(where)]) if len(zones) == 6 else 16
 
 
 def block_line(o, prefix, palette, alpha):
@@ -2201,7 +2234,7 @@ XFCE_NO_STYLES = ()
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
 XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2", "status-2", "today-2",
                  "launchpad-1", "launcher-3", "appname-2", "start-hidden-1", "launcher-4",
-                 "launcher-5", "start-spin-1")
+                 "launcher-5", "start-spin-1", "feedback-1")
 
 
 def plugin_features():
@@ -2385,11 +2418,19 @@ def xfce_layout(mods, sel, pins=None, trays=None):
             # "Hôm nay": its options are xfce.write_today's (look["today-options"]), none here
             own.append([XFCE_TODAY, "caramos-today", {}])
 
+        if any("help" in items for items in lay.values()) and "feedback-1" in plugin_features():
+            # Feedback & Help as Cinnamon's applet (X8): the plugin's button as wide as its icon and CSS, and its menu,
+            # in the place of xfce4-panel's launcher (a square as wide as the panel is high, opening the window). Its
+            # icon at the size the launcher's was drawn to (the bars' xfce.css scaled the panel's icon down to it).
+            tray = trays[side][0] if m["slot"] == "taskbar" and side in trays else None
+            own.append([XFCE_ITEMS["help"], "caramos-feedback", {"icon-size": ["uint", help_icon(m, o, lay, tray)]}])
+
         def plugins_of(item):
             if item == "workspaces":
                 return [XFCE_PAGER]
             if item == "tasks" and own and o.get("labels") and side != "left":
-                return [i for i, _, _ in own if i not in (XFCE_TRASH, XFCE_CLOCK, XFCE_PAGER, XFCE_APPNAME, XFCE_TODAY)]
+                return [i for i, _, _ in own
+                        if i not in (XFCE_TRASH, XFCE_CLOCK, XFCE_PAGER, XFCE_APPNAME, XFCE_TODAY, XFCE_ITEMS["help"])]
             if item == "launchers":
                 return [i for i, _, _ in own if i == XFCE_TRASH]
             if item == "clock" and "clock" in lay["center"]:
@@ -2861,6 +2902,8 @@ def isles_help(geo):
     20/12: 47 px, the icon at its left, 2 px from the edge). "" for any other bar."""
     if not geo:
         return ""
+    # xfce4-caramos-plugin's button (feedback-1) draws the icon at Cinnamon's 18 px (help_icon): 1 px less round it
+    pad = 3 if "feedback-1" in plugin_features() else 4
     return f"""/* Islands apart: Feedback & Help 40 px, {geo['FLOAT'] + 12} px from the screen's edge, as on Cinnamon. */
 #launcher-6 button {{
   margin: {geo['PILL_TOP']}px {geo['FLOAT'] + 12}px {geo['PILL_BOTTOM']}px 4px;
@@ -2871,7 +2914,7 @@ def isles_help(geo):
 #launcher-6 button:hover image,
 #launcher-6 button:active image {{
   margin: 0 7px;
-  padding: 4px;
+  padding: {pad}px;
   background: none;
 }}
 """
@@ -2892,6 +2935,9 @@ def right_split_xfce_css(mods, sel, variant, geo=None):
     geo = geo if geo and geo.get("ISLES") else None
     margins = f"{geo['PILL_TOP']}px 2px {geo['PILL_BOTTOM']}px" if geo else f"{margin}px 2px"
     radius = min(geo["PILL_R"], 999) if geo else 999
+    # The plugin's button (feedback-1) is as wide as its padding makes it: 40 px of patch, as Cinnamon's (QA 21/12: 38,
+    # the island's other pills 2 px right of Cinnamon's). The launcher was made that wide by its square.
+    help_pad = "\n  padding: 0 11px;" if "feedback-1" in plugin_features() else ""
     return f"""/* ===== right_split: {mode} ===== */
 #caramos-cc-indicator.caramos-cc-chunks-{mode},
 #caramos-cc-indicator.caramos-cc-chunks-{mode}:hover,
@@ -2961,7 +3007,7 @@ def right_split_xfce_css(mods, sel, variant, geo=None):
   border-style: solid;
   border-color: transparent;
   border-width: 0 {min(4, max(0, 2 * margin - 18))}px 0 {max(0, 2 * margin - 18 - min(4, max(0, 2 * margin - 18)))}px;
-  background-clip: padding-box;
+  background-clip: padding-box;{help_pad}
 }}
 {isles_help(geo)}#clock-button,
 #clock-button:hover,
@@ -4884,7 +4930,8 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     summary = None
     titleless = False
     if xf:
-        look = (xfce.caramos_look(own_set(variant == "dark"), variant == "dark") if restore else
+        look = ({**xfce.caramos_look(own_set(variant == "dark"), variant == "dark"), "help": caramos_own_help(mods)}
+                if restore else
                 xfce_look(mods, shown, variant, orig,
                           compose_xfce(mods, shown, variant, labels, pins or xfce_own_pins(orig)), pins))
         if not restore and look.get("icons"):
