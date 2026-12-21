@@ -2593,7 +2593,7 @@
           "children": [
            {
             "kind": "Box",
-            "tooltip-text": "Logo đang có trong menu: khế của CaramOS, nếu chưa đổi",
+            "tooltip-text": "Logo của menu đang dùng: hoa khế CaramOS, nếu bạn chưa đổi",
             "css-classes": [
              "pick"
             ],
