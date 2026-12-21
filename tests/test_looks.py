@@ -1489,8 +1489,9 @@ def test_the_look_keeps_only_small_wallpapers():
     # the macOS Control Center on Xfce (20/12: control-center/tahoe/gtk.css, 10 KB, its colours inline for each variant);
     # +5 KB for the parity fixes of 21/12 (the Control Center button lit while open, no brighter icons on Xfce's bars:
     # 0.5 KB over the line); +25 KB for Xfce's lock screen (21/12: greeter.py, 18 KB, the message drawn on the login
-    # screen's picture as Cinnamon places it, and the root side that checks what it is given)
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_365_000
+    # screen's picture as Cinnamon places it, and the root side that checks what it is given); +2 KB for the Control
+    # Center's light and dark on Xfce (21/12: the panel starts again when gtk.css changes and the look did not start it)
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_367_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():

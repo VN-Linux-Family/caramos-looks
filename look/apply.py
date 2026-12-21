@@ -2553,16 +2553,20 @@ def next_id_above(applets):
 
 def user_gtk(text):
     """~/.config/gtk-3.0/gtk.css: the look's (a file of ours, starting with MARK), or none for CaramOS's own look.
-    A file of the user's own stays; the same text is not written again (open apps read the file when it changes)."""
+    A file of the user's own stays; the same text is not written again. -> True when the file changed. GTK 3 reads it
+    once, when a program starts (gtksettings.c), not when it changes: engine.apply_xfce starts the panel again."""
     if text is not None:
         if USER_GTK.exists() and not USER_GTK.read_text().startswith(MARK):
             sys.exit("~/.config/gtk-3.0/gtk.css is the user's own: not touching it")
         if USER_GTK.exists() and USER_GTK.read_text() == text:
-            return  # the same: every GTK app open would read it again
+            return False
         USER_GTK.parent.mkdir(parents=True, exist_ok=True)
         USER_GTK.write_text(text)
-    elif USER_GTK.exists() and USER_GTK.read_text().startswith(MARK):
+        return True
+    if USER_GTK.exists() and USER_GTK.read_text().startswith(MARK):
         USER_GTK.unlink()
+        return True
+    return False
 
 
 USER_GTK4 = HOME / ".config/gtk-4.0/gtk.css"

@@ -1219,6 +1219,34 @@ def test_gtk_css_is_written_before_the_panel_starts_again(monkeypatch, tmp_path)
     assert order == [("panel", "mine")]
 
 
+def test_a_new_gtk_css_starts_the_panel_again_when_the_look_did_not(monkeypatch, tmp_path):
+    """Re-check 21/12: CaramOS to CaramOS tối (or the Control Center's Chế độ tối) keeps the panels, so xfce.apply()
+    did not start the panel again, and the panel reads ~/.config/gtk-3.0/gtk.css only when it starts (GTK 3 loads it
+    once): the Control Center stayed light on a dark desktop until the next login. A look that started the panel
+    again, or the same gtk.css, needs no second start."""
+    import engine
+    monkeypatch.setattr(apply, "USER_GTK", tmp_path / "gtk.css")
+    monkeypatch.setattr(xfce, "live", lambda: True)
+    pids, events = ["1"], []
+    monkeypatch.setattr(xfce, "panel_pid", lambda: pids[0])
+    monkeypatch.setattr(xfce, "stop_panel", lambda: events.append("stop"))
+    monkeypatch.setattr(xfce, "start_panel", lambda: events.append("start"))
+    monkeypatch.setattr(xfce, "apply", lambda look, orig: events.append("apply"))
+    engine.apply_xfce({}, {}, apply.MARK + "\nlight")
+    assert events == ["apply", "stop", "start"]
+    events.clear()
+    engine.apply_xfce({}, {}, apply.MARK + "\nlight")  # the same text
+    assert events == ["apply"]
+    events.clear()
+
+    def restarted(look, orig):
+        events.append("apply")
+        pids[0] = "2"
+    monkeypatch.setattr(xfce, "apply", restarted)
+    engine.apply_xfce({}, {}, apply.MARK + "\ndark")
+    assert events == ["apply"]
+
+
 def test_a_choice_can_be_cinnamon_only():
     """A choice marked "xfce": false: customize.py does not show it on Xfce (engine.xfce_option) and the engine takes
     the option's default there when a look picked it (engine.xfce_options), as for a whole option so marked. Made for

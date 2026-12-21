@@ -4818,11 +4818,17 @@ def apply_xfce(look, orig, gtk_text):
     except OSError:  # no xfconf-query
         icons_before = None
     try:
-        apply.user_gtk(gtk_text)
+        changed = apply.user_gtk(gtk_text)
     except SystemExit:
         xfce.apply(look, orig)
         raise
+    # A look that keeps the panels (CaramOS to CaramOS tối, Chế độ tối) does not start the panel again: the one running
+    # keeps the old gtk.css (GTK 3 reads it once) and the Control Center the other mode's colours.
+    before = xfce.panel_pid() if changed and xfce.live() else None
     xfce.apply(look, orig)
+    if before is not None and xfce.panel_pid() == before:
+        xfce.stop_panel()
+        xfce.start_panel()
     # Flameshot reads its tray icon when it starts (apply.TRAY_APPS)
     apply.tray_apps_again(icons_before or "", look.get("icons") or icons_before or "")
 
