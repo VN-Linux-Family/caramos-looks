@@ -3202,3 +3202,11 @@ def test_the_status_icons_xfces_packages_put_in_hicolor_give_way_to_caramos_own_
     xfce.status_icons_like_cinnamon("Tela-circle-light")  # CaramOS's own set: Tela comes first anyway
     assert not mic.exists() and not mic.is_symlink() and not bat.is_symlink()
     assert bolt.read_text() == "bolt"
+
+
+def test_the_windows_11_control_centers_track_ends_where_cinnamons_does_on_xfce():
+    """xfce4-caramos-plugin 2.20.0 sets the sliders' value 4 px further from the arrow (10 px, as Cinnamon's): the
+    Windows 11 track keeps its end at Cinnamon's (1162 at 1280x800, 21/12) with 4 px less padding on its right."""
+    css = (LOOK / "modules" / "control-center" / "win11" / "gtk.css").read_text(encoding="utf-8")
+    scale = css[css.index(".caramos-cc-card scale {"):]
+    assert "padding: 0 14px 0 19px;" in scale[:scale.index("}")]
