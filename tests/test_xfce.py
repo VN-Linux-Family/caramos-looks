@@ -3285,3 +3285,21 @@ def test_the_tahoe_sound_rows_arrow_is_in_the_text_colour_as_on_cinnamon():
         xfce = engine.compose(MODS, sel, "dark" if preset.endswith("dark") else "light")[1]
         arrow = rule(xfce, ".caramos-cc-tahoe .caramos-cc-module .caramos-cc-audio-disclosure .caramos-cc-arrow-icon {")
         assert f"color: {colour};" in arrow, preset
+
+
+def test_the_tahoe_glass_rim_has_cinnamons_sides_and_thickness():
+    """Re-check 21/12 (macOS dark, 1280x800, the Wi-Fi capsule): Cinnamon's glass (glass.py) has a 1.5 px rim that is
+    dim on the sides (0.14) and a 2.5 px "lens" inside it, light at the top and shaded at the bottom. Xfce drew only
+    the top and bottom of the rim: the top edge 203,121,48,48 where Cinnamon's is 199,142,81,72, no light on the sides
+    (52 against 68,55). GTK draws the last inset shadow on top: the lens first, the rim last."""
+    for preset, parts in (("mac-dark", ("inset 0 3.75px rgba(255, 255, 255, 0.16)", "inset 0 -3.75px rgba(0, 0, 0, 0.12)",
+                                        "inset 2px 0 rgba(255, 255, 255, 0.075)", "inset 0 1.5px rgba(255, 255, 255, 0.68)")),
+                          ("mac-light", ("inset 0 3.75px rgba(255, 255, 255, 0.45)", "inset 0 -3.75px rgba(0, 0, 0, 0.07)",
+                                         "inset 2px 0 rgba(255, 255, 255, 0.19)", "inset 0 1.5px #ffffff"))):
+        sel = engine.resolve(MODS, json.loads((LOOK / "presets" / f"{preset}.json").read_text())["modules"], "light")
+        xfce = engine.compose(MODS, sel, "dark" if preset.endswith("dark") else "light")[1]
+        for block in (".caramos-cc-tahoe .caramos-cc-tile-badge,", ".caramos-cc-tahoe .caramos-cc-module {",
+                      ".caramos-cc-tahoe .caramos-cc-round-button,"):
+            shadow = rule(xfce, block).split("box-shadow:", 1)[1].split(";", 1)[0]
+            assert all(p in shadow for p in parts), (preset, block)
+            assert shadow.index(parts[0]) < shadow.index(parts[3]), (preset, block)  # the rim on top
