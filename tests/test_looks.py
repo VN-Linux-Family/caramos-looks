@@ -1491,7 +1491,8 @@ def test_the_look_keeps_only_small_wallpapers():
     # 0.5 KB over the line); +25 KB for Xfce's lock screen (21/12: greeter.py, 18 KB, the message drawn on the login
     # screen's picture as Cinnamon places it, and the root side that checks what it is given); +2 KB for the Control
     # Center's light and dark on Xfce (21/12: the panel starts again when gtk.css changes and the look did not start it)
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_367_000
+    # +5 KB on 21/12: the chooser as a page for CaramOS's first-login welcome.
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_372_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
@@ -8761,3 +8762,22 @@ def test_the_app_name_says_desktop_with_no_window_as_on_xfce():
     update = update[:update.index("\n    }\n")]
     first = update.index("tr('Màn hình nền', 'Desktop')")
     assert first < update.index("if (w"), update  # the name before any window is looked at: none says "Màn hình nền"
+
+
+def test_the_chooser_page_is_reusable():
+    """CaramOS's first-login welcome (caramos-ota, 1.6.0) shows "Bạn quen dùng máy nào?" as its second step, after
+    Driver Check, in one window. So the chooser is a page (ChooserPage, a Gtk.Box) with a thin window around it
+    (Chooser) that keeps today's chooser. The window owns the pid file the App Center and Driver Check wait for; the
+    page only takes the Looks marks away."""
+    import ast
+    src = (LOOK / "firstrun.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    classes = {n.name: n for n in tree.body if isinstance(n, ast.ClassDef)}
+    assert "ChooserPage" in classes and "Chooser" in classes
+    assert ast.unparse(classes["ChooserPage"].bases[0]) == "Gtk.Box"
+    page, window = ast.unparse(classes["ChooserPage"]), ast.unparse(classes["Chooser"])
+    assert "ChooserPage(" in window
+    assert "OPEN_MARK" not in page and "OPEN_MARK.write_text" in window
+    for method in ("def finish(self, done)", "def forget(self)"):
+        assert method in page
+    assert "untouched" in page and "busy" in page
