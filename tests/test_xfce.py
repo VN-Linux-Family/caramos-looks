@@ -3303,3 +3303,67 @@ def test_the_tahoe_glass_rim_has_cinnamons_sides_and_thickness():
             shadow = rule(xfce, block).split("box-shadow:", 1)[1].split(";", 1)[0]
             assert all(p in shadow for p in parts), (preset, block)
             assert shadow.index(parts[0]) < shadow.index(parts[3]), (preset, block)  # the rim on top
+
+
+def test_feedback_and_help_is_the_plugins_button_with_feedback_1(xf):
+    """Owner 20/12 ("xfce PHẢI GIỐNG CINNAMON"), X8: xfce4-panel's launcher is never narrower than a square as wide as
+    the panel is high, and opens the Feedback & Help window where Cinnamon's applet opens a menu. With feedback-1
+    (xfce4-caramos-plugin 2.20.0) Feedback & Help is the plugin's caramos-feedback in the launcher's place, and every
+    rule the looks wrote for the launcher's button is the plugin's; an older plugin keeps the launcher."""
+    help_id = engine.XFCE_ITEMS["help"]
+    for pid in ("caramos", "win-light", "mac-light", "hypr-light", "unity-light", "caramos-classic"):
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        # The islands carry their bar's own plugins on each panel: one kind per id (xfce.write_panels).
+        own = lambda: list({json.dumps(o): o for p in engine.xfce_look(MODS, sel, "light", {}, "")["panels"]
+                            for o in p.get("own", []) if o[0] == help_id}.values())
+        holds = any(help_id in p["plugins"] for p in engine.xfce_look(MODS, sel, "light", {}, "")["panels"])
+        engine.PLUGIN_FEATURES.write_text("workspaces-1\n")
+        assert own() == [], pid
+        css = engine.compose_xfce(MODS, sel, "light")
+        assert "caramos-feedback-6" not in css, pid
+        engine.PLUGIN_FEATURES.write_text("workspaces-1\nfeedback-1\n")
+        assert "feedback-1" in engine.XFCE_FEATURES
+        assert [o[:2] for o in own()] == ([[help_id, "caramos-feedback"]] if holds else []), pid
+        css = engine.compose_xfce(MODS, sel, "light")
+        assert "#launcher-6" not in css, pid
+        # The icon at the size the launcher's was scaled down to, drawn at it: no scaling left for it.
+        assert not re.search(r"#caramos-feedback-6 button image \{\s*-gtk-icon-transform", css), pid
+        # The looks with rules of their own for it; CaramOS cổ điển's islands are caramos-ota's panel-islands.css.
+        if pid in ("caramos", "win-light", "mac-light", "hypr-light"):
+            assert "#caramos-feedback-6 button" in css, pid
+    # Cinnamon's help icon on each bar (QA 21/12): 18 px on the shelf and the islands apart, 16 on the Windows bar, the
+    # top bar and CaramOS cổ điển's islands. The plugin's is that size.
+    for pid, size in (("caramos", 18), ("win-light", 16), ("mac-light", 16), ("hypr-light", 18),
+                      ("caramos-classic", 16)):
+        sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], "light")
+        sizes = {o[2]["icon-size"][1] for p in engine.xfce_look(MODS, sel, "light", {}, "")["panels"]
+                 for o in p.get("own", []) if o[0] == help_id}
+        assert sizes == {size}, pid
+
+
+def test_caramos_own_look_puts_feedback_and_help_as_the_plugin_or_back_as_the_system_has_it(xf, monkeypatch):
+    """CaramOS cổ điển (CaramOS's own look, xfce.caramos_panels) gives the panels back to the system's defaults but
+    not /plugins: a look before it left Feedback & Help as caramos-feedback, its icon at that look's size (QA 21/12: an
+    18 px icon on the classic islands, where Cinnamon's is 16). With feedback-1 it is the plugin at CaramOS's size;
+    without it, the system's launcher."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    (xfce.PLUGINS / "caramos-feedback.desktop").write_text("")
+    help_id = engine.XFCE_ITEMS["help"]
+    engine.PLUGIN_FEATURES.write_text("feedback-1\n")
+    look, orig = look_for("caramos")
+    orig = {**xfce.save_orig(), **orig}
+    xfce.apply(look, orig)
+    assert xf.value("xfce4-panel", f"/plugins/plugin-{help_id}") == "caramos-feedback"
+    assert xf.value("xfce4-panel", f"/plugins/plugin-{help_id}/icon-size") == "18"
+    own = engine.caramos_own_help()
+    assert own == ["caramos-feedback", {"icon-size": ["uint", 16]}]
+    xfce.apply({**xfce.caramos_look(engine.own_set(False), False), "help": own}, orig)
+    assert xf.value("xfce4-panel", f"/plugins/plugin-{help_id}") == "caramos-feedback"
+    assert xf.value("xfce4-panel", f"/plugins/plugin-{help_id}/icon-size") == "16"
+    engine.PLUGIN_FEATURES.write_text("")
+    assert engine.caramos_own_help() is None
+    xf.restarts.clear()
+    xfce.apply(xfce.caramos_look(engine.own_set(False), False), orig)
+    assert xf.restarts == ["stop", "start"]
+    assert xf.value("xfce4-panel", f"/plugins/plugin-{help_id}") == "launcher"
+    assert xf.value("xfce4-panel", f"/plugins/plugin-{help_id}/icon-size") is None

@@ -24,8 +24,6 @@ DOCS = ROOT / "docs"
 OPEN_GAPS = {
     # G2: Control Center styles
     "row X15": "G2",
-    # G3: Góp ý và hỗ trợ
-    "row X8": "G3",
     # G4: lock screen
     "option clock/clock lock_still": "G4",
     # G5: hot corners
