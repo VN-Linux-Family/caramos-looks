@@ -1219,6 +1219,12 @@ def panel_running():
     return subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", PANEL], stdout=subprocess.DEVNULL).returncode == 0
 
 
+def panel_pid():
+    """The running xfce4-panel's process id, None when none runs: a new one after the panel started again."""
+    out = subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", PANEL], capture_output=True, text=True).stdout.split()
+    return out[0] if out else None
+
+
 def stop_panel():
     subprocess.run([PANEL, "--quit"], capture_output=True)
     waited = 0.0
