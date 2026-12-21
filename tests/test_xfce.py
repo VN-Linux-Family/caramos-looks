@@ -3236,3 +3236,15 @@ def test_the_unity_sliders_track_is_cinnamon_delights_on_xfce():
         sel = engine.resolve(MODS, json.loads((LOOK / "presets" / f"{preset}.json").read_text())["modules"], "light")
         xfce = engine.compose(MODS, sel, "dark" if preset.endswith("dark") else "light")[1]
         assert "background-color: #a39394;" in rule(xfce, ".caramos-cc-card scale trough {"), preset
+
+
+def test_the_quick_settings_half_tiles_stay_in_their_column():
+    """Re-check 21/12 (CaramOS look, 1280x800): a simple tile is the only child of its box, so it was :first-child and
+    :last-child at once and took both -1 px margins: Dark mode ran 860-1050 where Cinnamon's runs 861-1050, Night
+    Light 1059-1249 where Cinnamon's ends at 1248, the icons of the left column 1 px left."""
+    sel = engine.resolve(MODS, json.loads((LOOK / "presets" / "caramos.json").read_text())["modules"], "light")
+    xfce = engine.compose(MODS, sel, "light")[1]
+    left = rule(xfce, ".caramos-cc-card box:first-child > .caramos-cc-simple-tile {")
+    right = rule(xfce, ".caramos-cc-card box:last-child > .caramos-cc-simple-tile {")
+    assert "margin-left: 0;" in left and "margin-right: -1px;" in left
+    assert "margin-left: -1px;" in right and "margin-right: 0;" in right
