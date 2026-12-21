@@ -2948,7 +2948,7 @@ def test_the_calendar_of_the_macos_and_unity_looks_is_alike_on_both_editions():
         if preset.startswith("unity"):
             content = rule(css, ".menu.calendar-background .popup-menu-content {")
             assert "padding-top: 7px;" in content and "padding-bottom: 6px;" in content, preset
-            card = rule(xfce, ".dark .caramos-cc-card {")
+            card = rule(xfce, ".dark .caramos-cc-card.caramos-cc-calendar {")
             assert "border-radius: 12px;" in card and "border: 1px solid" in card, preset
             back = rule(css, ".calendar-change-month-back {")
             assert 'url("file://' in back and "arrow-left.svg" in back, preset
@@ -3210,3 +3210,29 @@ def test_the_windows_11_control_centers_track_ends_where_cinnamons_does_on_xfce(
     css = (LOOK / "modules" / "control-center" / "win11" / "gtk.css").read_text(encoding="utf-8")
     scale = css[css.index(".caramos-cc-card scale {"):]
     assert "padding: 0 14px 0 19px;" in scale[:scale.index("}")]
+
+
+def test_the_unity_control_center_is_grey_as_on_cinnamon_and_only_its_calendar_lilac():
+    """Re-check 21/12 (Unity light, 1280x800): Cinnamon's Control Center is the applet's own grey card (240,238,237,
+    28 px round: its stylesheet's .menu.caramos-cc-popup ranks over Cinnamon-Delight's lilac .menu), Xfce's was lilac
+    (203,191,202 over the wallpaper) and 12 px round. Only the calendar is the theme's lilac menu on Cinnamon."""
+    for preset in ("unity-light", "unity-dark", "caramos-classic"):
+        sel = engine.resolve(MODS, json.loads((LOOK / "presets" / f"{preset}.json").read_text())["modules"], "light")
+        variant = "dark" if preset.endswith("dark") else "light"
+        xfce = engine.compose(MODS, sel, variant)[1]
+        for match in re.finditer(r"([^{}]*)\{([^}]*)\}", xfce):
+            selectors = [part.strip() for part in match.group(1).split("*/")[-1].split(",")]
+            for selector in selectors:
+                if selector.endswith(".caramos-cc-card"):
+                    assert "background" not in match.group(2) and "border-radius" not in match.group(2), (preset,
+                                                                                                         selector)
+
+
+def test_the_unity_sliders_track_is_cinnamon_delights_on_xfce():
+    """Re-check 21/12 (Unity light): Cinnamon's track is Cinnamon-Delight's #a39394 (163,147,148). On Xfce the look's
+    GTK theme is a layer (caramos-look-a) over Cinnamon-Delight, which the plugin does not know as Delight: it drew
+    its neutral rgba(0,0,0,0.16) (201,199,198 on the card)."""
+    for preset in ("unity-light", "unity-dark"):
+        sel = engine.resolve(MODS, json.loads((LOOK / "presets" / f"{preset}.json").read_text())["modules"], "light")
+        xfce = engine.compose(MODS, sel, "dark" if preset.endswith("dark") else "light")[1]
+        assert "background-color: #a39394;" in rule(xfce, ".caramos-cc-card scale trough {"), preset
