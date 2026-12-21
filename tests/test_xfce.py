@@ -3011,6 +3011,73 @@ def test_the_macos_glass_control_center_is_drawn_on_xfce():
             assert c in gtk, (variant, c)
 
 
+def test_the_macos_glass_control_center_has_cinnamons_sizes_on_xfce(xf):
+    """Owner 21/12 (a crop of "Kính kiểu macOS"): on Xfce every tile's round icon sat on the tile's left edge, the
+    sliders' rows were 40 px high, the popup 4 px off the screen's edge. GTK counts a border in a widget's size, St
+    does not count a border picture: so Xfce's sizes are Cinnamon's (look/cc-tahoe/tahoe.css.in) less the 1 px
+    border. The icons are drawn at Cinnamon's sizes by the plugin (18 and 22 px), not scaled here."""
+    import re
+    cin = (ROOT / "look" / "cc-tahoe" / "tahoe.css.in").read_text()
+
+    def px(css, selector, prop):
+        rule = css[css.index(selector):]
+        rule = rule[rule.index("{") + 1:rule.index("}")]
+        return [int(v) for v in re.search(rf"(?:^|[{{;\s]){prop}:\s*([^;]+);", rule).group(1).replace("px", "").split()]
+
+    capsule = px(cin, ".caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active {\n  min-height", "min-height")[0]
+    inset = px(cin, ".caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active {\n  width", "padding")[3]
+    module = px(cin, "@X@ .caramos-cc-module {", "padding")
+    circle = px(cin, "@X@ .caramos-cc-round-button,", "min-width")[0]
+    src = (ROOT / "look" / "cc-tahoe" / "glass.py").read_text()
+    glass = eval(src[src.index("VARIANTS = ") + len("VARIANTS = "):src.index("\n}\n") + 2], {"dict": dict})
+    mods = engine.load_modules()
+    for variant in ("light", "dark"):
+        sel = engine.resolve(mods, engine.load_preset("mac-" + variant)["modules"], variant)
+        _, gtk = engine.compose(mods, sel, variant, build=False)
+        assert px(gtk, ".caramos-cc-tahoe .caramos-cc-tile-badge,", "min-height") == [capsule - 2]
+        assert px(gtk, ".caramos-cc-tahoe .caramos-cc-tile-toggle", "margin") == [0, 10, 0, inset - 1]
+        assert px(gtk, ".caramos-cc-tahoe .caramos-cc-module {", "padding") == [v - 1 for v in module]
+        assert px(gtk, ".caramos-cc-tahoe .caramos-cc-module .caramos-cc-slider-row", "min-height") == [28]
+        assert px(gtk, ".caramos-cc-tahoe .caramos-cc-round-button,", "min-width") == [circle - 2]
+        assert px(gtk, ".caramos-cc-tahoe .caramos-cc-round-button,", "min-height") == [circle - 2]
+        assert px(gtk, ".caramos-cc-tahoe .caramos-cc-header", "margin-top") == [12]
+        # the icons: the plugin draws them at Cinnamon's sizes (cc-icons-1); an older plugin's are scaled
+        assert "-gtk-icon-transform: scale(1.125)" in gtk and "-gtk-icon-transform: scale(1.4667)" in gtk
+        engine.PLUGIN_FEATURES.write_text("cc-tiles\ncc-tahoe\ncc-icons-1\n")
+        _, gtk = engine.compose(mods, sel, variant, build=False)
+        assert "-gtk-icon-transform" not in gtk[gtk.index(".caramos-cc-tahoe .caramos-cc-round-icon"):][:200]
+        assert ".caramos-cc-tahoe .caramos-cc-tile-icon {" not in gtk
+        engine.PLUGIN_FEATURES.unlink()
+        # the glass: the layers of the Cinnamon copy's pictures (glass.py), not a grey of its own (dark was darker)
+        g = glass[variant]
+        layers = [f"rgba(255, 255, 255, {g['top']})", f"rgba(255, 255, 255, {g['bottom']})",
+                  f"rgba(255, 255, 255, {g['glow']}))"]
+        if "under" in g:
+            layers.append(f"rgba({g['under'].replace(',', ', ')}, {g['under_a']})")
+        for selector in (".caramos-cc-tahoe .caramos-cc-tile-badge,", ".caramos-cc-tahoe .caramos-cc-module {",
+                         ".caramos-cc-tahoe .caramos-cc-round-button,"):
+            rule = gtk[gtk.index(selector):]
+            rule = rule[:rule.index("}")]
+            assert all(layer in rule for layer in layers), (variant, selector, layers)
+        slot = gtk[gtk.index(".caramos-cc-tahoe .caramos-cc-tile-icon-slot {"):]
+        assert "background-clip: border-box;" in slot[:slot.index("}")]  # the blue badge is 36 px wide, as St
+
+
+def test_the_quick_settings_icons_are_drawn_at_20_px_by_the_plugin_on_xfce(xf):
+    """cc-icons-1: the plugin draws the quick settings' tile icons at Cinnamon's 20 px (quick/style.css), in the middle
+    of their slot; the look scales them only for an older plugin (16 px, at the slot's left)."""
+    mods = engine.load_modules()
+    sel = engine.resolve(mods, engine.load_preset("caramos")["modules"], "light")
+    assert sel["control-center"]["use"] == "quick"
+    _, gtk = engine.compose(mods, sel, "light", build=False)
+    assert "-gtk-icon-transform: scale(1.25);\n  margin-left: 3px;" in gtk
+    engine.PLUGIN_FEATURES.write_text("cc-tiles\ncc-icons-1\n")
+    _, gtk = engine.compose(mods, sel, "light", build=False)
+    assert "scale(1.25)" not in gtk
+    tile = gtk[gtk.index(".caramos-cc-card .caramos-cc-simple-tile {\n  padding"):]
+    assert "padding: 0 8px 0 10px;" in tile[:tile.index("}")]  # Cinnamon's slot 10 px in
+
+
 def test_the_star_fruit_turns_on_xfce_with_start_spin_1(xf):
     """"Khế động" on Xfce once xfce4-caramos-plugin has start-spin-1 (owner 20/12: it never turned there):
     caramos-launcher's button-spin, the plugin turns the star fruit as the Cinnamon extension does. Whisker cannot:

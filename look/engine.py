@@ -906,6 +906,8 @@ def compose(mods, sel, variant, build=True, labels=None):
         lay = held.get(slot, {})
         # OWN_THEME: CaramOS's own Cinnamon theme, which draws "Đảo CaramOS"'s islands itself.
         env = {"VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])), "OWN_THEME": tset["theme"] in OWN_THEMES,
+               # CC_ICONS: xfce4-caramos-plugin draws the Control Center's icons at each layout's size (cc-icons-1)
+               "CC_ICONS": "cc-icons-1" in plugin_features(),
                "CENTER_CLOCK": "clock" in lay.get("center", ["clock"]),
                # CLOCK_MID: some bar has the clock alone in its middle (the Control Center's own time then goes).
                "CLOCK_MID": any(b.get("center") == ["clock"] for b in held.values()),
