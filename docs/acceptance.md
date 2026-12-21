@@ -122,7 +122,7 @@ icon hay font nào của CaramOS Looks.
 |---|---|---|
 | H1 | Sau khi khởi động lại, mỗi kiểu dùng không quá CaramOS cổ điển + 40 MiB RAM, trên cùng bản | tự động (`perf.py --ram`) |
 | H2 | Máy nghỉ (180 s sau khi đăng nhập, không mở cửa sổ nào) bận không quá 1 % CPU trong 60 s. Không chương trình nào bận từ 1 % một CPU trở lên (dòng "busy at rest") | tự động (`perf.py --cpu`) |
-| H3 | Thử lần lượt mọi kiểu trong một phiên rồi quay về kiểu đầu: máy dùng không quá kiểu đó sau khi khởi động lại + 40 MiB | tự động (`perf.sh` với `QA_SWITCH=1`, `perf.py --switch`) |
+| H3 | Thử lần lượt mọi kiểu trong một phiên rồi quay về kiểu đầu: máy dùng không quá kiểu đó sau khi khởi động lại + 40 MiB trên Xfce, + 120 MiB trên Cinnamon (`perf.py --switch 120`). Cinnamon cao hơn vì chính tiến trình `cinnamon` giữ thêm khoảng 6 MiB mỗi lần đổi kiểu, phần này CaramOS Looks không gỡ được; đăng xuất là hết | tự động (`perf.sh` với `QA_SWITCH=1`, `perf.py --switch`) |
 
 Số đo khi viết các dòng này nằm trong PR thêm chúng. Không đo bằng System Monitor hay Task Manager: cửa sổ đó tự vẽ lại
 mỗi giây, máy Cinnamon bận 12–21 % chỉ vì nó.

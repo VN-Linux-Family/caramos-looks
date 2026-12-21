@@ -44,7 +44,7 @@ def pss(runs, comm):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("out")
-    ap.add_argument("--ram", type=float, default=60, help="MiB over caramos-classic (default 60)")
+    ap.add_argument("--ram", type=float, default=40, help="MiB over caramos-classic (default 40)")
     ap.add_argument("--cpu", type=float, default=1, help="%% of all CPUs at rest (default 1)")
     ap.add_argument("--switch", type=float, default=40, help="MiB a session that tried every look keeps (default 40)")
     a = ap.parse_args()
