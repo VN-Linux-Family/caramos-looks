@@ -1230,7 +1230,7 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     palette, tset = theme["palette"][variant], theme["set"][variant]
     panels = xfce_fitted(xfce_layout(mods, sel, pins, xfce_trays(mods, given)), sel, pins)
     strips = xfce_strips(mods, sel, variant, panels)
-    parts = [XFCE_DESKTOP_LABELS.format(**XFCE_LABEL_COLOURS[labels or variant])]
+    parts = [XFCE_DESKTOP_LABELS.format(**XFCE_LABEL_COLOURS[labels or variant]), XFCE_NO_ICON_GLOW]
     # Cinnamon's bar (blocks_env), for what Xfce draws as it: the tiles behind the apps (and the Start button beside
     # them), their corners, and the bar's line, already laid over the bar's colour (xfce4-panel draws it beside the
     # bar, over the wallpaper: taskbar/blocks/gtk.css).
@@ -1343,6 +1343,20 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
 # CaramOS's panel-islands.css has them), with the names' colour for the wallpaper.
 XFCE_LABEL_COLOURS = {tone: {"fg": "#ffffff", "shadow": "0 1px 2px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.55)"}
                       for tone in ("light", "dark")}  # white on any picture, as DESKTOP_LABELS (owner 19/12)
+# Cinnamon draws an applet's icon as it is when pointed at or open; the GTK themes under the look's layer brighten a
+# button's icon then (button:hover { -gtk-icon-effect: highlight }), which lit up the Unity launcher's apps on Xfce
+# (21/12). The panel's own buttons and those of the plugins in a window of their own (docklike: XFCE_EXTERNAL).
+XFCE_NO_ICON_GLOW = """/* ===== No brighter icon on the bars when pointed at, pressed or open, as on Cinnamon ===== */
+.xfce4-panel button:hover,
+.xfce4-panel button:active,
+.xfce4-panel button:checked,
+#XfcePanelWindowWrapper button:hover,
+#XfcePanelWindowWrapper button:active,
+#XfcePanelWindowWrapper button:checked {
+  -gtk-icon-effect: none;
+}
+"""
+
 XFCE_DESKTOP_LABELS = """/* ===== The desktop's labels ===== */
 XfdesktopIconView.view {{
   background: transparent;
