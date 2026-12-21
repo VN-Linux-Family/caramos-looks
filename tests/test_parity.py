@@ -27,9 +27,7 @@ OPEN_GAPS = {
     # G3: Góp ý và hỗ trợ
     "row X8": "G3",
     # G4: lock screen
-    "option clock/clock lock_clock": "G4",
     "option clock/clock lock_still": "G4",
-    "option clock/clock lock_message": "G4",
     # G5: hot corners
     "option windows/caramos hot_corner": "G5",
     "option windows/caramos hot_corner_place": "G5",

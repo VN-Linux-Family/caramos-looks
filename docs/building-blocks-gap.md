@@ -934,8 +934,16 @@ Mục 4, phần làm được (16/12), ở phần Đồng hồ, chỉ Cinnamon (
 - Không làm được ở mức tài khoản: ảnh riêng hay làm mờ (cinnamon-screensaver luôn dùng `org.cinnamon.desktop.background`),
   ẩn tên (hộp mở khoá luôn hiện tên thật).
 - Xfce: light-locker khoá bằng slick-greeter, cấu hình là của hệ thống (`/etc/lightdm/slick-greeter.conf`,
-  `draw-user-backgrounds=false`). Chờ chủ dự án quyết có cho màn hình đăng nhập và màn hình khoá hiện hình nền của từng
-  người (AccountsService `BackgroundFile`) hay không.
+  `draw-user-backgrounds=false`). Nền màn khoá và màn đăng nhập vẫn là nền CaramOS chung (chủ dự án). Chủ dự án chọn
+  (21/12) "In lên hình nền khoá": `look/greeter.py` ghi `show-clock` và `clock-format` của slick-greeter ("Ẩn": tắt,
+  "Như đồng hồ trên thanh": giờ và giây của thanh, "Mặc định của máy": bỏ khoá Looks đã ghi) và in lời nhắn lên bản sao
+  ảnh nền (`/var/lib/caramos/look/login-message.png`) ở chỗ cinnamon-screensaver đặt nó: giữa phần ba bên trái, dưới đồng
+  hồ ở giữa màn hình, Be Vietnam Pro 14 đậm (0,66 lần khi màn thấp dưới 1000 px), màu #CCCCCC, bóng 1 px. Nền tối nửa
+  đen như hộp đăng nhập của slick-greeter (ảnh CaramOS sáng, Cinnamon thì làm tối ảnh), và luôn cách hộp đăng nhập và
+  các dòng tài khoản khác dưới nó 8 px. Phía root (`engine.py system greeter`, qua pkexec) chỉ nhận năm khoá
+  (`show-clock`, `clock-format` trong bốn dạng, `message` tối đa 80 ký tự không có ký tự điều khiển, `width`, `height`),
+  không chạy shell, không nhận đường dẫn: ảnh gốc là ảnh slick-greeter.conf đang dùng. CaramOS Looks chỉ hỏi mật khẩu sau
+  khi Áp dụng (hay Giữ, Hoàn tác) mà màn đăng nhập chưa có đúng thứ đó; Hủy thì không hỏi lại cho cùng lựa chọn.
 
 
 Mục 2 làm xong (16/12), ở `look/autodark.py`:

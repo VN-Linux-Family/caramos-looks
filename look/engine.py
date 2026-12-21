@@ -34,7 +34,10 @@ Usage:
                                          cannot be had, 7 without root
   engine.py system boot khe|still       as root: the boot screen, Khế động or Khế tĩnh (update-initramfs, up to a
                                          minute). Exit 7 without root, 9 when it stays as it was
-  engine.py system login                 at login, once Cinnamon or Xfce is up: the look for every account, if this
+  engine.py system greeter               as root, Xfce: the login screen's clock and the lock screen message drawn on
+                                         its picture (greeter.py), from a JSON object on stdin. Exit 7 without root,
+                                         8 when a value is not one it takes
+  engine.py system login                at login, once Cinnamon or Xfce is up: the look for every account, if this
                                          account has not had it yet, or it is locked and something was changed
   engine.py daily-photo                  the look again when it shows "Việt Nam mỗi ngày" and the day's new photo
                                          needs other text on the top bar or the desktop (caramos-daily-wallpaper)
@@ -3210,6 +3213,19 @@ def hot_corner_look(sel):
 LOCK_DATE = {"vi": "%A, %-d tháng %-m", "en": "%A, %B %-e"}
 
 
+def lock_time_format(c):
+    """The lock screen clock's hours "Như đồng hồ trên thanh": the bar's 12 or 24 hours, with its seconds or not."""
+    twelve = str(c.get("hours", "24")) == "12"
+    return ("%-I:%M" if twelve else "%H:%M") + (":%S" if c.get("seconds") else "") + (" %p" if twelve else "")
+
+
+def lock_screen_greeter(sel):
+    """Xfce: the login screen's (slick-greeter's) part of Đồng hồ's lock screen options, for greeter.differs and the
+    root helper (engine.py system greeter). light-locker locks with it, so it is the lock screen there."""
+    import greeter
+    return greeter.wanted(sel["clock"], lock_time_format(sel["clock"]))
+
+
 def lock_screen_look(sel):
     """Cinnamon's lock screen (cinnamon-screensaver), from Đồng hồ: {"lock": {gsettings key: value as gsettings prints
     it}} for what is picked; the account's own stays for the rest (apply.follow_setting). "bar": the bar clock's hours
@@ -3221,10 +3237,8 @@ def lock_screen_look(sel):
     if pick == "hide":
         keys["show-clock"] = "false"
     elif pick == "bar":
-        time = "%-I:%M" if str(c.get("hours", "24")) == "12" else "%H:%M"
-        time += (":%S" if c.get("seconds") else "") + (" %p" if str(c.get("hours", "24")) == "12" else "")
         keys.update({"show-clock": "true", "use-custom-format": "true",
-                     "time-format": GLib.Variant("s", time).print_(False),
+                     "time-format": GLib.Variant("s", lock_time_format(c)).print_(False),
                      "date-format": GLib.Variant("s", LOCK_DATE[words.TIME_LANG]).print_(False)})
     if pick != "hide" and c.get("lock_still"):
         keys["floating-widgets"] = "false"
@@ -5155,8 +5169,9 @@ def system_command(argv):
     if sub == "login":
         system_login()
         return
-    if sub not in ("set", "clear", "boot", "sets") or (sub == "boot" and argv[1:] not in (["khe"], ["still"])):
-        sys.exit("engine.py system set [--lock] | clear | boot khe|still | sets | login")
+    if sub not in ("set", "clear", "boot", "sets", "greeter") or \
+            (sub == "boot" and argv[1:] not in (["khe"], ["still"])) or (sub == "greeter" and argv[1:]):
+        sys.exit("engine.py system set [--lock] | clear | boot khe|still | sets | greeter | login")
     if os.geteuid() != 0:
         print(tr("Cần quyền quản trị."), file=sys.stderr)
         sys.exit(NOT_ROOT)
@@ -5172,6 +5187,14 @@ def system_command(argv):
         return
     if sub == "clear":
         system_clear()
+        return
+    if sub == "greeter":  # Xfce's lock screen options, on stdin (greeter.request)
+        import greeter
+        try:
+            greeter.apply(greeter.check(sys.stdin.buffer.read(4097)))
+        except greeter.Invalid as e:
+            print(f"greeter: {e}", file=sys.stderr)
+            sys.exit(BAD_LOOK)
         return
     try:
         dropped = system_set(sys.stdin.buffer.read(LOOK_JSON_MAX + 1), "--lock" in argv[1:])
