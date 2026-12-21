@@ -3033,3 +3033,24 @@ def test_the_star_fruit_turns_on_xfce_with_start_spin_1(xf):
     xfce.write_start_spin(None, xfce.LAUNCHER)
     assert ("xfce4-panel", f"{at}/button-spin") not in xf.own
     assert "start-spin-1" in engine.XFCE_FEATURES
+
+
+def test_the_control_center_button_stays_lit_while_its_popup_is_open_on_xfce():
+    """Cinnamon lights the Control Center's applet while its menu is open; the plugin keeps its button :checked then
+    (CaramOS #271), and every bar that lights it when pointed at lights it the same while it is open (owner 21/12: Xfce
+    must look like Cinnamon; seen on the Windows and macOS looks: nothing lit while the popup was open)."""
+    engine.PLUGIN_FEATURES.write_text("css-fallback\nstatus-2\nclock-2\nlauncher-2\n")
+    seen = 0
+    for pid in sorted(p.stem for p in (ROOT / "look/presets").glob("*.json")):
+        for variant in ("light", "dark"):
+            sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], variant)
+            css = engine.compose_xfce(MODS, sel, variant)
+            for rule in re.findall(r"((?:[^{}]*,\n)*#caramos-cc-indicator:hover > box,\n[^{}]*)\{", css):
+                seen += 1
+                assert "#caramos-cc-indicator:checked > box" in rule, (pid, variant, rule)
+                # and nothing over the whole button: the base theme's button:checked painted the bar's whole height
+                # round the patch (the Windows look, 21/12)
+                whole = re.findall(r"(?:^|\n)((?:[^{}\n]*,\n)*#caramos-cc-indicator:checked(?:,\n[^{}]*)?) \{([^}]*)\}", css)
+                assert any("background-color: transparent;" in body and "background-image: none;" in body
+                           for _, body in whole), (pid, variant)
+    assert seen >= 4

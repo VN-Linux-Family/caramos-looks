@@ -155,6 +155,7 @@
 
 #caramos-cc-indicator:hover > box,
 #caramos-cc-indicator:active > box,
+#caramos-cc-indicator:checked > box,
 #clock-button:hover label,
 #clock-button:checked label {
   background-color: @{ rgba(fg, 0.1) }@;
