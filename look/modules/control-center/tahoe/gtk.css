@@ -184,6 +184,8 @@
   background-color: @{ 'rgba(255, 255, 255, 0.16)' if VARIANT == 'dark' else 'rgba(0, 0, 0, 0.06)' }@;
 }
 .caramos-cc-tahoe .caramos-cc-module .caramos-cc-audio-disclosure:hover { background-color: @{ 'rgba(255, 255, 255, 0.26)' if VARIANT == 'dark' else 'rgba(0, 0, 0, 0.11)' }@; }
+/* The arrow in the text's colour, as Cinnamon's (tahoe.css.in, FG), not the plugin's grey. */
+.caramos-cc-tahoe .caramos-cc-module .caramos-cc-audio-disclosure .caramos-cc-arrow-icon { color: @{ '#ffffff' if VARIANT == 'dark' else '#1d1d1f' }@; }
 
 /* The round buttons go last, as Tahoe's row of round controls. */
 .caramos-cc-tahoe .caramos-cc-header { margin-top: 12px; }  /* 24 px above the round buttons, as on Cinnamon */

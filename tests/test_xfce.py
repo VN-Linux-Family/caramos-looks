@@ -3248,3 +3248,12 @@ def test_the_quick_settings_half_tiles_stay_in_their_column():
     right = rule(xfce, ".caramos-cc-card box:last-child > .caramos-cc-simple-tile {")
     assert "margin-left: 0;" in left and "margin-right: -1px;" in left
     assert "margin-left: -1px;" in right and "margin-right: 0;" in right
+def test_the_tahoe_sound_rows_arrow_is_in_the_text_colour_as_on_cinnamon():
+    """Re-check 21/12 (macOS light, 1280x800): the arrow of the Sound row's round button is #1d1d1f on Cinnamon
+    (tahoe.css.in: .caramos-cc-audio-disclosure-icon, @FG@; darkest pixel 30), the plugin's grey arrow colour on Xfce
+    (darkest pixel 102)."""
+    for preset, colour in (("mac-light", "#1d1d1f"), ("mac-dark", "#ffffff")):
+        sel = engine.resolve(MODS, json.loads((LOOK / "presets" / f"{preset}.json").read_text())["modules"], "light")
+        xfce = engine.compose(MODS, sel, "dark" if preset.endswith("dark") else "light")[1]
+        arrow = rule(xfce, ".caramos-cc-tahoe .caramos-cc-module .caramos-cc-audio-disclosure .caramos-cc-arrow-icon {")
+        assert f"color: {colour};" in arrow, preset
