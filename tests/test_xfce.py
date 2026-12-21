@@ -2759,6 +2759,88 @@ def test_the_hyprland_islands_are_drawn_as_on_cinnamon():
     assert engine.island_geometry(MODS, sel, "light", engine.xfce_layout(MODS, sel, None, [])) == {}
 
 
+def blocks_apart(preset, variant, **taskbar):
+    """A preset's look with its taskbar's options changed, resolved."""
+    chosen = json.loads(json.dumps(engine.load_preset(preset)["modules"]))
+    chosen["taskbar"].update(taskbar)
+    return engine.resolve(MODS, chosen, variant)
+
+
+def last_rule(css, selector):
+    """The body of the last rule in css for that selector."""
+    return css.split(selector + " {\n")[-1].split("}")[0]
+
+
+def test_each_block_apart_has_its_own_island_on_xfce():
+    """G6 (owner 21/12): Xfce drew the blocks apart ("Tách rời") with one look for every island, the apps' block's or
+    the first block's with a colour (style_from_blocks): Start's, the apps' and the tray's own colour, "Độ trong
+    suốt", "Bo góc" and "Viền" did nothing there, or changed the others. Now each zone's island in its first block's
+    look, as Cinnamon's block.css draws it (blocks_zones), each plugin of the zone a piece of it."""
+    engine.PLUGIN_FEATURES.write_text("workspaces-1\ncss-fallback\nstatus-2\nclock-2\nstart-hidden-1\nfeedback-1\n")
+    sel = blocks_apart("hypr-light", "light", tasks=True, apps_color="#cdd6f4", apps_transparency=20,
+                       apps_radius="pill", apps_border="hairline", tray_color="#f5a3c7", tray_radius=4,
+                       tray_border="accent", tray_split="one", tray_clock="here")
+    sel["start-button"]["button"] = "shown"
+    panels = engine.xfce_layout(MODS, sel)
+    css = engine.compose_xfce(MODS, sel, "light")
+    accent = MODS["windows"][sel["windows"]["use"]]["palette"]["light"]["ACCENT"]
+    # Start and the workspaces: one island in Start's colour, 10 px corners, from 6 px off the screen's edge (the
+    # launcher's box made as wide as its button by padding: it stays centred whatever its margins)
+    start = last_rule(css, "#caramos-launcher-1 #caramos-launcher-button > box")
+    icon = next(p["icon"] for p in panels if 1 in p["plugins"])
+    gap = (48 - icon) // 2
+    assert f"padding: 0 {gap}px 0 {gap - 6}px;" in start and "margin: 0px 0px 6px 6px;" in start
+    assert "border-radius: 10px 0px 0px 10px;" in start and "rgba(239, 241, 245, 1)" in start
+    ws = last_rule(css, "#caramos-workspaces > box")
+    assert "border-radius: 0px 10px 10px 0px;" in ws and "rgba(239, 241, 245, 1)" in ws and "margin: 0px 0px 6px 0px;" in ws
+    # the apps: their own colour 20 % see-through, round, a hairline
+    apps = last_rule(css, "#docklike-plugin")
+    assert "rgba(205, 214, 244, 0.8)" in apps and "border-radius: 21px 21px 21px 21px;" in apps
+    assert "inset 1px 0 rgba(0, 0, 0, 0.08)" in apps
+    # the tray: its pieces in pink, 4 px corners at its two ends, the accent's line
+    tray, cc, help_ = (last_rule(css, s) for s in ("#systray-3 > box", "#caramos-control-center", "#caramos-feedback-6 button"))
+    assert all("rgba(245, 163, 199, 1)" in x for x in (tray, cc, help_))
+    assert "border-radius: 4px 0px 0px 4px;" in tray and "border-radius: 0px 4px 4px 0px;" in help_
+    assert f"inset 1px 0 {accent}" in tray and f"inset -1px 0 {accent}" in help_ and f"inset 1px 0 {accent}" not in cc
+    assert "margin: 0px 6px 6px 0px;" in help_  # 6 px off the screen's edge, as Cinnamon's panel padding
+    # the tray's icons in the middle of the island, lit 4 px off its edges as Cinnamon's TRAY_MARGIN
+    assert "margin-top: 4px;\n  margin-bottom: 10px;" in last_rule(css, "#systray-3 button")
+    # no colour: no island (the apps' block of the Hyprland look)
+    sel2 = blocks_apart("hypr-light", "light", tasks=True, tray_split="one", tray_clock="here")
+    assert "background-color: transparent;" in last_rule(engine.compose_xfce(MODS, sel2, "light"), "#docklike-plugin")
+
+
+def test_the_pills_of_blocks_apart_take_the_trays_colour():
+    """G6: "Nền bo tròn ở góc phải" of blocks apart in the tray's own colour and "Độ trong suốt", as on Cinnamon
+    (pill_tones of the taskbar in blocks), not the first block's (Start's in the Hyprland look); no island round them."""
+    engine.PLUGIN_FEATURES.write_text("workspaces-1\ncss-fallback\nstatus-2\nclock-2\nstart-hidden-1\nfeedback-1\n")
+    sel = blocks_apart("hypr-light", "light", tray_color="#f5a3c7", tray_transparency=0)
+    css = engine.compose_xfce(MODS, sel, "light")
+    right = css.split("/* ===== right_split")[1].split("engine.xfce_block_islands")[0]
+    assert "background-color: rgba(245, 163, 199, 1);" in right and "rgba(239, 241, 245, 1)" not in right
+    assert "#systray-3 > box {\n  margin" not in css.split("engine.xfce_block_islands")[-1]
+    assert "rgba(245, 163, 199, 1)" in last_rule(css, "#caramos-clock-240 #clock-button:checked")  # the clock: the tray's block
+
+
+def test_the_presets_look_on_xfce_as_before_blocks_apart():
+    """G6: only the Hyprland looks are blocks apart drawn by xfce_block_islands; their islands as before (one colour,
+    10 px corners, where Cinnamon's are). Every other preset's Xfce CSS has none of it."""
+    engine.PLUGIN_FEATURES.write_text("workspaces-1\ncss-fallback\nstatus-2\nclock-2\nstart-hidden-1\nfeedback-1\n")
+    for pid in ("caramos", "caramos-dark", "win-light", "win-dark", "mac-light", "mac-dark", "unity-light",
+                "unity-dark"):
+        for v in ("light", "dark"):
+            sel = engine.resolve(MODS, engine.load_preset(pid)["modules"], v)
+            assert engine.xfce_block_islands(MODS, sel, v, engine.xfce_layout(MODS, sel)) == "", (pid, v)
+    for v, island in (("light", "239, 241, 245"), ("dark", "30, 30, 46")):
+        sel = engine.resolve(MODS, engine.load_preset(f"hypr-{v}")["modules"], v)
+        css = engine.xfce_block_islands(MODS, sel, v, engine.xfce_layout(MODS, sel))
+        ws, clock = last_rule(css, "#caramos-workspaces > box"), last_rule(css, "#caramos-clock-240 #clock-button:checked")
+        assert "margin: 0px 0px 6px 6px;" in ws and "padding: 0 10px 0 10px;" in ws
+        assert "margin: 0px 0px 6px 0px;" in clock and "padding: 0 4px 0 4px;" in clock
+        assert all(f"rgba({island}, 1)" in x and "border-radius: 10px 10px 10px 10px;" in x for x in (ws, clock))
+        assert "#systray-3" not in css  # the tray in pills: no island
+
+
 def test_the_top_bar_is_drawn_as_on_cinnamon():
     """QA 20/12 ("xfce PHẢI GIỐNG CINNAMON"), the macOS and Unity looks' top bar, measured on both VMs at 1280 x 800:
     - Cinnamon, Unity: every patch 20 px at 6-26, cut off at the bar's bottom: CaramOS's own theme (its windows) puts

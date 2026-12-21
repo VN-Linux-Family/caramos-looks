@@ -1496,7 +1496,8 @@ def test_the_look_keeps_only_small_wallpapers():
     # +5 KB on 21/12: the chooser as a page for CaramOS's first-login welcome.
     # +6 KB for Feedback & Help as the plugin's button on Xfce (21/12, X8: its icon size, CaramOS's own panels, CSS)
     # +50 kB on 21/12: the chooser's pictures of five looks, light and dark, on both editions
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_436_000
+    # +16 KB on 21/12 (G6): Xfce draws each block apart in its own colour, corners and outline (xfce_block_islands)
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_452_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
@@ -4097,12 +4098,16 @@ def test_shelf_islands_on_cinnamon_draw_their_own_islands():
 
 
 def test_shelf_islands_on_xfce_keep_the_round_right_island():
-    """"Ba cụm" on Xfce: the right island is panel-islands.css's pieces (Feedback & Help ends it round); the shelf's
-    round patches and pills for the one bar would square it off and leave Feedback & Help outside it."""
+    """"Ba cụm" on Xfce: the right island is xfce_block_islands's pieces in the tray block's look (Feedback & Help
+    ends it round); the shelf's round patches and pills for the one bar would square it off and leave Feedback & Help
+    outside it."""
     islands = engine.compose_xfce(MODS, shelf_sel(style="islands"), "light")
     shelf = engine.compose_xfce(MODS, shelf_sel(), "light")
-    for rule in ("#launcher-6 button image {", "#clock-button:hover label,", "#caramos-cc-indicator image,"):
+    for rule in ("\n#clock-button:hover label,", "\n#caramos-cc-indicator image,"):
         assert rule not in islands and rule in shelf, rule
+    # G6: the right island in the tray block's look (engine.xfce_block_islands), Feedback & Help its round end
+    help_ = islands.split("#launcher-6 button {\n")[-1].split("}")[0]
+    assert "border-radius: 0px 20px 20px 0px;" in help_ and "rgba(238, 243, 239, 0.82)" in help_
     assert "@define-color caramos_island " in islands
 
 
@@ -7449,7 +7454,7 @@ def test_every_block_has_the_same_options():
     by = {o["key"]: o for o in m["options"]}
     common = ("place", "color", "transparency", "radius", "icon", "border", "border_color", "glass")
     # what Xfce can do may differ by block (the tray's place, Start's corners: "xfce", "xfce_why"; design, section 7)
-    own = ("key", "default", "block", "applies", "xfce", "xfce_why")
+    own = ("key", "default", "block", "applies", "xfce", "xfce_why", "xfce_grey")
     for part in common:
         first = {k: v for k, v in by[f"start_{part}"].items() if k not in own}
         for b in ("apps", "tray"):
@@ -7712,7 +7717,7 @@ def test_on_xfce_the_taskbar_page_greys_what_xfce_cannot_do_and_says_why():
     such option of the taskbar in blocks says why; the tray's own place and Hôm nay's say where they stay."""
     m = MODS["taskbar"]["blocks"]
     off = [o for o in m["options"] if engine.xfce_off(o, set())]
-    assert {"start_glass", "tray_place", "today_place", "tray_split", "tray_radius"} <= {o["key"] for o in off}
+    assert {"start_glass", "tray_place", "today_place", "tray_split", "tray_glass"} <= {o["key"] for o in off}
     assert all(o.get("xfce_why", {}).get("vi") and o["xfce_why"].get("en") for o in off if o.get("xfce") is False)
     assert "tray_icon" not in {o["key"] for o in off}  # Xfce's tray follows it (xfce_layout's "tray")
     page, shim, widgets, Adw, Gtk = taskbar_page({"taskbar": {"use": "blocks"}, "topbar": {"use": "none"}}, xfce=True)
