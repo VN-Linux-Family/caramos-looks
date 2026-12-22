@@ -26,7 +26,8 @@ import urllib.request
 TOOLS = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
-import strip_logos  # noqa: E402
+import strip_logos
+import win_cursors  # noqa: E402
 
 CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME", pathlib.Path.home() / ".cache")) / "caramos-looks"
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist" / "packs"
@@ -193,7 +194,10 @@ def fluent_icons(src):
         shutil.copy2(ROOT / "assets" / "logo" / "khe-color.svg", dst / "scalable" / "apps" / "caramos-logo.svg")
         drop_broken_links(dst)  # upstream links to a search.svg it does not draw
         made.append(dst)
-    return made + cursors(src, "caramos-fluent-cursors", "Fluent Cursors (CaramOS)")
+    made += cursors(src, "caramos-fluent-cursors", "Fluent Cursors (CaramOS)")
+    windows = cursors(src, "caramos-windows-cursors", "Windows Cursors (CaramOS)")
+    win_cursors.build(windows[0])
+    return made + windows
 
 
 # The Settings app (Cinnamon's preferences-desktop, Xfce's org.xfce.settings.manager) as MacTahoe's own icons draw
@@ -352,7 +356,7 @@ def fluent_gtk(src_root):
         (dst / "index.theme").write_text(
             f"[Desktop Entry]\nType=X-GNOME-Metatheme\nName=Fluent{' Dark' if dark else ''} (CaramOS)\nEncoding=UTF-8\n\n"
             f"[X-GNOME-Metatheme]\nGtkTheme={name}\nMetacityTheme={name}\n"
-            f"IconTheme=caramos-fluent{'-dark' if dark else ''}\nCursorTheme=caramos-fluent-cursors\n")
+            f"IconTheme=caramos-fluent{'-dark' if dark else ''}\nCursorTheme=caramos-windows-cursors\n")
         shutil.copy2(src_root / "COPYING", dst / "COPYING")
         # Fluent hides Nemo's whole desktop window (GNOME has none): the desktop icons would vanish on Cinnamon.
         for css in dst.glob("gtk-*/*.css"):
@@ -534,6 +538,8 @@ RECIPE_CHANGES = {
     "chromeos_gtk": "CaramOS's colours (green accent, green-grey surfaces, 12 px windows) compiled in, with the Cinnamon "
                     "shell theme and window frames of vinceliuice's Fluent theme recoloured the same way (CREDITS-THEME)",
 }
+WINDOWS_CURSORS = ("the arrow, the hand and the other shapes are drawn by CaramOS (tools/win_cursors.py); the blue busy "
+                   "ring and a few rare shapes are Fluent's, and the folder and theme names start with caramos-")
 LICENCE_FILES = ("COPYING", "LICENSE", "LICENSE.md")
 
 
@@ -551,6 +557,8 @@ def credits(made, entry, src):
             shutil.copy2(licence, d / licence.name)
         kind = "cursors" if d.name.endswith("-cursors") else entry["kind"]
         changes = CHANGES[kind]
+        if d.name == "caramos-windows-cursors":
+            changes = WINDOWS_CURSORS
         if kind != "cursors" and entry["recipe"] in RECIPE_CHANGES:
             changes += "; " + RECIPE_CHANGES[entry["recipe"]]
         (d / "CREDITS").write_text(CREDITS.format(

@@ -367,6 +367,26 @@
          ]
         }
        }
+      },
+      {
+       "type": "object",
+       "required": [
+        "use"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "use": {
+         "const": "win11"
+        },
+        "size": {
+         "enum": [
+          "mouse",
+          "24",
+          "32",
+          "48"
+         ]
+        }
+       }
       }
      ]
     },

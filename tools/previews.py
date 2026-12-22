@@ -102,9 +102,10 @@ def xcursor_rgba(path, want=CURSOR):
     _h, _v, ntoc = struct.unpack_from("<III", data, 4)
     best = None
     for i in range(ntoc):
-        typ, sub, pos = struct.unpack_from("<III", data, 16 + i * 12)
-        if typ == 0xfffd0002 and (best is None or abs(sub - want) < abs(best[0] - want)):
-            best = (sub, pos)
+        typ, _size, pos = struct.unpack_from("<III", data, 16 + i * 12)
+        width = struct.unpack_from("<I", data, pos + 16)[0]
+        if typ == 0xfffd0002 and (best is None or abs(width - want) < abs(best[0] - want)):
+            best = (width, pos)
     _h, _t, _s, _v, w, h, _xh, _yh, _d = struct.unpack_from("<IIIIIIIII", data, best[1])
     argb = data[best[1] + 36: best[1] + 36 + w * h * 4]
     rgba = bytearray(len(argb))

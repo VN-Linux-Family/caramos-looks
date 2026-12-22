@@ -269,7 +269,7 @@ def test_the_looks_want_their_own_sets_in_both_variants():
     assert want(engine.CLASSIC) == []
     # The new CaramOS look wants its window theme and the Windows look's pointer (owner 20/12) until caramos-ota
     # ships them (docs/caramos-side-todo.md).
-    assert want("caramos") == want("caramos-dark") == ["icons/caramos-fluent-cursors", "themes/caramos-dark",
+    assert want("caramos") == want("caramos-dark") == ["icons/caramos-windows-cursors", "themes/caramos-dark",
                                                        "themes/caramos-light"]
     built = {f"{'themes' if e['kind'] == 'themes' else 'icons'}/{n}" for e in release.catalog() for n in e["provides"]}
     built.add(f"wallpapers/{release.WALLPAPERS}")
@@ -518,3 +518,29 @@ def test_a_set_here_but_not_in_the_release_does_not_stop_the_others(home, cache)
     assert download.to_download(keys, sets) == sum(s["size"] for s in rel.sets.values())
     assert download.ensure(keys) == ["icons/caramos-x", "icons/caramos-x-light"]
     assert download.to_download(["themes/caramos-y"], sets) is None  # not here and not in the release: still refused
+
+
+def test_a_downloaded_pointer_set_is_where_x_looks(tmp_path, monkeypatch):
+    """Ubuntu 24.04's libXcursor reads ~/.icons and /usr/share/icons, not ~/.local/share/icons, where the sets are."""
+    monkeypatch.setattr(download, "SYSTEM_FOLDERS", {"icons": tmp_path / "usr"})
+    name = "caramos-windows-cursors"
+    link, own = tmp_path / ".icons" / name, tmp_path / ".local/share/icons" / name
+    download.reach_cursor(name, tmp_path)
+    assert not link.is_symlink()  # no such set here
+    (own / "cursors").mkdir(parents=True)
+    (own / "cursors/default").write_text("x")
+    for _twice in range(2):
+        download.reach_cursor(name, tmp_path)
+        assert link.is_symlink() and (link / "cursors/default").read_text() == "x"
+    link.unlink()
+    link.symlink_to("nowhere")
+    download.reach_cursor(name, tmp_path)
+    assert (link / "cursors").is_dir()
+    link.unlink()
+    (tmp_path / "usr" / name / "cursors").mkdir(parents=True)  # a package's: found there
+    download.reach_cursor(name, tmp_path)
+    assert not link.is_symlink()
+    for other in (None, "Bibata-Modern-Ice", "../../etc"):
+        download.reach_cursor(other, tmp_path)
+    for f in ("apply.py", "xfce.py"):
+        assert "download.reach_cursor(" in (ROOT / "look" / f).read_text(encoding="utf-8")

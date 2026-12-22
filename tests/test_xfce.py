@@ -238,7 +238,7 @@ def test_a_windows_look_on_xfce(xf, monkeypatch):
     name = xfce.apply(look, orig)
     assert name in xfce.LAYERS and xf.value("xsettings", "/Net/ThemeName") == name
     assert xf.value("xsettings", "/Net/IconThemeName") == "caramos-fluent"
-    assert xf.value("xsettings", "/Gtk/CursorThemeName") == "caramos-fluent-cursors"
+    assert xf.value("xsettings", "/Gtk/CursorThemeName") == "caramos-windows-cursors"
     assert xf.value("xfwm4", "/general/theme") == "caramos-fluent-round-light"
     assert xf.value("xfwm4", "/general/button_layout") == "|HMC"  # no window menu button: Cinnamon has none
     assert xf.value("xfwm4", "/general/title_font") == "Be Vietnam Pro 9.5"

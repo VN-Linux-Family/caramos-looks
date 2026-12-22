@@ -354,7 +354,8 @@ class Window(Adw.ApplicationWindow):
         self.active_monitor = Gio.File.new_for_path(str(engine.ACTIVE)).monitor_file(Gio.FileMonitorFlags.NONE, None)
         self.active_monitor.connect("changed", self._on_active_changed)
 
-        self.split = Adw.NavigationSplitView(min_sidebar_width=300, max_sidebar_width=340, sidebar_width_fraction=0.3)
+        # 364: "CaramOS Looks (beta)" whole beside the macOS look's window buttons, which are on that side.
+        self.split = Adw.NavigationSplitView(min_sidebar_width=300, max_sidebar_width=364, sidebar_width_fraction=0.31)
         self.sidebar = Gtk.ListBox(css_classes=["navigation-sidebar"])
         self.sidebar.connect("row-selected", self._on_page)
         # GtkListBox takes Tab as Down, and a row that gets the focus opens its page: Tab went from page to page, and
@@ -978,8 +979,8 @@ class Window(Adw.ApplicationWindow):
         for pid, p in self.presets.items():
             stem = pid.rsplit("-", 1)[0] if pid.endswith(("-light", "-dark")) else pid
             base.setdefault(stem, p)
-        # The new CaramOS look first, then CaramOS cổ điển, then the others A to Z.
-        for stem, p in sorted(base.items(), key=lambda sp: (sp[0] != "caramos", sp[0] != engine.CLASSIC)):
+        # The new CaramOS look first, the others A to Z, CaramOS cổ điển last (owner, 22/12).
+        for stem, p in sorted(base.items(), key=lambda sp: (sp[0] != "caramos", sp[0] == engine.CLASSIC)):
             check = Gtk.CheckButton(group=first, valign=Gtk.Align.CENTER)
             first = first or check
             cur = (self.state["preset"] or "").rsplit("-", 1)[0] if (self.state["preset"] or "").endswith(("-light", "-dark")) else self.state["preset"]
