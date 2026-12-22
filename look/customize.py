@@ -363,7 +363,8 @@ class Window(Adw.ApplicationWindow):
         sidebar_keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
         sidebar_keys.connect("key-pressed", self._on_sidebar_key)
         self.sidebar.add_controller(sidebar_keys)
-        side_page = Adw.NavigationPage(title=tr("CaramOS Looks"))
+        # Beta (owner, 22/12/2026): said in the title only; feedback goes through CaramOS's own Feedback & Help.
+        side_page = Adw.NavigationPage(title=tr("CaramOS Looks (beta)"))
         side_view = Adw.ToolbarView()
         side_header = Adw.HeaderBar()
         self.undo_btn = Gtk.Button(icon_name="edit-undo-symbolic", tooltip_text=tr("Hoàn tác"))
@@ -374,7 +375,6 @@ class Window(Adw.ApplicationWindow):
         files.append(tr("Mở tệp kiểu…"), "win.open-look")
         own.append(tr("Bộ đã tải về…"), "win.sets")
         own.append(tr("Về mặc định CaramOS"), "win.restore-own")
-        about.append(tr("Góp ý về CaramOS Looks…"), "win.feedback")
         about.append(tr("Giới thiệu và ghi công"), "win.about")
         for section in (files, own, about):
             menu.append_section(None, section)
@@ -384,8 +384,7 @@ class Window(Adw.ApplicationWindow):
         menu_btn.connect("notify::active", lambda b, _p: b.set_has_tooltip(not b.get_active()))
         self.actions = {}
         for name, run in (("save-look", self._save_file), ("open-look", self._pick_file),
-                          ("restore-own", self._restore_own), ("about", self._about), ("sets", self._sets_dialog),
-                          ("feedback", self._feedback)):
+                          ("restore-own", self._restore_own), ("about", self._about), ("sets", self._sets_dialog)):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda _a, _p, run=run: run())
             self.add_action(action)
@@ -431,12 +430,7 @@ class Window(Adw.ApplicationWindow):
         self.hand = {}
         self.hand_banner = Adw.Banner(button_label=tr("Theo kiểu"))
         self.hand_banner.connect("button-clicked", lambda _b: self._follow_look())
-        # Beta (owner, 22/12/2026): 1.6.0 ships CaramOS Looks for the community to try. On the first page only.
-        self.beta_banner = Adw.Banner(title=tr("CaramOS Looks đang là bản beta. Thấy lỗi hay chỗ chưa ưng, bạn góp ý "
-                                               "giúp nhé."), button_label=tr("Góp ý"))
-        self.beta_banner.connect("button-clicked", lambda _b: self._feedback())
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        content.append(self.beta_banner)
         content.append(self.lock_banner)
         content.append(self.hand_banner)
         content.append(self.keep_bar)
@@ -936,7 +930,6 @@ class Window(Adw.ApplicationWindow):
             self._lock_page(page)
         # Not on Mọi tài khoản: an admin's password still changes everything there (its own words say so).
         self.lock_banner.set_revealed(self.locked and row.key != "machine")
-        self.beta_banner.set_revealed(row.key == "presets" and not self.locked)
         self.toasts.set_child(page)
         self.current = row.key
         if state:
@@ -2692,22 +2685,6 @@ class Window(Adw.ApplicationWindow):
                            tr("Đã xoá {name}").format(name=title), say)
         fill()
         Adw.Dialog(title=tr("Bộ đã tải về"), content_width=520, content_height=560, child=view).present(self)
-
-    def _feedback(self):
-        """Góp ý & hỗ trợ (caramos-help) with a suggestion chosen, saying which CaramOS Looks it is about."""
-        version = ""
-        try:
-            for line in (HERE / "SOURCE").read_text(encoding="utf-8").splitlines():
-                if line.startswith("version "):
-                    version = " " + line.removeprefix("version ").removeprefix("v")
-        except OSError:
-            pass
-        try:
-            subprocess.Popen(["caramos-help", "--type", "feedback", "--message", f"CaramOS Looks beta{version}: "],
-                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                             start_new_session=True)
-        except OSError:
-            self.toasts.add_toast(Adw.Toast(title=tr("Không mở được Góp ý & hỗ trợ")))
 
     def _about(self):
         """Giới thiệu và ghi công, in Vietnamese (Adw.AboutDialog's own words are English on CaramOS)."""
