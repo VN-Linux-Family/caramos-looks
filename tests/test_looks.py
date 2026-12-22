@@ -8867,3 +8867,12 @@ def test_the_chooser_opens_on_dark_pictures():
     assert 'PREVIEWS / f"{f}-{self.view}.jpg"' in show
     on_half = src[src.index("    def _on_half("):src.index("    def _choose(")]
     assert "self.view = " in on_half
+
+
+def test_looks_is_a_beta_with_a_way_to_send_feedback():
+    """Owner, 22/12/2026: 1.6.0 ships CaramOS Looks as a beta for the community to try and comment on."""
+    app = (LOOK / "customize.py").read_text(encoding="utf-8")
+    assert 'self.beta_banner.set_revealed(row.key == "presets" and not self.locked)' in app
+    assert '"caramos-help", "--type", "feedback", "--message"' in app
+    assert '("feedback", self._feedback)' in app and '"win.feedback"' in app
+    assert "(beta)" in app and "(bản beta)" in (LOOK / "firstrun.py").read_text(encoding="utf-8")
