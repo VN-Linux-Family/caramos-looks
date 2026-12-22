@@ -3330,7 +3330,7 @@ def test_the_chooser_grows_on_a_full_hd_screen():
             or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "SIZES" for t in n.targets))]
     ns = {}
     exec(compile(ast.Module(body=keep, type_ignores=[]), "firstrun.py", "exec"), ns)
-    small, big = (1120, 680, 224, 126), (1440, 900, 336, 189)
+    small, big = (1120, 690, 192, 108), (1440, 900, 336, 189)
     assert ns["chooser_size"]([]) == small
     assert ns["chooser_size"]([(1366, 768)]) == small
     assert ns["chooser_size"]([(1280, 1024)]) == small
