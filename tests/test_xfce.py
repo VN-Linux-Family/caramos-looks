@@ -1612,7 +1612,7 @@ def test_the_launcher_options_come_to_xfce_with_the_plugin(xf):
     assert shown() == []
     engine.PLUGIN_FEATURES.write_text("clock-1\nlauncher-1\n")
     # "Mục đang chọn", "Viền bảng", "Phông chữ" wait for launcher-2 (CSS cannot reach the plugin's launcher.css).
-    assert shown() == [o["key"] for o in menu["options"] if o["key"] not in ("select", "border", "font", "frame")]
+    assert shown() == [o["key"] for o in menu["options"] if o["key"] not in ("select", "border", "font", "frame", "pinned")]
     p = engine.load_preset("caramos-dark")
     modules = before_glass("caramos-dark", p["modules"])
     modules["start-menu"].update(columns=4, place="center", transparency=10, recent=False)
@@ -1688,7 +1688,7 @@ def test_the_launcher_s_select_border_and_font_come_with_launcher_2(xf):
     menu = MODS["start-menu"]["launcher"]
     shown = lambda: [o["key"] for o in menu["options"] if not engine.xfce_off(o)]
     engine.PLUGIN_FEATURES.write_text("clock-1\nlauncher-1\nlauncher-2\n")
-    assert shown() == [o["key"] for o in menu["options"] if o["key"] != "frame"]  # "Khung bảng": Cinnamon's only
+    assert shown() == [o["key"] for o in menu["options"] if o["key"] not in ("frame", "pinned")]  # launcher-4, launcher-6
 
     def look(variant="dark", **changes):
         modules = before_glass("caramos-dark", engine.load_preset("caramos-dark")["modules"])

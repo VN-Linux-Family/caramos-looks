@@ -1498,7 +1498,8 @@ def test_the_look_keeps_only_small_wallpapers():
     # +50 kB on 21/12: the chooser's pictures of five looks, light and dark, on both editions
     # +16 KB on 21/12 (G6): Xfce draws each block apart in its own colour, corners and outline (xfce_block_islands)
     # +12 KB on 22/12: the Windows 11 pointers' module and pictures, and a link so X finds a downloaded pointer set
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_464_000
+    # +4 KB on 22/12: the launcher's pinned apps and their right-click menu
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_468_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
@@ -2028,7 +2029,7 @@ def test_light_or_dark_of_a_look_is_a_small_change(a, b, big):
 # a see-through menu of every app, the turning star fruit). The tests of the parts at their defaults keep checking
 # them on the CaramOS look without those choices; test_the_caramos_look_is_like_chromeos checks the look itself.
 GLASS = {"taskbar": ("bar_transparency", "tray_split", "float", "bar_radius"),
-         "start-menu": ("transparency", "flat", "view")}
+         "start-menu": ("transparency", "flat", "view", "groups", "pinned")}
 
 
 def before_glass(pid, modules):
@@ -5035,6 +5036,44 @@ def test_launcher_switch_in_the_menu_copy(copies):
     assert classic["start-menu"]["use"] != "launcher"
 
 
+def test_the_caramos_menu_has_pinned_apps_over_its_square_groups():
+    """Owner, 22/12: the square groups stay, some well-known apps pinned over them, on both editions; no "Mở gần đây"
+    unless picked. launcher.js and caramos-launcher (launcher-6) read the same list, and the account's own once a right
+    click pinned or unpinned an app ("đôi khi nhiều người không muốn dùng")."""
+    for pid in ("caramos", "caramos-dark"):
+        p = engine.load_preset(pid)
+        sel = engine.resolve(MODS, p["modules"], p["variant"])
+        out = engine.launcher_options(sel)
+        assert "groups" not in out and out["show-recent"] is False  # folders, the default
+        pins = out["pins"].split(",")
+        assert tuple(pins) == engine.LAUNCHER_PINS and len(pins) >= 12  # two rows of 5, with apps some computers lack
+        assert all(re.fullmatch(r"[\w.-]+\.desktop(\|[\w.-]+\.desktop)*", x) for x in pins)
+        assert len(out["pins"]) < 1024  # LN_SETTINGS_PATH_MAX: the plugin drops a longer list
+        sel["start-menu"]["recent"] = "show"
+        assert "show-recent" not in engine.launcher_options(sel)
+    side = engine.resolve(MODS, {"start-menu": {"use": "launcher", "groups": "sidebar", "pinned": True}}, "light")
+    assert engine.launcher_options(side)["groups"] == "sidebar" and "show-recent" not in engine.launcher_options(side)
+    for other in ({}, {"pinned": True, "flat": True}):
+        sel = engine.resolve(MODS, {"start-menu": {"use": "launcher", **other}}, "light")
+        assert "pins" not in engine.launcher_options(sel)
+    js = (LOOK / "launcher.js").read_text(encoding="utf-8")
+    assert "GLib.get_user_config_dir(), 'caramos', 'menu-pins'" in js  # not in caramos/look, which a look rewrites
+    for word in ("tr('Đã ghim', 'Pinned')", "tr('Bỏ ghim', 'Unpin')", "tr('Ghim lên đầu menu', 'Pin to the top')"):
+        assert word in js, word
+    assert "launcher-6" in engine.XFCE_FEATURES
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="no node")
+def test_the_pins_file():
+    """recent.js: an app's id on each line, each once, nothing else; a pin goes to the end."""
+    script = """
+const {parsePins, togglePin} = require(process.argv[1]);
+console.log(JSON.stringify([parsePins("a.desktop\\n\\n org.x.b.desktop \\na.desktop\\n../x\\n"), parsePins(""),
+                            togglePin(["a", "b"], "a"), togglePin(["a"], "c")]));"""
+    r = subprocess.run(["node", "-e", script, str(LOOK / "recent.js")], capture_output=True, text=True, check=True)
+    assert json.loads(r.stdout) == [["a.desktop", "org.x.b.desktop"], [], ["b"], ["a", "c"]]
+
+
 def test_launcher_select_border_and_font(copies):
     """Block 7 on the launcher: "Mục đang chọn" (filled, or a CaramOS green outline), "Viền bảng" (none, hairline as
     today, green) and "Phông chữ" (Nâng cao). CSS only, none of it in launcher.json; at the defaults the CSS is as
@@ -5095,7 +5134,7 @@ def test_launcher_options(copies):
     # (its launcher.css is above the look's gtk.css).
     css_only = ("select", "border", "font")
     assert menu["options"][[o["key"] for o in menu["options"]].index("frame")]["xfce"] == "launcher-4"  # 2.20.0 (20/12)
-    assert all(o["xfce"] == "launcher-1" for o in menu["options"] if o["key"] not in css_only + ("frame",))
+    assert all(o["xfce"] == "launcher-1" for o in menu["options"] if o["key"] not in css_only + ("frame", "pinned"))
     assert all(o["xfce"] == "launcher-2" for o in menu["options"] if o["key"] in css_only)
     # Only the CaramOS look's launcher has them.
     assert engine.launcher_options(engine.resolve(MODS, engine.load_preset("win-light")["modules"], "light")) == {}
@@ -5347,7 +5386,7 @@ console.log(JSON.stringify([
         "nemo.desktop caramos-app-center.desktop firefox.desktop cinnamon-settings.desktop",
     ]
     ln = (LOOK / "launcher.js").read_text(encoding="utf-8")
-    assert "const {everyday, recentRow} = require('./recent');" in ln
+    assert "const {everyday, recentRow, parsePins, togglePin} = require('./recent');" in ln
     assert "Gio.AppInfo.get_default_for_uri_scheme('http')" in ln
     assert "return recentRow(used, fill, RECENT, app => (shown(app) ? app.get_id() : null));" in ln
     assert "tr('Mở gần đây', 'Recently opened')" in ln and "STARTERS" not in ln
@@ -8352,13 +8391,13 @@ def test_xfce_draws_lotus_again_when_the_mode_changes(monkeypatch):
 def test_the_launcher_is_as_tall_as_its_home_view():
     """Owner 19/12: at Full HD the launcher of the CaramOS look stood 656 px tall over its groups, about 220 px of it
     empty. Its home view now sets its height: its own natural height, never more than "Cỡ bảng" or the screen allows,
-    never under MIN_HEIGHT; a search or a folder keeps that height and scrolls. Still kept tall while rows wait to be
-    built (they are longer than the bubble) and with "Cột nhóm bên trái" (its column sets no height of its own)."""
+    never under MIN_HEIGHT; a search, a folder or another group keeps that height and scrolls. Still kept tall while
+    rows wait to be built (they are longer than the bubble)."""
     js = (LOOK / "launcher.js").read_text(encoding="utf-8")
     assert "const MIN_HEIGHT = 320;" in js
     fit = re.search(r"\n    _fitHeight\(\) \{.*?\n    \}\n", js, re.S)[0]
     for want in ("this.panel.height = -1;", "this.panel.get_preferred_height(", "Math.min(this._maxHeight",
-                 "MIN_HEIGHT", "this._shade.height", "this.bubble.height", "this._rest || this._restId", "this.side"):
+                 "MIN_HEIGHT", "this._shade.height", "this.bubble.height", "this._rest || this._restId"):
         assert want in fit, want
     opening = re.search(r"\n    open\(\) \{.*?\n    \}\n", js, re.S)[0]
     assert opening.index("this._fitHeight();") < opening.index("this._fold(true);")
@@ -8456,7 +8495,8 @@ def test_the_caramos_look_is_like_chromeos():
         m = engine.load_preset(pid)["modules"]
         assert {k: m["taskbar"][k] for k in GLASS["taskbar"]} == \
             {"bar_transparency": 65, "tray_split": "groups", "float": 4, "bar_radius": 24}
-        assert {k: m["start-menu"][k] for k in GLASS["start-menu"]} == {"transparency": 30, "flat": True, "view": "grid"}
+        assert {k: m["start-menu"][k] for k in GLASS["start-menu"]} == \
+            {"transparency": 30, "flat": False, "view": "grid", "groups": "folders", "pinned": True}  # owner, 22/12
         assert m["start-button"]["icon"] == "khe-spin"
         sel = engine.resolve(MODS, m, engine.load_preset(pid)["variant"])
         css = engine.compose(MODS, sel, engine.load_preset(pid)["variant"])[0]
