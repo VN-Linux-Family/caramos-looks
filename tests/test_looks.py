@@ -3763,6 +3763,23 @@ def test_launchpad_darkens_a_light_wallpaper_more():
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_the_menus_lay_out_in_pixels_of_the_screen():
+    """Mkt, 22/12: at 200 % the menus were half their size, the tiles over each other. An actor's length is in real
+    pixels (St scales only the stylesheet and the icons), so each constant goes through px()."""
+    constants = {"launcher.js": "WIDTH HEIGHT GAP SIDE SHADE PAD MIN_HEIGHT", "launchpad.js": "",
+                 "winstart.js": "WIDTH PAD CELL_W CELL_H"}
+    for name, names in constants.items():
+        js = (LOOK / name).read_text(encoding="utf-8")
+        assert "const px = n => n * (global.ui_scale || 1);" in js, name
+        code = [line.split("//")[0] for line in js.splitlines()]
+        for const in names.split():
+            for line in code:
+                if re.search(rf"\b{const}\b", line) and not line.startswith("const "):
+                    assert re.search(rf"px\([^()]*\b{const}\b", line), f"{name}: {line.strip()}"
+        for line in code:  # no bare number for an actor's size or place
+            assert not re.search(r"\b(?:width|height): \d|set_(?:width|height|size|position)\(\d", line), f"{name}: {line.strip()}"
+
+
 def test_the_launchers_search_as_the_start_menu_with_the_app_center():
     """Owner (17/12): Launchpad found nothing for "any desk", and neither launcher offered apps from the App Center as
     CaramOS's classic Start Menu does. Both search with its caramosSearch.js (a copy of caramos-ota's
@@ -5359,7 +5376,7 @@ def test_launcher_is_the_new_looks_bubble():
                      shelf.split("while the launcher is open")[1])[0]
     assert "box-shadow: 0 0 0 4px" in ring  # no blur
     # Two-line names kept clear of the next row's icons (review of #96): 112 px cells, the two lines close together.
-    assert ": this.icon + 64;" in js and "this.list ? 24 : 48;" in js
+    assert ": this.icon + 64);" in js and "this.list ? 24 : 48;" in js
     css = (LOOK / "modules/start-menu/launcher/style.css").read_text(encoding="utf-8")
     assert ".caramos-ln-tile-box { padding-top: 10px; spacing: 0; }" in css
     assert ".caramos-ln-tile-box StIcon { margin-bottom: 8px; }" in css
