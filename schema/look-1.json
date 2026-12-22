@@ -906,6 +906,9 @@
           "center"
          ]
         },
+        "pinned": {
+         "type": "boolean"
+        },
         "groups": {
          "enum": [
           "folders",
