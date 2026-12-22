@@ -208,7 +208,7 @@ def test_the_layer_over_caramos_theme_leaves_the_islands_out_unless_asked(xf):
 # a see-through menu of every app, the turning star fruit). The tests of the parts at their defaults keep checking
 # them on the CaramOS look without those choices; test_the_caramos_look_is_like_chromeos checks the look itself.
 GLASS = {"taskbar": ("bar_transparency", "tray_split", "float", "bar_radius"),
-         "start-menu": ("transparency", "flat", "view")}
+         "start-menu": ("transparency", "flat", "view", "groups", "pinned")}
 
 
 def before_glass(pid, modules):
