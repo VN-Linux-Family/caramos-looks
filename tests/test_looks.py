@@ -1497,7 +1497,8 @@ def test_the_look_keeps_only_small_wallpapers():
     # +6 KB for Feedback & Help as the plugin's button on Xfce (21/12, X8: its icon size, CaramOS's own panels, CSS)
     # +50 kB on 21/12: the chooser's pictures of five looks, light and dark, on both editions
     # +16 KB on 21/12 (G6): Xfce draws each block apart in its own colour, corners and outline (xfce_block_islands)
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_452_000
+    # +12 KB on 22/12: the Windows 11 pointers' module and pictures, and a link so X finds a downloaded pointer set
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_464_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
@@ -3271,8 +3272,8 @@ def test_caramos_light_and_dark_come_from_its_cinnamon_style(tmp_path, monkeypat
 def test_every_look_of_the_chooser_has_its_presets_and_pictures(build_dir):
     src = (ROOT / "look/firstrun.py").read_text(encoding="utf-8")
     families = re.findall(r'^    \("([a-z-]+)", (?:tr\()?"[^"]+"\)?, tr\("[^"]+"\)\),$', src, re.M)
-    # design 7.5, CaramOS cổ điển since 1.6.0, Hyprland since 21/12 (owner: "5 kiểu, thêm Hyprland")
-    assert families == ["caramos", "caramos-classic", "win", "mac", "hypr"]
+    # design 7.5, Hyprland since 21/12 (owner: "5 kiểu, thêm Hyprland"), CaramOS cổ điển last since 22/12 (owner)
+    assert families == ["caramos", "win", "mac", "hypr", "caramos-classic"]
     assert engine.load_preset(engine.CLASSIC)["restore"] is True
     for family in families:
         for half in ("light", "dark"):
@@ -3285,12 +3286,13 @@ def test_every_look_of_the_chooser_has_its_presets_and_pictures(build_dir):
 def test_the_chooser_picks_caramos_for_a_new_account(tmp_path, monkeypatch):
     """The card picked when "Bạn quen dùng máy nào?" opens, (on screen, picked): a new account (no active.json) gets
     the new CaramOS look, put on the screen at once; an account on the old look (the {"preset": "caramos",
-    "restore": true} of older engines, or caramos-classic) keeps CaramOS cổ điển; another look of the chooser itself."""
+    "restore": true} of older engines, or caramos-classic) has it picked too, on the screen only with Xong (owner,
+    22/12: the newest look is the default, CaramOS cổ điển comes last); another look of the chooser itself."""
     import ast
     src = (LOOK / "firstrun.py").read_text(encoding="utf-8")
     tree = ast.parse(src)
-    keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "first_pick"]
-    assert keep, "first_pick"
+    keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ("first_pick", "offered")]
+    assert len(keep) == 2
     active = tmp_path / "active.json"
     ns = {"engine": engine, "json": json, "CLASSIC": engine.CLASSIC,
           "LOOKS": [("caramos", "", ""), (engine.CLASSIC, "", ""), ("win", "", ""), ("mac", "", ""), ("hypr", "", "")]}
@@ -3299,24 +3301,39 @@ def test_the_chooser_picks_caramos_for_a_new_account(tmp_path, monkeypatch):
     # A new account gets the new look dark, as ChromeOS (owner, 15/12); the others keep the half they have.
     assert ns["first_pick"]() == (engine.CLASSIC, "caramos", "dark")
     active.write_text(json.dumps({"schema": 1, "preset": "caramos", "restore": True, "variant": "light"}))
-    assert ns["first_pick"]() == (engine.CLASSIC, engine.CLASSIC, None)
+    assert ns["first_pick"]() == (engine.CLASSIC, "caramos", "dark") and ns["offered"]()
     active.write_text(json.dumps({"schema": 1, "preset": engine.CLASSIC, "restore": True, "variant": "dark"}))
-    assert ns["first_pick"]() == (engine.CLASSIC, engine.CLASSIC, None)
+    assert ns["first_pick"]() == (engine.CLASSIC, "caramos", "dark") and ns["offered"]()
     active.write_text(json.dumps({"schema": 1, "preset": "caramos-dark", "variant": "dark", "modules": {}}))
     assert ns["first_pick"]() == ("caramos", "caramos", None)
     active.write_text("{")
-    assert ns["first_pick"]() == (engine.CLASSIC, engine.CLASSIC, None)
+    assert ns["first_pick"]() == (engine.CLASSIC, "caramos", "dark") and ns["offered"]()
     # An account from before 1.6.0 that CaramOS's update invites (first-run mark "invite") keeps its look on the
-    # screen: nothing changes until it picks a card.
+    # screen: nothing changes until Xong or a card.
     active.unlink()
     monkeypatch.setattr(engine, "FIRST_RUN", tmp_path / "first-run")
     engine.FIRST_RUN.write_text("# a new account\n")
-    assert not engine.invited() and ns["first_pick"]() == (engine.CLASSIC, "caramos", "dark")
+    assert not engine.invited() and not ns["offered"]() and ns["first_pick"]() == (engine.CLASSIC, "caramos", "dark")
     engine.FIRST_RUN.write_text(engine.INVITE + "\n")
-    assert engine.invited() and ns["first_pick"]() == (engine.CLASSIC, engine.CLASSIC, None)
+    assert engine.invited() and ns["first_pick"]() == (engine.CLASSIC, "caramos", "dark") and ns["offered"]()
     assert 'tr("CaramOS có giao diện mới") if invite else' in src
     assert "self.on_screen = (on, half)" in src and "self.want = (pick, picked_half or half)" in src
     assert "GLib.idle_add(self._first)" in src
+
+
+def test_the_offered_look_waits_for_done():
+    """An invited account: CaramOS is picked on the page, the desktop stays. Sáng and Tối change the pictures only, Để
+    sau closes with nothing changed, Xong puts the look on."""
+    src = (LOOK / "firstrun.py").read_text(encoding="utf-8")
+    assert [f for f in re.findall(r'^    \("([a-z-]+)", ', src, re.M)] == ["caramos", "win", "mac", "hypr", engine.CLASSIC]
+    assert "self.offer = self.want[0] != on and offered()" in src
+    assert "if not self.untouched and not self.offer:" in src
+    half = src[src.index("    def _on_half("):src.index("    def _choose(")]
+    assert half.index("if self.offer:") < half.index("return") < half.index("self._choose(")
+    window = src[src.index("class Chooser("):]
+    assert "self.later.set_visible(page.untouched or page.offer)" in window
+    assert window.count("self.page.accept()") == 1 and 'self.done.connect("clicked", self._on_done)' in window
+    assert 'self.later.connect("clicked", lambda _b: self.close())' in window
 
 
 def test_the_chooser_grows_on_a_full_hd_screen():
@@ -8717,11 +8734,12 @@ def test_the_launcher_s_cells_fit_inside_its_frame():
 
 def test_the_caramos_looks_have_the_windows_look_s_fonts_and_pointer():
     """Owner 20/12 ("phông chữ và con trỏ chuột trên bản win đẹp quá"): CaramOS, light and dark, set the fonts and
-    the mouse pointer as the Windows look does (window titles "Thường, nhỏ", the Fluent pointer)."""
+    the mouse pointer as the Windows look does (window titles "Thường, nhỏ", the pointer drawn
+    like Windows 11's since 22/12: "nhớ đem qua")."""
     for caramos, win in (("caramos", "win-light"), ("caramos-dark", "win-dark")):
         mine, theirs = engine.load_preset(caramos)["modules"], engine.load_preset(win)["modules"]
         assert mine["fonts"] == theirs["fonts"]
-        assert mine["cursor"] == theirs["cursor"] == {"use": "fluent"}
+        assert mine["cursor"] == theirs["cursor"] == {"use": "win11"}
 
 
 def test_the_star_fruit_turns_on_a_machine_without_a_graphics_driver():
@@ -8869,10 +8887,9 @@ def test_the_chooser_opens_on_dark_pictures():
     assert "self.view = " in on_half
 
 
-def test_looks_is_a_beta_with_a_way_to_send_feedback():
-    """Owner, 22/12/2026: 1.6.0 ships CaramOS Looks as a beta for the community to try and comment on."""
+def test_looks_is_a_beta_in_its_title_only():
+    """Owner, 22/12/2026: "(beta)" in the title is enough; no banner, and feedback goes through CaramOS's own way."""
     app = (LOOK / "customize.py").read_text(encoding="utf-8")
-    assert 'self.beta_banner.set_revealed(row.key == "presets" and not self.locked)' in app
-    assert '"caramos-help", "--type", "feedback", "--message"' in app
-    assert '("feedback", self._feedback)' in app and '"win.feedback"' in app
-    assert "(beta)" in app and "(bản beta)" in (LOOK / "firstrun.py").read_text(encoding="utf-8")
+    assert 'Adw.NavigationPage(title=tr("CaramOS Looks (beta)"))' in app
+    assert "beta_banner" not in app and "win.feedback" not in app and "caramos-help" not in app
+    assert "CaramOS Looks (beta)" in (LOOK / "firstrun.py").read_text(encoding="utf-8")

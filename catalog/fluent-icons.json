@@ -12,6 +12,7 @@
   "provides": [
     "caramos-fluent",
     "caramos-fluent-dark",
-    "caramos-fluent-cursors"
+    "caramos-fluent-cursors",
+    "caramos-windows-cursors"
   ]
 }
