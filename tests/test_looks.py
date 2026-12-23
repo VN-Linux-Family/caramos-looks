@@ -1801,6 +1801,42 @@ def test_refresh_leaves_the_users_own_gtk_css_and_a_restored_look(user_files):
     assert engine.CSS_OUT.read_text() == "" and apply.USER_GTK.read_text() == "/* mine */"
 
 
+def test_refresh_makes_the_start_menus_glass_again(user_files, build_dir, tmp_path, monkeypatch):
+    """The Start menu takes no blurred copy older than its picture, and an update of CaramOS's wallpapers gives them a new
+    time: the menu was solid until the look was chosen again (rehearsal of CaramOS 1.7.0, 23/12). "Xong" in the
+    first-run window changes no wallpaper and notes none: CaramOS's pictures that had a glass get it again then."""
+    import wallimg
+    walls, asked = tmp_path / "walls", []
+    walls.mkdir()
+    day, night = engine.OWN_DAY[0], engine.OWN_NIGHT
+    for name in ("own.jpg", day, night):
+        (walls / name).touch()
+    monkeypatch.setattr(engine, "OWN_WALLPAPER_DIRS", (str(walls),))
+    monkeypatch.setattr(wallimg, "glass", lambda path: asked.append(pathlib.Path(path).name))
+    glasses = build_dir / "wall"
+
+    def refresh(wallpaper, start_menu="launcher", had=()):
+        """The pictures whose glass a refresh asks for: the look put `wallpaper` on (None: it left the one that was
+        there), and there is a glass of the pictures `had`."""
+        asked.clear()
+        shutil.rmtree(glasses, ignore_errors=True)
+        glasses.mkdir(parents=True)
+        for name in had:
+            (glasses / wallimg.glass_name(walls / name)).touch()
+        modules = {**engine.load_preset("caramos-dark")["modules"], "start-menu": {"use": start_menu}}
+        engine.ACTIVE.write_text(json.dumps({"schema": 1, "restore": False, "variant": "dark", "modules": modules,
+                                             "set": {"wallpaper": wallpaper and (walls / wallpaper).as_uri()}}))
+        engine.refresh()
+        return sorted(asked)
+
+    both = sorted((day, night))
+    assert refresh(night) == both, "both halves: Control Center swaps them"
+    assert refresh("own.jpg") == ["own.jpg"]
+    assert refresh(None, had=both) == both and refresh(None, had=(night,)) == [night]
+    assert refresh(None) == [], "a picture that had none costs the login nothing"
+    assert refresh(night, "cinnamenu", had=both) == [], "no launcher, no glass"
+
+
 def test_refresh_runs_once_per_update_even_when_it_fails(user_files, monkeypatch):
     apply = user_files
 
