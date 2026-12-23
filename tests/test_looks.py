@@ -8400,7 +8400,8 @@ def test_the_launcher_is_as_tall_as_its_home_view():
                  "MIN_HEIGHT", "this._shade.height", "this.bubble.height", "this._rest || this._restId"):
         assert want in fit, want
     # Margins and spacing first (22/12: 4 px short at the first opening after a login, with a scroll bar).
-    assert fit.index("styled(this.panel);") < fit.index("this.panel.get_preferred_height(")
+    # From the bubble in: only it learns of a new look while the menu is closed (tests/test_launcher_warm.py).
+    assert fit.index("styled(this.bubble);") < fit.index("this.panel.get_preferred_height(")
     opening = re.search(r"\n    open\(\) \{.*?\n    \}\n", js, re.S)[0]
     assert opening.index("this._fitHeight();") < opening.index("this._fold(true);")
 
