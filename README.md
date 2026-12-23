@@ -100,6 +100,7 @@ Menu ở đầu cột bên trái (nút ba chấm) có:
 - Hoàn tác đưa các thanh về như trước khi sửa. Sau đó không sửa nữa cho tới lần áp kiểu sau (`repair-off`). Áp lại mà thanh vẫn hỏng cũng vậy, để không sửa mãi.
 - Chỉ cho tài khoản đã dùng CaramOS Looks (có `active.json`). Không sửa trong lúc một kiểu đang được áp (`applying` ghi số tiến trình). `engine.py` ghi chỗ của nó vào `~/.config/caramos/look/engine` mỗi lần áp và mỗi lần `refresh`.
 - Trên Xfce, `session.py` xem các thanh lúc mở phiên, đọc thẳng tệp xfconf (khoảng 50 ms), và chỉ gọi `engine.py session` khi có thanh hỏng hay một thay đổi còn chờ Giữ. Khi có panel nằm trên một thanh (các ứng dụng ở giữa thanh của kiểu CaramOS và Windows), `session.py` đợi xfce4-panel lên rồi giữ panel đó nổi trên thanh (`xfce.keep_middle_above`), nếu không cú bấm đầu tiên lên thanh sẽ đưa thanh đè lên các ứng dụng. Góc nóng đã chọn cũng do `session.py` bật lại lúc mở phiên.
+- Gỡ hẳn (purge) gói `caramos-settings-xfce` thì tệp thanh tác vụ của tài khoản được cất thành `xfce4-panel.xml.caramos-removed`, và Xfce dùng thanh của Linux Mint. Cài lại CaramOS thì CaramOS Looks dựng lại kiểu cũ ở lần đăng nhập sau (`xfce.bars_broken`), kể cả icon và con trỏ. Ai đã tự sửa thanh của Mint, hay đã chọn hình nền, icon, con trỏ khác, thì những thứ đó giữ nguyên.
 
 **Hiệu ứng chuyển động** (trang Cửa sổ, `look/motion.py`): Tự động, Đầy đủ, Nhẹ hay Tắt. Mức này thuộc về máy, không thuộc về kiểu: không nằm trong `look.json`, đổi là có tác dụng ngay, không cần bấm Áp dụng.
 

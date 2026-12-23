@@ -1506,7 +1506,8 @@ def test_the_look_keeps_only_small_wallpapers():
     # +16 KB on 21/12 (G6): Xfce draws each block apart in its own colour, corners and outline (xfce_block_islands)
     # +12 KB on 22/12: the Windows 11 pointers' module and pictures, and a link so X finds a downloaded pointer set
     # +4 KB on 22/12: the launcher's pinned apps and their right-click menu
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_468_000
+    # +12 KB on 24/12: a look on Xfce comes back after CaramOS was purged and installed again (xfce.bars_untouched)
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_480_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
@@ -3454,7 +3455,7 @@ def test_broken_bars_are_built_again_from_the_look_in_use(repairs):
     assert engine.repair()
     (args, kw), = state["ran"]
     assert args[:2] == ({"taskbar": {"use": "bar"}}, "light")
-    assert kw == {"preset_id": "win-light", "keep": False, "partial": True}
+    assert kw == {"preset_id": "win-light", "keep": False, "partial": True, "hand": engine.HAND}
     assert json.loads(engine.REPAIRED.read_text()) == before  # for the notice's Hoàn tác
     assert state["notices"][0][-1] == "repair-notice"
     state["broken"] = [None]
