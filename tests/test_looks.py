@@ -1745,6 +1745,11 @@ def user_files(tmp_path, monkeypatch):
     monkeypatch.setattr(apply, "USER_GTK", tmp_path / "gtk-3.0" / "gtk.css")
     monkeypatch.setattr(apply, "refresh_copies", lambda: [])
     monkeypatch.setattr(engine, "extension_files", lambda: False)
+    # What a purge of CaramOS set aside in the account running the tests stays there; test_cinnamon_set_aside.py and
+    # test_xfce_set_aside.py have accounts of their own.
+    import xfce
+    monkeypatch.setattr(apply, "put_back_set_aside", lambda: None)
+    monkeypatch.setattr(xfce, "put_back_set_aside", lambda: False)
     return apply
 
 

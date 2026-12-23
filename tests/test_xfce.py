@@ -484,6 +484,16 @@ def test_the_docks_defaults_come_from_the_first_folder_that_has_them(tmp_path, m
     assert engine.xfce_quick(None) == [str(apps / "package.desktop")]
 
 
+def test_the_pins_from_before_come_from_both_folders_too(xf, tmp_path, monkeypatch):
+    """What save_orig() notes for "Giao diện CaramOS gốc", for an account whose dock has no file of its own yet."""
+    panel = tmp_path / "new/xfce4/panel"
+    panel.mkdir(parents=True)
+    (panel / "docklike.rc").write_text("[user]\npinned=package;\n")
+    monkeypatch.setattr(xfce, "CARAMOS_XDG", (str(tmp_path / "old"), str(tmp_path / "new")))
+    monkeypatch.setattr(xfce, "DOCKLIKE", tmp_path / "docklike-2.rc")
+    assert xfce.save_orig()["pins"] == "package;"
+
+
 def test_the_panel_is_started_with_both_folders(tmp_path, monkeypatch):
     started = []
     monkeypatch.setattr(xfce, "CARAMOS_XDG", tuple(str(tmp_path / name) for name in ("old", "new")))
