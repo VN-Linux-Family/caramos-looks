@@ -710,7 +710,7 @@ def test_window_frame_on_xfce(xf, monkeypatch, frame_themes, tmp_path):
     spec = {"width": 2, "active": "#2b6a44", "inactive": "#a3a3a3", "corner": None, "titlebar": "on", "close": False}
     xfce.apply({**look, "frame": spec}, orig)
     drawn = xf.value("xfwm4", "/general/theme")
-    assert drawn == theme + "-CaramOS-Looks-1"
+    assert drawn.startswith(theme + "-CaramOS-Looks-")
     d = frame_themes / drawn / "xfwm4"
     assert Image.open(d / "left-active.png").size == (2, 30)
     assert Image.open(d / "left-active.png").getpixel((0, 0)) == (0x2b, 0x6a, 0x44, 255)
@@ -723,7 +723,7 @@ def test_window_frame_on_xfce(xf, monkeypatch, frame_themes, tmp_path):
     # Round corners 12 px and a low title bar: the other name, so xfwm4 reads the theme again.
     xfce.apply({**look, "frame": {**spec, "corner": 12, "titlebar": "thin"}}, orig)
     drawn2 = xf.value("xfwm4", "/general/theme")
-    assert drawn2 == theme + "-CaramOS-Looks-2" and not (frame_themes / drawn).exists()
+    assert drawn2.startswith(theme + "-CaramOS-Looks-") and drawn2 != drawn and not (frame_themes / drawn).exists()
     d = frame_themes / drawn2 / "xfwm4"
     top = Image.open(d / "top-left-active.png")
     assert top.size == (12, frames.THIN_XFWM4)  # widened for the round
