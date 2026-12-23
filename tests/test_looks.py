@@ -1321,17 +1321,24 @@ def test_window_frame_options(frame_themes, tmp_path):
     (src / "gtk-3.0" / "gtk.css").write_text("decoration {}")
     (src / "gtk-3.0" / "thumbnail.png").write_bytes(b"png")
     name = frames.gtk("Mint-Y-Dark", spec)
-    assert name == "Mint-Y-Dark-CaramOS-Looks-1"  # "Dark" still in it: Control Center reads the mode there
+    # "Dark" still in it: Control Center reads the mode there.
+    assert re.fullmatch(r"Mint-Y-Dark-CaramOS-Looks-[0-9a-f]{8}", name)
     made = frame_themes / name
     assert (made / "gtk-3.0" / "gtk.css").read_text().startswith(f'@import url("{(src / "gtk-3.0" / "gtk.css").as_uri()}");')
     assert (made / "gtk-4.0").resolve() == src / "gtk-4.0" and not (made / "gtk-3.0" / "gtk-dark.css").exists()
     assert (made / "gtk-3.0" / "thumbnail.png").resolve() == src / "gtk-3.0" / "thumbnail.png"  # its picture in Cài đặt
     assert not (made / "cinnamon").exists()  # not listed among the desktop themes in Cài đặt > Giao diện
-    assert frames.gtk("Mint-Y-Dark", spec, now=name) == name  # the same frame: made once
-    # Another frame: the other name (the window manager reads a theme again only when its name changes); one goes.
-    other = frames.gtk("Mint-Y-Dark", {**spec, "width": 1}, now=name)
-    assert other == "Mint-Y-Dark-CaramOS-Looks-2" and not made.exists() and (src / "gtk-4.0").is_dir()
-    assert frames.gtk("Mint-Y-Dark", spec, now=other) == name and not (frame_themes / other).exists()
+    assert frames.gtk("Mint-Y-Dark", spec) == name  # the same frame: made once
+    # Every other frame has a name that was never used for another one in the session: Muffin reads a theme once per name
+    # (1.6.0 went back and forth between two names, and the third "Góc cửa sổ" showed the first one). One stays on the disk.
+    names = {name}
+    for corner in (0, 8, None):
+        other = frames.gtk("Mint-Y-Dark", {**spec, "corner": corner})
+        assert other not in names and [d.name for d in frame_themes.iterdir()] == [other]
+        names.add(other)
+    assert (src / "gtk-4.0").is_dir()
+    assert frames.gtk("Mint-Y-Dark", spec) == name and [d.name for d in frame_themes.iterdir()] == [name]
+    (frame_themes / "Mint-Y-Dark-CaramOS-Looks-2").mkdir()  # 1.6.0's name: goes too
     frames.prune()
     assert not list(frame_themes.iterdir())
     assert frames.gtk("Không có", spec) is None
@@ -1354,7 +1361,7 @@ def test_a_gtk_theme_picked_by_hand_over_the_frame(frame_themes, tmp_path, monke
     now = {"icons": "Tela-circle-dark", "cursor": "Bibata", "wallpaper": None, "windows": copy}
     monkeypatch.setattr(engine, "live_parts", lambda: dict(now))
     assert engine.by_hand({"modules": {}, "set": want}) == {}  # either copy is the look's own
-    now["windows"] = "caramos-dark-CaramOS-Looks-2"
+    now["windows"] = "caramos-dark-CaramOS-Looks-2"  # an account that got its look from 1.6.0
     assert engine.by_hand({"modules": {}, "set": want}) == {}
     for picked in ("caramos-dark", "Mint-Y-Aqua"):  # the bare theme too: the frame is gone
         now["windows"] = picked

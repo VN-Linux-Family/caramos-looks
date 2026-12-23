@@ -825,8 +825,7 @@ def apply(look, orig):
     frames = next((t for t in (look["theme"], look.get("own-theme")) if t and has_frames(t)), None)
     import frames as frame_themes
     # "Viền cửa sổ", "Góc cửa sổ", "Thanh tiêu đề": a copy of the frames redrawn (frames.xfwm4); as they are otherwise.
-    drawn = frame_themes.xfwm4(frames, look["frame"], get("xfwm4", "/general/theme")) \
-        if frames and look.get("frame") else None
+    drawn = frame_themes.xfwm4(frames, look["frame"]) if frames and look.get("frame") else None
     if not drawn:
         frame_themes.prune()
     if frames:

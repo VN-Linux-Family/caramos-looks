@@ -606,7 +606,7 @@ giao diện, cỡ chữ.
 **Cinnamon:** Muffin 6.6 không đọc `metacity-1` nữa. Cinnamon-Delight không có tệp XML metacity nào, và đổi
 `org.cinnamon.desktop.wm.preferences theme` không làm khung đổi. `~/.config/gtk-3.0/gtk.css` cũng không có tác dụng với
 khung. Muffin vẽ khung bằng CSS của theme GTK (`gtk-theme`): `.ssd decoration`, `.titlebar.default-decoration`,
-`button.titlebutton`. Vì vậy `look/frames.py` dựng `~/.local/share/themes/<theme>-CaramOS-Looks-1` (hoặc `-2`):
+`button.titlebutton`. Vì vậy `look/frames.py` dựng `~/.local/share/themes/<theme>-CaramOS-Looks-<8 ký tự>`:
 - `gtk-3.0/gtk.css` (và `gtk-dark.css` nếu có) `@import` CSS của theme rồi thêm phần khung:
   - viền: `box-shadow: 0 0 0 Npx` trên `.ssd decoration`, `:backdrop` màu xám;
   - góc: `border-radius` của `decoration` và thanh tiêu đề (và nút đóng của kiểu Windows);
@@ -614,16 +614,19 @@ khung. Muffin vẽ khung bằng CSS của theme GTK (`gtk-theme`): `.ssd decorat
   - cửa sổ phóng to hay xếp cạnh không có viền, không bo góc.
 - `gtk-3.0/thumbnail.png` và các thư mục khác (`gtk-4.0`, `gtk-2.0`...) là liên kết tới của theme. Không có thư mục
   `cinnamon`: theme màn hình chính giữ tên cũ.
-- Theme này là `gtk-theme` và theme cửa sổ. Đổi khung thì dùng tên còn lại (`-1` hay `-2`), vì trình quản lý cửa sổ chỉ
-  đọc lại theme khi tên đổi. Tệp `.caramos-frame` ghi khung đã dựng, nên áp lại cùng khung không dựng lại.
+- Theme này là `gtk-theme` và theme cửa sổ. Mỗi khung có một tên riêng, vì GTK chỉ đọc một theme một lần cho mỗi tên
+  trong cả phiên. Bản 1.6.0 chỉ có hai tên (`-1` và `-2`), nên từ lần đổi thứ ba cửa sổ hiện lại khung cũ. Tệp
+  `.caramos-frame` ghi khung đã dựng, nên áp lại cùng khung không dựng lại.
+- Cửa sổ đang mở: Muffin chỉ dựng lại khuôn cắt góc khi cỡ cửa sổ đổi. Extension của giao diện gọi việc đó 300 ms, 1 giây
+  và 3 giây sau khi theme GTK đổi (`newCorners`). Gọi trong 150 ms đầu thì khuôn vẫn là của theme cũ (máy thật, 23/12).
 
 Chỉ khung do Muffin vẽ (`.ssd`) thay đổi. Ứng dụng tự vẽ thanh tiêu đề (header bar GTK, libadwaita) giữ nguyên.
 
 Kiểm trên máy ảo 1.5.4 (16/12), có khung so với không khung:
-- Control Center: lớp sáng/tối, màu nhấn và ô "Chế độ tối" như nhau (`caramos-dark-CaramOS-Looks-1` vẫn là tối,
-  `Cinnamon-Delight-CaramOS-Looks-1` vẫn là sáng). Tên giữ tên theme ở đầu, nên chữ "dark" và "Cinnamon-Delight" vẫn
+- Control Center: lớp sáng/tối, màu nhấn và ô "Chế độ tối" như nhau (`caramos-dark-CaramOS-Looks-*` vẫn là tối,
+  `Cinnamon-Delight-CaramOS-Looks-*` vẫn là sáng). Tên giữ tên theme ở đầu, nên chữ "dark" và "Cinnamon-Delight" vẫn
   còn. Update Center (`prefers_dark`) cũng đọc chữ "dark" trong tên.
-- Cài đặt > Giao diện: thêm một mục `<theme>-CaramOS-Looks-1` trong nhóm của theme, có ảnh của theme, và đang được chọn.
+- Cài đặt > Giao diện: thêm một mục `<theme>-CaramOS-Looks-*` trong nhóm của theme, có ảnh của theme, và đang được chọn.
   Không ẩn được: Cài đặt liệt kê mọi thư mục có `gtk-3.*/gtk.css`, không đọc `Hidden`. Không có mục ở "Màn hình chính".
 - "CaramOS cổ điển" và tắt khung: `gtk-theme` về đúng tên theme, bản chép bị xoá. Hoàn tác về đúng giao diện trước.
 - Chọn theme khác trong Cài đặt > Giao diện khi khung đang bật (Cài đặt chỉ đổi `gtk-theme`), kể cả chọn lại theme gốc
@@ -632,8 +635,8 @@ Kiểm trên máy ảo 1.5.4 (16/12), có khung so với không khung:
   bấm "Theo kiểu". Extension của giao diện thấy `gtk-theme` đổi thì chạy `engine.py frames-unused`: bản chép không dùng
   nữa bị xoá ngay, theme cửa sổ về tên theme GTK. Khi đăng nhập không có gì đặt lại theme. Công tắc sáng/tối của
   Control Center cũng giữ theme tự chọn, như với icon tự chọn.
-- Tên `<theme>-CaramOS-Looks-1`: giữ dấu gạch, không đổi sang `<theme> (CaramOS Looks)`. Tên có dấu cách dễ làm hỏng
-  các script không đặt tên trong ngoặc kép (như lỗi WPS với "Màn hình nền"), và vẫn cần hai tên để trình quản lý cửa sổ
+- Tên `<theme>-CaramOS-Looks-*`: giữ dấu gạch, không đổi sang `<theme> (CaramOS Looks)`. Tên có dấu cách dễ làm hỏng
+  các script không đặt tên trong ngoặc kép (như lỗi WPS với "Màn hình nền"), và vẫn cần đổi tên để trình quản lý cửa sổ
   đọc lại theme.
 - Flatpak: bản cài mới không có ứng dụng Flatpak nào. Theme của CaramOS (Cinnamon-Delight, caramos-light/dark) không có
   bản `org.gtk.Gtk3theme.*`, nên ứng dụng Flatpak GTK 3 vốn đã dùng Adwaita, có khung hay không cũng vậy. Mở
@@ -644,7 +647,7 @@ cam, nên dùng xanh CaramOS (cam chỉ dành cho khế).
 
 `title_buttons` trên Cinnamon: `org.cinnamon.desktop.wm.preferences button-layout`.
 
-**Xfce:** `frames.xfwm4()` chép ảnh xfwm4 của theme sang `<theme>-CaramOS-Looks-1` (hoặc `-2`) rồi vẽ lại bằng Pillow:
+**Xfce:** `frames.xfwm4()` chép ảnh xfwm4 của theme sang `<theme>-CaramOS-Looks-<8 ký tự>` rồi vẽ lại bằng Pillow:
 - viền: ảnh cạnh trái, phải, dưới rộng N px, màu viền; N hàng trên cùng của thanh tiêu đề và các nút, mép ngoài của hai
   góc trên cũng vậy, nên viền đi trọn quanh cửa sổ;
 - góc: hai ảnh góc trên được vẽ lại, bo tròn (điểm ngoài cung trong suốt, xfwm4 cắt khung theo đó) hoặc vuông. Ảnh góc
