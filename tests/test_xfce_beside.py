@@ -3,13 +3,14 @@
 A look names the plugins of the bar by the numbers they have in CaramOS's own Xfce (customize/xfce.py, CARAMOS_PANELS).
 On a CaramOS Cinnamon those numbers are other plugins of Linux Mint's bar, or none at all: the first Xfce login of an
 account got a bar without a Start button, tray or clock (1.6.0, 1.6.0.1). Now nothing of CaramOS Looks changes anything
-in such a session.
+in such a session, and the bar that those versions left is Xfce's own again at the next login.
 
 The engine runs here as at a login, in a process of its own; xfconf is a small model of it (XFCONF) that reads and writes
-its files. tests/data/xfce-beside has the real bars, as xfce4-panel 4.18.4 and mint-artwork 1.9.3 have them.
+its files. tests/data/xfce-beside has the real ones: the bars as xfce4-panel 4.18.4 and mint-artwork 1.9.3 have them, and
+what 1.6.0.1 left of each at an account's first login (xfconfd's own file, from a container with that Xfce).
 
 The two default bars are unchanged files of others: xfce4-panel's default.xml (its authors, GPL-2+) and the panel settings of
-Linux Mint's mint-artwork (2012-2018 Linux Mint, GPL-3+). They are for the tests only and are not shipped.
+Linux Mint's mint-artwork (2012-2018 Linux Mint, GPL-3+); 1.6.0.1-on-mint.xml has parts of the second. They are for the tests only and are not shipped.
 """
 
 import json
@@ -20,12 +21,15 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = Path(os.environ.get("LOOK_DIR", ROOT / "dist" / "look"))
 if not (APP / "xfce.py").exists():
     subprocess.run([sys.executable, str(ROOT / "tools" / "build.py")], check=True)
+sys.path.insert(0, str(APP))
+import xfce  # noqa: E402
 
 DATA = Path(__file__).parent / "data/xfce-beside"
 CHANNELS = "xfce4/xfconf/xfce-perchannel-xml"
@@ -286,3 +290,88 @@ class WhatThePersonSeesTests(BesideCase):
         self.assertIn("            win = Beside(self) if engine.xfce_beside() else firstrun.Chooser(self) if self.first_run "
                       "else Window(self)\n", source)
         self.assertIn("        if files and files[0].get_path() and isinstance(self.props.active_window, Window):\n", source)
+
+
+class BrokenBarTests(BesideCase):
+    """The bar that 1.6.0 and 1.6.0.1 left is Xfce's own again, once, when nothing of it is anybody else's."""
+
+    def left_by(self, name: str, preset: str = "caramos-dark") -> None:
+        self.own_bars.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(DATA / name, self.own_bars)
+        self.account(preset)
+        self.mark.parent.mkdir(parents=True, exist_ok=True)
+        self.mark.touch()
+        (self.mark.parent / "whisker-before.json").write_text('{"view-mode": null}', encoding="utf-8")  # there was none
+
+    def change(self, *changes: tuple[str, str]) -> None:
+        text = self.own_bars.read_text(encoding="utf-8")
+        for old, new in changes:
+            self.assertEqual(1, text.count(old), old)
+            text = text.replace(old, new)
+        self.own_bars.write_text(text, encoding="utf-8")
+
+    def refresh(self) -> dict[str, object]:
+        """The login step, and the account's panel file after it: {property: value}."""
+        done = self.engine("refresh")
+        self.assertEqual((0, ""), (done.returncode, done.stderr))
+        with mock.patch.dict(os.environ, {"XDG_CONFIG_DIRS": str(self.tmp / "none")}):
+            return xfce.xml_values(self.home / ".config", "xfce4-panel")
+
+    def test_on_linux_mints_bar(self) -> None:
+        self.on_mint()
+        self.left_by("1.6.0.1-on-mint.xml")
+        values = self.refresh()
+        self.assertEqual([], [p for p in values if p.startswith("/panels") or p == "/configver"])
+        self.assertEqual({"/plugins/plugin-3/items", "/plugins/plugin-5/items"}, set(values))  # xfce4-panel's own
+        self.assertFalse(self.mark.exists())
+        self.assertEqual("caramos-dark", json.loads((self.look / "active.json").read_text(encoding="utf-8"))["preset"])
+
+    def test_on_xfces_own_bar(self) -> None:
+        """Without a bar of its own and a version of the settings, xfce4-panel starts from its default.xml."""
+        self.left_by("1.6.0.1-on-plain-xfce.xml")
+        self.assertEqual({}, self.refresh())
+
+    def test_a_look_that_cinnamon_has_replaced_since(self) -> None:
+        """The account's look is that of Cinnamon too: the one on this bar is in the looks before it."""
+        self.on_mint()
+        self.left_by("1.6.0.1-on-mint.xml")
+        (self.look / "history").mkdir()
+        shutil.copy(self.look / "active.json", self.look / "history/000001.json")
+        self.account("mac-dark")
+        self.assertNotIn("/panels", self.refresh())
+
+    def test_anything_of_the_person_stays(self) -> None:
+        size = '<property name="position" type="string" value="p=12;x=0;y=0"/>\n      <property name="length" type="empty"/>'
+        for what, changes in (
+            ("a plugin added", [('<value type="int" value="6"/>', '<value type="int" value="6"/><value type="int" value="23"/>')]),
+            ("a plugin taken away", [('        <value type="int" value="6"/>\n', "")]),
+            ("the plugins in another order", [('<value type="int" value="3"/>', '<value type="int" value="5"/>'),
+                                              ('<value type="int" value="5"/>\n        <value type="int" value="5"/>',
+                                               '<value type="int" value="5"/>\n        <value type="int" value="3"/>')]),
+            ("the bar at the top", [(size, size.replace("p=12", "p=11"))]),
+            ("a third bar", [('<value type="int" value="2"/>\n    <property name="panel-1"',
+                              '<value type="int" value="2"/><value type="int" value="3"/><property name="panel-1"')]),
+            ("hides by itself", [('name="autohide-behavior" type="uint" value="0"/>\n      <property name="background-image"',
+                                  'name="autohide-behavior" type="uint" value="2"/>\n      <property name="background-image"')]),
+            ("a setting no look has", [('<property name="enter-opacity" type="empty"/>',
+                                        '<property name="enter-opacity" type="uint" value="60"/>')]),
+        ):
+            with self.subTest(what):
+                self.on_mint()
+                self.left_by("1.6.0.1-on-mint.xml")
+                self.change(*changes)
+                before = self.own_bars.read_text(encoding="utf-8")
+                self.refresh()
+                self.assertEqual(before, self.own_bars.read_text(encoding="utf-8"))
+                self.assertFalse(self.mark.exists())  # looked at once
+
+    def test_not_a_bar_of_a_look_that_this_account_never_had(self) -> None:
+        self.on_mint()
+        self.left_by("1.6.0.1-on-mint.xml", preset="mac-dark")
+        self.assertIn("/panels", self.refresh())
+
+    def test_not_on_caramos_xfce(self) -> None:
+        self.caramos_xfce()
+        self.left_by("1.6.0.1-on-mint.xml")
+        self.assertIn("/panels", self.refresh())
+        self.assertTrue(self.mark.exists())
