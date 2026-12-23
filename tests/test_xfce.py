@@ -250,6 +250,21 @@ def test_a_windows_look_on_xfce(xf, monkeypatch):
     assert xf.value("xfce4-panel", "/plugins/plugin-1/button-icon").endswith("/start/glass-1.png")
 
 
+def test_the_account_s_picture_comes_back_on_screens_met_after_the_first_look(xf, monkeypatch):
+    """A new account's first look comes before its desktop: orig has the system's monitor0 only, and xfdesktop makes the
+    real screen's property after that. Windows, then CaramOS again in the Welcome window left the Windows picture on it
+    (VM, 23/12); so did a monitor plugged in later."""
+    monkeypatch.setattr(apply, "wallpapers", lambda: pathlib.Path("/walls"))
+    screens = [f"/backdrop/screen0/monitor{m}/workspace0/last-image" for m in ("Virtual-1", "HDMI-1")]
+    orig = {"wallpapers": {"/backdrop/screen0/monitor0/last-image": "/srv/ảnh/nhà.jpg"}}
+    for screen in screens:
+        xfce.put("xfce4-desktop", screen, "string", "/srv/ảnh/nhà.jpg")
+    xfce.apply(look_for("win-dark")[0], orig)
+    assert all(xf.value("xfce4-desktop", s).endswith("Hoa khế tối.jpg") for s in screens)
+    xfce.apply(look_for("caramos-dark")[0], orig)
+    assert [xf.value("xfce4-desktop", s) for s in screens] == ["/srv/ảnh/nhà.jpg"] * 2
+
+
 def test_the_caramos_launcher_on_xfce_is_whisker_set_out_like_cinnamon_s(xf, monkeypatch, tmp_path):
     """Where xfce4-caramos-plugin has no caramos-launcher (the fixture's plugins), Whisker stands in for the CaramOS
     look's launcher on Xfce (owner, 15/12), in its icon grid with the groups: search on top,
