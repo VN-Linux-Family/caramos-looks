@@ -99,7 +99,7 @@ Menu ở đầu cột bên trái (nút ba chấm) có:
 - Engine tự quyết lại theo luật của mình (`engine.broken`). Hỏng thật thì nó áp lại kiểu đang dùng và báo "Đã dựng lại thanh tác vụ", có nút Hoàn tác. Khác biệt khác coi là người dùng tự chỉnh, không đụng.
 - Hoàn tác đưa các thanh về như trước khi sửa. Sau đó không sửa nữa cho tới lần áp kiểu sau (`repair-off`). Áp lại mà thanh vẫn hỏng cũng vậy, để không sửa mãi.
 - Chỉ cho tài khoản đã dùng CaramOS Looks (có `active.json`). Không sửa trong lúc một kiểu đang được áp (`applying` ghi số tiến trình). `engine.py` ghi chỗ của nó vào `~/.config/caramos/look/engine` mỗi lần áp và mỗi lần `refresh`.
-- Trên Xfce, `session.py` xem các thanh lúc mở phiên, đọc thẳng tệp xfconf (khoảng 50 ms), và chỉ gọi `engine.py session` khi có thanh hỏng hay một thay đổi còn chờ Giữ. Khi có panel nằm trên một thanh (các ứng dụng ở giữa thanh của kiểu CaramOS và Windows), `session.py` đợi xfce4-panel lên rồi giữ panel đó nổi trên thanh (`xfce.keep_middle_above`), nếu không cú bấm đầu tiên lên thanh sẽ đưa thanh đè lên các ứng dụng.
+- Trên Xfce, `session.py` xem các thanh lúc mở phiên, đọc thẳng tệp xfconf (khoảng 50 ms), và chỉ gọi `engine.py session` khi có thanh hỏng hay một thay đổi còn chờ Giữ. Khi có panel nằm trên một thanh (các ứng dụng ở giữa thanh của kiểu CaramOS và Windows), `session.py` đợi xfce4-panel lên rồi giữ panel đó nổi trên thanh (`xfce.keep_middle_above`), nếu không cú bấm đầu tiên lên thanh sẽ đưa thanh đè lên các ứng dụng. Góc nóng đã chọn cũng do `session.py` bật lại lúc mở phiên.
 
 **Hiệu ứng chuyển động** (trang Cửa sổ, `look/motion.py`): Tự động, Đầy đủ, Nhẹ hay Tắt. Mức này thuộc về máy, không thuộc về kiểu: không nằm trong `look.json`, đổi là có tác dụng ngay, không cần bấm Áp dụng.
 

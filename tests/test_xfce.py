@@ -112,6 +112,8 @@ def xf(tmp_path, monkeypatch):
     monkeypatch.setattr(apply, "FONT_MARK", tmp_path / "font.json")
     monkeypatch.setattr(apply, "MONO_MARK", tmp_path / "mono-font.json")
     monkeypatch.setattr(apply, "STATE", tmp_path / "state")  # xfce.TERMINAL_MARK, never the account's
+    monkeypatch.setattr(xfce, "HOT_CORNER_SET", tmp_path / "state" / "hot-corner")
+    monkeypatch.setattr(xfce, "HOT_CORNER_RUNS", False)
     monkeypatch.setattr(apply, "LOOK_SET", tmp_path / "state" / "look-set.json")
     monkeypatch.setattr(motion, "CONF", tmp_path / "look")  # never the motion level of the account running the tests
     monkeypatch.setattr(motion, "STATE", tmp_path / "look" / "motion.json")
@@ -2744,6 +2746,20 @@ def test_every_login_puts_the_panel_over_a_bar_above(tmp_path):
     assert login(bar, "active.json", "repair-off", held=(1, 1)) == ["gi"], "repair-off is for the repair only"
     # A new account's first session: xfconfd has the look's bars, its files (written 5 s later) still the old ones.
     assert login(islands, "active.json", "first-look", live=bar) == ["gi"]
+    # "Góc nóng": its program at every login too, before the wait; the engine's session step starts it itself.
+    corner, kept = tmp_path / "bin/caramos-hot-corner", tmp_path / ".local/share/caramos/look/hot-corner"
+    corner.write_text(f'#!/bin/sh\necho "corner $*" >> {ran}\n')
+    corner.chmod(0o755)
+    kept.parent.mkdir(parents=True)
+    kept.write_text("top-left scale\n")
+    with (look / "xfce.py").open("a", encoding="utf-8") as f:
+        f.write("\n\nstart_detached = subprocess.check_call\n")  # waited for here, so that what it writes is there
+    runs = "corner --place top-left --action scale"
+    assert login(islands, "active.json") == login(bar, "active.json", "repair-off", held=(1, 1))[:1] == [runs]
+    assert login(bar, "active.json") == [runs, "gi"]
+    assert login(bar, "active.json", "pending") == ["session"] and login(bar) == []
+    kept.unlink()
+    assert login(islands, "active.json") == []
 
 
 def test_the_wait_for_the_panels_over_a_bar(monkeypatch):
@@ -3637,6 +3653,9 @@ def test_the_hot_corner_on_xfce_is_the_plugins_caramos_hot_corner(xf, monkeypatc
     xfce.write_hot_corner(["bottom-right", "scale"])
     assert runs == [["/usr/bin/caramos-hot-corner", "--place", "bottom-right", "--action", "scale"]]
     runs.clear()
+    xfce.session_start()  # engine.session() after it put the look on again: one is running, two would both stay
+    assert runs == []
+    monkeypatch.setattr(xfce, "HOT_CORNER_RUNS", False)
     xfce.session_start()  # the next login: the same corner again
     assert runs == [["/usr/bin/caramos-hot-corner", "--place", "bottom-right", "--action", "scale"]]
     runs.clear()
