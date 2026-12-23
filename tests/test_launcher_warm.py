@@ -43,7 +43,7 @@ const settle = () => { for (let n = 0; turn(); n++) if (n > 500) throw new Error
 const uiGroup = new Widget();
 const apps = {connect: () => 7, disconnect: () => {}};
 const imports = {gi: {GLib, Clutter: {}, Gio: {}, GdkPixbuf: {}, Pango: {}, St: {Widget, Button: class {}},
-                      Cinnamon: {AppSystem: {get_default: () => apps}}}, ui: {main: {uiGroup}}};
+                      Cinnamon: {AppSystem: {get_default: () => apps}}}, ui: {main: {uiGroup}}, misc: {util: {}}};
 const need = () => ({});
 const Launcher = new Function('imports', 'require', 'global',
     fs.readFileSync(process.argv[1], 'utf8') + '\nreturn Launcher;')(imports, need, {});
