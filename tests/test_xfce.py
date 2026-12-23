@@ -2811,6 +2811,15 @@ def test_the_wait_for_the_panels_over_a_bar(monkeypatch):
     top, clock = window(50, 3, (0, 0, 1920, 48)), window(50, 4, (900, 0, 120, 48))
     assert xfce.keep_middle_above(2) == 2 and 50 <= now[0] < 53
     assert apps.is_above() and clock.is_above() and not bar.asked and not top.asked
+    # A panel along the side only touches the bar's end (Unity's launcher beside the top bar and its clock, or a panel of
+    # the person's own beside the bar below): above, it would cover the Start button there.
+    for y, height in ((0, 26), (1032, 48)):
+        now[0] = 0.0
+        windows.clear()
+        side, whole = window(0, 5, (0, 0, 64, 1080)), window(0, 6, (0, y, 1920, height))
+        middle = window(3, 7, (900, y, 120, height))
+        assert xfce.keep_middle_above(1) == 1
+        assert middle.is_above() and not side.asked and not whole.asked
     monkeypatch.setitem(sys.modules, "gi", None)
     assert xfce.keep_middle_above(2) == 0, "no Wnck"
 
