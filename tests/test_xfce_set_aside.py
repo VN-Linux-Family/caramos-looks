@@ -8,7 +8,11 @@ and icons are not a person's choice.
 
 Between the two the account may have logged in on Mint's bars. xfce4-panel then writes a panel file by itself
 (data/xfconfd/mint-first-login.xml: xfconfd 4.18 over the defaults of mint-artwork 1.9.3, in a container). That file is
-nobody's choice and the look comes back over it; a file with anything a person changed stays as it is."""
+nobody's choice and the look comes back over it; a file with anything a person changed stays as it is.
+
+When the packages come back between two sessions, engine.refresh gives the files of the purge their names back before
+xfconfd and the panel start (xfce.put_back_set_aside). Built again in the session instead, the bars came without the
+Control Center, or with Mint's plugins under CaramOS's numbers."""
 import os
 import pathlib
 import runpy
@@ -24,6 +28,7 @@ LOOK_DIR = pathlib.Path(os.environ.get("LOOK_DIR", ROOT / "dist" / "look"))
 if not (LOOK_DIR / "xfce.py").exists():
     subprocess.run([sys.executable, str(ROOT / "tools" / "build.py")], check=True)
 sys.path.insert(0, str(LOOK_DIR))
+import apply  # noqa: E402
 import engine  # noqa: E402
 import xfce  # noqa: E402
 
@@ -86,6 +91,19 @@ DEFAULT_PANEL = """<?xml version="1.0" encoding="UTF-8"?>
 """
 # The look's bars: the same with a plugin of CaramOS's.
 LOOK = DEFAULT_PANEL.replace("whiskermenu", "caramos-launcher")
+SETTINGS = """<?xml version="1.0" encoding="UTF-8"?>
+
+<channel name="xsettings" version="1.0">
+  <property name="Net" type="empty">
+    <property name="ThemeName" type="string" value="caramos-look-a"/>
+    <property name="IconThemeName" type="string" value="Tela-circle-dark"/>
+  </property>
+  <property name="Gtk" type="empty">
+    <property name="CursorThemeName" type="string" value="Bibata-Modern-Classic"/>
+    <property name="FontName" type="string" value="Noto Sans 12"/>
+  </property>
+</channel>
+"""
 
 
 class Account:
@@ -380,3 +398,139 @@ def test_the_engine_puts_on_every_part(account, monkeypatch):
     # Bars that broke with the look in use: everything that somebody changed by hand stays.
     os.utime(account.active, (time.time() + 5, time.time() + 5))
     assert repair("no Start") == [engine.HAND]
+
+
+@pytest.fixture
+def purged(account, monkeypatch):
+    """The three files, as the purge leaves them; the function makes them again. purged.asked: what is asked of the
+    session's processes; purged.xfconfd: pgrep's answers, 1 (none) when there are no more."""
+    def make():
+        account.set_aside()
+        settings = account.config / CHANNELS / "xsettings.xml"
+        settings.with_name("xsettings.xml.caramos-removed").write_text(SETTINGS, encoding="utf-8")
+        settings.write_text("".join(line for line in SETTINGS.splitlines(keepends=True) if "ThemeName" not in line),
+                            encoding="utf-8")
+        css = account.config / "gtk-3.0/gtk.css.caramos-removed"
+        css.parent.mkdir(exist_ok=True)
+        css.write_text("/* the look's */\n", encoding="utf-8")
+
+    def run(args, **_options):
+        make.asked.append(args)
+        code = make.xfconfd.pop(0) if args[0] == "pgrep" and make.xfconfd else 1
+        return subprocess.CompletedProcess(args, code, "", "")
+
+    make.asked, make.xfconfd = [], []
+    monkeypatch.setattr(xfce.subprocess, "run", run)
+    make()
+    return make
+
+
+def text(account, name):
+    return (account.config / name).read_text(encoding="utf-8")
+
+
+def files(account):
+    return {path: path.read_bytes() for path in account.config.rglob("*") if path.is_file()}
+
+
+@pytest.mark.parametrize("login_between", (False, True))
+def test_the_account_is_as_before_the_purge(account, purged, login_between):
+    if login_between:
+        account.mint_login()
+    assert xfce.put_back_set_aside()
+    assert text(account, f"{CHANNELS}/xfce4-panel.xml") == LOOK
+    assert text(account, f"{CHANNELS}/xsettings.xml") == SETTINGS
+    assert text(account, "gtk-3.0/gtk.css") == "/* the look's */\n"
+    assert [path.name for path in account.config.rglob("*.caramos-*")] == ["xsettings.xml.caramos-removed"]
+    # Nothing is left to build in the session, and nothing says that the bars were broken.
+    (account.plugins / "caramos-launcher.desktop").write_text("[Xfce Panel]\n", encoding="utf-8")
+    assert account.reason() is None
+    assert not xfce.put_back_set_aside()
+
+
+def test_the_newest_copy(account, purged):
+    """The purge set one aside at once and another at the logout."""
+    time.sleep(0.02)
+    account.panel(LOOK + "<!-- at the logout -->\n")
+    file = account.config / CHANNELS / "xfce4-panel.xml"
+    file.rename(file.with_name("xfce4-panel.xml.caramos-removed.1"))
+    assert xfce.put_back_set_aside()
+    assert text(account, f"{CHANNELS}/xfce4-panel.xml") == LOOK + "<!-- at the logout -->\n"
+    # The one before stays where it is, also when Mint's bars are there again one day.
+    assert not xfce.set_aside_at_removal()
+    file.unlink()
+    assert not xfce.put_back_set_aside()
+    assert file.with_name("xfce4-panel.xml.caramos-removed").exists()
+
+
+def test_what_a_person_has_picked_since_stays(account, purged):
+    # As xfconfd writes it on Mint: its own defaults without a value, and the icons somebody picked.
+    (account.config / CHANNELS / "xsettings.xml").write_text("""<?xml version="1.0" encoding="UTF-8"?>
+
+<channel name="xsettings" version="1.0">
+  <property name="Net" type="empty">
+    <property name="ThemeName" type="empty"/>
+    <property name="IconThemeName" type="string" value="Papirus"/>
+  </property>
+  <property name="Gtk" type="empty"/>
+</channel>
+""", encoding="utf-8")
+    (account.config / "gtk-3.0/gtk.css").write_text("/* mine */\n", encoding="utf-8")
+    assert xfce.put_back_set_aside()
+    assert text(account, f"{CHANNELS}/xsettings.xml") == """<?xml version="1.0" encoding="UTF-8"?>
+
+<channel name="xsettings" version="1.0">
+  <property name="Net" type="empty">
+    <property name="ThemeName" type="string" value="caramos-look-a"/>
+    <property name="IconThemeName" type="string" value="Papirus"/>
+  </property>
+  <property name="Gtk" type="empty">
+    <property name="CursorThemeName" type="string" value="Bibata-Modern-Classic"/>
+  </property>
+</channel>
+"""
+    assert text(account, "gtk-3.0/gtk.css") == "/* mine */\n"
+
+
+def test_bars_that_somebody_changed_are_not_written_over(account, purged):
+    account.mint_login(('<property name="size" type="empty"/>', '<property name="size" type="uint" value="40"/>'))
+    before = files(account)
+    assert not xfce.put_back_set_aside()
+    assert files(account) == before
+
+
+def test_an_xfconfd_that_outlived_the_logout_ends_first(account, purged, monkeypatch):
+    purged.xfconfd += [0, 0, 1]
+    waits = []
+    with monkeypatch.context() as m:
+        m.setattr(xfce.time, "sleep", waits.append)
+        assert xfce.put_back_set_aside()
+    who = ["-u", str(os.getuid()), "-x", "xfconfd"]
+    assert purged.asked == [["pkill", *who], *([["pgrep", *who]] * 3)]
+    assert len(waits) == 2
+
+
+def test_only_when_caramos_is_back(account, purged, monkeypatch):
+    """Somebody purged caramos-settings-xfce and kept caramos-ota: Mint's bars stay, and no login builds CaramOS's
+    again with "Thanh tác vụ bị hỏng"."""
+    account.mint_login()
+    ours = account.system / CHANNELS / "xfce4-panel.xml"
+    ours.rename(ours.with_suffix(".away"))
+    monkeypatch.setenv("XDG_CONFIG_DIRS", xfce.MINT_XDG)
+    assert account.reason() is None
+    assert not xfce.put_back_set_aside()
+    assert purged.asked == []
+
+
+def test_the_login_step_does_it_first(account, purged, monkeypatch):
+    """engine.refresh, which CaramOS runs before the desktop after the packages came."""
+    monkeypatch.setattr(engine, "desktop", lambda: "xfce")
+    monkeypatch.setattr(engine, "ACTIVE", account.tmp / "no-look")
+    monkeypatch.setattr(engine, "extension_files", lambda: False)
+    monkeypatch.setattr(apply, "refresh_copies", lambda: [])
+    for name in ("drop_mac_app_tiles", "mac_solid_tray", "round_app_icons"):  # never the icons of who runs the tests
+        monkeypatch.setattr(apply, name, lambda *a: None)
+    monkeypatch.setattr(apply, "STATE", account.tmp / "state")
+    monkeypatch.setattr(apply, "REFRESHED", account.tmp / "state/refreshed")
+    engine.refresh()
+    assert text(account, f"{CHANNELS}/xfce4-panel.xml") == LOOK

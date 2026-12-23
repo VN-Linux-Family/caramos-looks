@@ -1507,7 +1507,8 @@ def test_the_look_keeps_only_small_wallpapers():
     # +12 KB on 22/12: the Windows 11 pointers' module and pictures, and a link so X finds a downloaded pointer set
     # +4 KB on 22/12: the launcher's pinned apps and their right-click menu
     # +12 KB on 24/12: a look on Xfce comes back after CaramOS was purged and installed again (xfce.bars_untouched)
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_480_000
+    # +4 KB on 24/12: on Xfce the files the purge set aside go back to their places (xfce.put_back_set_aside)
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_484_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
