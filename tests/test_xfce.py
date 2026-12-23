@@ -112,6 +112,8 @@ def xf(tmp_path, monkeypatch):
     monkeypatch.setattr(apply, "FONT_MARK", tmp_path / "font.json")
     monkeypatch.setattr(apply, "MONO_MARK", tmp_path / "mono-font.json")
     monkeypatch.setattr(apply, "STATE", tmp_path / "state")  # xfce.TERMINAL_MARK, never the account's
+    monkeypatch.setattr(xfce, "HOT_CORNER_SET", tmp_path / "state" / "hot-corner")
+    monkeypatch.setattr(xfce, "HOT_CORNER_RUNS", False)
     monkeypatch.setattr(apply, "LOOK_SET", tmp_path / "state" / "look-set.json")
     monkeypatch.setattr(motion, "CONF", tmp_path / "look")  # never the motion level of the account running the tests
     monkeypatch.setattr(motion, "STATE", tmp_path / "look" / "motion.json")
@@ -356,12 +358,21 @@ def test_the_caramos_look_s_start_button_on_xfce_is_caramos_launcher(xf, monkeyp
 
 
 def test_caramos_launcher_use_is_run_only_where_it_is(monkeypatch):
-    ran = []
+    ran, waits, pids = [], [], ["10"] * 4
     monkeypatch.setattr(xfce.subprocess, "run", lambda args, **kw: ran.append(args))
+    monkeypatch.setattr(xfce, "panel_pid", lambda: pids.pop(0))
+    monkeypatch.setattr(xfce, "panel_above_soon", lambda: waits.append(1))
     xfce.use_start_button(None)
     xfce.use_start_button(xfce.LAUNCHER)
     xfce.use_start_button("whiskermenu")
     assert ran == [["caramos-launcher", "--use", "launcher"], ["caramos-launcher", "--use", "whisker"]]
+    assert not pids and not waits
+    # It started the panel again itself (another Start menu on the same bar), and the new one may not be there yet: a
+    # panel over a bar goes above again (23/12).
+    pids += ["10", "11", "11", None]
+    xfce.use_start_button(xfce.LAUNCHER)
+    xfce.use_start_button("whiskermenu")
+    assert waits == [1, 1]
 
 
 def test_the_launcher_s_button_has_the_whisker_button_s_style():
@@ -2629,11 +2640,14 @@ def test_the_right_pills_draw_no_island_round_the_tray_on_xfce():
 def test_the_middle_panel_stays_over_the_bar(monkeypatch):
     """Owner 19/12 (the Windows look on Xfce): the apps in the middle went pale once the tray was clicked. They are a
     see-through panel of their own over the bar (xfce_layout), and xfwm4 raised the bar's panel over them on the click.
-    The panels in the middle of an edge, shorter than it, are kept above (_NET_WM_STATE_ABOVE), each time xfce4-panel
-    starts, by a waiter of its own (the panel's windows come a little later)."""
-    wins = [(1, 0, 1280), (2, 508, 264), (3, 0, 100), (4, 1180, 100), (5, 640, 0)]
-    assert xfce.middle_docks(wins, 1280) == [2]
-    assert xfce.middle_docks([(1, 0, 1280)], 1280) == []
+    The panels that lie over a bar are kept above (_NET_WM_STATE_ABOVE), each time xfce4-panel starts, by a waiter of
+    its own (the panel's windows come a little later). By the bar, not by the screen: with two monitors a bar is as wide
+    as one of them."""
+    for x in (0, 1920):  # the bar on the first monitor, on the second one
+        wins = [(1, x, 1032, 1920, 48), (2, x + 800, 1032, 320, 48), (3, x + 800, 0, 320, 48), (4, 3840, 1032, 100, 48)]
+        assert xfce.middle_docks(wins) == [2]
+    islands = [(1, 0, 1032, 100, 48), (2, 800, 1032, 320, 48), (3, 1820, 1032, 100, 48)]
+    assert xfce.middle_docks(islands) == [] and xfce.middle_docks([(1, 0, 1032, 1920, 48)]) == []
     runs = []
     monkeypatch.setattr(xfce.subprocess, "Popen", lambda cmd, **kw: runs.append((cmd, kw.get("start_new_session"))))
     xfce.start_panel()
@@ -2643,6 +2657,147 @@ def test_the_middle_panel_stays_over_the_bar(monkeypatch):
     assert 'elif cmd == "panel-above":' in src and "xfce.keep_middle_above()" in src
     session = src[src.index("\ndef session("):src.index("\ndef ", src.index("\ndef session(") + 5)]
     assert "xfce.panel_above_soon()" in session
+
+
+def panel_values(panels):
+    """xfce.xml_channel("xfce4-panel") for engine.xfce_layout()'s panels."""
+    out = {"/panels": [str(n) for n in range(1, len(panels) + 1)]}
+    for n, p in enumerate(panels, start=1):
+        out[f"/panels/panel-{n}/position"] = f"p={p['position']};x=0;y=0"
+        out[f"/panels/panel-{n}/plugin-ids"] = [str(i) for i in p["plugins"]]
+    return out
+
+
+def test_the_login_step_counts_the_panels_over_a_bar():
+    """What the login step reads from the panels is what xfce_layout marks with "struts": False, for every look."""
+    seen = {}
+    for f in sorted(engine.PRESETS.glob("*.json")):
+        p = engine.load_preset(f.stem)
+        if p.get("restore"):
+            continue
+        for change in ([], ["--use", "topbar=menubar", "--set", "topbar.clock_place=center"],
+                       ["--set", "taskbar.position=top"], ["--set", "taskbar.apps_place=left"]):
+            for variant in ("light", "dark"):
+                chosen = engine.parse_changes(change, json.loads(json.dumps(p["modules"])))
+                panels = engine.xfce_layout(MODS, engine.resolve(MODS, chosen, variant), p.get("pins"))
+                over = sum(q.get("struts") is False for q in panels)
+                assert xfce.over_bars(panel_values(panels).get) == over, (f.stem, variant, change)
+                seen.setdefault(over, set()).add(f.stem)
+    assert {"caramos", "caramos-dark", "win-light", "win-dark"} <= seen[1] and seen[0] and seen[2]
+
+
+def test_every_login_puts_the_panel_over_a_bar_above(tmp_path):
+    """23/12: at a normal login nothing did (session.py had something to do only for a change without "Giữ" and for
+    broken bars), and the first click on the start button brought the bar over the apps. The real session.py, with stubs
+    beside it that write their names down: "gi" is the wait for the panel's windows, "session" the engine's session
+    step."""
+    look, conf, ran = tmp_path / "look", tmp_path / ".config/caramos/look", tmp_path / "ran"
+    for d in (look, conf, tmp_path / "plugins", tmp_path / "xfce4/xfconf/xfce-perchannel-xml"):
+        d.mkdir(parents=True)
+    for kind in ("whiskermenu", "docklike"):
+        (tmp_path / "plugins" / f"{kind}.desktop").touch()
+    (look / "session.py").write_bytes((LOOK / "session.py").read_bytes())
+    code = (LOOK / "xfce.py").read_text(encoding="utf-8")
+    assert code.count('"/usr/share/xfce4/panel/plugins"') == 1
+    (look / "xfce.py").write_text(code.replace('"/usr/share/xfce4/panel/plugins"', repr(str(tmp_path / "plugins"))),
+                                  encoding="utf-8")
+    (look / "motion.py").write_text("")
+    log = f"import sys\nopen({str(ran)!r}, 'a').write({{}} + '\\n')\n"
+    (look / "apply.py").write_text("SKIP_SAME = False\n")
+    (look / "engine.py").write_text(log.format("sys.argv[-1]"))
+    (look / "gi.py").write_text(log.format("'gi'") + "raise ImportError('no GTK here')\n")
+
+    def login(places, *marks, held=(1, 2), live=None):
+        """places: the snap positions of the panels in xfconf's files; live: those xfconfd has, when it is asked."""
+        for f in conf.iterdir():
+            f.unlink()
+        for mark in marks:
+            (conf / mark).write_text("{}")
+        ran.unlink(missing_ok=True)
+        panels = "".join(
+            f'<property name="panel-{n}" type="empty">'
+            f'<property name="position" type="string" value="p={place};x=0;y=0"/>'
+            f'<property name="plugin-ids" type="array"><value type="int" value="{i}"/></property></property>'
+            for n, (place, i) in enumerate(zip(places, held), start=1))
+        (tmp_path / "xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml").write_text(
+            '<channel name="xfce4-panel" version="1.0">'
+            '<property name="panels" type="array"><value type="int" value="1"/>'
+            f'<value type="int" value="2"/>{panels}</property><property name="plugins" type="empty">'
+            '<property name="plugin-1" type="string" value="whiskermenu"/>'
+            '<property name="plugin-2" type="string" value="docklike"/></property></channel>')
+        asked = tmp_path / "bin/xfconf-query"
+        asked.parent.mkdir(exist_ok=True)
+        answers = {f"/panels/panel-{n}/position": f"p={place};x=0;y=0" for n, place in enumerate(live or (), start=1)}
+        answers["/panels"] = "Value is an array with 2 items:\n\n1\n2"
+        asked.write_text(f"#!{sys.executable}\nimport sys\nprint({answers!r}[sys.argv[4]])\n")
+        asked.chmod(0o755)
+        done = subprocess.run([sys.executable, "-I", str(look / "session.py")], capture_output=True, text=True, env={
+            "HOME": str(tmp_path), "PATH": f"{asked.parent}:/usr/bin:/bin", "XDG_CONFIG_HOME": str(tmp_path),
+            "XDG_CONFIG_DIRS": str(tmp_path / "none")})
+        assert (done.returncode, done.stderr) == (0, "")
+        return ran.read_text().splitlines() if ran.exists() else []
+
+    bar, top, islands = (12, 10), (11, 9), (8, 10)
+    assert login(bar, "active.json") == login(top, "active.json") == ["gi"]  # once; and no GTK is no error
+    assert login(islands, "active.json") == login((11, 10), "active.json") == []  # islands; macOS: bar and dock apart
+    assert login(bar) == [], "no look"
+    assert login(bar, "active.json", "pending") == ["session"], "the engine's session step does it too"
+    assert login(bar, "active.json", held=(1, 1)) == ["session"], "broken bars: no dock"
+    assert login(bar, "active.json", "repair-off", held=(1, 1)) == ["gi"], "repair-off is for the repair only"
+    # A new account's first session: xfconfd has the look's bars, its files (written 5 s later) still the old ones.
+    assert login(islands, "active.json", "first-look", live=bar) == ["gi"]
+    # "Góc nóng": its program at every login too, before the wait; the engine's session step starts it itself.
+    corner, kept = tmp_path / "bin/caramos-hot-corner", tmp_path / ".local/share/caramos/look/hot-corner"
+    corner.write_text(f'#!/bin/sh\necho "corner $*" >> {ran}\n')
+    corner.chmod(0o755)
+    kept.parent.mkdir(parents=True)
+    kept.write_text("top-left scale\n")
+    with (look / "xfce.py").open("a", encoding="utf-8") as f:
+        f.write("\n\nstart_detached = subprocess.check_call\n")  # waited for here, so that what it writes is there
+    runs = "corner --place top-left --action scale"
+    assert login(islands, "active.json") == login(bar, "active.json", "repair-off", held=(1, 1))[:1] == [runs]
+    assert login(bar, "active.json") == [runs, "gi"]
+    assert login(bar, "active.json", "pending") == ["session"] and login(bar) == []
+    kept.unlink()
+    assert login(islands, "active.json") == []
+
+
+def test_the_wait_for_the_panels_over_a_bar(monkeypatch):
+    """keep_middle_above() on a desktop whose clock runs only while it sleeps: windows that come late (a slow disk), one
+    pair after the other, an xfwm4 that does not hear the first asks; two minutes at most, and nothing without bars."""
+    from types import ModuleType, SimpleNamespace
+    now, windows = [0.0], []
+    monkeypatch.setattr(xfce, "time", SimpleNamespace(monotonic=lambda: now[0],
+                                                      sleep=lambda s: now.__setitem__(0, now[0] + s)))
+
+    def window(since, i, geometry, deaf=0):
+        asked = []
+        w = SimpleNamespace(get_xid=lambda: i, get_geometry=lambda: geometry, get_window_type=lambda: "dock",
+                            get_class_instance_name=lambda: "xfce4-panel", make_above=lambda: asked.append(1),
+                            is_above=lambda: len(asked) > deaf, asked=asked)
+        windows.append((since, w))
+        return w
+
+    versions, gi, repository = {}, ModuleType("gi"), ModuleType("gi.repository")
+    gi.require_version = versions.__setitem__
+    screen = SimpleNamespace(force_update=lambda: None, get_windows=lambda: [w for t, w in windows if t <= now[0]])
+    repository.Gdk = SimpleNamespace(Display=SimpleNamespace(get_default=lambda: "a display"))
+    repository.Gtk = SimpleNamespace(events_pending=lambda: False)
+    repository.Wnck = SimpleNamespace(Screen=SimpleNamespace(get_default=lambda: screen),
+                                      WindowType=SimpleNamespace(DOCK="dock"))
+    monkeypatch.setitem(sys.modules, "gi", gi)
+    monkeypatch.setitem(sys.modules, "gi.repository", repository)
+    assert xfce.keep_middle_above(0) == 0 and not versions and now == [0.0]
+    assert xfce.keep_middle_above(1) == 0 and 60 <= now[0] <= 150
+    # Gdk without a version would be 4.0, where Gtk 3 does not load any more
+    assert versions == {"Gdk": "3.0", "Gtk": "3.0", "Wnck": "3.0"}
+    now[0] = 0.0
+    bar, apps = window(0, 1, (0, 1032, 1920, 48)), window(0, 2, (800, 1032, 320, 48), deaf=2)
+    top, clock = window(50, 3, (0, 0, 1920, 48)), window(50, 4, (900, 0, 120, 48))
+    assert xfce.keep_middle_above(2) == 2 and 50 <= now[0] < 53
+    assert apps.is_above() and clock.is_above() and not bar.asked and not top.asked
+    monkeypatch.setitem(sys.modules, "gi", None)
+    assert xfce.keep_middle_above(2) == 0, "no Wnck"
 
 
 def test_the_windows_bar_is_drawn_as_on_cinnamon_on_xfce():
@@ -3498,6 +3653,9 @@ def test_the_hot_corner_on_xfce_is_the_plugins_caramos_hot_corner(xf, monkeypatc
     xfce.write_hot_corner(["bottom-right", "scale"])
     assert runs == [["/usr/bin/caramos-hot-corner", "--place", "bottom-right", "--action", "scale"]]
     runs.clear()
+    xfce.session_start()  # engine.session() after it put the look on again: one is running, two would both stay
+    assert runs == []
+    monkeypatch.setattr(xfce, "HOT_CORNER_RUNS", False)
     xfce.session_start()  # the next login: the same corner again
     assert runs == [["/usr/bin/caramos-hot-corner", "--place", "bottom-right", "--action", "scale"]]
     runs.clear()
