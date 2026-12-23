@@ -8944,3 +8944,17 @@ def test_looks_is_a_beta_in_its_title_only():
     assert 'Adw.NavigationPage(title=tr("CaramOS Looks (beta)"))' in app
     assert "beta_banner" not in app and "win.feedback" not in app and "caramos-help" not in app
     assert "CaramOS Looks (beta)" in (LOOK / "firstrun.py").read_text(encoding="utf-8")
+
+
+def test_root_leaves_no_byte_code_behind(tmp_path):
+    """`engine.py system` runs as root in /usr/share. Python takes a .pyc that a full drive cut short for a whole one, and
+    every later run that imports the module then ends in "marshal data too short", also once there is room again."""
+    look = tmp_path / "look"
+    look.mkdir()
+    for f in (*LOOK.glob("*.py"), *LOOK.glob("*.json")):
+        shutil.copy2(f, look / f.name)
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX")}
+    done = subprocess.run([sys.executable, "-I", str(look / "engine.py"), "system"], capture_output=True, text=True,
+                          env={**env, "HOME": str(tmp_path)})
+    assert "engine.py system" in done.stderr and "Traceback" not in done.stderr
+    assert not list(tmp_path.rglob("__pycache__"))
