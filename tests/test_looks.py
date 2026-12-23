@@ -1509,7 +1509,8 @@ def test_the_look_keeps_only_small_wallpapers():
     # +12 KB on 24/12: a look on Xfce comes back after CaramOS was purged and installed again (xfce.bars_untouched)
     # +4 KB on 24/12: on Xfce the files the purge set aside go back to their places (xfce.put_back_set_aside)
     # +6 KB on 24/12: the same on Cinnamon, from the values the purge took out of dconf (apply.put_back_set_aside)
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_490_000
+    # +1 KB on 24/12: the bars' heights that Cinnamon wrote over the look's go back once (engine.heights_again, 3.6 KB)
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_491_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
