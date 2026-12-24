@@ -472,7 +472,7 @@ def save_orig():
     orig.setdefault("nemo-look", {f"{s} {k}": gget(s, k) for s, k, _v in cinnamon.NEMO_LOOK})
     orig.setdefault("pins", (read_rc(DOCKLIKE) or read_rc(DOCKLIKE_DEFAULTS)).get("pinned"))
     ORIG.parent.mkdir(parents=True, exist_ok=True)
-    ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1), encoding="utf-8")
+    cinnamon.write_whole(ORIG, json.dumps(orig, ensure_ascii=False, indent=1))
     return orig
 
 

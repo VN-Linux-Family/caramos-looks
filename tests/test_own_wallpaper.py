@@ -131,7 +131,7 @@ def test_what_looks_and_control_center_put_there_is_not_mine(desk, monkeypatch, 
     orig = {"gs": {KEY: f"'{day}'"}}
     own_now = lambda a, now: engine.own_wallpapers(a, orig, {KEY: now})  # noqa: E731
     classic = {"restore": True, "variant": "light"}
-    assert own_now(None, f"'{MINE}'") == {}  # before any look: orig is of just now
+    assert own_now(None, f"'{day}'") == {}  # before any look: orig is of just now
     assert own_now(classic, f"'{night}'") == {} == own_now(classic, f"'{day}'")  # Control Center's dark mode
     assert own_now(classic, f"'{MINE}'") == {KEY: f"'{MINE}'"}
     theirs = LOOKS_PICTURE + "a.jpg"
@@ -156,6 +156,88 @@ def test_a_day_photo_that_is_gone_is_the_newest(desk):
     desk.look("mac-light")
     engine.undo()
     assert desk.now == new.as_uri()
+
+
+def kept():
+    return json.loads(apply.ORIG.read_text())["gs"][KEY].strip("'")
+
+
+@pytest.mark.parametrize("died", [False, True])
+@pytest.mark.parametrize("theirs", [None, "file:///h/blurred.jpg"])
+def test_a_change_that_stops_halfway_does_not_make_the_looks_picture_mine(desk, monkeypatch, died, theirs):
+    """The record names the new look before the desktop has it: the picture of the look before was taken for the
+    person's own at the next change, over their real one. theirs: one outside the looks' folder (blurred, "Ảnh khác…")."""
+    desk.look("caramos-dark")
+    desk.now = MINE
+    desk.look("mac-light")
+    if theirs:
+        a = json.loads(engine.ACTIVE.read_text())
+        a["set"]["wallpaper"] = desk.now = theirs
+        engine.ACTIVE.write_text(json.dumps(a))
+    works = apply.apply
+
+    def stops(look):
+        raise RuntimeError("gsettings")
+    for _ in range(2):  # twice in a row
+        monkeypatch.setattr(apply, "apply", stops)
+        with pytest.raises(RuntimeError):
+            desk.look("win-dark")
+        if died:
+            engine.APPLYING.write_text("999999999")
+    monkeypatch.setattr(apply, "apply", works)
+    desk.look("win-light")
+    assert kept() == MINE and not engine.unfinished().exists()
+    desk.look("caramos-dark")
+    assert desk.now == MINE
+
+
+def test_a_full_disk_loses_nothing(desk, monkeypatch):
+    desk.look("caramos-dark")
+    desk.now = MINE
+    desk.look("mac-light")
+    desk.now = "file:///h/a/hai.png"
+    before = apply.ORIG.read_text()
+
+    def full(_fd):
+        raise OSError(28, "No space left on device")
+    with monkeypatch.context() as m:
+        m.setattr(apply.os, "fsync", full)
+        with pytest.raises(OSError):
+            desk.look("win-dark")
+    assert apply.ORIG.read_text() == before and desk.now == "file:///h/a/hai.png"
+    assert [f.name for f in apply.ORIG.parent.glob("orig*")] == ["orig.json"]
+    desk.look("win-dark")
+    assert kept() == "file:///h/a/hai.png"
+
+
+@pytest.mark.parametrize("record", [None, '{"schema": 1, "pre', "no set"])
+def test_a_record_that_says_nothing_of_the_picture(desk, record):
+    """No record, one written halfway, one from before looks kept what they set: a picture of the person's is kept,
+    a look's is not taken for one."""
+    desk.look("caramos-dark")
+    desk.now = MINE
+    desk.look("mac-light")
+    looks = desk.now
+    a = json.loads(engine.ACTIVE.read_text())
+    del a["set"]
+    for now, want in ((looks, MINE), ("file:///h/a/hai.png", "file:///h/a/hai.png")):
+        desk.now = now
+        if record is None:
+            engine.ACTIVE.unlink()
+        else:
+            engine.ACTIVE.write_text(json.dumps(a) if record == "no set" else record)
+        desk.look("win-light")
+        assert kept() == want
+
+
+def test_my_picture_through_light_and_dark_by_the_hour(desk):
+    for start in ("mac-light", "caramos", "win-light"):
+        desk.look(start)
+        desk.now = MINE
+        for v in ("dark", "light", "dark"):
+            a = json.loads(engine.ACTIVE.read_text())
+            engine.run(a["modules"], v, a.get("pins"), preset_id=a.get("preset"), css_late=True)
+            assert desk.now == MINE == kept()
 
 
 def test_every_monitor_of_xfce_gets_its_own_back(tmp_path, monkeypatch):

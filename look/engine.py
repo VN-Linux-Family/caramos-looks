@@ -5029,14 +5029,29 @@ def by_hand(a=None):
             and not (p == "icons" and now[p] in (f"{v}-tray-white", f"{v}-tray-black"))}  # apply.tray_icon_theme: the look's own
 
 
+def unfinished():
+    """The file with the pictures of the looks a change took away without coming to its end (it failed or was killed):
+    active.json names the new look then, and the desktop may still show one of them."""
+    return ACTIVE.with_name("unfinished-wallpapers.json")
+
+
+def unfinished_wallpapers():
+    try:
+        return [p for p in json.loads(unfinished().read_text(encoding="utf-8")) if isinstance(p, str)]
+    except (OSError, ValueError, TypeError):
+        return []
+
+
 def own_wallpapers(a, orig, now=None):
     """{key: value} of the wallpapers on the desktop now that the person chose themself since orig was kept: on
     Cinnamon the picture-uri, on Xfce the last-image of each monitor and workspace of its own. The rest is what
     CaramOS Looks or Control Center put there: the look's picture (a["set"], a: active.json), the next one of its
     slideshow, the day's photo, or, where the look leaves the wallpaper, orig's in either half. now: those of the
     desktop (read when not given)."""
-    if not isinstance(a, dict):
-        return {}  # no look yet: orig was kept just now
+    # No record, one that cannot be read, or one from before looks kept what they set: orig says what was there before
+    # (the same as now, when it was kept just now), and a picture that only looks have is never the person's.
+    unsure = not isinstance(a, dict) or not a.get("restore") and not isinstance(a.get("set"), dict)
+    a = a if isinstance(a, dict) else {"restore": True}
     xf = "gs" not in orig
     if now is None:
         if xf:
@@ -5048,12 +5063,14 @@ def own_wallpapers(a, orig, now=None):
     kept = orig.get("wallpapers", {}) if xf else orig["gs"]
     looks = None if a.get("restore") else (a.get("set") or {}).get("wallpaper")
     shows = not a.get("restore") and slideshow({"wallpaper": (a.get("modules") or {}).get("wallpaper") or {}})
-    broken_off = APPLYING.exists()  # a change of look that died halfway: the picture may be the look's before it
+    before = [one_picture(p) for p in unfinished_wallpapers()]
+    unsure = unsure or bool(before) or APPLYING.exists()  # or a change that died halfway: a picture of the look before it
     out = {}
     for key, value in now.items():
         plain = str(value or "").strip("'")
         pic = one_picture(plain)
-        if pic is None or broken_off and pic.parent.name == LOOKS_WALLPAPERS:
+        if pic is None or pic in before or \
+                unsure and (pic.parent.name == LOOKS_WALLPAPERS or pic.parent in (BUILD / "wall", DAILY_DIR)):
             continue
         if looks:
             theirs = one_picture(looks)
@@ -5090,12 +5107,12 @@ def keep_own_wallpaper(orig):
             if photo:
                 new[key] = str(photo) if xf else f"'{photo.as_uri()}'"
     if new:
+        import apply
         kept.update(new)
+        edition = apply
         if xf:
             import xfce as edition
-        else:
-            import apply as edition
-        edition.ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1), encoding="utf-8")
+        apply.write_whole(edition.ORIG, json.dumps(orig, ensure_ascii=False, indent=1))
     return orig
 
 
@@ -5371,6 +5388,12 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         autodark.off(CONF)  # CaramOS's own look keeps its own light and dark: no "Tự động"
     if keep:
         remember(new, "wallpaper" in changed and "wallpaper" not in kept)
+    try:
+        shown_before = (json.loads(ACTIVE.read_text(encoding="utf-8")).get("set") or {}).get("wallpaper")
+    except (OSError, ValueError, AttributeError):
+        shown_before = None
+    apply.write_whole(unfinished(), json.dumps(list(dict.fromkeys(
+        [*unfinished_wallpapers(), *([shown_before] if shown_before else [])]))))
     ACTIVE.write_text(json.dumps(new, ensure_ascii=False, indent=1))
     ENGINE_MARK.write_text(str(HERE / "engine.py"), encoding="utf-8")
     REPAIR_OFF.unlink(missing_ok=True)  # a new look: its bars may be repaired again
@@ -5419,6 +5442,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
             TITLELESS.touch()
         else:  # the extension gives every window it took the title bar from its frame back
             TITLELESS.unlink(missing_ok=True)
+        unfinished().unlink(missing_ok=True)  # only here: a change that failed leaves the look's picture before it
     finally:
         APPLYING.unlink(missing_ok=True)
     if restore:

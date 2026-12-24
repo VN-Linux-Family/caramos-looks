@@ -660,6 +660,21 @@ def gwl_labels():
         return dict.fromkeys(GWL_KEYS)
 
 
+def write_whole(path, text):
+    """text into the file at path, all of it or none: a full disk or a crash in the middle leaves the file as it was.
+    For what the account cannot get back any other way (ORIG: its own wallpaper, menu and pinned apps)."""
+    new = path.with_name(path.name + ".new")
+    try:
+        with open(new, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(new, path)
+    except OSError:
+        new.unlink(missing_ok=True)
+        raise
+
+
 def save_orig():
     if ORIG.exists():
         orig = json.loads(ORIG.read_text())
@@ -679,7 +694,7 @@ def save_orig():
             orig["gs"].update(missing)
             orig["menu"].update(missing_menu)
             orig["calendar"].update(missing_cal)
-            ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1))
+            write_whole(ORIG, json.dumps(orig, ensure_ascii=False, indent=1))
         return orig
     orig = {
         "menu": {k: applet_value(*MENU, k) for k in MENU_KEYS},
@@ -691,7 +706,7 @@ def save_orig():
         "gwl": gwl_labels(),
     }
     ORIG.parent.mkdir(parents=True, exist_ok=True)
-    ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1))
+    write_whole(ORIG, json.dumps(orig, ensure_ascii=False, indent=1))
     return orig
 
 
