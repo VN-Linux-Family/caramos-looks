@@ -3789,3 +3789,21 @@ def test_stop_panel_does_not_ask_a_panel_that_is_not_there_and_does_not_wait_for
     monkeypatch.setattr(xfce, "panel_running", lambda: next(states, False))
     xfce.stop_panel()
     assert calls == [([xfce.PANEL, "--quit"], {"capture_output": True, "timeout": xfce.QUIT_WAIT})]
+
+
+def test_no_panel_is_left_whatever_it_answers(monkeypatch):
+    # A panel that hangs outlives --quit and SIGTERM, and the new panel took itself for a second one and ended.
+    for ends_with in ("--quit", "pkill", "pkill -KILL"):
+        steps = []
+
+        def run(args, **options):
+            steps.append(" ".join(a for a in args if a in ("--quit", "pkill", "-KILL")))
+            if args[1] == "--quit" and ends_with != "--quit":
+                raise subprocess.TimeoutExpired(args, options["timeout"])
+            return subprocess.CompletedProcess(args, 0)
+
+        monkeypatch.setattr(xfce.subprocess, "run", run)
+        monkeypatch.setattr(xfce.time, "sleep", lambda s: None)
+        monkeypatch.setattr(xfce, "panel_running", lambda: ends_with not in steps)
+        xfce.stop_panel()
+        assert steps == ["--quit", "pkill", "pkill -KILL"][:steps.index(ends_with) + 1]

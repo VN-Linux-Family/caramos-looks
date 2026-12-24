@@ -5633,8 +5633,8 @@ def test_every_menu_keeps_the_classic_groups(copies):
     for args in ((False, True, False, False), (False, False, True, False), (False, False, False, True)):
         apply.start_copy(*args)
         assert (apply.CMENU_USER / "5.8" / "menugroups.js").read_text(encoding="utf-8") == groups
-        # and the right click on an app (test_app_menu.py) with the two that use it; the launcher has its own
-        assert (apply.CMENU_USER / "5.8" / "appmenu.js").exists() is not args[3]
+        # and the right click on an app (test_app_menu.py): its keys for all three, its entries for the first two
+        assert (apply.CMENU_USER / "5.8" / "appmenu.js").exists()
     apply.start_copy(True, False, False, False)
     assert not (apply.CMENU_USER / "5.8" / "menugroups.js").exists()
 
