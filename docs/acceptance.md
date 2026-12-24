@@ -67,6 +67,7 @@ và PR gọi tên. Cột "Đo" ghi: **tự động** (`tools/qa/report.py` báo 
 | M5 | Mở bằng bấm nút Start và bằng phím Super; khế xoay ở kiểu có khế động | mắt |
 | M6 | Mục đang trỏ: một ô sáng bo góc theo token, cùng màu hover của kiểu | mắt |
 | M7 | Không thấy hình gì đang sống phía sau menu Start (icon màn hình nền, cửa sổ, chữ). Bảng ứng dụng CaramOS: trong bảng là hình nền đã làm mờ đúng chỗ (màu đo được bằng màu bảng phủ lên ảnh mờ theo "Độ trong suốt", ±2 mỗi kênh); 0 % thì đặc. Menu của kiểu khác: đặc. Bảng bật lên khác còn trong suốt (`design-system.md`, mục 4): báo cáo ghi chúng cho kiểu CaramOS | mắt, `qa.md` bước 5 |
+| M8 | Bảng ứng dụng: chuột phải vào ứng dụng (hay phím Menu) có "Ghim lên đầu menu" / "Bỏ ghim" khi kiểu có hàng ghim, "Đưa ra màn hình nền" khi chưa có biểu tượng ở đó, "Gỡ cài đặt". Nút nguồn ở cuối ô tìm: Ngủ, Khởi động lại, Tắt máy, Đăng xuất; ba mục sau hỏi lại (không có ở kiểu Hyprland). Menu nhỏ nằm trọn trong bảng, cách mép 8 px, kể cả ở cột cuối; khung, màu và phông theo bảng; Esc hay bấm chỗ khác chỉ đóng menu nhỏ | mắt |
 
 ## C. Control Center và lịch
 

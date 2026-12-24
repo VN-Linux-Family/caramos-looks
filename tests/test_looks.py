@@ -1508,7 +1508,8 @@ def test_the_look_keeps_only_small_wallpapers():
     # +4 KB on 22/12: the launcher's pinned apps and their right-click menu
     # +4 KB on 24/12: the three Start menus draw the files of a search alone, not the apps again with them
     # +4 KB on 24/12: those files wait for the mouse button, and the best match stays the one chosen (homesearch.js)
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_476_000
+    # +10 KB on 24/12: "Đưa ra màn hình nền", "Gỡ cài đặt" and the power button in the launcher (5.5 KB, 2 KB were left)
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_486_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
@@ -5403,7 +5404,7 @@ console.log(JSON.stringify([
 
 def test_launcher_is_the_new_looks_bubble():
     """The launcher of the CaramOS look: a 624 x 656 bubble 8 px from the screen edge and the shelf, 5 columns, the
-    5 most used apps first, no power buttons (they are in quick settings), and the Lotus preedit searched."""
+    5 most used apps first and the Lotus preedit searched."""
     # St blurs a box-shadow on the CPU at every opening: 48 px held the first frame 1.2 s without a graphics driver.
     # The shadow is a picture under the bubble instead.
     css = (ROOT / "look/modules/start-menu/launcher/style.css").read_text(encoding="utf-8")
@@ -5426,7 +5427,7 @@ def test_launcher_is_the_new_looks_bubble():
                  "const FIRST = 4;", "FIRST * this.cols", "GLib.PRIORITY_DEFAULT_IDLE, this._rest", "this._startRest();",
                  "FITS.get(text)"):
         assert want in js, want
-    assert "shutdown" not in js and "suspend" not in js and "GLib.timeout_add" not in js
+    assert "GLib.timeout_add" not in js
     # perfbench menu-open, first visible change 301 ms against 49 for the classic menu (review of #96): a see-through
     # layer over the whole screen made every opening repaint all of it; the grab and the search box's focus held the
     # first frame back; every row of the kept list was laid out again. Now clicks outside are caught on the stage,
