@@ -942,6 +942,8 @@ def start_copy(start, launchpad, winstart=False, launcher=False):
         copy_in(HERE / "caramosSearch.js", d / "caramosSearch.js")
         # and the files of the home folder (owner 20/12)
         copy_in(HERE / "homesearch.js", d / "homesearch.js")
+    if launchpad or winstart:
+        copy_in(HERE / "appmenu.js", d / "appmenu.js")  # a right click on an app; launcher.js has its own
     schema_file.write_text(json.dumps(schema, indent=4, ensure_ascii=False))
     return True
 

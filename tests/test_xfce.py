@@ -2557,6 +2557,17 @@ def test_the_windows_start_menu_is_the_caramos_launcher_in_the_middle_with_launc
     assert engine.xfce_description(MODS["start-menu"]["win11"]) is None
 
 
+def test_the_windows_11_start_s_shadows_are_as_wide_as_on_cinnamon():
+    """24/12: on Xfce the shadow ended in a faint straight edge 32 px from the menu. GTK 3 blurs twice as wide as CSS
+    and St do for the same number, so xfce.css has half of style.css's."""
+    shadow = re.compile(r"box-shadow: (\d+)(?:px)? (\d+)px (\d+)px (rgba\([^;]*);")
+    cinnamon, xfce = (shadow.findall((ROOT / "look/modules/start-menu/win11" / name).read_text(encoding="utf-8"))
+                      for name in ("style.css", "xfce.css"))
+    assert len(cinnamon) == 2
+    assert [(x, y, 2 * int(blur), colour) for x, y, blur, colour in xfce] == \
+        [(x, y, int(blur), colour) for x, y, blur, colour in cinnamon]
+
+
 def test_the_windows_11_start_is_cinnamon_s_with_launcher_5(xf):
     """Owner 20/12 ("xfce PHẢI GIỐNG CINNAMON"): with launcher-5 (xfce4-caramos-plugin 2.20.0) caramos-launcher draws
     winstart.js's Windows 11 Start (layout=win11): the same pins, "Số hàng ứng dụng ghim" and "Đề xuất" as Cinnamon,
