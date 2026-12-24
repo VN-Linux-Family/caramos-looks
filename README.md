@@ -22,6 +22,7 @@ CaramOS Looks chạy trên cả hai bản CaramOS, Cinnamon và Xfce. Nó đi k�
 | `look/modules/<phần>/<mã>/` | Các module |
 | `look/presets/` | Kiểu chọn nhanh |
 | `look/launchpad.js`, `look/winstart.js` | Bảng ứng dụng toàn màn hình và menu Start kiểu Windows 11, chạy trong Cinnamenu |
+| `look/appmenu.js` | Menu chuột phải vào ứng dụng của hai kiểu trên: "Đưa ra màn hình nền", "Gỡ cài đặt" |
 | `look/caramos-today/` | Applet "Hôm nay" (ngày dương, ngày âm) ở đầu trái thanh tác vụ |
 | `look/cc-tahoe/` | Hình kính cho Control Center kiểu macOS |
 | `look/extension/` | Extension Cinnamon nạp stylesheet của các module |

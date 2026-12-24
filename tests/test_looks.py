@@ -1510,7 +1510,8 @@ def test_the_look_keeps_only_small_wallpapers():
     # +4 KB on 24/12: those files wait for the mouse button, and the best match stays the one chosen (homesearch.js)
     # +10 KB on 24/12: "Đưa ra màn hình nền", "Gỡ cài đặt" and the power button in the launcher (5.5 KB, 2 KB were left)
     # +10 KB on 24/12: the person's own wallpaper kept through every look, CaramOS cổ điển in the dark, menukey.js (11 KB, 6 KB were left)
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_496_000
+    # +10 KB on 24/12: the same right click in the Windows 11 Start and Launchpad (appmenu.js, 9 KB, 6 KB were left)
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_506_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
@@ -5583,6 +5584,8 @@ def test_every_menu_keeps_the_classic_groups(copies):
     for args in ((False, True, False, False), (False, False, True, False), (False, False, False, True)):
         apply.start_copy(*args)
         assert (apply.CMENU_USER / "5.8" / "menugroups.js").read_text(encoding="utf-8") == groups
+        # and the right click on an app (test_app_menu.py) with the two that use it; the launcher has its own
+        assert (apply.CMENU_USER / "5.8" / "appmenu.js").exists() is not args[3]
     apply.start_copy(True, False, False, False)
     assert not (apply.CMENU_USER / "5.8" / "menugroups.js").exists()
 
