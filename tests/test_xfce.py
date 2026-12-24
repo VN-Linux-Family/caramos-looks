@@ -119,12 +119,12 @@ def xf(tmp_path, monkeypatch):
     monkeypatch.setattr(motion, "STATE", tmp_path / "look" / "motion.json")
     monkeypatch.setattr(xfce, "DOCKLIKE", tmp_path / "panel" / "docklike-2.rc")
     monkeypatch.setattr(engine, "XFCE_TRASH_FILE", tmp_path / "applications" / "caramos-trash-xfce.desktop")
-    monkeypatch.setattr(xfce, "DOCKLIKE_DEFAULTS", tmp_path / "xdg" / "docklike.rc")
+    monkeypatch.setattr(xfce, "CARAMOS_XDG", (str(tmp_path / "xdg"), str(tmp_path / "caramos-settings-xfce")))
     monkeypatch.setattr(xfce, "SYSTEM_HICOLOR", tmp_path / "usr-icons" / "hicolor")
     monkeypatch.setattr(xfce, "TELA", tmp_path / "usr-icons" / "Tela-circle-light")
     monkeypatch.setattr(xfce, "USER_HICOLOR", tmp_path / "icons" / "hicolor")
-    (tmp_path / "xdg").mkdir()
-    (tmp_path / "xdg" / "docklike.rc").write_text(DOCKLIKE_RC)
+    (tmp_path / "xdg" / "xfce4" / "panel").mkdir(parents=True)
+    (tmp_path / "xdg" / "xfce4" / "panel" / "docklike.rc").write_text(DOCKLIKE_RC)
     plugins = tmp_path / "plugins"
     plugins.mkdir()
     for t in ("whiskermenu", "docklike", "systray", "caramos-control-center", "launcher", "caramos-show-desktop",
@@ -440,16 +440,70 @@ def test_lotus_draws_its_v_for_the_bar_that_holds_the_tray(xf, monkeypatch, pres
 
 
 def test_the_panel_always_starts_with_caramos_defaults(tmp_path, monkeypatch):
-    """Started without /etc/xdg/caramos-xfce (engine.py from a terminal, ssh, a service), Whisker read Xfce's own
-    favourites, hidden on CaramOS, dropped them all and saved an empty Favourites for good (round 3, 10/12)."""
-    monkeypatch.setattr(xfce, "CARAMOS_XDG", str(tmp_path))
-    assert xfce.panel_env({"LANG": "C.UTF-8"})["XDG_CONFIG_DIRS"] == f"{tmp_path}:/etc/xdg"
-    assert xfce.panel_env({"XDG_CONFIG_DIRS": "/etc/xdg/xdg-xfce:/etc/xdg"})["XDG_CONFIG_DIRS"] == \
-        f"{tmp_path}:/etc/xdg/xdg-xfce:/etc/xdg"
-    session = {"XDG_CONFIG_DIRS": f"{tmp_path}:/etc/xdg/xdg-xfce:/etc/xdg", "LANG": "vi_VN.UTF-8"}
-    assert xfce.panel_env(session) == session, "a session that has them keeps its order"
-    monkeypatch.setattr(xfce, "CARAMOS_XDG", str(tmp_path / "gone"))
+    """Started without CaramOS's defaults (engine.py from a terminal, ssh, a service), Whisker read Xfce's own
+    favourites, hidden on CaramOS, dropped them all and saved an empty Favourites for good (round 3, 10/12). They are
+    in /etc/xdg/caramos-xfce up to CaramOS 1.6, and in /usr/share/caramos/xfce, after it, from 1.7.0 on."""
+    assert xfce.CARAMOS_XDG == ("/etc/xdg/caramos-xfce", "/usr/share/caramos/xfce")
+    old, new = tmp_path / "old", tmp_path / "new"
+    monkeypatch.setattr(xfce, "CARAMOS_XDG", (str(old), str(new)))
     assert "XDG_CONFIG_DIRS" not in xfce.panel_env({"LANG": "C.UTF-8"}), "not on a system without them"
+    mint = "/etc/xdg/xdg-xfce:/etc/xdg"
+    for folder, first in ((old, f"{old}"), (new, f"{old}:{new}")):  # 1.x, then with the package
+        folder.mkdir()
+        assert xfce.panel_env({"LANG": "C.UTF-8"})["XDG_CONFIG_DIRS"] == f"{first}:/etc/xdg"
+        assert xfce.panel_env({"XDG_CONFIG_DIRS": mint})["XDG_CONFIG_DIRS"] == f"{first}:{mint}"
+        session = {"XDG_CONFIG_DIRS": f"/srv/lab:{first}:{mint}", "LANG": "vi_VN.UTF-8"}
+        assert xfce.panel_env(session) == session, "a session that has them keeps its order"
+    assert xfce.panel_env({"XDG_CONFIG_DIRS": f"{old}:{mint}"})["XDG_CONFIG_DIRS"] == f"{old}:{new}:{mint}", \
+        "logged in before the package came"
+    old.rmdir()
+    assert xfce.panel_env({"XDG_CONFIG_DIRS": mint})["XDG_CONFIG_DIRS"] == f"{new}:{mint}"
+
+
+def test_the_docks_defaults_come_from_the_first_folder_that_has_them(tmp_path, monkeypatch):
+    """/etc/xdg/caramos-xfce stays beside the package's folder (CaramOS 1.7.0): with a docklike.rc that the
+    administrator changed, or with the order of the menu only."""
+    old, new = (tmp_path / name / "xfce4" / "panel" for name in ("old", "new"))
+    monkeypatch.setattr(xfce, "CARAMOS_XDG", (str(tmp_path / "old"), str(tmp_path / "new")))
+    monkeypatch.setattr(xfce, "DOCKLIKE", tmp_path / "docklike-2.rc")  # an account without its own
+    old.mkdir(parents=True)
+    new.mkdir(parents=True)
+    assert xfce.docklike_values(None) == {}
+    (new / "docklike.rc").write_text("[user]\npinned=package;\n")
+    assert xfce.docklike_values(None)["pinned"] == "package;"
+    (old / "docklike.rc").write_text("[user]\npinned=edited;\n")
+    assert xfce.docklike_values(None)["pinned"] == "edited;"
+    # With "Hiện tên cửa sổ" the pins are small icons beside the window list (engine.xfce_quick).
+    apps = tmp_path / "applications"
+    apps.mkdir()
+    for name in ("package", "edited"):
+        (apps / f"{name}.desktop").touch()
+    monkeypatch.setattr(engine, "APP_DIRS", (apps,))
+    assert engine.xfce_quick(None) == [str(apps / "edited.desktop")]
+    (old / "docklike.rc").unlink()
+    assert engine.xfce_quick(None) == [str(apps / "package.desktop")]
+
+
+def test_the_pins_from_before_come_from_both_folders_too(xf, tmp_path, monkeypatch):
+    """What save_orig() notes for "Giao diện CaramOS gốc", for an account whose dock has no file of its own yet."""
+    panel = tmp_path / "new/xfce4/panel"
+    panel.mkdir(parents=True)
+    (panel / "docklike.rc").write_text("[user]\npinned=package;\n")
+    monkeypatch.setattr(xfce, "CARAMOS_XDG", (str(tmp_path / "old"), str(tmp_path / "new")))
+    monkeypatch.setattr(xfce, "DOCKLIKE", tmp_path / "docklike-2.rc")
+    assert xfce.save_orig()["pins"] == "package;"
+
+
+def test_the_panel_is_started_with_both_folders(tmp_path, monkeypatch):
+    started = []
+    monkeypatch.setattr(xfce, "CARAMOS_XDG", tuple(str(tmp_path / name) for name in ("old", "new")))
+    monkeypatch.setattr(xfce, "panel_above_soon", lambda: None)
+    monkeypatch.setattr(xfce.subprocess, "Popen", lambda cmd, **kw: started.append(kw["env"]["XDG_CONFIG_DIRS"]))
+    monkeypatch.setenv("XDG_CONFIG_DIRS", "/etc/xdg")
+    for name in ("old", "new"):
+        (tmp_path / name).mkdir()
+    xfce.start_panel()
+    assert started == [f"{tmp_path}/old:{tmp_path}/new:/etc/xdg"]
 
 
 def test_windows_leave_the_room_of_new_bars_with_what_shows():
@@ -839,7 +893,7 @@ def test_caramos_look_puts_caramos_panels_back_with_the_favourites_and_pins(xf, 
         (apps / name).write_text("")
     monkeypatch.setattr(engine, "APP_DIRS", (apps,))
     xf.own[("xfce4-panel", "/plugins/plugin-1/favorites")] = ["firefox.desktop", "my.desktop"]
-    xfce.write_rc(xfce.DOCKLIKE, {**xfce.read_rc(xfce.DOCKLIKE_DEFAULTS), "pinned": "mine;firefox;"})
+    xfce.write_rc(xfce.DOCKLIKE, {**xfce.docklike_defaults(), "pinned": "mine;firefox;"})
     look, _ = look_for("mac-light")
     orig = xfce.save_orig()
     assert orig["pins"] == "mine;firefox;"
@@ -2186,7 +2240,7 @@ def test_caramos_classic_gets_back_the_accounts_dock_pins(xf, monkeypatch):
         (apps / name).write_text("")
     monkeypatch.setattr(engine, "APP_DIRS", (apps,))
     own = "firefox;nemo;caramos-app-center;xfce-settings-manager;"
-    xfce.write_rc(xfce.DOCKLIKE, {**xfce.read_rc(xfce.DOCKLIKE_DEFAULTS), "pinned": own})
+    xfce.write_rc(xfce.DOCKLIKE, {**xfce.docklike_defaults(), "pinned": own})
     orig = xfce.save_orig()
     assert engine.xfce_own_pins(orig) == ["firefox.desktop", "nemo.desktop", "caramos-app-center.desktop",
                                           "xfce-settings-manager.desktop"]

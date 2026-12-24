@@ -22,7 +22,8 @@ Usage:
                                          login gets CaramOS's look in dark at once, offline; "Bạn quen dùng máy nào?"
                                          still opens once with it picked
   engine.py refresh                      make the applet copies and stylesheets again after an update (no setting
-                                         changes; CaramOS runs it at login, before Cinnamon starts)
+                                         changes, but for those refresh() names; CaramOS runs it at login, before
+                                         Cinnamon starts)
   engine.py css ID                       print the stylesheet a preset makes
   engine.py export FILE                  save the look in use as a .caramos-look file
   engine.py system set [--lock]          as root: the look on stdin (as in a .caramos-look file) for every account of
@@ -62,6 +63,7 @@ import re
 import subprocess
 import sys
 
+sys.dont_write_bytecode = True  # `system` runs as root: usr/bin/caramos-ota says why
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import words  # noqa: E402
@@ -118,6 +120,7 @@ BAD_LOOK = 8  # exit code of system set: the look cannot be used (stderr says wh
 # "still" (Khế tĩnh, made by the ISO's hook 0900-caramos-plymouth).
 PLYMOUTH = pathlib.Path("/usr/share/plymouth/themes")
 BOOT_SCREENS = {"khe": "caramos-khe/caramos-khe.plymouth", "still": "caramos/caramos.plymouth"}
+NO_CARAMOS_XFCE = 10  # exit code: an Xfce session without CaramOS's own Xfce, nothing changed (xfce_beside())
 BOOT_FAILED = 9  # exit code of system boot: the boot screen stays as it was (stderr says why, in Vietnamese)
 ENGINE_MARK = CONF / "engine"  # where this engine is, for the extension (it repairs broken bars)
 APPLYING = CONF / "applying"  # the pid of a run() under way: the extension leaves the bars alone meanwhile
@@ -139,7 +142,8 @@ TITLELESS = CONF / "titleless"
 CARAMOS_LOGO = "/usr/share/pixmaps/caramos-logo.png"  # CaramOS's own Start logo: a khế too, it turns as well
 OWN_LOGO = HOME / ".local/share/caramos/look"  # logo-custom-<hash>.png: the person's own Start logo (Ảnh của bạn)
 OWN_LOGO_MAX = 1 << 20  # bytes of the picture they pick (design 7.9)
-PANEL_KEYS = ("enabled-applets", "panels-enabled", "panels-height", "panels-autohide")  # in the order they go back
+# In the order they go back: the bars after their heights, as in apply.set_bars().
+PANEL_KEYS = ("enabled-applets", "panels-height", "panels-autohide", "panels-enabled")
 # What the login step compares when the look is locked: changed in Cinnamon's own settings, it comes back.
 SYSTEM_KEYS = (("org.cinnamon", "enabled-applets"), ("org.cinnamon", "panels-enabled"),
                ("org.cinnamon.desktop.interface", "gtk-theme"), ("org.cinnamon.desktop.interface", "icon-theme"),
@@ -4101,7 +4105,7 @@ def first_run_wanted():
     """Whether "Bạn quen dùng máy nào?" (firstrun.py) has anything to ask. A look already in use (CaramOS Looks opened
     before) or one for every account (a computer lab) takes the mark away: the App Center's and Driver Check's
     first-login windows wait while the mark is there and the chooser is not up yet."""
-    if not FIRST_RUN.exists():
+    if not FIRST_RUN.exists() or xfce_beside():  # there the mark waits for the first Cinnamon login
         return False
     if SYSTEM_LOOK.exists():
         FIRST_RUN.unlink(missing_ok=True)
@@ -4145,6 +4149,34 @@ def first_login():
 def desktop():
     """'xfce' in an Xfce session, else 'cinnamon' (the engine's own desktop, also with no session at all)."""
     return "xfce" if "XFCE" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":") else "cinnamon"
+
+
+def xfce_beside():
+    """An Xfce session on a computer without CaramOS's own Xfce (xfce.parts_here()): `apt install xfce4` on CaramOS
+    Cinnamon. Its bar and the rest of its desktop are not ours to change, and the look in use, the first-run mark and a
+    question left open are those of the account's Cinnamon session: they wait for it (main())."""
+    if desktop() != "xfce":
+        return False
+    import xfce
+    return not xfce.parts_here()
+
+
+def beside_words():
+    """What the person is told there, in CaramOS Looks's window (customize.Beside): the line on top, also on stderr with
+    NO_CARAMOS_XFCE; why; and where a look can be changed, when the computer has Cinnamon."""
+    return (tr("CaramOS Looks chưa dùng được trong Xfce"),
+            tr("Máy chưa cài các gói của CaramOS bản Xfce, nên thanh tác vụ và giao diện Xfce vẫn giữ nguyên."),
+            tr("Muốn đổi giao diện, bạn đăng nhập vào Cinnamon rồi mở CaramOS Looks."))
+
+
+# The commands that change no desktop, and `system`'s that an administrator runs for the whole computer.
+# refresh() looks for itself.
+ANYWHERE = {"-h", "--help", "list", "css", "export", "refresh"}
+
+
+def not_here(argv):
+    """Whether this command would change the desktop in a session where it must not (xfce_beside())."""
+    return bool(argv) and argv[0] not in ANYWHERE and (argv[0] != "system" or argv[1:2] == ["login"]) and xfce_beside()
 
 
 def own_align():
@@ -4263,7 +4295,7 @@ def xfce_quick(pins):
     names = xfce_pins(pins)
     if names is None:
         import xfce
-        rc = xfce.read_rc(xfce.DOCKLIKE) or xfce.read_rc(xfce.DOCKLIKE_DEFAULTS)
+        rc = xfce.read_rc(xfce.DOCKLIKE) or xfce.docklike_defaults()
         names = [p if p.endswith(".desktop") else f"{p}.desktop" for p in rc.get("pinned", "").split(";") if p.strip()]
     out = []
     for name in names:
@@ -4752,7 +4784,15 @@ def repair():
         chosen, variant = a["modules"], a["variant"]
     except (OSError, ValueError, KeyError, TypeError):
         return False
-    run(chosen, variant, a.get("pins"), a.get("restore", False), preset_id=a.get("preset"), keep=False, partial=True)
+    hand = HAND
+    if desktop() == "xfce" and xfce.set_aside_at_removal():
+        # CaramOS was removed since: the theme, icons and pointer of that time went with the bars (Mint's are in use),
+        # so the look sets them again, but for what the person has picked since.
+        hand = xfce.picked_since_removal()
+        if reason == xfce.SET_ASIDE:
+            xfce.drop_favourites()
+    run(chosen, variant, a.get("pins"), a.get("restore", False), preset_id=a.get("preset"), keep=False, partial=True,
+        hand=hand)
     if check()[0]:
         REPAIR_OFF.write_text(reason, encoding="utf-8")
         return False
@@ -5450,14 +5490,125 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         # 140 MB after the macOS look (owner, 17/12). Hoàn tác to a look downloads them again.
         download.prune()
     apply.STATE.mkdir(parents=True, exist_ok=True)
+    if not xf:
+        apply.HEIGHTS_SEEN.touch()  # apply.set_bars() wrote them: from here on another height is the person's
     apply.REFRESHED.touch()
+
+
+def cinnamon_wrote(mods, look, now):
+    """Whether the bars' heights and hiding `now` are what Cinnamon left of the look's (layout()) up to 1.6.0. The look
+    set "panels-enabled" first; for each bar it did not have, Cinnamon wrote both lists as they were before the look,
+    its own 40 px and "false" for the new bar at their end, over the look's (panel.js, _getProperty; apply.set_bars). The
+    lists before were those of another look, CaramOS's or one this account had (HISTORY). Only both together: one of
+    them alone is also what a person gets by changing one thing in Cài đặt, and a height no look has is theirs."""
+    keys = ("panels-height", "panels-autohide")
+    if now["panels-enabled"] != look["panels-enabled"] or now["panels-height"] == look["panels-height"]:
+        return False
+    before = [load_preset(p.stem) for p in sorted(PRESETS.glob("*.json"))]  # CaramOS's own (restore) is CLASSIC
+    for entry in history():
+        try:
+            before.append(json.loads(entry.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
+    for old in before:
+        try:
+            had = layout(mods, resolve(mods, old["modules"], old["variant"]))
+        except Exception:  # a broken record
+            continue
+        bars = [{bar.split(":")[0] for bar in bars["panels-enabled"]} for bars in (had, look)]
+        new = sorted(bars[1] - bars[0])
+        if new and [now[key] for key in keys] == [had[key] + [f"{bar}:{value}" for bar in new]
+                                                  for key, value in zip(keys, ("40", "false"))]:
+            return True
+    return False
+
+
+def heights_again():
+    """Before Cinnamon starts, once per account: the look's own heights and hiding for its bars, where Cinnamon wrote
+    its own over them (cinnamon_wrote()). The macOS look's Dock stood a third below the edge of the screen and never
+    hid, until the next change of look."""
+    import apply
+    if apply.HEIGHTS_SEEN.exists() or apply.SET_ASIDE.is_file():  # set aside: these bars are not the look's yet
+        return
+    a = json.loads(ACTIVE.read_text(encoding="utf-8")) if ACTIVE.exists() else OWN
+    if not a.get("restore"):
+        mods = load_modules()
+        look = layout(mods, resolve(mods, a["modules"], a["variant"]))
+        dump = subprocess.run(["dconf", "dump", "/"], capture_output=True, text=True, check=True).stdout
+        own = apply.dconf_values(dump)
+        keys = ("panels-height", "panels-autohide", "panels-enabled")
+        if cinnamon_wrote(mods, look, {key: strv(own.get(("org/cinnamon", key))) for key in keys}):
+            text = "[org/cinnamon]\n" + "".join(f"{key}={look[key]}\n" for key in keys[:2])
+            subprocess.run(["dconf", "load", "/"], input=text, text=True, check=True)
+    apply.STATE.mkdir(parents=True, exist_ok=True)
+    apply.HEIGHTS_SEEN.touch()
+
+
+MINT_INFO = pathlib.Path("/etc/linuxmint/info")
+
+
+def cinnamon_edition():
+    """Whether Linux Mint's own file says that this is a computer of the Cinnamon edition."""
+    try:
+        text = MINT_INFO.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return re.search(r"""^\s*EDITION\s*=\s*["']?Cinnamon["']?\s*$""", text, re.MULTILINE | re.IGNORECASE) is not None
+
+
+def mend_beside():
+    """Before an Xfce that is not CaramOS's own starts (xfce_beside()): Xfce's own bars again where 1.6.0 or 1.6.0.1 laid
+    out a look's, which had no Start button, tray or clock there. Looked at once: only bars that are just what a look
+    this account had wrote (xfce.left_by_look), the one in use or those before it (Cinnamon has the same).
+    Never on the Xfce edition: its bars are right, and only caramos-settings-xfce is away for a while (removed, not
+    purged)."""
+    import xfce
+    if not xfce.PANELS_MARK.exists() or not cinnamon_edition():
+        return
+    try:
+        mods, now = load_modules(), xfce.xml_channel(xfce.PANEL)
+        for file in (ACTIVE, *reversed(history())):
+            try:
+                a = json.loads(file.read_text(encoding="utf-8"))
+                if a.get("restore"):
+                    continue
+                sel = resolve(mods, a["modules"], a["variant"])
+                near = legacy_sel(mods, sel, a["variant"])
+                panels = xfce_fitted(xfce_layout(mods, near, a.get("pins"), xfce_trays(mods, sel)), near, a.get("pins"))
+            except Exception:  # a broken record, or a part this version no longer has
+                continue
+            if xfce.left_by_look(panels, now):
+                xfce.bars_of_xfce()
+                break
+    finally:
+        xfce.PANELS_MARK.unlink(missing_ok=True)
 
 
 def refresh():
     """At login, after an update changed what the look is made from (caramos-ota, before Cinnamon starts): the applet
     copies and the stylesheets again, from the code installed now, so fixes reach looks applied before. Changes no
-    setting and talks to no running desktop. Prints what it had to drop."""
+    setting, but for those that a purge set aside and, once, the heights of a look's bars that Cinnamon wrote over
+    (heights_again()), and talks to no running desktop. Prints what it had to drop. In an Xfce that is not CaramOS's own
+    it only mends (mend_beside()): the rest waits for the account's next Cinnamon login."""
     import apply
+    if xfce_beside():
+        mend_beside()
+        return
+    if desktop() == "xfce":
+        import xfce
+        try:
+            xfce.put_back_set_aside()
+        except (OSError, ValueError) as e:
+            print(f"the bars set aside at the removal stay there: {e!r}", file=sys.stderr)
+    else:
+        try:
+            apply.put_back_set_aside()
+        except (OSError, ValueError, subprocess.SubprocessError) as e:
+            print(f"the look set aside at the removal stays there: {e!r}", file=sys.stderr)
+        try:
+            heights_again()
+        except Exception as e:  # active.json may be broken too
+            print(f"the heights of the look's bars stay as they are: {e!r}", file=sys.stderr)
     try:
         lost = apply.refresh_copies()
         extension_files()
@@ -5489,12 +5640,25 @@ def refresh():
                     apply.sleep_icon()  # the moon of "Ngủ" (caramos-launcher): before, only a change of look wrote it
                 else:
                     apply.launcher_options(launcher_js_options(sel))  # launcher.js takes "power" from here
+                refresh_glass(sel, a)
         for name in lost:
             print(f"dropped {name}", file=sys.stderr)
     finally:
         # Once per update, even when something failed: a login must not try again and again.
         apply.STATE.mkdir(parents=True, exist_ok=True)
         apply.REFRESHED.touch()
+
+
+def refresh_glass(sel, a):
+    """The Start menu's glass again (menu_glass): of the picture the look put on the desktop, of both halves of
+    CaramOS's own, and of every picture of CaramOS that has one: a look that left the wallpaper ("Xong" in the first-run
+    window) notes none. launcher.js and caramos-launcher take no copy older than its picture, and the wallpapers of a
+    package get a new time with every release: after the handover of CaramOS 1.x to the packages the menu was solid."""
+    import wallimg
+    pic = one_picture((a.get("set") or {}).get("wallpaper"))
+    had = [p for folder in OWN_WALLPAPER_DIRS for p in sorted(pathlib.Path(folder).glob("*"))
+           if (BUILD / "wall" / wallimg.glass_name(p)).exists()]
+    menu_glass(sel, [pic, own_wallpaper_in(pic, False), own_wallpaper_in(pic, True), *had])
 
 
 def refresh_layer(mods, sel, a):
@@ -5529,6 +5693,9 @@ def main(argv):
     import apply
     import download
     apply.SKIP_SAME = True  # a setting already so is not written again, nor waited for (apply.gs_same)
+    if not_here(argv):
+        print(beside_words()[0], file=sys.stderr)
+        sys.exit(NO_CARAMOS_XFCE)
     try:
         commands(argv)
     except download.DownloadError as e:

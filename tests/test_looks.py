@@ -1511,7 +1511,14 @@ def test_the_look_keeps_only_small_wallpapers():
     # +10 KB on 24/12: "Đưa ra màn hình nền", "Gỡ cài đặt" and the power button in the launcher (5.5 KB, 2 KB were left)
     # +10 KB on 24/12: the person's own wallpaper kept through every look, CaramOS cổ điển in the dark, menukey.js (11 KB, 6 KB were left)
     # +10 KB on 24/12: the same right click in the Windows 11 Start and Launchpad (appmenu.js, 9 KB, 6 KB were left)
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_506_000
+    # +12 KB on 24/12: a look on Xfce comes back after CaramOS was purged and installed again (xfce.bars_untouched)
+    # +4 KB on 24/12: on Xfce the files the purge set aside go back to their places (xfce.put_back_set_aside)
+    # +6 KB on 24/12: the same on Cinnamon, from the values the purge took out of dconf (apply.put_back_set_aside)
+    # +1 KB on 24/12: the bars' heights that Cinnamon wrote over the look's go back once (engine.heights_again, 3.6 KB)
+    # +4 KB on 24/12: an Xfce installed beside CaramOS Cinnamon keeps its own bar (engine.xfce_beside)
+    # +4 KB on 24/12: and gets it back once, where 1.6.0 broke it (engine.mend_beside)
+    # 24/12: the two lists above meet in the patch 1.7.0.1, 2,536,784 bytes then
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_540_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
@@ -1748,6 +1755,11 @@ def user_files(tmp_path, monkeypatch):
     monkeypatch.setattr(apply, "LN_OPTIONS", conf / "launcher.json")
     monkeypatch.setattr(apply, "refresh_copies", lambda: [])
     monkeypatch.setattr(engine, "extension_files", lambda: False)
+    # What a purge of CaramOS set aside in the account running the tests stays there; test_cinnamon_set_aside.py and
+    # test_xfce_set_aside.py have accounts of their own.
+    import xfce
+    monkeypatch.setattr(apply, "put_back_set_aside", lambda: None)
+    monkeypatch.setattr(xfce, "put_back_set_aside", lambda: False)
     return apply
 
 
@@ -1795,6 +1807,7 @@ def test_refresh_puts_the_moon_of_sleep_in_place_on_xfce(user_files, monkeypatch
     apply = user_files
     monkeypatch.setattr(engine, "desktop", lambda: "xfce")
     monkeypatch.setattr(engine, "refresh_layer", lambda *a: None)
+    monkeypatch.setattr("xfce.parts_here", lambda: True)  # CaramOS's own Xfce, not one beside CaramOS Cinnamon
     p = engine.load_preset("caramos")
     sel = engine.resolve(MODS, p["modules"], p["variant"])
     engine.ACTIVE.write_text(json.dumps({"schema": 1, "preset": "caramos", "restore": False, "variant": p["variant"],
@@ -1834,6 +1847,42 @@ def test_refresh_leaves_the_users_own_gtk_css_and_a_restored_look(user_files):
     apply.USER_GTK.write_text("/* mine */")
     engine.refresh()
     assert engine.CSS_OUT.read_text() == "" and apply.USER_GTK.read_text() == "/* mine */"
+
+
+def test_refresh_makes_the_start_menus_glass_again(user_files, build_dir, tmp_path, monkeypatch):
+    """The Start menu takes no blurred copy older than its picture, and an update of CaramOS's wallpapers gives them a new
+    time: the menu was solid until the look was chosen again (rehearsal of CaramOS 1.7.0, 23/12). "Xong" in the
+    first-run window changes no wallpaper and notes none: CaramOS's pictures that had a glass get it again then."""
+    import wallimg
+    walls, asked = tmp_path / "walls", []
+    walls.mkdir()
+    day, night = engine.OWN_DAY[0], engine.OWN_NIGHT
+    for name in ("own.jpg", day, night):
+        (walls / name).touch()
+    monkeypatch.setattr(engine, "OWN_WALLPAPER_DIRS", (str(walls),))
+    monkeypatch.setattr(wallimg, "glass", lambda path: asked.append(pathlib.Path(path).name))
+    glasses = build_dir / "wall"
+
+    def refresh(wallpaper, start_menu="launcher", had=()):
+        """The pictures whose glass a refresh asks for: the look put `wallpaper` on (None: it left the one that was
+        there), and there is a glass of the pictures `had`."""
+        asked.clear()
+        shutil.rmtree(glasses, ignore_errors=True)
+        glasses.mkdir(parents=True)
+        for name in had:
+            (glasses / wallimg.glass_name(walls / name)).touch()
+        modules = {**engine.load_preset("caramos-dark")["modules"], "start-menu": {"use": start_menu}}
+        engine.ACTIVE.write_text(json.dumps({"schema": 1, "restore": False, "variant": "dark", "modules": modules,
+                                             "set": {"wallpaper": wallpaper and (walls / wallpaper).as_uri()}}))
+        engine.refresh()
+        return sorted(asked)
+
+    both = sorted((day, night))
+    assert refresh(night) == both, "both halves: Control Center swaps them"
+    assert refresh("own.jpg") == ["own.jpg"]
+    assert refresh(None, had=both) == both and refresh(None, had=(night,)) == [night]
+    assert refresh(None) == [], "a picture that had none costs the login nothing"
+    assert refresh(night, "cinnamenu", had=both) == [], "no launcher, no glass"
 
 
 def test_refresh_runs_once_per_update_even_when_it_fails(user_files, monkeypatch):
@@ -3492,7 +3541,7 @@ def test_broken_bars_are_built_again_from_the_look_in_use(repairs):
     assert engine.repair()
     (args, kw), = state["ran"]
     assert args[:2] == ({"taskbar": {"use": "bar"}}, "light")
-    assert kw == {"preset_id": "win-light", "keep": False, "partial": True}
+    assert kw == {"preset_id": "win-light", "keep": False, "partial": True, "hand": engine.HAND}
     assert json.loads(engine.REPAIRED.read_text()) == before  # for the notice's Hoàn tác
     assert state["notices"][0][-1] == "repair-notice"
     state["broken"] = [None]
@@ -9077,3 +9126,17 @@ def test_caramos_classic_in_the_dark(monkeypatch, tmp_path):
     assert engine.as_shown({**engine.OWN, "variant": "dark"})["variant"] == "dark"
     other = {"restore": False, "variant": "light"}
     assert engine.as_shown(other) is other
+
+
+def test_root_leaves_no_byte_code_behind(tmp_path):
+    """`engine.py system` runs as root in /usr/share. Python takes a .pyc that a full drive cut short for a whole one, and
+    every later run that imports the module then ends in "marshal data too short", also once there is room again."""
+    look = tmp_path / "look"
+    look.mkdir()
+    for f in (*LOOK.glob("*.py"), *LOOK.glob("*.json")):
+        shutil.copy2(f, look / f.name)
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX")}
+    done = subprocess.run([sys.executable, "-I", str(look / "engine.py"), "system"], capture_output=True, text=True,
+                          env={**env, "HOME": str(tmp_path)})
+    assert "engine.py system" in done.stderr and "Traceback" not in done.stderr
+    assert not list(tmp_path.rglob("__pycache__"))
