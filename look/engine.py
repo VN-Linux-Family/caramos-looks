@@ -184,8 +184,12 @@ ESSENTIAL = (ITEMS["start"][0], ITEMS["tasks"][0])
 SHADOWS = {"soft": ([30, -1, 0, 12, 110], [20, -1, 0, 8, 60]), "medium": ([24, -1, 0, 8, 90], [16, -1, 0, 4, 50])}
 # Owner 19/12 ("làm như macOS"): white names with a dark shadow over any picture, as macOS draws them; a picked one in a
 # rounded box of the accent colour. Both tones keep their key: wallpaper_tone still picks one, they read the same.
+# On the pale pictures of the light looks one soft shadow left the letters hard to read (1.7.0's test): a tight dark edge
+# on every side of them, twice as one is too thin, then the shadow. The same text on Xfce (XFCE_LABEL_COLOURS).
+LABEL_SHADOW = ("0 0 2px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.9), 0 0 3px rgba(0, 0, 0, 0.7), "
+                "0 1px 3px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.55)")
 MACOS_LABELS = (".nemo-desktop.nemo-canvas-item {\n  color: #ffffff;\n"
-                "  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.55);\n}\n"
+                f"  text-shadow: {LABEL_SHADOW};\n}}\n"
                 ".nemo-desktop.nemo-canvas-item:selected {\n  background-color: @theme_selected_bg_color;\n"
                 "  color: #ffffff;\n  text-shadow: none;\n  border-radius: 6px;\n}\n")
 DESKTOP_LABELS = {"light": MACOS_LABELS, "dark": MACOS_LABELS}
@@ -1371,7 +1375,7 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
 # The names under the desktop's icons (xfdesktop), as DESKTOP_LABELS for Nemo's desktop on Cinnamon. xfdesktop 4.18
 # styles its icons itself only while the theme never names XfdesktopIconView: these are all of its own rules (as
 # CaramOS's panel-islands.css has them), with the names' colour for the wallpaper.
-XFCE_LABEL_COLOURS = {tone: {"fg": "#ffffff", "shadow": "0 1px 2px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.55)"}
+XFCE_LABEL_COLOURS = {tone: {"fg": "#ffffff", "shadow": LABEL_SHADOW}
                       for tone in ("light", "dark")}  # white on any picture, as DESKTOP_LABELS (owner 19/12)
 # Cinnamon draws an applet's icon as it is when pointed at or open; the GTK themes under the look's layer brighten a
 # button's icon then (button:hover { -gtk-icon-effect: highlight }), which lit up the Unity launcher's apps on Xfce

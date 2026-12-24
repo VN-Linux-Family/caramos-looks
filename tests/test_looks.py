@@ -8613,6 +8613,11 @@ def test_the_desktop_labels_are_white_as_on_macos():
         xfce = engine.XFCE_DESKTOP_LABELS.format(**engine.XFCE_LABEL_COLOURS[tone])
         label = xfce[xfce.index("XfdesktopIconView.view.label {"):]
         assert "color: #ffffff;" in label[:label.index("}")]
+        # 1.7.0's test: on a pale picture one soft shadow below the letters was not enough to read them by. An edge on
+        # every side, the same on both desktops.
+        for text in (rule, label[:label.index("}")]):
+            assert engine.LABEL_SHADOW in text
+        assert engine.LABEL_SHADOW.count("0 0 2px rgba(0, 0, 0, 0.9)") == 2
         assert "border-radius: 6px;" in xfce[:xfce.index("XfdesktopIconView.view:active")]
 
 
