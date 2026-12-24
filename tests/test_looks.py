@@ -1509,7 +1509,7 @@ def test_the_look_keeps_only_small_wallpapers():
     # +4 KB on 24/12: the three Start menus draw the files of a search alone, not the apps again with them
     # +4 KB on 24/12: those files wait for the mouse button, and the best match stays the one chosen (homesearch.js)
     # +10 KB on 24/12: "Đưa ra màn hình nền", "Gỡ cài đặt" and the power button in the launcher (5.5 KB, 2 KB were left)
-    # +10 KB on 24/12: the person's own wallpaper kept through every look, CaramOS cổ điển in the dark (7 KB, 0.4 KB left)
+    # +10 KB on 24/12: the person's own wallpaper kept through every look, CaramOS cổ điển in the dark, menukey.js (11 KB, 6 KB were left)
     assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_496_000
 
 
@@ -1560,7 +1560,8 @@ def fake_system(root, mark):
     menu = root / "Cinnamenu@json" / "5.8"
     menu.mkdir(parents=True)
     (menu / "display.js").write_text("\n".join(a for a, _ in apply.START_DISPLAY) + f"\n// {mark}\n")
-    anchors = dict.fromkeys([apply.START_APPLET[0]] + [a for a, _ in apply.LP_APPLET])  # each once
+    anchors = dict.fromkeys([apply.START_APPLET[0]] + [a for a, _ in apply.LP_APPLET + apply.KEY_KEPT])
+    anchors = [a for a in anchors if not any(a != b and a in b for b in anchors)]  # each once
     (menu / "applet.js").write_text("\n".join(anchors) + f"\n// {mark}\n")
     (menu / "settings-schema.json").write_text(json.dumps({"layout": {"type": "section", "keys": ["sidebar-placement"]}}))
     notif = root / "notifications@cinnamon.org"
@@ -5077,6 +5078,55 @@ def test_launcher_switch_in_the_menu_copy(copies):
     assert {p: p.read_bytes() for p in sorted(apply.CMENU_SYS.rglob("*")) if p.is_file()} == system
     classic = engine.resolve(MODS, engine.load_preset(engine.CLASSIC)["modules"], "light")
     assert classic["start-menu"]["use"] != "launcher"
+
+
+def test_the_windows_key_is_kept_while_the_menu_loads_again(copies):
+    """A press of the Windows key right after a change of look did nothing, or crashed Cinnamon: the menu's applet was
+    being loaded again and had given the key up (1.7.0's test). Now the key stays taken (menukey.js) and opens the menu
+    that comes, CaramOS's or the system's; an applet that does not come back leaves the key free."""
+    apply = copies
+    for args in ((True, False), (False, True), (False, False, True), (False, False, False, True)):
+        apply.start_copy(*args)
+        js = (apply.CMENU_USER / "5.8" / "applet.js").read_text()
+        assert "takeKey(\n                this," in js and "        leaveKey(this);" in js, args
+        assert js.count("require('./menukey')") == 1 and "addHotKey" not in js and "removeHotKey" not in js
+        assert (apply.CMENU_USER / "5.8" / "menukey.js").read_bytes() == (LOOK / "menukey.js").read_bytes()
+    if not shutil.which("node"):
+        pytest.skip("node not installed")
+    steps = """
+const timers = []; let list = ['panel1:left:0:Cinnamenu@json:7'], shown = [];
+const tick = ms => timers.splice(0).filter(t => t.ms !== ms || t.f()).forEach(t => timers.push(t));
+const bound = {}, log = [];  // as Cinnamon's: the same name again keeps the handler it had
+const Main = {overview: {}, expo: {}, keybindingManager: {
+    addHotKey: (n, k, f) => { if (!(n in bound)) { bound[n] = f; log.push('+' + n); } },
+    removeHotKey: n => { if (n in bound) { delete bound[n]; log.push('-' + n); } }}};
+global.settings = {get_strv: () => list};
+global.imports = {ui: {main: Main, appletManager: {getRunningInstancesForUuid: () => shown}},
+                  gi: {GLib: {PRIORITY_DEFAULT: 0, SOURCE_CONTINUE: true, SOURCE_REMOVE: false,
+                              timeout_add: (p, ms, f) => { timers.push({ms, f}); return 1; }}}};
+const {takeKey, leaveKey} = require(process.argv[1]);
+const make = (id, ours = true) => {
+    const a = {instance_id: id, metadata: {uuid: 'Cinnamenu@json'}, settings: {overlayKey: 'Super_L'}, opened: 0, panel: {peekPanel() {}},
+               menu: {toggle_with_options() { a.opened++; }}};
+    if (ours) takeKey(a, () => a.opened++);
+    shown = [a];
+    return a;
+};
+const off = a => { leaveKey(a); shown = []; };
+const KEY = 'overlay-key-7', out = {};
+const a = make(7); bound[KEY](); out.plain = a.opened;
+off(a); bound[KEY](); bound[KEY](); tick(100); const b = make(7); tick(100); tick(100); out.pressed = [a.opened, b.opened];
+bound[KEY](); out.after = b.opened;
+off(b); const c = make(7); tick(100); out.quiet = c.opened; tick(5000); out.log = [...log];  // taken once, never given up
+off(c); const system = make(7, false); bound[KEY](); out.system = system.opened;
+const d = make(7); off(d); bound[KEY](); for (let i = 0; i < 60; i++) tick(100); tick(5000); out.late = [KEY in bound, timers.length];
+const e = make(7); list = ['panel1:left:0:Cinnamenu@json:71']; off(e); out.gone = [KEY in bound, timers.length];
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run(["node", "-e", steps, str(LOOK / "menukey.js")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == {"plain": 1, "pressed": [1, 1], "after": 2, "quiet": 0, "log": ["+overlay-key-7"],
+                                    "system": 1, "late": [False, 0], "gone": [False, 0]}
 
 
 def test_the_caramos_menu_has_pinned_apps_over_its_square_groups():

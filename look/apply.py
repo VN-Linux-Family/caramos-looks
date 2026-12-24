@@ -873,6 +873,23 @@ LN_APPLET = [(a, b.replace("{Launchpad} = require('./launchpad')", "{Launcher} =
              for a, b in LP_APPLET]
 
 
+# The Windows key stays with the menu while its applet loads again (menukey.js says why).
+KEY_KEPT = [
+    ("const {Display} = require('./display');",
+     "const {Display} = require('./display');\nconst {takeKey, leaveKey} = require('./menukey');"),
+    ("""            Main.keybindingManager.addHotKey(
+                'overlay-key-' + this.instance_id,
+                this.settings.overlayKey,
+                () => {
+""",
+     """            takeKey(
+                this,
+                () => {
+"""),
+    ("        Main.keybindingManager.removeHotKey('overlay-key-' + this.instance_id);", "        leaveKey(this);"),
+]
+
+
 def sleep_icon():
     """The moon of "Ngủ" (SLEEP_ICON of launcher.js and winstart.js, ln_sleep_icon of caramos-launcher on Xfce): the icon
     themes have none."""
@@ -946,6 +963,8 @@ def start_copy(start, launchpad, winstart=False, launcher=False):
         sleep_icon()
         patch("applet.js", LN_APPLET)
         add_switch(LN_KEY, "CaramOS launcher (recently opened, all apps)")
+    copy_in(HERE / "menukey.js", d / "menukey.js")
+    patch("applet.js", KEY_KEPT)
     if launchpad or winstart or launcher:
         # Their folders are the classic menu's groups, CaramOS's own first (menugroups.js).
         copy_in(HERE / "menugroups.js", d / "menugroups.js")
