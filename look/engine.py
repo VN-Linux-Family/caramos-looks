@@ -304,6 +304,9 @@ def without_gone_picture(look):
 # CaramOS's own wallpapers (Cinnamon's folder and the Xfce edition's): Control Center shows Indigo Night in dark mode
 # where the account has Sage Mist, and Sage Mist in light where it has Indigo Night.
 OWN_WALLPAPER_DIRS = ("/usr/share/backgrounds/caramos", "/usr/share/backgrounds/CaramOS")
+OWN_WALLPAPER_KEY = "org.cinnamon.desktop.background picture-uri"  # in apply.save_orig()'s "gs"
+XFCE_BACKDROPS = "/usr/share/backgrounds/xfce/"
+LOOKS_WALLPAPERS = "Hình nền giao diện"  # apply.WALLS: the folder of the looks' pictures
 OWN_DAY = ("03-sage-mist-2k.jpg", "default.png")
 OWN_NIGHT = "02-indigo-night-2k.jpg"
 
@@ -411,7 +414,8 @@ def wallpaper_path(sel, orig, variant=None):
     if wp != "caramos":
         return apply.wallpapers() / apply.WALLS / wp
     if "gs" not in orig:  # Xfce: the first monitor's picture from before the first look
-        own = next((p for p in orig.get("wallpapers", {}).values() if p), None)
+        import xfce
+        own = xfce.shown_first(orig.get("wallpapers", {}))
         path = pathlib.Path(own) if own else None
         return own_wallpaper_in(path, variant == "dark") if variant else path
     uri = orig["gs"]["org.cinnamon.desktop.background picture-uri"].strip("'")
@@ -4854,19 +4858,21 @@ def same_look(a, b):
     return all(a.get(k) == b.get(k) for k in LOOK_KEYS)
 
 
-def remember(new):
-    """Keep the look in use before `new` replaces it, for Hoàn tác (HISTORY_KEEP of them)."""
+def remember(new, own_wallpaper=False):
+    """Keep the look in use before `new` replaces it, for Hoàn tác (HISTORY_KEEP of them). own_wallpaper: the person's
+    own picture was on the desktop in place of the look's and `new` takes it away: Hoàn tác brings that back."""
     try:
         cur = json.loads(ACTIVE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         cur = OWN
-    if same_look(cur, new):
+    if same_look(cur, new) and not own_wallpaper:
         return
     HISTORY.mkdir(parents=True, exist_ok=True)
     have = history()
     n = int(have[-1].stem) + 1 if have and have[-1].stem.isdigit() else 1
-    (HISTORY / f"{n:06d}.json").write_text(json.dumps({k: cur[k] for k in LOOK_KEYS if k in cur}, ensure_ascii=False,
-                                                      indent=1), encoding="utf-8")
+    (HISTORY / f"{n:06d}.json").write_text(json.dumps(
+        {**{k: cur[k] for k in LOOK_KEYS if k in cur}, **({"own-wallpaper": True} if own_wallpaper else {})},
+        ensure_ascii=False, indent=1), encoding="utf-8")
     for old in history()[:-HISTORY_KEEP]:
         old.unlink()
 
@@ -4914,7 +4920,8 @@ def back(pending, quiet=False):
     a = json.loads(entries[-1].read_text(encoding="utf-8"))
     try:
         run(a.get("modules", {}), a.get("variant", "light"), a.get("pins"), a.get("restore", False),
-            preset_id=a.get("preset"), keep=False, partial=True)
+            preset_id=a.get("preset"), keep=False, partial=True,
+            **({"own_wallpaper": True} if a.get("own-wallpaper") else {}))
     finally:  # failed or not, once: else every login would try again
         PENDING.unlink(missing_ok=True)
     entries[-1].unlink()
@@ -4997,6 +5004,76 @@ def by_hand(a=None):
             and not (p == "wallpaper" and daily_moved_on(a, now[p]))
             and not (p == "windows" and frames.is_copy_of(now[p], v))
             and not (p == "icons" and now[p] in (f"{v}-tray-white", f"{v}-tray-black"))}  # apply.tray_icon_theme: the look's own
+
+
+def own_wallpapers(a, orig, now=None):
+    """{key: value} of the wallpapers on the desktop now that the person chose themself since orig was kept: on
+    Cinnamon the picture-uri, on Xfce the last-image of each monitor and workspace of its own. The rest is what
+    CaramOS Looks or Control Center put there: the look's picture (a["set"], a: active.json), the next one of its
+    slideshow, the day's photo, or, where the look leaves the wallpaper, orig's in either half. now: those of the
+    desktop (read when not given)."""
+    if not isinstance(a, dict):
+        return {}  # no look yet: orig was kept just now
+    xf = "gs" not in orig
+    if now is None:
+        if xf:
+            import xfce
+            now = xfce.wallpapers()
+        else:
+            import apply
+            now = {OWN_WALLPAPER_KEY: apply.run("gsettings", "get", *OWN_WALLPAPER_KEY.split(" "))}
+    kept = orig.get("wallpapers", {}) if xf else orig["gs"]
+    looks = None if a.get("restore") else (a.get("set") or {}).get("wallpaper")
+    shows = not a.get("restore") and slideshow({"wallpaper": (a.get("modules") or {}).get("wallpaper") or {}})
+    broken_off = APPLYING.exists()  # a change of look that died halfway: the picture may be the look's before it
+    out = {}
+    for key, value in now.items():
+        plain = str(value or "").strip("'")
+        pic = one_picture(plain)
+        if pic is None or broken_off and pic.parent.name == LOOKS_WALLPAPERS:
+            continue
+        if looks:
+            theirs = one_picture(looks)
+            if pic == theirs or shows and same_folder(plain, looks) or daily_moved_on(a, plain) or \
+                    theirs and pic.parent.name == theirs.parent.name == LOOKS_WALLPAPERS and pic.name == theirs.name:
+                continue
+            if key not in kept and (str(pic.parent) in OWN_WALLPAPER_DIRS or str(pic).startswith(XFCE_BACKDROPS)):
+                continue  # a monitor or workspace new under the look: the picture xfdesktop gives it, nobody's choice
+        else:
+            was = one_picture(str(kept.get(key) or "").strip("'"))
+            if pic == was or was and pic in (own_wallpaper_in(was, True), own_wallpaper_in(was, False)):
+                continue
+        out[key] = value
+    return out
+
+
+def keep_own_wallpaper(orig):
+    """orig (save_orig()) with the wallpapers the person chose since it was kept, written down before a look puts its
+    own there: "the user's own wallpaper" is the one from before this change, not the one from before the first look
+    ever (24/12: a new account's first look comes before the person has any picture, so their own was lost for good
+    once they tried a look). Its other settings (Cách đặt ảnh, the slideshow) follow apply.follow_setting()."""
+    xf = "gs" not in orig
+    try:
+        a = json.loads(ACTIVE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        a = None
+    kept = orig.setdefault("wallpapers", {}) if xf else orig["gs"]
+    new = own_wallpapers(a, orig)
+    for key in kept if xf else (OWN_WALLPAPER_KEY,):
+        value = new.get(key, kept.get(key))
+        pic = one_picture(str(value or "").strip("'"))
+        if pic is not None and pic.parent == DAILY_DIR and not pic.exists():  # the daily service keeps the newest only
+            photo = daily_picture()
+            if photo:
+                new[key] = str(photo) if xf else f"'{photo.as_uri()}'"
+    if new:
+        kept.update(new)
+        if xf:
+            import xfce as edition
+        else:
+            import apply as edition
+        edition.ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1), encoding="utf-8")
+    return orig
 
 
 def one_picture(value):
@@ -5164,13 +5241,14 @@ def apply_xfce(look, orig, gtk_text):
 
 
 def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=HAND, partial=False,
-        css_late=False):
+        css_late=False, own_wallpaper=False):
     """Apply a look. keep: remember the look it replaces, for Hoàn tác (not when going back to one). hand: the parts
     that stay as they are when they were changed outside CaramOS Looks (by_hand()); () when the look sets every part.
     partial: when its sets cannot be downloaded, apply the rest (without_missing_sets()); active.json then names the
     parts still "missing", and CaramOS Looks offers to finish (the first login, Control Center, a repair, Hoàn tác).
     css_late (light/dark, the layout as it was): the look's stylesheet is written right after Cinnamon's theme is set,
-    so the extension loads it once, after Cinnamon's theme, not also once before (each load restyles the shell)."""
+    so the extension loads it once, after Cinnamon's theme, not also once before (each load restyles the shell).
+    own_wallpaper: the person's own picture in place of the look's, as it was before the look now going (Hoàn tác)."""
     import apply
     import download
     mods = load_modules()
@@ -5198,7 +5276,16 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     if xf:
         import xfce
     orig = (xfce.save_orig() if xf else apply.save_orig()) if not dry else None
-    kept = {} if restore or dry else {p: v for p, v in by_hand().items() if p in hand}
+    changed = {} if dry else by_hand()
+    if orig:
+        orig = keep_own_wallpaper(orig)
+    kept = {} if restore else {p: v for p, v in changed.items() if p in hand}
+    own_back = own_wallpaper and not restore and orig is not None and "wallpaper" not in kept
+    if own_back:  # as if it had stayed; the picture itself comes from orig
+        mine = wallpaper_path({"wallpaper": {"file": "caramos"}}, orig)
+        own_back = mine is not None
+        if own_back:
+            kept["wallpaper"] = mine.as_uri()
     pic = wallpaper_path(shown, orig, variant) if orig else None
     if "wallpaper" in kept:
         pic = hand_picture(kept["wallpaper"])
@@ -5254,11 +5341,13 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
            **({"missing": missing} if missing else {})}
     if not restore:
         keep_by_hand(look, kept)
+        if own_back:
+            del look["keep-bg"]  # the desktop has another picture now: orig's is written
     else:
         import autodark
         autodark.off(CONF)  # CaramOS's own look keeps its own light and dark: no "Tự động"
     if keep:
-        remember(new)
+        remember(new, "wallpaper" in changed and "wallpaper" not in kept)
     ACTIVE.write_text(json.dumps(new, ensure_ascii=False, indent=1))
     ENGINE_MARK.write_text(str(HERE / "engine.py"), encoding="utf-8")
     REPAIR_OFF.unlink(missing_ok=True)  # a new look: its bars may be repaired again
