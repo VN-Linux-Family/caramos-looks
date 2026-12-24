@@ -533,6 +533,7 @@ var WinStart = class WinStart {
 
     _list() {
         const scroll = new St.ScrollView({style_class: 'caramos-ws-scroll vfade', x_fill: true, y_fill: true});
+        scroll.set_clip_to_allocation(true);   // a row scrolled away takes no press below the frame
         scroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
         const box = new St.BoxLayout({style_class: 'caramos-ws-list', vertical: true});
         scroll.add_actor(box);

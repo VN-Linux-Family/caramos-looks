@@ -130,3 +130,14 @@ def test_the_small_menu_is_of_the_square_frame_and_of_the_font_chosen():
     assert "border: 2px solid #b4befe;" in menu[:140] and "border-radius: 0;" in menu[:140]
     assert '.caramos-ln-menu { font-family: "Noto Sans Mono"; }' in square
     assert css("caramos-dark").count(".caramos-ln-menu {") == 1
+
+
+@pytest.mark.parametrize("name", ["launcher.js", "winstart.js"])
+def test_a_row_scrolled_away_takes_no_click(name):
+    """24/12: a click below the open menu (the Start button, the bar) started an app of the list that was scrolled out
+    of its box: St does not paint such a row but still finds it under the pointer. Each scrolled box clips its rows."""
+    lines = (LOOK / name).read_text(encoding="utf-8").splitlines()
+    made = [(n, line.split("=")[0].split()[-1]) for n, line in enumerate(lines) if "new St.ScrollView(" in line]
+    assert made
+    for n, box in made:
+        assert lines[n + 1].strip().startswith(f"{box}.set_clip_to_allocation(true);"), f"{name}:{n + 1}"
