@@ -266,3 +266,28 @@ def test_every_monitor_of_xfce_gets_its_own_back(tmp_path, monkeypatch):
     engine.ACTIVE.write_text(json.dumps({"restore": False, "set": {"wallpaper": theirs}, "modules": {}}))
     orig = engine.keep_own_wallpaper(orig)
     assert orig["wallpapers"] == {**want, f"{at}DP-2/workspace0/last-image": "/h/a/ba.png"}
+
+
+def test_undo_of_the_first_look_goes_back_to_the_dark_desktop(desk, monkeypatch):
+    """An account that was dark in Control Center and never had a look: its first look, then Hoàn tác, is dark again."""
+    monkeypatch.setattr(apply, "gs_now", lambda s, k: engine.own_set(True)["theme"])
+    desk.look("mac-light")
+    assert json.loads(engine.history()[-1].read_text())["variant"] == "dark"
+
+
+def test_the_window_of_a_dark_account_without_a_look_shows_toi(desk, monkeypatch):
+    """The same account in the window: before any look, and after Hoàn tác took the record away, it shows "Tối"."""
+    gi = pytest.importorskip("gi")
+    try:
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        import customize
+    except (ValueError, ImportError):
+        pytest.skip("GTK 4 not installed")
+    monkeypatch.setattr(apply, "gs_now", lambda s, k: engine.own_set(True)["theme"])
+    assert not engine.ACTIVE.exists()
+
+    class Page:
+        presets = {engine.CLASSIC: engine.load_preset(engine.CLASSIC)}
+    assert customize.Window._active_record(Page())["variant"] == "dark"
+    assert customize.Window._initial_state(Page())["variant"] == "dark"

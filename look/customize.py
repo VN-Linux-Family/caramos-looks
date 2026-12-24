@@ -496,8 +496,8 @@ class Window(Adw.ApplicationWindow):
                     "auto": None if a.get("restore") else autodark.settings(engine.CONF)}
         except (OSError, ValueError, KeyError):
             p = self.presets[engine.CLASSIC]
-            return {"preset": engine.CLASSIC, "variant": p["variant"], "modules": engine.own_modules(p["modules"]),
-                    "pins": p.get("pins"), "edited": False, "auto": None}
+            return {"preset": engine.CLASSIC, "variant": engine.as_shown(engine.OWN)["variant"],
+                    "modules": engine.own_modules(p["modules"]), "pins": p.get("pins"), "edited": False, "auto": None}
 
     def _sel(self):
         return engine.resolve(self.mods, self.state["modules"], self.state["variant"])
@@ -2452,7 +2452,7 @@ class Window(Adw.ApplicationWindow):
         try:
             return engine.as_shown(json.loads(engine.ACTIVE.read_text(encoding="utf-8")))
         except (OSError, ValueError):
-            return dict(engine.OWN)
+            return dict(engine.as_shown(engine.OWN))
 
     @staticmethod
     def _file_json(look):

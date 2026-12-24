@@ -4887,7 +4887,7 @@ def remember(new, own_wallpaper=False):
     try:
         cur = as_shown(json.loads(ACTIVE.read_text(encoding="utf-8")))
     except (OSError, ValueError):
-        cur = OWN
+        cur = as_shown(OWN)  # no look yet: the account may be dark all the same
     if same_look(cur, new) and not own_wallpaper:
         return
     HISTORY.mkdir(parents=True, exist_ok=True)
