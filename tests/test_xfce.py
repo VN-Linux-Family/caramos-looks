@@ -3389,6 +3389,16 @@ def test_the_quick_settings_icons_are_drawn_at_20_px_by_the_plugin_on_xfce(xf):
     assert "padding: 0 8px 0 10px;" in tile[:tile.index("}")]  # Cinnamon's slot 10 px in
 
 
+def test_the_launcher_has_the_moon_of_its_power_menu(xf):
+    """caramos-launcher shows "Ngủ" with ~/.local/share/caramos/look/ws-sleep-symbolic.svg, as launcher.js does; until
+    24/12 only Cinnamon's Start copies put it there, and Xfce showed another moon."""
+    moon = apply.STATE / "ws-sleep-symbolic.svg"
+    xfce.write_launcher({}, "whiskermenu")
+    assert not moon.exists()
+    xfce.write_launcher({}, xfce.LAUNCHER)
+    assert moon.read_bytes() == (LOOK / "ws-sleep-symbolic.svg").read_bytes()
+
+
 def test_the_star_fruit_turns_on_xfce_with_start_spin_1(xf):
     """"Khế động" on Xfce once xfce4-caramos-plugin has start-spin-1 (owner 20/12: it never turned there):
     caramos-launcher's button-spin, the plugin turns the star fruit as the Cinnamon extension does. Whisker cannot:
