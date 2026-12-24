@@ -5349,6 +5349,9 @@ def refresh():
                     apply.USER_GTK.write_text(apply.MARK + "\n" + gtk + plain)
                 if desktop() == "xfce":
                     refresh_layer(mods, sel, a)
+                    apply.sleep_icon()  # the moon of "Ngủ" (caramos-launcher): before, only a change of look wrote it
+                else:
+                    apply.launcher_options(launcher_js_options(sel))  # launcher.js takes "power" from here
         for name in lost:
             print(f"dropped {name}", file=sys.stderr)
     finally:
