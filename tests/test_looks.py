@@ -1507,7 +1507,8 @@ def test_the_look_keeps_only_small_wallpapers():
     # +12 KB on 22/12: the Windows 11 pointers' module and pictures, and a link so X finds a downloaded pointer set
     # +4 KB on 22/12: the launcher's pinned apps and their right-click menu
     # +4 KB on 24/12: the three Start menus draw the files of a search alone, not the apps again with them
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_472_000
+    # +4 KB on 24/12: those files wait for the mouse button, and the best match stays the one chosen (homesearch.js)
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_476_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
