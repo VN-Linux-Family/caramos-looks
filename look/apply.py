@@ -271,7 +271,18 @@ NEMO_LOOK = (("org.nemo.preferences", "disable-menu-warning", "true"),
              ("org.nemo.window-state", "side-pane-view", "places"))
 
 
-def caramos(orig):
+def caramos(orig, own=None, dark=False, picture=None):
+    """CaramOS's own look, "CaramOS cổ điển". own: its themes, icons and pointer in light or dark (engine.own_set());
+    picture: the URI of CaramOS's own wallpaper of that half, in place of the other half's (engine.own_half_uri())."""
+    own = own or {"theme": "Cinnamon-Delight", "icons": "Tela-circle-light", "cursor": own_cursor()}
+    gs = dict(orig["gs"])
+    for key in ("org.x.apps.portal color-scheme", "org.gnome.desktop.interface color-scheme"):
+        if dark:
+            gs[key] = "'prefer-dark'"
+        elif "prefer-dark" in str(gs.get(key)):  # the account was dark before its first look
+            gs[key] = "'default'"
+    if picture:
+        gs["org.cinnamon.desktop.background picture-uri"] = f"'{picture}'"
     return {
         "panels-enabled": ["1:0:bottom"],
         "enabled-applets": ["panel1:left:0:Cinnamenu@json:0", "panel1:center:0:grouped-window-list@cinnamon.org:1"]
@@ -279,15 +290,15 @@ def caramos(orig):
         "panels-height": ["1:48"],
         "panels-autohide": ["1:false"],
         "zones": [(1, 32, 32, 18, 20, 20, 16)],
-        "theme": "Cinnamon-Delight",
-        "icons": "Tela-circle-light",
-        "cursor": own_cursor(),
+        "theme": own["theme"],
+        "icons": own["icons"],
+        "cursor": own["cursor"],
         "buttons": ":minimize,maximize,close",
         "menu": {"description-placement": 0, **orig["menu"]},
         "pins": orig["pins"],
         "calendar": orig["calendar"],
         "gwl": orig.get("gwl", {}),
-        "gs": orig["gs"],
+        "gs": gs,
         **({"shadows": orig["shadows"]} if "shadows" in orig else {}),
     }
 

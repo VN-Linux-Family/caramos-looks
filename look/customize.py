@@ -479,7 +479,8 @@ class Window(Adw.ApplicationWindow):
     # ------------------------------------------------------------ state
     def _initial_state(self):
         try:
-            a = engine.classic(engine.without_gone_picture(json.loads(engine.ACTIVE.read_text(encoding="utf-8"))))
+            a = engine.as_shown(engine.classic(engine.without_gone_picture(
+                json.loads(engine.ACTIVE.read_text(encoding="utf-8")))))
             p = self.presets.get(a.get("preset") or "")
             variant = a.get("variant", "light")
             if a.get("restore"):  # CaramOS's own look (a record of an older engine may hold other parts)
@@ -741,7 +742,7 @@ class Window(Adw.ApplicationWindow):
             self.active_timer = GLib.timeout_add(500, self._follow_active)
             return False
         try:
-            now = engine.on_screen(self.mods, json.loads(engine.ACTIVE.read_text(encoding="utf-8")))
+            now = engine.on_screen(self.mods, engine.as_shown(json.loads(engine.ACTIVE.read_text(encoding="utf-8"))))
         except (OSError, ValueError):
             return False  # half written: another change event comes
         if now != engine.on_screen(self.mods, self.applied):
@@ -2449,7 +2450,7 @@ class Window(Adw.ApplicationWindow):
 
     def _active_record(self):
         try:
-            return json.loads(engine.ACTIVE.read_text(encoding="utf-8"))
+            return engine.as_shown(json.loads(engine.ACTIVE.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             return dict(engine.OWN)
 

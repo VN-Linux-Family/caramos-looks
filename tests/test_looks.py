@@ -1509,7 +1509,8 @@ def test_the_look_keeps_only_small_wallpapers():
     # +4 KB on 24/12: the three Start menus draw the files of a search alone, not the apps again with them
     # +4 KB on 24/12: those files wait for the mouse button, and the best match stays the one chosen (homesearch.js)
     # +10 KB on 24/12: "Đưa ra màn hình nền", "Gỡ cài đặt" and the power button in the launcher (5.5 KB, 2 KB were left)
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_486_000
+    # +10 KB on 24/12: the person's own wallpaper kept through every look, CaramOS cổ điển in the dark (7 KB, 0.4 KB left)
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_496_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
@@ -2655,7 +2656,7 @@ def test_a_picture_of_the_users_own_that_is_gone(tmp_path):
     assert engine.picture_gone({**look, "restore": True}) is None and engine.picture_gone(None) is None
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     assert "engine.picture_gone(active) is not None" in src and src.count("self.dirty = self._needs_apply()") == 3  # and after an apply (changed while it ran)
-    assert "a = engine.classic(engine.without_gone_picture(json.loads(engine.ACTIVE.read_text(" in src
+    assert "engine.classic(engine.without_gone_picture(\n                json.loads(engine.ACTIVE.read_text(" in src
 
 
 def test_a_picture_of_the_users_own_stays_in_the_dark_and_out_of_look_files(tmp_path):
@@ -2718,6 +2719,7 @@ def test_a_look_file_of_the_look_in_use_has_nothing_to_apply(tmp_path):
     assert not engine.same_on_screen(mods, other, look)
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     assert engine.same_on_screen(mods, {**engine.OWN, "pins": ["firefox.desktop"]}, engine.OWN)  # CaramOS's own, both
+    assert not engine.same_on_screen(mods, {**engine.OWN, "variant": "dark"}, engine.OWN)  # "Tối" has something to apply
     assert not engine.same_on_screen(mods, engine.OWN, look)
     # Compared with active.json, which has the pins (the window's own record of the screen has none).
     assert "active = self._active_record()" in src and \
@@ -2787,7 +2789,7 @@ def test_the_start_button_may_be_hidden_with_super_still_opening_the_menu(user_f
     monkeypatch.setattr(engine, "wallpaper_path", lambda sel, orig, variant=None: None)
     monkeypatch.setattr(engine, "ensure_extension", lambda: None)
     monkeypatch.setattr(engine, "desktop", lambda: "cinnamon")
-    monkeypatch.setattr(apply, "caramos", lambda orig: {})
+    monkeypatch.setattr(apply, "caramos", lambda orig, *half: {})
     monkeypatch.setattr(apply, "apply", lambda look: None)
     monkeypatch.setattr(engine, "build_look", lambda *a, **k: {"spin": False})
     monkeypatch.setattr(engine, "compose", lambda *a, **k: ("", ""))
@@ -3553,7 +3555,7 @@ def test_a_look_being_applied_is_marked_and_turns_repairs_back_on(user_files, mo
     monkeypatch.setattr(apply, "save_orig", lambda: {"pins": []})
     monkeypatch.setattr(engine, "wallpaper_path", lambda sel, orig, variant=None: None)
     monkeypatch.setattr(engine, "ensure_extension", lambda: seen.append(engine.APPLYING.read_text()))
-    monkeypatch.setattr(apply, "caramos", lambda orig: {})
+    monkeypatch.setattr(apply, "caramos", lambda orig, *half: {})
     monkeypatch.setattr(apply, "apply", lambda look: seen.append("applied"))
     monkeypatch.setattr(download, "prune", lambda keep=(): seen.append("pruned"))
     engine.run({}, "light", restore=True, preset_id=engine.CLASSIC)
@@ -3961,7 +3963,7 @@ def test_the_new_notifications_card_is_the_extension_s(user_files, monkeypatch):
     monkeypatch.setattr(engine, "ensure_extension", lambda: None)
     looks = [{"spin": False, "notify-summary": {"words": "%d thông báo mới", "dark": False}}, {"spin": False}]
     monkeypatch.setattr(engine, "build_look", lambda *a: looks.pop(0))
-    monkeypatch.setattr(apply, "caramos", lambda orig: {})
+    monkeypatch.setattr(apply, "caramos", lambda orig, *half: {})
     applied = []
     monkeypatch.setattr(apply, "apply", lambda look: applied.append((look, engine.NOTIFY_SUMMARY.exists())))
     engine.run({}, "light", preset_id="win-light")
@@ -4008,7 +4010,7 @@ def test_the_title_bar_of_maximised_windows_goes_with_the_option(user_files, mon
     monkeypatch.setattr(engine, "ensure_extension", lambda: None)
     looks = [{"spin": False, "titleless": True}, {"spin": False}]
     monkeypatch.setattr(engine, "build_look", lambda *a: looks.pop(0))
-    monkeypatch.setattr(apply, "caramos", lambda orig: {})
+    monkeypatch.setattr(apply, "caramos", lambda orig, *half: {})
     applied = []
     monkeypatch.setattr(apply, "apply", lambda look: applied.append(look))
     engine.run({}, "light", preset_id="mac-light")
@@ -4044,7 +4046,7 @@ def test_the_spin_mark_follows_the_look(user_files, monkeypatch):
     monkeypatch.setattr(engine, "wallpaper_path", lambda sel, orig, variant=None: None)
     monkeypatch.setattr(engine, "ensure_extension", lambda: None)
     monkeypatch.setattr(engine, "build_look", lambda *a: {"spin": seen.pop(0)})
-    monkeypatch.setattr(apply, "caramos", lambda orig: {})
+    monkeypatch.setattr(apply, "caramos", lambda orig, *half: {})
     applied = []
     monkeypatch.setattr(apply, "apply", applied.append)
     seen = [True, False]
@@ -8977,3 +8979,32 @@ def test_looks_is_a_beta_in_its_title_only():
     assert 'Adw.NavigationPage(title=tr("CaramOS Looks (beta)"))' in app
     assert "beta_banner" not in app and "win.feedback" not in app and "caramos-help" not in app
     assert "CaramOS Looks (beta)" in (LOOK / "firstrun.py").read_text(encoding="utf-8")
+
+
+def test_caramos_classic_in_the_dark(monkeypatch, tmp_path):
+    """24/12: "Tối" did nothing on "CaramOS cổ điển": the window took both halves for the same desktop, and on Cinnamon
+    the engine put the light one back whatever was picked. Its dark half is Control Center's: theme, icons, mode and
+    CaramOS's own wallpaper; a picture of the person's own stays."""
+    import apply
+    dark = {"theme": "Cinnamon-Delight-Dark", "icons": "Tela-circle-dark", "cursor": "c"}
+    orig = {"menu": {}, "pins": [], "calendar": {}, "gs": {
+        "org.x.apps.portal color-scheme": "'default'", "org.gnome.desktop.interface color-scheme": "'prefer-dark'",
+        engine.OWN_WALLPAPER_KEY: "'file:///h/mine.png'"}}
+    look = apply.caramos(orig, dark, True)
+    assert {k: look[k] for k in dark} == dark
+    assert look["gs"]["org.x.apps.portal color-scheme"] == "'prefer-dark'" and \
+        look["gs"][engine.OWN_WALLPAPER_KEY] == "'file:///h/mine.png'"
+    assert apply.caramos(orig, dark, True, "file:///night.jpg")["gs"][engine.OWN_WALLPAPER_KEY] == "'file:///night.jpg'"
+    light = apply.caramos(orig)
+    assert light["theme"] == "Cinnamon-Delight" and \
+        light["gs"]["org.gnome.desktop.interface color-scheme"] == "'default'"
+    assert orig["gs"]["org.x.apps.portal color-scheme"] == "'default'"  # what is kept does not change
+
+    # Control Center turns it without a record: the record's half is the one of the theme in use.
+    monkeypatch.setattr(engine, "desktop", lambda: "cinnamon")
+    monkeypatch.setattr(apply, "gs_now", lambda s, k: "Cinnamon-Delight-Dark")
+    assert engine.as_shown(engine.OWN)["variant"] == "dark" and engine.OWN["variant"] == "light"
+    monkeypatch.setattr(apply, "gs_now", lambda s, k: "Mint-Y")  # another theme by hand: as the record says
+    assert engine.as_shown({**engine.OWN, "variant": "dark"})["variant"] == "dark"
+    other = {"restore": False, "variant": "light"}
+    assert engine.as_shown(other) is other

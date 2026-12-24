@@ -3874,6 +3874,24 @@ def classic(look):
     return look
 
 
+def as_shown(look):
+    """A look record with the half the desktop shows. CaramOS's own look turns dark and light in Control Center too,
+    which writes no record: its half is that of the theme in use."""
+    if not isinstance(look, dict) or not look.get("restore"):
+        return look
+    if desktop() == "xfce":
+        import xfce
+        try:
+            theme = xfce.get("xsettings", "/Net/ThemeName")
+        except OSError:  # no xfconf-query
+            theme = None
+    else:
+        import apply
+        theme = apply.gs_now("org.cinnamon.desktop.interface", "gtk-theme")
+    half = next((v for v in VARIANTS if theme == own_set(v == "dark")["theme"]), None)
+    return {**look, "variant": half} if half else look
+
+
 def preset_for(fam, variant):
     """The preset of a look's family in light or dark: mac -> mac-light, mac-dark; caramos -> caramos (light) and
     caramos-dark. None when the family has no such half."""
@@ -4068,7 +4086,8 @@ def same_on_screen(mods, a, b):
     """Whether two look records give the same desktop: preset, variant, every part and the apps pinned to the bar.
     A .caramos-look file of the look in use (one just saved, opened again) has nothing to apply."""
     if a.get("restore") and b.get("restore"):
-        return True  # CaramOS's own look, both (a record of an older engine may hold other parts, or none)
+        # CaramOS's own look, both (a record of an older engine may hold other parts, or none): light or dark
+        return a.get("variant", "light") == b.get("variant", "light")
     return on_screen(mods, a) == on_screen(mods, b) and (a.get("pins") or None) == (b.get("pins") or None)
 
 
@@ -4725,7 +4744,7 @@ def repair():
     if not reason:
         return False
     try:
-        a = json.loads(ACTIVE.read_text(encoding="utf-8"))
+        a = as_shown(json.loads(ACTIVE.read_text(encoding="utf-8")))
         chosen, variant = a["modules"], a["variant"]
     except (OSError, ValueError, KeyError, TypeError):
         return False
@@ -4862,7 +4881,7 @@ def remember(new, own_wallpaper=False):
     """Keep the look in use before `new` replaces it, for Hoàn tác (HISTORY_KEEP of them). own_wallpaper: the person's
     own picture was on the desktop in place of the look's and `new` takes it away: Hoàn tác brings that back."""
     try:
-        cur = json.loads(ACTIVE.read_text(encoding="utf-8"))
+        cur = as_shown(json.loads(ACTIVE.read_text(encoding="utf-8")))
     except (OSError, ValueError):
         cur = OWN
     if same_look(cur, new) and not own_wallpaper:
@@ -5370,7 +5389,8 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
                 SPIN.touch()
             else:
                 SPIN.unlink(missing_ok=True)
-            apply.apply(apply.caramos(orig))
+            dark = variant == "dark"
+            apply.apply(apply.caramos(orig, own_set(dark), dark, own_half_uri(shown, orig, pic)))
         else:
             ensure_extension()
             if css_late:
