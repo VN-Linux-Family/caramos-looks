@@ -5096,13 +5096,14 @@ def test_the_windows_key_is_kept_while_the_menu_loads_again(copies):
     steps = """
 const timers = []; let list = ['panel1:left:0:Cinnamenu@json:7'], shown = [];
 const tick = ms => timers.splice(0).filter(t => t.ms !== ms || t.f()).forEach(t => timers.push(t));
-const bound = {}, log = [];  // as Cinnamon's: the same name again keeps the handler it had
+const files = new Set(), bound = {}, log = [];  // as Cinnamon's: the same name again keeps the handler it had
 const Main = {overview: {}, expo: {}, keybindingManager: {
     addHotKey: (n, k, f) => { if (!(n in bound)) { bound[n] = f; log.push('+' + n); } },
     removeHotKey: n => { if (n in bound) { delete bound[n]; log.push('-' + n); } }}};
 global.settings = {get_strv: () => list};
 global.imports = {ui: {main: Main, appletManager: {getRunningInstancesForUuid: () => shown}},
-                  gi: {GLib: {PRIORITY_DEFAULT: 0, SOURCE_CONTINUE: true, SOURCE_REMOVE: false,
+                  gi: {GLib: {PRIORITY_DEFAULT: 0, SOURCE_CONTINUE: true, SOURCE_REMOVE: false, FileTest: {EXISTS: 16},
+                              build_filenamev: p => p.join('/'), get_home_dir: () => '/h', file_test: p => files.has(p),
                               timeout_add: (p, ms, f) => { timers.push({ms, f}); return 1; }}}};
 const {takeKey, leaveKey} = require(process.argv[1]);
 const make = (id, ours = true) => {
@@ -5121,12 +5122,22 @@ off(b); const c = make(7); tick(100); out.quiet = c.opened; tick(5000); out.log 
 off(c); const system = make(7, false); bound[KEY](); out.system = system.opened;
 const d = make(7); off(d); bound[KEY](); for (let i = 0; i < 60; i++) tick(100); tick(5000); out.late = [KEY in bound, timers.length];
 const e = make(7); list = ['panel1:left:0:Cinnamenu@json:71']; off(e); out.gone = [KEY in bound, timers.length];
+// To or from the macOS look the menu is on no bar for some ten seconds (apply.first_step), "applying" says why.
+const APPLYING = '/h/.config/caramos/look/applying', home = ['panel1:left:0:Cinnamenu@json:7'];
+list = home; const f = make(7); log.length = 0; files.add(APPLYING); list = []; off(f); tick(5000); tick(5000);
+list = home; const g = make(7); files.delete(APPLYING); tick(5000); bound[KEY](); out.moved = [g.opened, [...log], timers.length];
+files.add(APPLYING); list = []; off(g); for (let i = 0; i < 20; i++) tick(5000); out.died = [KEY in bound, timers.length];  // left by a dead engine
+files.delete(APPLYING); list = home;
+// Two changes within five seconds: the timer of the first does not let go the key the second holds.
+const h = make(7); off(h); const first = timers.splice(0); const i2 = make(7); off(i2); log.length = 0;
+first.forEach(t => t.f()); out.twice = [KEY in bound, [...log]];
 console.log(JSON.stringify(out));
 """
     r = subprocess.run(["node", "-e", steps, str(LOOK / "menukey.js")], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout) == {"plain": 1, "pressed": [1, 1], "after": 2, "quiet": 0, "log": ["+overlay-key-7"],
-                                    "system": 1, "late": [False, 0], "gone": [False, 0]}
+                                    "system": 1, "late": [False, 0], "gone": [False, 0],
+                                    "moved": [1, [], 0], "died": [False, 0], "twice": [True, []]}
 
 
 def test_the_caramos_menu_has_pinned_apps_over_its_square_groups():
