@@ -3767,3 +3767,25 @@ def test_the_hot_corner_on_xfce_is_the_plugins_caramos_hot_corner(xf, monkeypatc
     monkeypatch.setattr(xfce.shutil, "which", lambda name: None)  # a plugin without it
     xfce.write_hot_corner(["top-left", "desktop"])
     assert runs == []
+
+
+def test_stop_panel_does_not_ask_a_panel_that_is_not_there_and_does_not_wait_for_ever(monkeypatch):
+    # 1.7.0 Xfce, 24/12: a change killed halfway left no panel; the next change hung for 15 minutes in
+    # "xfce4-panel --quit", holding the engine's lock.
+    calls = []
+
+    def run(cmd, **kw):
+        calls.append((cmd, kw))
+        if cmd[:2] == [xfce.PANEL, "--quit"]:
+            raise subprocess.TimeoutExpired(cmd, kw.get("timeout"))
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(xfce.subprocess, "run", run)
+    monkeypatch.setattr(xfce.time, "sleep", lambda s: None)
+    monkeypatch.setattr(xfce, "panel_running", lambda: False)
+    xfce.stop_panel()
+    assert calls == []
+    states = iter([True, False])
+    monkeypatch.setattr(xfce, "panel_running", lambda: next(states, False))
+    xfce.stop_panel()
+    assert calls == [([xfce.PANEL, "--quit"], {"capture_output": True, "timeout": xfce.QUIT_WAIT})]
