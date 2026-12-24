@@ -153,7 +153,8 @@ StEntry.caramos-ln-search StLabel.hint-text { color: @SUBTEXT@; }
 /*@end@*/
 /*@if font != 'system'@*/
 /* "Phông chữ" (Nâng cao): the launcher's words in that family; St hands it down to every label. */
-.caramos-ln { font-family: "@font@"; }
+.caramos-ln,
+.caramos-ln-menu { font-family: "@font@"; }  /* the small menu lies beside .caramos-ln */
 /*@end@*/
 /*@if frame == 'square'@*/
 /* "Khung bảng: Vuông, viền tím" (owner 19/12, the Hyprland look): a square panel on Catppuccin's ground with a 2 px
@@ -186,6 +187,13 @@ StEntry.caramos-ln-search StLabel.hint-text { color: @HYSUB@; }
 .caramos-ln-body { padding: 12px 12px 20px 12px; }  /* PAD: the columns' sums in _cells */
 .caramos-ln-title { color: @HYSUB@; }
 .caramos-ln-line { background-color: @HYSEARCH@; }
+.caramos-ln-menu {
+  border: 2px solid @HYLINE@;
+  border-radius: 0;
+  background-color: @HYBG@;
+}
+.caramos-ln-menu-item { border-radius: 0; color: @HYTEXT@; }
+.caramos-ln-menu-item:hover { background-color: @HYHOVER@; }
 .caramos-ln-label { color: @HYTEXT@; }
 .caramos-ln-tile,
 .caramos-ln-item,

@@ -115,3 +115,18 @@ def test_every_launcher_but_the_square_one_has_the_power_button():
     for name, power in (("caramos", None), ("caramos-dark", None), ("hypr-dark", False)):
         look = engine.load_preset(name)
         assert engine.launcher_js_options(engine.resolve(mods, look["modules"], look["variant"])).get("power") is power
+
+
+def test_the_small_menu_is_of_the_square_frame_and_of_the_font_chosen():
+    """In the Hyprland look a right click opened the CaramOS look's round green box in the system's font (VM 24/12)."""
+    import engine
+    mods = engine.load_modules()
+
+    def css(name):
+        look = engine.load_preset(name)
+        return engine.compose(mods, engine.resolve(mods, look["modules"], look["variant"]), look["variant"], build=False)[0]
+    square = css("hypr-dark")
+    menu = square[square.rindex(".caramos-ln-menu {"):]
+    assert "border: 2px solid #b4befe;" in menu[:140] and "border-radius: 0;" in menu[:140]
+    assert '.caramos-ln-menu { font-family: "Noto Sans Mono"; }' in square
+    assert css("caramos-dark").count(".caramos-ln-menu {") == 1
