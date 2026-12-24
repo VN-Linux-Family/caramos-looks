@@ -1742,6 +1742,7 @@ def user_files(tmp_path, monkeypatch):
     monkeypatch.setattr(apply, "STATE", tmp_path / "state")
     monkeypatch.setattr(apply, "REFRESHED", tmp_path / "state" / "refreshed")
     monkeypatch.setattr(apply, "USER_GTK", tmp_path / "gtk-3.0" / "gtk.css")
+    monkeypatch.setattr(apply, "LN_OPTIONS", conf / "launcher.json")
     monkeypatch.setattr(apply, "refresh_copies", lambda: [])
     monkeypatch.setattr(engine, "extension_files", lambda: False)
     return apply
@@ -1767,6 +1768,36 @@ def test_refresh_writes_the_stylesheets_again(user_files):
     assert apply.USER_GTK.read_text() == apply.MARK + "\n" + gtk + engine.XFCE_WRAPPER_PLAIN
     assert apply.REFRESHED.exists()
     assert engine.ENGINE_MARK.read_text() == str(engine.HERE / "engine.py")  # for the extension's repairs
+
+
+@pytest.mark.parametrize("name", ["hypr-dark", "hypr-light", "caramos", "caramos-dark"])
+def test_refresh_tells_the_launcher_about_the_power_button(user_files, monkeypatch, name):
+    """An account that put its look on with 1.6.0 has a launcher.json without "power": the login after the update writes
+    it again, or the square search box of the Hyprland look got the round power button."""
+    apply = user_files
+    monkeypatch.setattr(engine, "desktop", lambda: "cinnamon")
+    p = engine.load_preset(name)
+    sel = engine.resolve(MODS, p["modules"], p["variant"])
+    engine.ACTIVE.write_text(json.dumps({"schema": 1, "preset": name, "restore": False, "variant": p["variant"],
+                                         "modules": sel}))
+    old = engine.launcher_options(sel)  # what 1.6.0 wrote
+    apply.launcher_options(old)
+    engine.refresh()
+    new = json.loads(apply.LN_OPTIONS.read_text()) if apply.LN_OPTIONS.exists() else {}
+    assert new == old | ({"power": False} if name.startswith("hypr") else {})
+
+
+def test_refresh_puts_the_moon_of_sleep_in_place_on_xfce(user_files, monkeypatch):
+    """caramos-launcher draws "Ngủ" with it, and only a change of look wrote it before."""
+    apply = user_files
+    monkeypatch.setattr(engine, "desktop", lambda: "xfce")
+    monkeypatch.setattr(engine, "refresh_layer", lambda *a: None)
+    p = engine.load_preset("caramos")
+    sel = engine.resolve(MODS, p["modules"], p["variant"])
+    engine.ACTIVE.write_text(json.dumps({"schema": 1, "preset": "caramos", "restore": False, "variant": p["variant"],
+                                         "modules": sel}))
+    engine.refresh()
+    assert (apply.STATE / "ws-sleep-symbolic.svg").read_bytes() == (LOOK / "ws-sleep-symbolic.svg").read_bytes()
 
 
 def test_the_looks_gtk_css_is_written_only_when_it_changes(user_files):
