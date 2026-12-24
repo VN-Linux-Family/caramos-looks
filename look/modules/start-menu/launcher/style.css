@@ -153,7 +153,7 @@ StEntry.caramos-ln-search StLabel.hint-text { color: @SUBTEXT@; }
 /*@end@*/
 /*@if font != 'system'@*/
 /* "Phông chữ" (Nâng cao): the launcher's words in that family; St hands it down to every label. */
-.caramos-ln,
+.caramos-ln { font-family: "@font@"; }
 .caramos-ln-menu { font-family: "@font@"; }  /* the small menu lies beside .caramos-ln */
 /*@end@*/
 /*@if frame == 'square'@*/
