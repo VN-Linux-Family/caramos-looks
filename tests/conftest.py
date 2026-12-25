@@ -28,6 +28,16 @@ def apply_as_on_its_own(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def bar_heights_seen(tmp_path, monkeypatch):
+    """The mark of engine.heights_again() in a folder of the test's, and there already: a test's refresh() neither reads
+    nor writes the bars of the account running the tests. test_bar_heights_put_back.py has accounts of its own."""
+    import apply
+    seen = tmp_path / "bar-heights-seen"
+    seen.touch()
+    monkeypatch.setattr(apply, "HEIGHTS_SEEN", seen)
+
+
+@pytest.fixture(autouse=True)
 def frame_themes(tmp_path, monkeypatch):
     """frames.py makes and deletes themes in a folder of the test's, never in the account's ~/.local/share/themes."""
     import frames

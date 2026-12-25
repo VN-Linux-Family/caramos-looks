@@ -25,6 +25,9 @@ SYSTEM_WALLPAPERS = pathlib.Path("/usr/share/caramos/look/caramos-wallpapers")  
 # When the applet copies and stylesheets were last made. CaramOS (caramos-ota) leaves a mark when an update changes
 # what they are made from, and at the next login, if the mark is newer, runs `engine.py refresh` before Cinnamon starts.
 REFRESHED = STATE / "refreshed"
+# The heights of the look's bars on Cinnamon are the look's or the person's, not Cinnamon's own (engine.heights_again):
+# looked at once, or a look set since set_bars() writes them first.
+HEIGHTS_SEEN = STATE / "bar-heights-seen"
 # CaramOS's own pointer: Bibata black with a busy pointer that turns evenly (caramos-ota, H-1269). It holds only the
 # busy pointers and takes the rest from Bibata's own, which a CaramOS from before it still uses: there a look keeps
 # Bibata's own. Both are CaramOS's own pointer when CaramOS Looks reads what the desktop has.
@@ -271,7 +274,18 @@ NEMO_LOOK = (("org.nemo.preferences", "disable-menu-warning", "true"),
              ("org.nemo.window-state", "side-pane-view", "places"))
 
 
-def caramos(orig):
+def caramos(orig, own=None, dark=False, picture=None):
+    """CaramOS's own look, "CaramOS cổ điển". own: its themes, icons and pointer in light or dark (engine.own_set());
+    picture: the URI of CaramOS's own wallpaper of that half, in place of the other half's (engine.own_half_uri())."""
+    own = own or {"theme": "Cinnamon-Delight", "icons": "Tela-circle-light", "cursor": own_cursor()}
+    gs = dict(orig["gs"])
+    for key in ("org.x.apps.portal color-scheme", "org.gnome.desktop.interface color-scheme"):
+        if dark:
+            gs[key] = "'prefer-dark'"
+        elif "prefer-dark" in str(gs.get(key)):  # the account was dark before its first look
+            gs[key] = "'default'"
+    if picture:
+        gs["org.cinnamon.desktop.background picture-uri"] = f"'{picture}'"
     return {
         "panels-enabled": ["1:0:bottom"],
         "enabled-applets": ["panel1:left:0:Cinnamenu@json:0", "panel1:center:0:grouped-window-list@cinnamon.org:1"]
@@ -279,15 +293,15 @@ def caramos(orig):
         "panels-height": ["1:48"],
         "panels-autohide": ["1:false"],
         "zones": [(1, 32, 32, 18, 20, 20, 16)],
-        "theme": "Cinnamon-Delight",
-        "icons": "Tela-circle-light",
-        "cursor": own_cursor(),
+        "theme": own["theme"],
+        "icons": own["icons"],
+        "cursor": own["cursor"],
         "buttons": ":minimize,maximize,close",
         "menu": {"description-placement": 0, **orig["menu"]},
         "pins": orig["pins"],
         "calendar": orig["calendar"],
         "gwl": orig.get("gwl", {}),
-        "gs": orig["gs"],
+        "gs": gs,
         **({"shadows": orig["shadows"]} if "shadows" in orig else {}),
     }
 
@@ -649,6 +663,21 @@ def gwl_labels():
         return dict.fromkeys(GWL_KEYS)
 
 
+def write_whole(path, text):
+    """text into the file at path, all of it or none: a full disk or a crash in the middle leaves the file as it was.
+    For what the account cannot get back any other way (ORIG: its own wallpaper, menu and pinned apps)."""
+    new = path.with_name(path.name + ".new")
+    try:
+        with open(new, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(new, path)
+    except OSError:
+        new.unlink(missing_ok=True)
+        raise
+
+
 def save_orig():
     if ORIG.exists():
         orig = json.loads(ORIG.read_text())
@@ -668,7 +697,7 @@ def save_orig():
             orig["gs"].update(missing)
             orig["menu"].update(missing_menu)
             orig["calendar"].update(missing_cal)
-            ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1))
+            write_whole(ORIG, json.dumps(orig, ensure_ascii=False, indent=1))
         return orig
     orig = {
         "menu": {k: applet_value(*MENU, k) for k in MENU_KEYS},
@@ -680,7 +709,7 @@ def save_orig():
         "gwl": gwl_labels(),
     }
     ORIG.parent.mkdir(parents=True, exist_ok=True)
-    ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1))
+    write_whole(ORIG, json.dumps(orig, ensure_ascii=False, indent=1))
     return orig
 
 
@@ -862,6 +891,23 @@ LN_APPLET = [(a, b.replace("{Launchpad} = require('./launchpad')", "{Launcher} =
              for a, b in LP_APPLET]
 
 
+# The Windows key stays with the menu while its applet loads again (menukey.js says why).
+KEY_KEPT = [
+    ("const {Display} = require('./display');",
+     "const {Display} = require('./display');\nconst {takeKey, leaveKey} = require('./menukey');"),
+    ("""            Main.keybindingManager.addHotKey(
+                'overlay-key-' + this.instance_id,
+                this.settings.overlayKey,
+                () => {
+""",
+     """            takeKey(
+                this,
+                () => {
+"""),
+    ("        Main.keybindingManager.removeHotKey('overlay-key-' + this.instance_id);", "        leaveKey(this);"),
+]
+
+
 def sleep_icon():
     """The moon of "Ngủ" (SLEEP_ICON of launcher.js and winstart.js, ln_sleep_icon of caramos-launcher on Xfce): the icon
     themes have none."""
@@ -935,6 +981,8 @@ def start_copy(start, launchpad, winstart=False, launcher=False):
         sleep_icon()
         patch("applet.js", LN_APPLET)
         add_switch(LN_KEY, "CaramOS launcher (recently opened, all apps)")
+    copy_in(HERE / "menukey.js", d / "menukey.js")
+    patch("applet.js", KEY_KEPT)
     if launchpad or winstart or launcher:
         # Their folders are the classic menu's groups, CaramOS's own first (menugroups.js).
         copy_in(HERE / "menugroups.js", d / "menugroups.js")
@@ -942,8 +990,8 @@ def start_copy(start, launchpad, winstart=False, launcher=False):
         copy_in(HERE / "caramosSearch.js", d / "caramosSearch.js")
         # and the files of the home folder (owner 20/12)
         copy_in(HERE / "homesearch.js", d / "homesearch.js")
-    if launchpad or winstart:
-        copy_in(HERE / "appmenu.js", d / "appmenu.js")  # a right click on an app; launcher.js has its own
+        # the small menu of a right click on an app: its keys, and its entries but for launcher.js, which has its own
+        copy_in(HERE / "appmenu.js", d / "appmenu.js")
     schema_file.write_text(json.dumps(schema, indent=4, ensure_ascii=False))
     return True
 
@@ -2679,6 +2727,77 @@ def user_gtk4(theme):
         USER_GTK4.unlink()
 
 
+# A purge of CaramOS's Cinnamon settings (caramos-settings-cinnamon, debian/caramos-settings-cinnamon.d/
+# 50-accounts.postrm of caramos-desktop) takes the values that name something of CaramOS's out of an account's dconf
+# database, so that Cinnamon starts from Linux Mint's desktop. They are in this key file, and the look's copies of applets
+# and its gtk.css next to their places, with the same ending.
+SET_ASIDE = HOME / ".config/dconf/user.caramos-removed"
+OF_BARS = re.compile(r"panels-|panel-zone-|enabled-applets$")
+MIRRORED = ("gtk-theme", "icon-theme", "cursor-theme", "font-name", "theme", "titlebar-font")
+CINNAMON_SCHEMA = pathlib.Path("/usr/share/glib-2.0/schemas/org.cinnamon.gschema.xml")
+
+
+def dconf_values(text):
+    """{(folder, key): value} of a key file, as dconf prints one."""
+    out, folder = {}, None
+    for line in text.splitlines():
+        if line.startswith("["):
+            folder = line[1:-1]
+        elif "=" in line:
+            key, value = line.split("=", 1)
+            out[folder, key] = value
+    return out
+
+
+def set_since(own, folder, key):
+    """Whether the person has set the key on Mint's desktop. Cinnamon writes some by itself at its first login: its own
+    bars, as the schema has them but with a number at each applet, and for GNOME's programs a copy of the themes and
+    fonts in use, which are the person's when Cinnamon's own keys have them."""
+    if folder == "org/cinnamon" and OF_BARS.match(key):
+        bars = re.findall(r"'([^']*)'", own.get((folder, "enabled-applets"), ""))
+        try:
+            schema = CINNAMON_SCHEMA.read_text(encoding="utf-8")
+        except OSError:
+            schema = ""
+        default = re.search(r'<key name="enabled-applets".*?<default>(.*?)</default>', schema, re.S)
+        mint = re.findall(r"'([^']*)'", default[1]) if default else []
+        return bool(bars) and [re.sub(r":\d+$", "", bar) for bar in bars] != mint
+    if folder.startswith("org/gnome/") and key in MIRRORED:
+        folder = folder.replace("gnome", "cinnamon", 1)
+    return (folder, key) in own
+
+
+def put_back_set_aside():
+    """Before the desktop starts (engine.refresh, as the packages come back): what the purge set aside is in use again,
+    but for what the person has set since; the bars only as a whole. Not while CaramOS's Cinnamon settings are away."""
+    if not (APPLETS[1] / MENU[0]).is_dir():
+        return
+    for folder in (APPLETS[0], APPLETS[0].with_name("extensions")):
+        for copy in folder.with_name(folder.name + ".caramos-removed").glob("*@*"):
+            if not copy.name.endswith("~") and not os.path.lexists(folder / copy.name):
+                folder.mkdir(parents=True, exist_ok=True)
+                copy.rename(folder / copy.name)
+    for css in (USER_GTK, USER_GTK4):
+        aside = css.with_name(css.name + ".caramos-removed")
+        if aside.is_file() and not os.path.lexists(css):
+            aside.rename(css)
+    if not SET_ASIDE.is_file():
+        return
+    own, text = dconf_values(run("dconf", "dump", "/")), ""
+    for (folder, key), value in dconf_values(SET_ASIDE.read_text(encoding="utf-8")).items():
+        now = own.get((folder, key))
+        if now is not None and key == "enabled-extensions":  # the person's own stayed on: CaramOS's join them
+            names = re.findall(r"'([^']*)'", now)
+            names += [name for name in re.findall(r"'([^']*)'", value)
+                      if name not in names and (APPLETS[1].with_name("extensions") / name).is_dir()]
+            value = "[" + ", ".join(f"'{name}'" for name in names) + "]"
+        elif set_since(own, folder, key):
+            continue
+        text += f"[{folder}]\n{key}={value}\n"
+    subprocess.run(["dconf", "load", "/"], input=text, text=True, check=True)
+    SET_ASIDE.unlink()
+
+
 def desktop_files():
     """What nemo-desktop reads only when it starts: the account's gtk.css, but for the rules only Control Center's
     widgets match (.caramos-cc-*, light and dark ones on the caramos look), and the desktop's icon sizes. So a light/
@@ -2730,6 +2849,18 @@ def restart_nemo_desktop():
                      stderr=subprocess.DEVNULL)
 
 
+def set_bars(look):
+    """The look's bars, each with its height and whether it hides; whether that changed anything. The bars themselves
+    last: for a bar it did not have, Cinnamon looks both up and, finding none, writes its own (40 px) with the whole
+    list as it had read it (panel.js, _getProperty), over what was set right behind "panels-enabled": the macOS look's
+    Dock stood a third below the edge of the screen (VM, 24/12)."""
+    panels = [(k, look[k]) for k in ("panels-height", "panels-autohide", "panels-enabled")]
+    moved = not all(gs_same("org.cinnamon", k, v) for k, v in panels)
+    for k, v in panels:
+        gset("org.cinnamon", k, v)
+    return moved
+
+
 def apply(look):
     zones = look["zones"]
     trace("apply")
@@ -2750,11 +2881,7 @@ def apply(look):
         gset("org.cinnamon", "enabled-applets", pre)
         settle(1.5)
         give_back(kept)
-    panels = [("panels-enabled", look["panels-enabled"]), ("panels-height", look["panels-height"]),
-              ("panels-autohide", look["panels-autohide"])]
-    moved = not all(gs_same("org.cinnamon", k, v) for k, v in panels)
-    for k, v in panels:
-        gset("org.cinnamon", k, v)
+    moved = set_bars(look)
     # Zone icon sizes are clamped to the panel height: let the new height land first (Windows -> macOS left the
     # Dock at the taskbar's 24 px otherwise).
     if moved:

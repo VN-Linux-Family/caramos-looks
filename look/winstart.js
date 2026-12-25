@@ -544,6 +544,7 @@ var WinStart = class WinStart {
 
     _list() {
         const scroll = new St.ScrollView({style_class: 'caramos-ws-scroll vfade', x_fill: true, y_fill: true});
+        scroll.set_clip_to_allocation(true);   // a row scrolled away takes no press below the frame
         scroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
         const box = new St.BoxLayout({style_class: 'caramos-ws-list', vertical: true});
         scroll.add_actor(box);
@@ -794,6 +795,9 @@ var WinStart = class WinStart {
 
     _onKey(event) {
         const sym = event.get_key_symbol();
+        const inMenu = this._fly ? appmenu.menuKey(this._fly, sym) : '';
+        if (inMenu === 'close') this._closeFlyout();
+        if (inMenu) return Clutter.EVENT_STOP;
         if (sym === Clutter.KEY_Escape) {
             if (this._fly) this._closeFlyout();
             else if (this.search.get_text() || this._preedit) this._clearSearch();

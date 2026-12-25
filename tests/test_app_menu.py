@@ -38,6 +38,7 @@ class Actor {
     contains(a) { return a === this || this.kids.some(k => k.contains(a)); }
     set_position(x, y) { this.at = [x, y]; } get_transformed_position() { return [300, 200]; }
     get_preferred_width() { return [170, 170]; } get_preferred_height() { return [0, 30 * this.kids.length]; }
+    get_children() { return this.kids; } emit(name, ...a) { this.on[name](this, ...a); }
     destroy() { this.gone = true; } destroy_all_children() { this.kids = []; } set_width() {}
     set_line_alignment() {} get clutter_text() { return new Actor(); }
     add_style_class_name() {} add_style_pseudo_class() {} remove_style_pseudo_class() {}
@@ -46,7 +47,7 @@ class Actor {
 const St = {BoxLayout: Actor, Button: Actor, Label: Actor, Icon: Actor, Widget: Actor, Align: {}};
 const Clutter = {EVENT_STOP: 'stop', EVENT_PROPAGATE: 'on', EventType: {BUTTON_PRESS: 1, SCROLL: 2, MOTION: 3},
                  KEY_Escape: 'Esc', KEY_Menu: 'Menu', KEY_Super_L: 'S', KEY_Super_R: 'R', KEY_Right: '>', KEY_Left: '<',
-                 KEY_Down: 'v', KEY_Up: '^', ActorAlign: {}};
+                 KEY_Down: 'v', KEY_Up: '^', KEY_Return: 'Enter', ActorAlign: {}};
 const shell = {ui_scale: 1, logError: e => errors.push(String(e))};
 const imports = {gi: {GLib, Gio, Clutter, St, GdkPixbuf: {}, Pango: {EllipsizeMode: {}, Alignment: {}}, Gtk: {},
                        Cinnamon: {AppSystem: {get_default: () => ({lookup_app: id => known[id] || null})}}},
@@ -54,7 +55,7 @@ const imports = {gi: {GLib, Gio, Clutter, St, GdkPixbuf: {}, Pango: {EllipsizeMo
 const load = (name, what) => new Function('imports', 'require', 'global', 'module',
     fs.readFileSync(path.join(process.argv[1], name), 'utf8') + `\nreturn ${what};`)(
     imports, n => (n === './appmenu' ? appmenu : {}), shell, {});
-const appmenu = load('appmenu.js', '{appItems, place}');
+const appmenu = load('appmenu.js', '{appItems, menuKey, place}');
 const labels = items => items.map(i => i.label);
 const press = (button, x = 100, y = 100, source = null) => ({get_button: () => button, get_coords: () => [x, y],
     type: () => Clutter.EventType.BUTTON_PRESS, get_source: () => source});
@@ -162,3 +163,18 @@ m._fly.kids[0].on.clicked(); out.ran = ran;
 """)
     # its right side on the button's, 6 px over it (the anchor: 300, 200, 40 wide; the menu 170 x 30)
     assert out == {"at": [170, 164], "anchor": True, "ran": ["close", "cinnamon-screensaver-command --lock"]}
+
+
+@pytest.mark.parametrize("name, cls, make", [
+    ("winstart.js", "WinStart", "const button = m._tile(app);"),
+    ("launchpad.js", "Launchpad", "const button = m._item(app, 0); m.items = [button];")])
+def test_the_keys_act_in_the_open_menu(run, name, cls, make):
+    # Down and Enter moved and started the apps behind it, as on Xfce before xfce4-caramos-plugin 2.23.0.
+    out = run(f"const m = menuOf('{name}', '{cls}'); {make}" + """
+const small = () => m._fly || m._menu || null;
+m.selected = 0; m._onKey(key('Menu')); m._onKey(key('Enter')); out.closed = [small(), ran.slice()];
+m._onKey(key('Menu')); m._onKey(key(0xffe1)); out.shift = !!small();
+m._onKey(key('v')); m._onKey(key('v')); out.behind = m.selected; m._onKey(key('Enter')); out.ran = ran;
+""")
+    assert out["closed"] == [None, []] and out["shift"] and out["behind"] == 0
+    assert out["ran"] == ["close", ["cinnamon-remove-application", "/usr/share/applications/org.x.Zoom.desktop"]]

@@ -17,8 +17,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # The same packages as ci.yml: the tests are the same.
-      - name: Install Python packages, fontconfig to check the fonts' Vietnamese letters, and GdkPixbuf with its SVG loader for the bars' strips on Xfce, GTK 4 and libadwaita with a virtual X server for the window's tests
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-pil python3-pytest fontconfig fonts-dejavu-core python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common gir1.2-gtk-4.0 gir1.2-adw-1 python3-gi-cairo gir1.2-pango-1.0 xvfb xauth
+      - name: Install Python packages, fontconfig to check the fonts' Vietnamese letters, and GdkPixbuf with its SVG loader for the bars' strips on Xfce, GTK 4 and libadwaita with a virtual X server for the window's tests, dconf with a D-Bus of its own for the settings of Cinnamon
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-pil python3-pytest fontconfig fonts-dejavu-core python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common gir1.2-gtk-4.0 gir1.2-adw-1 python3-gi-cairo gir1.2-pango-1.0 xvfb xauth dconf-cli dconf-service dbus-daemon
       - name: Tests
         run: xvfb-run -a make test
       - name: Build the packs from the forks

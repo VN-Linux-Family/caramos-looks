@@ -978,8 +978,9 @@ theo dõi con trỏ và chạy việc khi con trỏ vào đúng điểm ảnh �
 Cinnamon. "Hiện màn hình nền" ẩn mọi cửa sổ hay hiện lại (`_NET_SHOWING_DESKTOP`). "Xem mọi cửa sổ" và "Xem mọi không
 gian làm việc" mở xfdashboard ở trang cửa sổ, có các không gian làm việc bên cạnh; xfdashboard chỉ chạy khi góc mở nó.
 Looks ghi góc và việc vào `~/.local/share/caramos/look/hot-corner` rồi chạy chương trình (`engine.hot_corner_xfce`,
-`xfce.write_hot_corner`); lần đăng nhập sau `engine.session` chạy lại (`xfce.session_start`). "Mặc định của máy" và
-"Tắt" dừng chương trình: Xfce không có góc nóng riêng để trả lại.
+`xfce.write_hot_corner`); những lần đăng nhập sau `session.py` chạy lại (`xfce.session_start`; khi thanh hỏng hay còn
+thay đổi chờ Giữ thì `engine.session` làm việc đó). "Mặc định của máy" và "Tắt" dừng chương trình: Xfce không có góc
+nóng riêng để trả lại.
 
 ### 15.4 "Không thanh tiêu đề" (`titlebar` = `off`)
 

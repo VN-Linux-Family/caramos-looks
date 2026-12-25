@@ -1509,8 +1509,16 @@ def test_the_look_keeps_only_small_wallpapers():
     # +4 KB on 24/12: the three Start menus draw the files of a search alone, not the apps again with them
     # +4 KB on 24/12: those files wait for the mouse button, and the best match stays the one chosen (homesearch.js)
     # +10 KB on 24/12: "Đưa ra màn hình nền", "Gỡ cài đặt" and the power button in the launcher (5.5 KB, 2 KB were left)
+    # +10 KB on 24/12: the person's own wallpaper kept through every look, CaramOS cổ điển in the dark, menukey.js (11 KB, 6 KB were left)
     # +10 KB on 24/12: the same right click in the Windows 11 Start and Launchpad (appmenu.js, 9 KB, 6 KB were left)
-    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_496_000
+    # +12 KB on 24/12: a look on Xfce comes back after CaramOS was purged and installed again (xfce.bars_untouched)
+    # +4 KB on 24/12: on Xfce the files the purge set aside go back to their places (xfce.put_back_set_aside)
+    # +6 KB on 24/12: the same on Cinnamon, from the values the purge took out of dconf (apply.put_back_set_aside)
+    # +1 KB on 24/12: the bars' heights that Cinnamon wrote over the look's go back once (engine.heights_again, 3.6 KB)
+    # +4 KB on 24/12: an Xfce installed beside CaramOS Cinnamon keeps its own bar (engine.xfce_beside)
+    # +4 KB on 24/12: and gets it back once, where 1.6.0 broke it (engine.mend_beside)
+    # 24/12: the two lists above meet in the patch 1.7.0.1, 2,536,784 bytes then
+    assert sum(f.stat().st_size for f in LOOK.rglob("*") if f.is_file() and "__pycache__" not in f.parts) < 2_540_000
 
 
 def test_launchpad_reads_the_blurred_wallpapers_where_they_land():
@@ -1560,7 +1568,8 @@ def fake_system(root, mark):
     menu = root / "Cinnamenu@json" / "5.8"
     menu.mkdir(parents=True)
     (menu / "display.js").write_text("\n".join(a for a, _ in apply.START_DISPLAY) + f"\n// {mark}\n")
-    anchors = dict.fromkeys([apply.START_APPLET[0]] + [a for a, _ in apply.LP_APPLET])  # each once
+    anchors = dict.fromkeys([apply.START_APPLET[0]] + [a for a, _ in apply.LP_APPLET + apply.KEY_KEPT])
+    anchors = [a for a in anchors if not any(a != b and a in b for b in anchors)]  # each once
     (menu / "applet.js").write_text("\n".join(anchors) + f"\n// {mark}\n")
     (menu / "settings-schema.json").write_text(json.dumps({"layout": {"type": "section", "keys": ["sidebar-placement"]}}))
     notif = root / "notifications@cinnamon.org"
@@ -1746,6 +1755,11 @@ def user_files(tmp_path, monkeypatch):
     monkeypatch.setattr(apply, "LN_OPTIONS", conf / "launcher.json")
     monkeypatch.setattr(apply, "refresh_copies", lambda: [])
     monkeypatch.setattr(engine, "extension_files", lambda: False)
+    # What a purge of CaramOS set aside in the account running the tests stays there; test_cinnamon_set_aside.py and
+    # test_xfce_set_aside.py have accounts of their own.
+    import xfce
+    monkeypatch.setattr(apply, "put_back_set_aside", lambda: None)
+    monkeypatch.setattr(xfce, "put_back_set_aside", lambda: False)
     return apply
 
 
@@ -1793,6 +1807,7 @@ def test_refresh_puts_the_moon_of_sleep_in_place_on_xfce(user_files, monkeypatch
     apply = user_files
     monkeypatch.setattr(engine, "desktop", lambda: "xfce")
     monkeypatch.setattr(engine, "refresh_layer", lambda *a: None)
+    monkeypatch.setattr("xfce.parts_here", lambda: True)  # CaramOS's own Xfce, not one beside CaramOS Cinnamon
     p = engine.load_preset("caramos")
     sel = engine.resolve(MODS, p["modules"], p["variant"])
     engine.ACTIVE.write_text(json.dumps({"schema": 1, "preset": "caramos", "restore": False, "variant": p["variant"],
@@ -1832,6 +1847,42 @@ def test_refresh_leaves_the_users_own_gtk_css_and_a_restored_look(user_files):
     apply.USER_GTK.write_text("/* mine */")
     engine.refresh()
     assert engine.CSS_OUT.read_text() == "" and apply.USER_GTK.read_text() == "/* mine */"
+
+
+def test_refresh_makes_the_start_menus_glass_again(user_files, build_dir, tmp_path, monkeypatch):
+    """The Start menu takes no blurred copy older than its picture, and an update of CaramOS's wallpapers gives them a new
+    time: the menu was solid until the look was chosen again (rehearsal of CaramOS 1.7.0, 23/12). "Xong" in the
+    first-run window changes no wallpaper and notes none: CaramOS's pictures that had a glass get it again then."""
+    import wallimg
+    walls, asked = tmp_path / "walls", []
+    walls.mkdir()
+    day, night = engine.OWN_DAY[0], engine.OWN_NIGHT
+    for name in ("own.jpg", day, night):
+        (walls / name).touch()
+    monkeypatch.setattr(engine, "OWN_WALLPAPER_DIRS", (str(walls),))
+    monkeypatch.setattr(wallimg, "glass", lambda path: asked.append(pathlib.Path(path).name))
+    glasses = build_dir / "wall"
+
+    def refresh(wallpaper, start_menu="launcher", had=()):
+        """The pictures whose glass a refresh asks for: the look put `wallpaper` on (None: it left the one that was
+        there), and there is a glass of the pictures `had`."""
+        asked.clear()
+        shutil.rmtree(glasses, ignore_errors=True)
+        glasses.mkdir(parents=True)
+        for name in had:
+            (glasses / wallimg.glass_name(walls / name)).touch()
+        modules = {**engine.load_preset("caramos-dark")["modules"], "start-menu": {"use": start_menu}}
+        engine.ACTIVE.write_text(json.dumps({"schema": 1, "restore": False, "variant": "dark", "modules": modules,
+                                             "set": {"wallpaper": wallpaper and (walls / wallpaper).as_uri()}}))
+        engine.refresh()
+        return sorted(asked)
+
+    both = sorted((day, night))
+    assert refresh(night) == both, "both halves: Control Center swaps them"
+    assert refresh("own.jpg") == ["own.jpg"]
+    assert refresh(None, had=both) == both and refresh(None, had=(night,)) == [night]
+    assert refresh(None) == [], "a picture that had none costs the login nothing"
+    assert refresh(night, "cinnamenu", had=both) == [], "no launcher, no glass"
 
 
 def test_refresh_runs_once_per_update_even_when_it_fails(user_files, monkeypatch):
@@ -2656,7 +2707,7 @@ def test_a_picture_of_the_users_own_that_is_gone(tmp_path):
     assert engine.picture_gone({**look, "restore": True}) is None and engine.picture_gone(None) is None
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     assert "engine.picture_gone(active) is not None" in src and src.count("self.dirty = self._needs_apply()") == 3  # and after an apply (changed while it ran)
-    assert "a = engine.classic(engine.without_gone_picture(json.loads(engine.ACTIVE.read_text(" in src
+    assert "engine.classic(engine.without_gone_picture(\n                json.loads(engine.ACTIVE.read_text(" in src
 
 
 def test_a_picture_of_the_users_own_stays_in_the_dark_and_out_of_look_files(tmp_path):
@@ -2719,6 +2770,7 @@ def test_a_look_file_of_the_look_in_use_has_nothing_to_apply(tmp_path):
     assert not engine.same_on_screen(mods, other, look)
     src = (LOOK / "customize.py").read_text(encoding="utf-8")
     assert engine.same_on_screen(mods, {**engine.OWN, "pins": ["firefox.desktop"]}, engine.OWN)  # CaramOS's own, both
+    assert not engine.same_on_screen(mods, {**engine.OWN, "variant": "dark"}, engine.OWN)  # "Tối" has something to apply
     assert not engine.same_on_screen(mods, engine.OWN, look)
     # Compared with active.json, which has the pins (the window's own record of the screen has none).
     assert "active = self._active_record()" in src and \
@@ -2788,7 +2840,7 @@ def test_the_start_button_may_be_hidden_with_super_still_opening_the_menu(user_f
     monkeypatch.setattr(engine, "wallpaper_path", lambda sel, orig, variant=None: None)
     monkeypatch.setattr(engine, "ensure_extension", lambda: None)
     monkeypatch.setattr(engine, "desktop", lambda: "cinnamon")
-    monkeypatch.setattr(apply, "caramos", lambda orig: {})
+    monkeypatch.setattr(apply, "caramos", lambda orig, *half: {})
     monkeypatch.setattr(apply, "apply", lambda look: None)
     monkeypatch.setattr(engine, "build_look", lambda *a, **k: {"spin": False})
     monkeypatch.setattr(engine, "compose", lambda *a, **k: ("", ""))
@@ -3489,7 +3541,7 @@ def test_broken_bars_are_built_again_from_the_look_in_use(repairs):
     assert engine.repair()
     (args, kw), = state["ran"]
     assert args[:2] == ({"taskbar": {"use": "bar"}}, "light")
-    assert kw == {"preset_id": "win-light", "keep": False, "partial": True}
+    assert kw == {"preset_id": "win-light", "keep": False, "partial": True, "hand": engine.HAND}
     assert json.loads(engine.REPAIRED.read_text()) == before  # for the notice's Hoàn tác
     assert state["notices"][0][-1] == "repair-notice"
     state["broken"] = [None]
@@ -3554,7 +3606,7 @@ def test_a_look_being_applied_is_marked_and_turns_repairs_back_on(user_files, mo
     monkeypatch.setattr(apply, "save_orig", lambda: {"pins": []})
     monkeypatch.setattr(engine, "wallpaper_path", lambda sel, orig, variant=None: None)
     monkeypatch.setattr(engine, "ensure_extension", lambda: seen.append(engine.APPLYING.read_text()))
-    monkeypatch.setattr(apply, "caramos", lambda orig: {})
+    monkeypatch.setattr(apply, "caramos", lambda orig, *half: {})
     monkeypatch.setattr(apply, "apply", lambda look: seen.append("applied"))
     monkeypatch.setattr(download, "prune", lambda keep=(): seen.append("pruned"))
     engine.run({}, "light", restore=True, preset_id=engine.CLASSIC)
@@ -3962,7 +4014,7 @@ def test_the_new_notifications_card_is_the_extension_s(user_files, monkeypatch):
     monkeypatch.setattr(engine, "ensure_extension", lambda: None)
     looks = [{"spin": False, "notify-summary": {"words": "%d thông báo mới", "dark": False}}, {"spin": False}]
     monkeypatch.setattr(engine, "build_look", lambda *a: looks.pop(0))
-    monkeypatch.setattr(apply, "caramos", lambda orig: {})
+    monkeypatch.setattr(apply, "caramos", lambda orig, *half: {})
     applied = []
     monkeypatch.setattr(apply, "apply", lambda look: applied.append((look, engine.NOTIFY_SUMMARY.exists())))
     engine.run({}, "light", preset_id="win-light")
@@ -4009,7 +4061,7 @@ def test_the_title_bar_of_maximised_windows_goes_with_the_option(user_files, mon
     monkeypatch.setattr(engine, "ensure_extension", lambda: None)
     looks = [{"spin": False, "titleless": True}, {"spin": False}]
     monkeypatch.setattr(engine, "build_look", lambda *a: looks.pop(0))
-    monkeypatch.setattr(apply, "caramos", lambda orig: {})
+    monkeypatch.setattr(apply, "caramos", lambda orig, *half: {})
     applied = []
     monkeypatch.setattr(apply, "apply", lambda look: applied.append(look))
     engine.run({}, "light", preset_id="mac-light")
@@ -4045,7 +4097,7 @@ def test_the_spin_mark_follows_the_look(user_files, monkeypatch):
     monkeypatch.setattr(engine, "wallpaper_path", lambda sel, orig, variant=None: None)
     monkeypatch.setattr(engine, "ensure_extension", lambda: None)
     monkeypatch.setattr(engine, "build_look", lambda *a: {"spin": seen.pop(0)})
-    monkeypatch.setattr(apply, "caramos", lambda orig: {})
+    monkeypatch.setattr(apply, "caramos", lambda orig, *half: {})
     applied = []
     monkeypatch.setattr(apply, "apply", applied.append)
     seen = [True, False]
@@ -5078,6 +5130,66 @@ def test_launcher_switch_in_the_menu_copy(copies):
     assert classic["start-menu"]["use"] != "launcher"
 
 
+def test_the_windows_key_is_kept_while_the_menu_loads_again(copies):
+    """A press of the Windows key right after a change of look did nothing, or crashed Cinnamon: the menu's applet was
+    being loaded again and had given the key up (1.7.0's test). Now the key stays taken (menukey.js) and opens the menu
+    that comes, CaramOS's or the system's; an applet that does not come back leaves the key free."""
+    apply = copies
+    for args in ((True, False), (False, True), (False, False, True), (False, False, False, True)):
+        apply.start_copy(*args)
+        js = (apply.CMENU_USER / "5.8" / "applet.js").read_text()
+        assert "takeKey(\n                this," in js and "        leaveKey(this);" in js, args
+        assert js.count("require('./menukey')") == 1 and "addHotKey" not in js and "removeHotKey" not in js
+        assert (apply.CMENU_USER / "5.8" / "menukey.js").read_bytes() == (LOOK / "menukey.js").read_bytes()
+    if not shutil.which("node"):
+        pytest.skip("node not installed")
+    steps = """
+const timers = []; let list = ['panel1:left:0:Cinnamenu@json:7'], shown = [];
+const tick = ms => timers.splice(0).filter(t => t.ms !== ms || t.f()).forEach(t => timers.push(t));
+const files = new Set(), bound = {}, log = [];  // as Cinnamon's: the same name again keeps the handler it had
+const Main = {overview: {}, expo: {}, keybindingManager: {
+    addHotKey: (n, k, f) => { if (!(n in bound)) { bound[n] = f; log.push('+' + n); } },
+    removeHotKey: n => { if (n in bound) { delete bound[n]; log.push('-' + n); } }}};
+global.settings = {get_strv: () => list};
+global.imports = {ui: {main: Main, appletManager: {getRunningInstancesForUuid: () => shown}},
+                  gi: {GLib: {PRIORITY_DEFAULT: 0, SOURCE_CONTINUE: true, SOURCE_REMOVE: false, FileTest: {EXISTS: 16},
+                              build_filenamev: p => p.join('/'), get_home_dir: () => '/h', file_test: p => files.has(p),
+                              timeout_add: (p, ms, f) => { timers.push({ms, f}); return 1; }}}};
+const {takeKey, leaveKey} = require(process.argv[1]);
+const make = (id, ours = true) => {
+    const a = {instance_id: id, metadata: {uuid: 'Cinnamenu@json'}, settings: {overlayKey: 'Super_L'}, opened: 0, panel: {peekPanel() {}},
+               menu: {toggle_with_options() { a.opened++; }}};
+    if (ours) takeKey(a, () => a.opened++);
+    shown = [a];
+    return a;
+};
+const off = a => { leaveKey(a); shown = []; };
+const KEY = 'overlay-key-7', out = {};
+const a = make(7); bound[KEY](); out.plain = a.opened;
+off(a); bound[KEY](); bound[KEY](); tick(100); const b = make(7); tick(100); tick(100); out.pressed = [a.opened, b.opened];
+bound[KEY](); out.after = b.opened;
+off(b); const c = make(7); tick(100); out.quiet = c.opened; tick(5000); out.log = [...log];  // taken once, never given up
+off(c); const system = make(7, false); bound[KEY](); out.system = system.opened;
+const d = make(7); off(d); bound[KEY](); for (let i = 0; i < 60; i++) tick(100); tick(5000); out.late = [KEY in bound, timers.length];
+const e = make(7); list = ['panel1:left:0:Cinnamenu@json:71']; off(e); out.gone = [KEY in bound, timers.length];
+// To or from the macOS look the menu is on no bar for some ten seconds (apply.first_step), "applying" says why.
+const APPLYING = '/h/.config/caramos/look/applying', home = ['panel1:left:0:Cinnamenu@json:7'];
+list = home; const f = make(7); log.length = 0; files.add(APPLYING); list = []; off(f); tick(5000); tick(5000);
+list = home; const g = make(7); files.delete(APPLYING); tick(5000); bound[KEY](); out.moved = [g.opened, [...log], timers.length];
+files.add(APPLYING); list = []; off(g); for (let i = 0; i < 20; i++) tick(5000); out.died = [KEY in bound, timers.length];  // left by a dead engine
+files.delete(APPLYING); list = home;
+// Two changes within five seconds: the timer of the first does not let go the key the second holds.
+const h = make(7); off(h); const first = timers.splice(0); const i2 = make(7); off(i2); log.length = 0;
+first.forEach(t => t.f()); out.twice = [KEY in bound, [...log]];
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run(["node", "-e", steps, str(LOOK / "menukey.js")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == {"plain": 1, "pressed": [1, 1], "after": 2, "quiet": 0, "log": ["+overlay-key-7"],
+                                    "system": 1, "late": [False, 0], "gone": [False, 0],
+                                    "moved": [1, [], 0], "died": [False, 0], "twice": [True, []]}
+
+
 def test_the_caramos_menu_has_pinned_apps_over_its_square_groups():
     """Owner, 22/12: the square groups stay, some well-known apps pinned over them, on both editions; no "Mở gần đây"
     unless picked. launcher.js and caramos-launcher (launcher-6) read the same list, and the account's own once a right
@@ -5521,8 +5633,8 @@ def test_every_menu_keeps_the_classic_groups(copies):
     for args in ((False, True, False, False), (False, False, True, False), (False, False, False, True)):
         apply.start_copy(*args)
         assert (apply.CMENU_USER / "5.8" / "menugroups.js").read_text(encoding="utf-8") == groups
-        # and the right click on an app (test_app_menu.py) with the two that use it; the launcher has its own
-        assert (apply.CMENU_USER / "5.8" / "appmenu.js").exists() is not args[3]
+        # and the right click on an app (test_app_menu.py): its keys for all three, its entries for the first two
+        assert (apply.CMENU_USER / "5.8" / "appmenu.js").exists()
     apply.start_copy(True, False, False, False)
     assert not (apply.CMENU_USER / "5.8" / "menugroups.js").exists()
 
@@ -8564,6 +8676,11 @@ def test_the_desktop_labels_are_white_as_on_macos():
         xfce = engine.XFCE_DESKTOP_LABELS.format(**engine.XFCE_LABEL_COLOURS[tone])
         label = xfce[xfce.index("XfdesktopIconView.view.label {"):]
         assert "color: #ffffff;" in label[:label.index("}")]
+        # 1.7.0's test: on a pale picture one soft shadow below the letters was not enough to read them by. An edge on
+        # every side, the same on both desktops.
+        for text in (rule, label[:label.index("}")]):
+            assert engine.LABEL_SHADOW in text
+        assert engine.LABEL_SHADOW.count("0 0 2px rgba(0, 0, 0, 0.9)") == 2
         assert "border-radius: 6px;" in xfce[:xfce.index("XfdesktopIconView.view:active")]
 
 
@@ -8980,3 +9097,46 @@ def test_looks_is_a_beta_in_its_title_only():
     assert 'Adw.NavigationPage(title=tr("CaramOS Looks (beta)"))' in app
     assert "beta_banner" not in app and "win.feedback" not in app and "caramos-help" not in app
     assert "CaramOS Looks (beta)" in (LOOK / "firstrun.py").read_text(encoding="utf-8")
+
+
+def test_caramos_classic_in_the_dark(monkeypatch, tmp_path):
+    """24/12: "Tối" did nothing on "CaramOS cổ điển": the window took both halves for the same desktop, and on Cinnamon
+    the engine put the light one back whatever was picked. Its dark half is Control Center's: theme, icons, mode and
+    CaramOS's own wallpaper; a picture of the person's own stays."""
+    import apply
+    dark = {"theme": "Cinnamon-Delight-Dark", "icons": "Tela-circle-dark", "cursor": "c"}
+    orig = {"menu": {}, "pins": [], "calendar": {}, "gs": {
+        "org.x.apps.portal color-scheme": "'default'", "org.gnome.desktop.interface color-scheme": "'prefer-dark'",
+        engine.OWN_WALLPAPER_KEY: "'file:///h/mine.png'"}}
+    look = apply.caramos(orig, dark, True)
+    assert {k: look[k] for k in dark} == dark
+    assert look["gs"]["org.x.apps.portal color-scheme"] == "'prefer-dark'" and \
+        look["gs"][engine.OWN_WALLPAPER_KEY] == "'file:///h/mine.png'"
+    assert apply.caramos(orig, dark, True, "file:///night.jpg")["gs"][engine.OWN_WALLPAPER_KEY] == "'file:///night.jpg'"
+    light = apply.caramos(orig)
+    assert light["theme"] == "Cinnamon-Delight" and \
+        light["gs"]["org.gnome.desktop.interface color-scheme"] == "'default'"
+    assert orig["gs"]["org.x.apps.portal color-scheme"] == "'default'"  # what is kept does not change
+
+    # Control Center turns it without a record: the record's half is the one of the theme in use.
+    monkeypatch.setattr(engine, "desktop", lambda: "cinnamon")
+    monkeypatch.setattr(apply, "gs_now", lambda s, k: "Cinnamon-Delight-Dark")
+    assert engine.as_shown(engine.OWN)["variant"] == "dark" and engine.OWN["variant"] == "light"
+    monkeypatch.setattr(apply, "gs_now", lambda s, k: "Mint-Y")  # another theme by hand: as the record says
+    assert engine.as_shown({**engine.OWN, "variant": "dark"})["variant"] == "dark"
+    other = {"restore": False, "variant": "light"}
+    assert engine.as_shown(other) is other
+
+
+def test_root_leaves_no_byte_code_behind(tmp_path):
+    """`engine.py system` runs as root in /usr/share. Python takes a .pyc that a full drive cut short for a whole one, and
+    every later run that imports the module then ends in "marshal data too short", also once there is room again."""
+    look = tmp_path / "look"
+    look.mkdir()
+    for f in (*LOOK.glob("*.py"), *LOOK.glob("*.json")):
+        shutil.copy2(f, look / f.name)
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX")}
+    done = subprocess.run([sys.executable, "-I", str(look / "engine.py"), "system"], capture_output=True, text=True,
+                          env={**env, "HOME": str(tmp_path)})
+    assert "engine.py system" in done.stderr and "Traceback" not in done.stderr
+    assert not list(tmp_path.rglob("__pycache__"))
